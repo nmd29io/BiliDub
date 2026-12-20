@@ -34,7 +34,7 @@ final class TranscriptWordPopup {
         LinearLayout actions=new LinearLayout(a);box.addView(actions,new LinearLayout.LayoutParams(-1,dp(48)));
         button(actions,"Thay thế","Lưu từ thay thế",this::saveReplacement);
         button(actions,"Bỏ đọc","Bỏ đọc cụm từ",()->{if(SpeechTextOptions.save(host,key,null,true,false,changed))dismiss();});
-        button(actions,"Sao chép","Sao chép cụm từ",()->{((ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("BiliDub",selection.phrase()));dismiss();});
+        button(actions,"Sao chép","Sao chép cụm từ",()->{((android.content.ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("BiliDub",selection.phrase()));dismiss();});
         remove=new Button(a);remove.setText("Xóa quy tắc");remove.setAllCaps(false);remove.setOnClickListener(v->removeRule());box.addView(remove,new LinearLayout.LayoutParams(-1,dp(44)));
         window=new PopupWindow(box,Math.min(dp(420),a.getResources().getDisplayMetrics().widthPixels-dp(24)),-2,true);
         window.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));window.setElevation(dp(8));window.setOutsideTouchable(true);window.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
