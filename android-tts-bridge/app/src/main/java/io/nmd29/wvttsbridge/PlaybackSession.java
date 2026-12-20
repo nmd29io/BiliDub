@@ -240,6 +240,7 @@ final class PlaybackSession implements AutoCloseable {
     private boolean refreshedStartup,mp4Startup;
 
     private volatile int lastMpvHttp;
+    private volatile boolean lastMpvTls;
     private volatile boolean mpvEndError,mpvFileLoaded,mpvAudioError,mpvStartSeen;
     private volatile Long mpvEntry;
     private final MPV.EventObserver mpvEvents=new MPV.EventObserver(){
@@ -275,7 +276,7 @@ final class PlaybackSession implements AutoCloseable {
         }
         java.util.regex.Matcher h=java.util.regex.Pattern.compile("(?:http[^0-9]{0,16}|server returned )([45][0-9]{2})").matcher(m);
         if(h.find()){lastMpvHttp=Integer.parseInt(h.group(1));issue="HTTP "+h.group(1);}
-        else if(m.contains("certificate")||m.contains("ssl")||m.contains("tls"))issue="TLS/chứng chỉ";
+        else if(m.contains("certificate")||m.contains("ssl")||m.contains("tls")){lastMpvTls=true;issue="TLS/chứng chỉ";}
         else if(m.contains("resolve host")||m.contains("could not resolve")||m.contains("name or service not known"))issue="DNS";
         else if(m.contains("timed out")||m.contains("timeout"))issue="Timeout";
         else if(m.contains("connection refused")||m.contains("network is unreachable")||m.contains("failed to connect"))issue="Kết nối CDN";
@@ -383,7 +384,7 @@ final class PlaybackSession implements AutoCloseable {
         loadQuality(next);
     }
     private void loadQuality(StreamQuality next){
-        loadingQuality=next;switchStarted=SystemClock.elapsedRealtime();switchSeekIssued=false;audioAdded=false;lastMpvHttp=0;lastMpvIssue="";mpvEndError=false;mpvFileLoaded=false;mpvAudioError=false;mpvStartSeen=false;mpvEntry=null;
+        loadingQuality=next;switchStarted=SystemClock.elapsedRealtime();switchSeekIssued=false;audioAdded=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";mpvEndError=false;mpvFileLoaded=false;mpvAudioError=false;mpvStartSeen=false;mpvEntry=null;
         BridgeLog.add("Chất lượng · mở "+next.label()+" · "+next.codec+" · "+StartupSources.host(next.video));
         try{
             mpv.setPropertyBoolean("pause",true);
@@ -405,7 +406,7 @@ final class PlaybackSession implements AutoCloseable {
             if(StartupDeadline.expired(now,switchStarted,StartupDeadline.VIDEO_MS)){lastMpvIssue="Timeout video";qualityFailed(false);}return;
         }
         if(!audioAdded){
-            audioAdded=true;mpvAudioError=false;lastMpvHttp=0;lastMpvIssue="";switchStarted=now;
+            audioAdded=true;mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";switchStarted=now;
             if(!loadingQuality.audio.isEmpty()&&m.command("audio-add",transport(loadingQuality.audio),"select")<0){qualityFailed(true);return;}
             return;
         }
@@ -441,7 +442,7 @@ final class PlaybackSession implements AutoCloseable {
                 StreamQuality audio=qualityRecovery.sameVideoAudio(loadingQuality);
                 if(audio!=null){
                     removeFailedAudio(loadingQuality.audio);loadingQuality=audio;audioAdded=false;
-                    mpvAudioError=false;lastMpvHttp=0;lastMpvIssue="";switchStarted=SystemClock.elapsedRealtime();switchSeekIssued=false;
+                    mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";switchStarted=SystemClock.elapsedRealtime();switchSeekIssued=false;
                     BridgeLog.add("MPV · đổi riêng audio · "+audio.audioLabel());return;
                 }
             }
@@ -474,15 +475,14 @@ final class PlaybackSession implements AutoCloseable {
         option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","8");option(m,"cache","yes");option(m,"cache-secs","15");
         option(m,"demuxer-max-bytes","32MiB");option(m,"demuxer-max-back-bytes","8MiB");
         option(m,"user-agent",BiliLogin.UA);option(m,"referrer",streamReferer());
-        // Bound HTTP ranges for the packaged mpv curl backend and its lavf backend.
-        option(m,"curl-max-request-size","1048576");
-        option(m,"stream-lavf-o","request_size=1048576,multiple_requests=1,short_seek_size=1048576");
+        // Browser cross-origin media requests carry the site origin. Keep native HTTP ranges.
+        option(m,"http-header-fields","Origin: https://www.bilibili.com,Accept: */*");
         if(m.setOptionString("tls-verify","yes")<0||m.setOptionString("tls-ca-file",caFile().getAbsolutePath())<0)throw new IOException("Không cấu hình được TLS MPV");
         m.setPropertyBoolean("pause",true);
         attach();
         if(!loadStartup(selected)&&!recoverStartup(false))fail("MPV · không mở được nguồn");
     }
-    private String streamReferer(){return "https://www.bilibili.com"+media.route;}
+    private String streamReferer(){return "https://www.bilibili.com/";}
     private boolean hasAudio(MPV m){String aid=m.getPropertyString("aid");return aid!=null&&aid.matches("[0-9]+");}
     private volatile boolean refreshingStartup;
     private boolean beginStartupRefresh(){
@@ -528,7 +528,7 @@ final class PlaybackSession implements AutoCloseable {
     private boolean loadStartup(StreamQuality source){
         if(closed||closing)return false;
         selected=source;
-        verified=false;audioAdded=false;started=false;ready=false;resumeSeekIssued=false;stableSince=0;lastMpvIssue="";lastMpvHttp=0;mpvEndError=false;mpvFileLoaded=false;mpvAudioError=false;mpvStartSeen=false;mpvEntry=null;
+        verified=false;audioAdded=false;started=false;ready=false;resumeSeekIssued=false;stableSince=0;lastMpvIssue="";lastMpvHttp=0;lastMpvTls=false;mpvEndError=false;mpvFileLoaded=false;mpvAudioError=false;mpvStartSeen=false;mpvEntry=null;
         mpv.setPropertyBoolean("pause",true);
         loadStarted=SystemClock.elapsedRealtime();
         if(mpv.command("loadfile",transport(source.video),"replace")<0)return false;
@@ -555,13 +555,22 @@ final class PlaybackSession implements AutoCloseable {
     }
     private boolean recoverStartup(boolean audioFailure){
         StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);
+        // Retry the exact signed source once with Android HTTP if direct MPV is refused.
+        // No URL rewriting, credentials or disk video cache; CDN authorization still applies.
+        if(relay==null&&(lastMpvHttp==403||lastMpvTls)&&!closed&&!closing&&startupRecovery.allow(SystemClock.elapsedRealtime())){
+            try{
+                relay=new VideoRangeRelay(null,BiliAccountStore.feedScope(app)+"|"+media.cid,streamReferer(),BiliLogin.UA);
+                BridgeLog.add("MPV · "+(lastMpvHttp==403?"HTTP 403":"TLS/chứng chỉ")+" · thử HTTP Android (TLS xác thực, không cache video)");
+                if(loadStartup(selected))return true;
+            }catch(IOException|SecurityException e){BridgeLog.add("MPV · HTTP Android không khả dụng");}
+        }
         while(!closed&&!closing&&startupRecovery.record(selected,audioFailure,SystemClock.elapsedRealtime())){
             emit(l->l.loading(selected.label(),"Đang thử nguồn dự phòng…"));
             BridgeLog.add("MPV · thử lại "+startupRecovery.attempts()+"/"+StreamRecovery.MAX_ATTEMPTS+" · "+(audioFailure?"audio":"video")+(lastMpvHttp>0?" · HTTP "+lastMpvHttp:lastMpvIssue.isEmpty()?"":" · "+lastMpvIssue));
             if(audioFailure&&!mpvEndError&&mpvFileLoaded&&verified){
                 StreamQuality alternative=startupRecovery.sameVideoAudio(selected);
                 if(alternative!=null){
-                    removeFailedAudio(selected.audio);selected=alternative;audioAdded=false;resumeSeekIssued=false;mpvAudioError=false;lastMpvHttp=0;lastMpvIssue="";
+                    removeFailedAudio(selected.audio);selected=alternative;audioAdded=false;resumeSeekIssued=false;mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";
                     loadStarted=SystemClock.elapsedRealtime();
                     BridgeLog.add("MPV · đổi riêng audio · "+selected.audioLabel());return true;
                 }
@@ -633,7 +642,7 @@ final class PlaybackSession implements AutoCloseable {
             }
             if(!audioAdded){
                 if(!selected.audio.isEmpty()){
-                    mpvAudioError=false;lastMpvHttp=0;lastMpvIssue="";
+                    mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";
                     BridgeLog.add("MPV · mở audio "+selected.audioLabel()+" · "+StartupSources.host(selected.audio));
                     loadStarted=SystemClock.elapsedRealtime();
                     int result=m.command("audio-add",transport(selected.audio),"select");

@@ -53,7 +53,10 @@ final class VideoRangeRelay implements AutoCloseable {
             for(String line:lines)if(line.regionMatches(true,0,"Range:",0,6))range=line.substring(6).trim();
             if(!range.isEmpty()&&!range.matches("bytes=[0-9]{1,19}-[0-9]{0,19}"))return;
             transfer(client.getOutputStream(),source,range,request[0]);
-        }catch(Exception ignored){}finally{sockets.remove(socket);}
+        }catch(javax.net.ssl.SSLException e){BridgeLog.add("HTTP Android · TLS/chứng chỉ");}
+        catch(UnknownHostException e){BridgeLog.add("HTTP Android · DNS");}
+        catch(SocketTimeoutException e){BridgeLog.add("HTTP Android · timeout");}
+        catch(Exception ignored){}finally{sockets.remove(socket);}
     }
     private static void respond(OutputStream out,int code,String range,long length)throws IOException{
         String h="HTTP/1.1 "+code+" "+(code==206?"Partial Content":code==200?"OK":"Error")+"\r\nConnection: close\r\nAccept-Ranges: bytes\r\nContent-Type: application/octet-stream\r\n";
@@ -65,26 +68,26 @@ final class VideoRangeRelay implements AutoCloseable {
         String url=NativeMedia.cdn(source);
         String key=CueContext.hash(scope,url);
         boolean get="GET".equals(method);
-        VideoRangeStore.Hit hit=get&&!range.isEmpty()?store.read(key,range):null;
+        VideoRangeStore.Hit hit=store!=null&&get&&!range.isEmpty()?store.read(key,range):null;
         if(hit!=null){respond(out,206,hit.range,hit.data.length);out.write(hit.data);return;}
         for(int redirects=0;redirects<=4;redirects++){
             HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
             connections.add(c);
             try{
                 if(server.isClosed())return;
-                c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setConnectTimeout(10000);c.setReadTimeout(15000);
+                c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setConnectTimeout(5000);c.setReadTimeout(8000);
                 c.setRequestMethod(method);c.setRequestProperty("User-Agent",agent);c.setRequestProperty("Referer",referer);
-                c.setRequestProperty("Accept-Encoding","identity");
+                c.setRequestProperty("Accept-Encoding","identity");c.setRequestProperty("Origin","https://www.bilibili.com");c.setRequestProperty("Accept","*/*");
                 if(!range.isEmpty())c.setRequestProperty("Range",range);
                 int code=c.getResponseCode();
                 if(code==301||code==302||code==303||code==307||code==308){
                     url=NativeMedia.cdn(new URL(new URL(url),c.getHeaderField("Location")).toString());continue;
                 }
                 String actual=c.getHeaderField("Content-Range");
-                if(code!=200&&code!=206){respond(out,code,actual,0);return;}
+                if(code!=200&&code!=206){BridgeLog.add("HTTP Android · CDN "+code+" · "+new URL(url).getHost());respond(out,code,actual,0);return;}
                 long length=c.getContentLengthLong();
                 respond(out,code,actual,length);if(!get)return;
-                byte[] saved=code==206&&VideoRangeStore.valid(range,actual,length)&&
+                byte[] saved=store!=null&&code==206&&VideoRangeStore.valid(range,actual,length)&&
                     !String.valueOf(c.getHeaderField("Cache-Control")).toLowerCase(Locale.ROOT).contains("no-store")?new byte[(int)length]:null;
                 byte[] buf=new byte[32768];long count=0;
                 try(InputStream data=c.getInputStream()){

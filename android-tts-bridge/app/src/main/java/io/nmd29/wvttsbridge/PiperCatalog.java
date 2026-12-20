@@ -126,6 +126,17 @@ final class PiperCatalog {
         return hub?parseHub(raw):parseNghi(raw);
     }
     private static final OkHttpClient SAMPLE_HTTP=HTTP.newBuilder().connectTimeout(5,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS).callTimeout(15,TimeUnit.SECONDS).build();
+    /** The preview shares DiskCache's WAV budget, eviction, statistics and clear action. */
+    static boolean prepareSample(Context context,Job job,String url,File playback)throws Exception{
+        DiskCache cache=DiskCache.get(context);String key=DiskCache.sampleKey(url);
+        job.check();byte[] hit=cache.audio(key);
+        if(hit!=null){try(OutputStream out=new FileOutputStream(playback)){out.write(hit);}job.check();return true;}
+        sample(job,url,playback);job.check();
+        byte[] bytes=new byte[(int)playback.length()];
+        try(DataInputStream in=new DataInputStream(new FileInputStream(playback))){in.readFully(bytes);}
+        if(!DiskCache.wav(bytes))throw new IOException("Mẫu WAV không hợp lệ");
+        cache.audio(key,bytes);return false;
+    }
     static void sample(Job job,String url,File to)throws Exception{
         final long limit=4L*1024*1024;
         try(Response r=job.open(SAMPLE_HTTP,new Request.Builder().url(url).header("User-Agent","BiliDub").build())){

@@ -11,12 +11,12 @@ final class CacheOptions {
         TextView status=new TextView(a);status.setText("Đang đọc cache…");box.addView(status);
         int[] textLimits={0,8,16,32,64,128},audioLimits={0,64,128,256,512,1024};
         Spinner translations=spinner(a,box,"Giới hạn cache bản dịch",textLimits,prefs.getInt("translationCacheMB",32));
-        Spinner audio=spinner(a,box,"Giới hạn cache TTS",audioLimits,prefs.getInt("audioCacheMB",128));
+        Spinner audio=spinner(a,box,"Giới hạn cache audio (TTS + nghe thử Piper)",audioLimits,prefs.getInt("audioCacheMB",128));
         java.io.File ranges=new java.io.File(a.getCacheDir(),"video-ranges");
         int[] videoLimits={0,64,128,256,512,1024};
         Spinner video=spinner(a,box,"Cache video và âm thanh gốc · từ phiên tiếp theo",videoLimits,prefs.getInt("videoCacheMB",0));
-        Runnable update=()->new Thread(()->{long[] stats=disk.stats();long explore=FeedCache.bytes(a),videoBytes=VideoRangeStore.bytes(ranges);a.runOnUiThread(()->{if(!a.isDestroyed())status.setText("Bản dịch: "+stats[2]+" cue · "+size(stats[0])+" (dữ liệu)\nÂm thanh WAV: "+size(stats[1])+"\nKhám phá: "+size(explore)+"\nVideo: "+size(videoBytes));});},"cache-stats").start();
-        Button clearText=new Button(a),clearAudio=new Button(a);clearText.setText("Xóa cache bản dịch");clearAudio.setText("Xóa cache TTS");clearText.setAllCaps(false);clearAudio.setAllCaps(false);box.addView(clearText);box.addView(clearAudio);
+        Runnable update=()->new Thread(()->{long[] stats=disk.stats();long explore=FeedCache.bytes(a),videoBytes=VideoRangeStore.bytes(ranges);a.runOnUiThread(()->{if(!a.isDestroyed())status.setText("Bản dịch: "+stats[2]+" cue · "+size(stats[0])+" (dữ liệu)\nÂm thanh WAV: "+size(stats[1])+" · mẫu Piper: "+size(stats[3])+"\nKhám phá: "+size(explore)+"\nVideo: "+size(videoBytes));});},"cache-stats").start();
+        Button clearText=new Button(a),clearAudio=new Button(a);clearText.setText("Xóa cache bản dịch");clearAudio.setText("Xóa cache audio (TTS + Piper)");clearText.setAllCaps(false);clearAudio.setAllCaps(false);box.addView(clearText);box.addView(clearAudio);
         java.util.function.Consumer<Boolean> clear=isText->new AlertDialog.Builder(a).setTitle(isText?"Xóa cache bản dịch?":"Xóa cache âm thanh?").setMessage("Không xóa lịch sử, model hoặc cài đặt. Dữ liệu trong phiên phát hiện tại có thể vẫn còn.").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{if(isText)disk.clearTranslation();else disk.clearAudio();update.run();},"cache-clear").start()).show();
         clearText.setOnClickListener(v->clear.accept(true));clearAudio.setOnClickListener(v->clear.accept(false));
         Button clearExplore=new Button(a);clearExplore.setAllCaps(false);clearExplore.setText("Xóa cache Khám phá");box.addView(clearExplore);

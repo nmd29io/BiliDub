@@ -127,6 +127,8 @@ final class DiskCache extends SQLiteOpenHelper {
             if(!wav(bytes)){f.delete();return null;}f.setLastModified(System.currentTimeMillis());return bytes;
         }catch(IOException e){f.delete();return null;}
     }
+    static String sampleKey(String url){return "piper-sample-"+CueContext.hash("piper-sample-v1",url);}
+    private long sampleSize(){long n=0;for(File f:files())if(f.getName().startsWith("piper-sample-")&&f.getName().endsWith(".wav"))n+=f.length();return n;}
     static boolean wav(byte[] b){return b!=null&&b.length>=44&&b[0]=='R'&&b[1]=='I'&&b[2]=='F'&&b[3]=='F'&&b[8]=='W'&&b[9]=='A'&&b[10]=='V'&&b[11]=='E';}
     synchronized void audio(String key,byte[] data){
         if(audioLimit()==0||data.length>audioLimit()||!wav(data))return;
@@ -138,7 +140,7 @@ final class DiskCache extends SQLiteOpenHelper {
     private File[] files(){File[] x=audioDir.listFiles((d,n)->n.endsWith(".wav")||n.endsWith(".tmp"));return x==null?new File[0]:x;}
     private long audioSize(){long n=0;for(File f:files())n+=f.length();return n;}
     private void trimAudio(){File[] all=files();Arrays.sort(all,Comparator.comparingLong(File::lastModified));long total=audioSize(),max=audioLimit();for(File f:all)if(total>max||f.getName().endsWith(".tmp")){long n=f.length();if(f.delete())total-=n;}}
-    synchronized long[] stats(){long t=0,n=0;try{SQLiteDatabase db=getReadableDatabase();t=translationSize(db);n=translationCount(db);}catch(Exception e){BridgeLog.add("Cache dịch · lỗi thống kê · "+e.getClass().getSimpleName());}return new long[]{t,audioSize(),n};}
+    synchronized long[] stats(){long t=0,n=0;try{SQLiteDatabase db=getReadableDatabase();t=translationSize(db);n=translationCount(db);}catch(Exception e){BridgeLog.add("Cache dịch · lỗi thống kê · "+e.getClass().getSimpleName());}return new long[]{t,audioSize(),n,sampleSize()};}
     synchronized void trim(){try{trimTranslation(getWritableDatabase());}catch(Exception ignored){}trimAudio();}
     synchronized void clearTranslation(){try{SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{db.delete("cues",null,null);db.delete("cue_items",null,null);db.setTransactionSuccessful();}finally{db.endTransaction();}db.execSQL("VACUUM");}catch(Exception ignored){}}
     synchronized void clearAudio(){for(File f:files())f.delete();}

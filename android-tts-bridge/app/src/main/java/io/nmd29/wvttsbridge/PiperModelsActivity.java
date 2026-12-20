@@ -160,12 +160,12 @@ public final class PiperModelsActivity extends Activity {
     }
     private void playSample(AlertDialog d,PiperCatalog.Voice voice,String info){
         stopSample();sampleDialog=d;sampleInfo=info;PiperCatalog.Job job=sampleJob.begin();
-        d.getButton(AlertDialog.BUTTON_NEUTRAL).setText("Dừng");d.setMessage(info+"\nĐang tải audio mẫu…");
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).setText("Dừng");d.setMessage(info+"\nĐang mở audio mẫu…");
         sampleWorker.execute(()->{
-            java.io.File file=null;String error=null;
-            try{file=java.io.File.createTempFile("piper-sample-",".wav",getCacheDir());PiperCatalog.sample(job,voice.sample,file);}
+            java.io.File file=null;String error=null;boolean cached=false;
+            try{file=java.io.File.createTempFile("piper-sample-",".wav",getCacheDir());cached=PiperCatalog.prepareSample(getApplicationContext(),job,voice.sample,file);}
             catch(Exception e){error=e.getMessage()==null?"Không tải được mẫu":e.getMessage();}
-            final java.io.File wav=file;final String failure=error;
+            final java.io.File wav=file;final String failure=error;final boolean fromCache=cached;
             runOnUiThread(()->{
                 try{
                     if(!sampleJob.complete(job)||sampleDialog!=d||!d.isShowing()||!foreground||isDestroyed())return;
@@ -173,7 +173,7 @@ public final class PiperModelsActivity extends Activity {
                     android.media.MediaPlayer p=new android.media.MediaPlayer();samplePlayer=p;
                     p.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
                     try(java.io.FileInputStream in=new java.io.FileInputStream(wav)){p.setDataSource(in.getFD());}
-                    p.setOnPreparedListener(player->{if(samplePlayer==player&&foreground&&d.isShowing()){player.start();d.setMessage(info+"\nĐang phát mẫu");}});
+                    p.setOnPreparedListener(player->{if(samplePlayer==player&&foreground&&d.isShowing()){player.start();d.setMessage(info+(fromCache?"\nĐang phát mẫu từ cache":"\nĐang phát mẫu"));}});
                     p.setOnCompletionListener(player->{if(samplePlayer==player){stopSample();d.setMessage(info);}});
                     p.setOnErrorListener((player,what,extra)->{if(samplePlayer==player){stopSample();d.setMessage(info+"\nKhông phát được mẫu.");}return true;});
                     p.prepareAsync();
