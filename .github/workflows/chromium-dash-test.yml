@@ -1,0 +1,59 @@
+name: Official Chromium vs BiliDub DASH
+on:
+  push:
+    branches: ['test/chromium-dash-01225']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chromium for official website observation
+        run: |
+          python -m pip install --disable-pip-version-check playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Observe public official player (no account)
+        id: browser
+        run: |
+          umask 077
+          python -u tests/chromium-dash-compare.py capture "$RUNNER_TEMP/bili-web.json"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34'
+          log-accepted-android-sdk-licenses: false
+      - name: Compile unchanged BiliSource and test observer
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/auth-jars" "$RUNNER_TEMP/auth-classes"
+          d="$RUNNER_TEMP/auth-jars"
+          m=https://repo.maven.apache.org/maven2
+          curl -fsSL --retry 2 "$m/com/squareup/okhttp3/okhttp/3.14.9/okhttp-3.14.9.jar" -o "$d/okhttp.jar"
+          curl -fsSL --retry 2 "$m/com/squareup/okio/okio/1.17.2/okio-1.17.2.jar" -o "$d/okio.jar"
+          curl -fsSL --retry 2 "$m/org/json/json/20240303/json-20240303.jar" -o "$d/json.jar"
+          printf '%s  %s\n' 2570fab55515cbf881d7a4ceef49fc515490bc027057e666776a2832465aeca0 "$d/okhttp.jar" f80ce42d2ffac47ad4c47e1d6f980d604d247ceb1a886705cf4581ab0c9fe2b8 "$d/okio.jar" | sha256sum -c
+          curl -fsSL --retry 2 "$m/io/github/abdallahmehiz/mpv-android-lib-android/0.2.1/mpv-android-lib-android-0.2.1.aar" -o "$d/mpv.aar"
+          echo "2d52aae094ae873e09441f9936b381a119e38c48b7a645c63cb9a049a20dab9a  $d/mpv.aar" | sha256sum -c
+          unzip -p "$d/mpv.aar" classes.jar > "$d/mpv.jar"
+          curl -fsSL --retry 2 "$m/org/jetbrains/kotlin/kotlin-stdlib/2.3.0/kotlin-stdlib-2.3.0.jar" -o "$d/kotlin.jar"
+          cp="$d/*:$ANDROID_HOME/platforms/android-34/android.jar"
+          javac -encoding UTF-8 -cp "$cp" -sourcepath android-tts-bridge/app/src/main/java -d "$RUNNER_TEMP/auth-classes" tests/BiliBrowserCompareExport.java
+          echo "AUTH_CP=$RUNNER_TEMP/auth-classes:$cp" >> "$GITHUB_ENV"
+      - name: Observe BiliDub source resolution (public guest qn32)
+        run: |
+          umask 077
+          java -cp "$AUTH_CP" io.nmd29.wvttsbridge.BiliBrowserCompareExport "$RUNNER_TEMP/bili-app.json"
+      - name: Compare redacted DASH and HTTP metadata
+        run: python -u tests/chromium-dash-compare.py report "$RUNNER_TEMP/bili-web.json" "$RUNNER_TEMP/bili-app.json"
+      - name: Remove temporary signed URL data
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bili-web.json" "$RUNNER_TEMP/bili-app.json"
