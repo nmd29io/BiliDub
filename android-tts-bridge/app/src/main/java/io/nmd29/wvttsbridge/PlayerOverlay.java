@@ -22,13 +22,14 @@ final class PlayerOverlay {
     private String raw,id;
     private NativeMedia media;
     private long openStarted;
-    private boolean closing,closed,dragging,showCaptions=true,foreground,videoPlaying,pipMode,pipRequest,pipDismissed,manualAudio,pipWasVisible,pipPreparing,pipSuspended,pipExiting;
+    private boolean closing,closed,dragging,showCaptions=true,foreground,videoPlaying,pipMode,pipRequest,pipDismissed,manualAudio,pipWasVisible,pipPreparing,pipSuspended,pipExiting,audioExit;
     private final PlaybackSession.Listener observer=new PlaybackSession.Listener(){
         public void frame(PlaybackSession.Frame f){renderFrame(f);}
         public void loading(String quality,String message){if(closed)return;refreshPipParams();videoPlaying=false;openingSpinner.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);showControls(true);seek.setEnabled(false);play.setEnabled(false);qualityLabel.setText(quality);status.setVisibility(mini||pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(message);}
         public void ready(String quality,boolean recovered){if(closed)return;refreshPipParams();qualityLabel.setText(quality);qualityLabel.setContentDescription("Chất lượng video · "+quality);openingSpinner.setVisibility(View.GONE);showControls(controlsVisible);seek.setEnabled(true);play.setEnabled(true);if(recovered)message("Không đổi được HD, đã khôi phục nguồn trước");}
         public void failed(String reason){if(closed||status==null)return;refreshPipParams();if(!foreground&&!inSystemPip()){returnHome();return;}if(mini)setMini(false);openingSpinner.setVisibility(View.GONE);showControls(true);status.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(reason+" · Chạm để chọn lại chất lượng");status.setOnClickListener(v->qualityMenu());play.setEnabled(false);seek.setEnabled(false);}
         public void closeRequested(){returnHome();}
+        public void audioOnlyRequested(){if(inSystemPip())listenInBackground();}
         public void gesture(String text,int duration){if(text.isEmpty())clearGesture.run();else showGesture(text,duration);}
         public void holdSpeed(boolean active){if(speedHint!=null)speedHint.setVisibility(active&&!closed&&foreground&&browseResumed&&!mini&&!pipChromeHidden()?View.VISIBLE:View.GONE);}
         public void qualityList(){qualityMenu();}
@@ -449,10 +450,10 @@ final class PlayerOverlay {
     void onConfigurationChanged(Configuration cfg){cancelMiniMotion();if(!playerInitialized&&openingStatus!=null){layoutOpening();return;}endHold();applyOrientation();}
     void onWindowFocusChanged(boolean focus){if(focus&&panel!=null){if(pipExiting&&browseResumed&&!inSystemPip()){pipExiting=false;pipWasVisible=false;presentation();restoreNormalChrome();}else applyOrientation();}}
     private boolean inSystemPip(){return pipMode||host.isInPictureInPictureMode();}
-    private boolean pipChromeHidden(){return inSystemPip()||pipRequest||pipPreparing||pipExiting;}
+    private boolean pipChromeHidden(){return inSystemPip()||pipRequest||pipPreparing||pipExiting||audioExit;}
     private boolean autoPipArmed,pipBoundsPending;
     private android.graphics.Rect lastPipRect;
-    private Boolean lastPipAuto,lastPipPlaying;
+    private Boolean lastPipAuto,lastPipPlaying,lastPipActionPlaying;
     private boolean autoPipEligible(){
         return playerInitialized&&!closed&&!closing&&!pipSuspended&&!manualAudio&&foreground&&
             session!=null&&session.ready()&&!session.failed()&&preferences!=null&&
@@ -468,8 +469,17 @@ final class PlayerOverlay {
         if(rect.equals(lastPipRect)&&Objects.equals(lastPipAuto,auto)&&Objects.equals(lastPipPlaying,playing))return;
         try{
             host.setPictureInPictureParams(pipParams(rect,auto));
-            lastPipRect=rect;lastPipAuto=auto;lastPipPlaying=playing;autoPipArmed=auto;
+            lastPipRect=rect;lastPipAuto=auto;lastPipPlaying=playing;lastPipActionPlaying=playing;autoPipArmed=auto;
         }catch(RuntimeException ignored){autoPipArmed=false;lastPipAuto=null;}
+    }
+    private void refreshPipActions(){
+        if(closed||audioExit||!playerInitialized||!inSystemPip())return;
+        boolean playing=latestFrame==null?session.intent():!latestFrame.stopped;
+        if(Objects.equals(lastPipActionPlaying,playing))return;
+        try{
+            android.app.PictureInPictureParams.Builder b=new android.app.PictureInPictureParams.Builder();
+            PictureControls.apply(b,host,id,playing);host.setPictureInPictureParams(b.build());lastPipActionPlaying=playing;
+        }catch(RuntimeException ignored){lastPipActionPlaying=null;}
     }
     void suspendAutoPip(){
         pipSuspended=true;autoPipArmed=false;lastPipAuto=null;
@@ -505,9 +515,13 @@ final class PlayerOverlay {
             if(explicit)Toast.makeText(host,"Bật quyền hình trong hình cho BiliDub trong cài đặt Android",Toast.LENGTH_LONG).show();}
     }
     private void listenInBackground(){
-        if(session==null||!session.ready())return;
+        if(session==null||!session.ready()||closed||closing||audioExit)return;
         session.enableBackgroundAudio();
-        manualAudio=true;suspendAutoPip();host.moveTaskToBack(true);
+        manualAudio=true;suspendAutoPip();
+        if(inSystemPip()){
+            // Finish only the pinned Activity, not the media service or its MPV/TTS.
+            audioExit=true;session.retainAudioAfterPip();host.finish();
+        }else host.moveTaskToBack(true);
     }
     private void startActivity(Intent intent){
         if(intent.getComponent()!=null&&host.getPackageName().equals(intent.getComponent().getPackageName()))intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
@@ -522,7 +536,7 @@ final class PlayerOverlay {
     private boolean playbackIntent(){return session.intent();}
     void onPictureInPictureModeChanged(boolean inPip,Configuration cfg){
         pipMode=inPip;pipRequest=false;pipPreparing=false;lastPipAuto=null;
-        if(inPip){autoPipArmed=false;pipWasVisible=true;pipExiting=false;presentation();if(playerInitialized){hidePipChrome();layoutMode();}}
+        if(inPip){autoPipArmed=false;pipWasVisible=true;pipExiting=false;lastPipActionPlaying=null;presentation();if(playerInitialized){hidePipChrome();layoutMode();refreshPipActions();}}
         else{
             // Dismissal can also deliver false; leave chrome hidden until an actual resume.
             pipExiting=pipWasVisible&&!browseResumed;
@@ -530,7 +544,7 @@ final class PlayerOverlay {
         }
     }
     private void restoreNormalChrome(){
-        if(!playerInitialized||!browseResumed||inSystemPip()||pipExiting)return;
+        if(!playerInitialized||!browseResumed||inSystemPip()||pipExiting||audioExit)return;
         if(!pipBoundsPending){
             pipBoundsPending=true;presentation();
             videoArea.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
@@ -564,7 +578,7 @@ final class PlayerOverlay {
         if(host.isInPictureInPictureMode()){pipMode=true;pipWasVisible=true;pipRequest=false;pipPreparing=false;pipExiting=false;presentation();if(playerInitialized){hidePipChrome();layoutMode();}return;}
         pipPreparing=false;pipRequest=false;pipMode=false;pipExiting=false;suspendAutoPip();
         PowerManager power=(PowerManager)host.getSystemService(android.content.Context.POWER_SERVICE);
-        if(BackgroundPolicy.stopOnHidden(pipWasVisible,power==null||power.isInteractive())){
+        if(BackgroundPolicy.stopOnHidden(pipWasVisible,power==null||power.isInteractive(),audioExit)){
             pipDismissed=true;presentation();returnHome();
         }else presentation();
     }
@@ -953,7 +967,7 @@ final class PlayerOverlay {
         if(pipChromeHidden()){
             // MediaSession already projects play/pause; keep overlays hidden without touching layout.
             if(caption.getVisibility()!=View.GONE)caption.setVisibility(View.GONE);
-            return;
+            refreshPipActions();return;
         }
         if(!foreground)return;
         refreshPipParams();
@@ -975,6 +989,7 @@ final class PlayerOverlay {
         caption.setVisibility(showCaptions&&!f.caption.isEmpty()?View.VISIBLE:View.GONE);
         updateTranscript();
     }
+    boolean retainOnAudioExit(){return audioExit;}
     void onDestroy(boolean retain){
         if(transcriptSelection!=null)transcriptSelection.dismiss();
         if(closed)return;suspendAutoPip();closing=true;closed=true;cancelMiniMotion();

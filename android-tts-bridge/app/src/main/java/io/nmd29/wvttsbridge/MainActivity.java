@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
     private void lifecycleTrace(String event){
         if(TtsChoices.prefs(this).getBoolean(SessionTrace.PREF,false))BridgeLog.add("Perf · Activity #"+Integer.toHexString(System.identityHashCode(this))+" · "+event+" pip="+isInPictureInPictureMode());
     }
-    @Override protected void onDestroy(){lifecycleTrace("destroy config="+isChangingConfigurations()+" finishing="+isFinishing());if(player!=null){player.onDestroy(!isFinishing());player=null;}browse.close();if(voicePreview!=null)voicePreview.close();super.onDestroy();}
+    @Override protected void onDestroy(){lifecycleTrace("destroy config="+isChangingConfigurations()+" finishing="+isFinishing());if(player!=null){player.onDestroy(!isFinishing()||player.retainOnAudioExit());player=null;}browse.close();if(voicePreview!=null)voicePreview.close();super.onDestroy();}
     @Override protected void onStart(){super.onStart();started=true;if(player!=null)player.onStart();}
     @Override protected void onResume(){super.onResume();resumed=true;home.refresh();if(player!=null)player.onResume();else browse.active(true);}
     @Override protected void onPause(){resumed=false;if(player!=null)player.onPause();browse.active(false);stopVoicePreview();super.onPause();}

@@ -10,6 +10,8 @@ public final class BackgroundPolicyTest {
         check(!BackgroundPolicy.mayPlay(true,true,true,false,true)); // closed session
         check(BackgroundPolicy.stopOnHidden(true,true)); // close PiP while interactive
         check(!BackgroundPolicy.stopOnHidden(true,false)); // screen locked
+        check(!BackgroundPolicy.stopOnHidden(true,true,true)); // headphone action, not X dismissal
+        check(BackgroundPolicy.stopOnHidden(true,true,false));
         check(!BackgroundPolicy.stopOnHidden(false,true)); // ordinary background
         BackgroundPolicy.Presentation visible=new BackgroundPolicy.Presentation(true,false,false,false);
         BackgroundPolicy.Presentation enteringPip=new BackgroundPolicy.Presentation(false,false,true,false);

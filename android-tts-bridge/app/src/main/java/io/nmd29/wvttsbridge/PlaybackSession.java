@@ -22,6 +22,7 @@ final class PlaybackSession implements AutoCloseable {
         void ready(String quality,boolean recovered);
         void failed(String reason);
         void closeRequested();
+        void audioOnlyRequested();
         void gesture(String text,int duration);
         void holdSpeed(boolean active);
         void qualityList();
@@ -37,7 +38,7 @@ final class PlaybackSession implements AutoCloseable {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private java.lang.ref.WeakReference<Listener> listener;
     boolean belongsTo(String key){return !closed&&!failed&&Objects.equals(id,key);}
-    void observe(Listener next){listener=new java.lang.ref.WeakReference<>(next);}
+    void observe(Listener next){listener=new java.lang.ref.WeakReference<>(next);audioOnlyDetached=false;}
     boolean observes(Listener owner){return listener.get()==owner;}
     void unobserve(Listener owner){
         if(!observes(owner))return;
@@ -50,7 +51,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     private NativeMedia media;
     private String id;
-    private volatile boolean closing,closed,ready,failed,backgroundAllowed=true,running;
+    private volatile boolean closing,closed,ready,failed,backgroundAllowed=true,running,audioOnlyDetached;
     private volatile BackgroundPolicy.Presentation presentation=new BackgroundPolicy.Presentation(false,false,false,false);
     private SharedPreferences preferences;
     private double resumeAt; private int appliedVolume=-1;
@@ -89,6 +90,8 @@ final class PlaybackSession implements AutoCloseable {
         backgroundAllowed=true;
         if(!preferences.getBoolean(BackgroundPolicy.AUDIO,true))preferences.edit().putBoolean(BackgroundPolicy.AUDIO,true).apply();
     }
+    void retainAudioAfterPip(){enableBackgroundAudio();audioOnlyDetached=true;}
+    boolean retainedAudioAfterPip(){return audioOnlyDetached&&!closed&&!failed;}
     private boolean mayPlay(){return presentation.mayPlay(backgroundAllowed,closing||closed);}
     boolean ready(){return ready;} boolean failed(){return failed;} boolean changingQuality(){return changingQuality;}boolean qualityRequest(){return qualityRequest;}
     double position(){return position;}double speed(){return userSpeed;}boolean intent(){return playbackController.intent();}
@@ -99,6 +102,7 @@ final class PlaybackSession implements AutoCloseable {
     void mediaCommand(String action){
         if(closed)return;
         if("STOP".equals(action))serviceStopped();
+        else if(PictureControls.AUDIO_ONLY.equals(action)){Listener observer=listener.get();if(observer!=null)observer.audioOnlyRequested();}
         else if("PLAY".equals(action))setPlaying(true);
         else if("PAUSE".equals(action))setPlaying(false);
         else if("BACK10".equals(action))relativeSeek(-10);
@@ -154,6 +158,9 @@ final class PlaybackSession implements AutoCloseable {
         if(m==null)return;
         try{
             if(s==null||!s.isValid()){detach();return;}
+            // SurfaceCreated precedes SurfaceChanged. Never initialize a new GPU output
+            // at unknown geometry and immediately reconfigure it a second time.
+            if(!target.hasGeometry()){if(attachedGeneration!=target.generation)detach();return;}
             if(s!=attachedSurface||target.generation!=attachedGeneration){
                 detach();
                 if(surfaces.snapshot().generation!=target.generation||!s.isValid())return;
@@ -557,7 +564,7 @@ final class PlaybackSession implements AutoCloseable {
         try{
             if(!started&&startupExpired()){fail("MPV · quá hạn mở nguồn (18 giây)");return;}
             if(PlaybackService.nativePlayback(id)!=playback){emit(Listener::closeRequested);return;}
-            if(mpv==null){if(!mayPlay())return;Surface s=surfaces.snapshot().surface;if(s==null||!s.isValid())return;init();if(failed||closed||closing)return;}
+            if(mpv==null){if(!mayPlay())return;VideoSurfaceState.Snapshot<Surface> target=surfaces.snapshot();Surface s=target.surface;if(s==null||!s.isValid()||!target.hasGeometry())return;init();if(failed||closed||closing)return;}
             attach();MPV m=mpv;
             if(changingQuality){sampleQuality(m);return;}
             if(started&&(mpvEndError||(!selected.audio.isEmpty()&&!hasAudio(m)&&mpvAudioError))){

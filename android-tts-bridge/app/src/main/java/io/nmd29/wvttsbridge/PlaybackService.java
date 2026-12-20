@@ -456,7 +456,7 @@ public final class PlaybackService extends Service {
     }
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent!=null&&"STOP".equals(intent.getAction())){mediaCommand("STOP");stopSelf();}
-        else if(intent!=null&&("BACK10".equals(intent.getAction())||"FORWARD10".equals(intent.getAction())||"PLAY".equals(intent.getAction())||"PAUSE".equals(intent.getAction()))){
+        else if(intent!=null&&("BACK10".equals(intent.getAction())||"FORWARD10".equals(intent.getAction())||"PLAY".equals(intent.getAction())||"PAUSE".equals(intent.getAction())||PictureControls.AUDIO_ONLY.equals(intent.getAction()))){
             NativeMedia m=nativeMedia;if(m!=null&&m.id.equals(intent.getStringExtra("session")))mediaCommand(intent.getAction());
         }else mainHandler.post(this::stopIfIdle);
         return START_NOT_STICKY;
@@ -478,7 +478,13 @@ public final class PlaybackService extends Service {
             return bytes;
         }catch(InterruptedException e){t.stop();throw e;}finally{pending=null;file.delete();}
     }
-    @Override public void onTaskRemoved(Intent rootIntent){mediaCommand("STOP");stopSelf();super.onTaskRemoved(rootIntent);}
+    @Override public void onTaskRemoved(Intent rootIntent){
+        PlaybackSession session=ownedSession;
+        // Finishing the PiP Activity for explicit audio-only is not an explicit stop.
+        // A newly attached Activity clears this session-scoped retention flag.
+        if(session==null||!session.retainedAudioAfterPip()){mediaCommand("STOP");stopSelf();}
+        super.onTaskRemoved(rootIntent);
+    }
     @Override public void onDestroy(){
         if(ownedSession!=null){ownedSession.serviceStopped();ownedSession=null;}
         holdBuffer(false);artworkGeneration++;notificationArt=null;if(mediaSession!=null){mediaSession.setActive(false);mediaSession.release();mediaSession=null;}
@@ -489,4 +495,5 @@ public final class PlaybackService extends Service {
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
     }
 }
+
 

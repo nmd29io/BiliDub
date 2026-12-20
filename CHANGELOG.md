@@ -6,6 +6,7 @@ Historical summaries only; earlier behavior may have been superseded. See [curre
 - Native auto-enter PiP, generation-bound Surface retirement and MPV event-aware seek classification; keep narration through output transitions.
 - Review 2: avoid UI-thread Surface retire wait, redundant PiP parameter/layout updates and video recovery during transition; versionCode 101.
 - Review 3: declare all PiP layout configuration flags, initialize retained player chrome from actual state, opt-in Activity lifecycle diagnostics; versionCode 102.
+- Review 4: native PiP headphone action, explicit audio-only session retention, geometry-first video reattachment; versionCode 103.
 - [Review scope and limitations](docs/releases/v0.12.41.md).
 
 ## v0.12.40

@@ -21,7 +21,10 @@ final class BackgroundPolicy {
         return !closing&&!dismissed&&(started||pip||audio);
     }
     static boolean stopOnHidden(boolean pipWasVisible,boolean interactive){
-        return pipWasVisible&&interactive;
+        return stopOnHidden(pipWasVisible,interactive,false);
+    }
+    static boolean stopOnHidden(boolean pipWasVisible,boolean interactive,boolean explicitAudioExit){
+        return pipWasVisible&&interactive&&!explicitAudioExit;
     }
 }
 

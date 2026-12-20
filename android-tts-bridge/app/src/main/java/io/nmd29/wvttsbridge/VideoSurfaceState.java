@@ -5,6 +5,7 @@ final class VideoSurfaceState<T> {
     static final class Snapshot<T> {
         final T surface; final long generation; final int width,height;
         Snapshot(T s,long g,int w,int h){surface=s;generation=g;width=w;height=h;}
+        boolean hasGeometry(){return surface!=null&&width>0&&height>0;}
     }
     private volatile Snapshot<T> current=new Snapshot<>(null,0,0,0);
     Snapshot<T> snapshot(){return current;}
@@ -22,3 +23,4 @@ final class VideoSurfaceState<T> {
         current=new Snapshot<>(null,generation+1,0,0);return true;
     }
 }
+

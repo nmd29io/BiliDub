@@ -57,7 +57,7 @@ print('PASS single player host, independent browse/overlay, serialized MPV owner
 service=(java/'PlaybackService.java').read_text()
 assert 'new PlaybackSession(' in service and 'new PlaybackSession(' not in overlay
 assert 'session.observe(listener)' in service and 'session.unobserve(listener)' in service
-assert 'PlaybackService.retainedId()' in main and 'player.onDestroy(!isFinishing())' in main
+assert 'PlaybackService.retainedId()' in main and 'player.onDestroy(!isFinishing()||player.retainOnAudioExit())' in main
 assert 'session.observes(observer)' in overlay
 assert any(s.get(ns+'name').endswith('.PlaybackService') and s.get(ns+'exported')=='false' for s in manifest.findall('./application/service'))
 print('PASS service ownership, observer handoff, retained-session wiring')
@@ -150,8 +150,10 @@ assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'sheet.newList()'
 assert 'list.addHeaderView(about,null,false)' in related and 'i-list.getHeaderViewsCount()' in related
 assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
 assert 'METADATA_KEY_ART' in service and 'ACTION_SEEK_TO' in service and 'onSeekTo(long position)' in service and 'CoverLoader.load(this,m.cover' in service
-assert 'setActions(Collections.emptyList())' in (java/'PictureControls.java').read_text()
-print('PASS dedicated search, draggable sheets and system-only PiP actions')
+picture=(java/'PictureControls.java').read_text()
+assert 'builder.setActions(actions)' in picture and 'PendingIntent.getService' in picture and 'FLAG_IMMUTABLE' in picture
+assert 'AUDIO_ONLY' in picture and 'putExtra("session",id)' in picture
+print('PASS dedicated search, draggable sheets and native system-menu PiP actions')
 
 
 # The review does not replace the native PiP window or reload media on entry.
@@ -181,3 +183,13 @@ assert 'time.setText(stamp(session.position())+' in overlay
 assert overlay.index('if(pipChromeHidden())hidePipChrome();\n        if(newShell)host.mountPlayer(shell);')>0
 assert 'lifecycleTrace("destroy config="+isChangingConfigurations()' in main
 print('PASS complete PiP configuration flags, retained UI initialization and opt-in Activity lifecycle traces')
+
+# PiP audio-only action is distinct from dismiss, retains the existing service/session.
+assert 'session.retainAudioAfterPip();host.finish();' in overlay
+assert 'stopOnHidden(pipWasVisible,power==null||power.isInteractive(),audioExit)' in overlay
+assert 'session.retainedAudioAfterPip()' in service and 'audioOnlyDetached=false' in session
+assert 'm.id.equals(intent.getStringExtra("session"))' in service
+assert 'PictureControls.AUDIO_ONLY.equals(action)' in session and 'observer.audioOnlyRequested()' in session
+assert 'refreshPipActions();return;' in overlay and 'if(!target.hasGeometry())' in session
+assert (root/'android-tts-bridge/app/src/main/res/drawable/ic_pip_audio.xml').exists()
+print('PASS native headphone action, retained audio-only session and geometry-first reattachment')
