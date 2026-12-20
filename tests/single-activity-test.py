@@ -1,6 +1,6 @@
 """Static architecture/packaging contract; not a device lifecycle test."""
 from pathlib import Path
-import sys, xml.etree.ElementTree as ET, zipfile
+import os, re, shutil, subprocess, sys, xml.etree.ElementTree as ET, zipfile
 root=Path(__file__).resolve().parent.parent
 app=root/'android-tts-bridge/app'
 java=app/'src/main/java/io/nmd29/wvttsbridge'
@@ -27,9 +27,23 @@ assert 'getApplicationContext()' in session and 'MainActivity' not in session
 assert 'getPropertyDouble(' not in overlay and 'loadfile' not in overlay
 assert 'NativeVideoActivity' not in (java/'PlaybackService.java').read_text()
 assert 'NativeVideoActivity' not in (java/'MediaOpenCoordinator.java').read_text()
-assert "applicationId 'io.nmd29.bilidub'" in (app/'build.gradle').read_text()
-assert "versionName '0.12.9'" in (app/'build.gradle').read_text()
+gradle=(app/'build.gradle').read_text()
+assert "applicationId 'io.nmd29.bilidub'" in gradle
+version=re.search(r"(?m)^\s*versionName\s+'(\d+\.\d+\.\d+)'\s*$",gradle)
+code=re.search(r"(?m)^\s*versionCode\s+(\d+)\s*$",gradle)
+assert version and code and int(code.group(1))>0,"Invalid Gradle version"
 if len(sys.argv)>1:
+    # Validate actual manifest version rather than hard-coding the last release number.
+    sdk=os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT')
+    aapt2=shutil.which('aapt2') or (Path(sdk)/'build-tools/34.0.0/aapt2' if sdk else None)
+    if aapt2:
+        badging=subprocess.check_output([str(aapt2),'dump','badging',sys.argv[1]],text=True)
+        package=next(line for line in badging.splitlines() if line.startswith('package:'))
+        assert "name='io.nmd29.bilidub'" in package,package
+        assert f"versionName='{version.group(1)}'" in package,package
+        assert f"versionCode='{code.group(1)}'" in package,package
+    else:
+        print('SKIP APK manifest version verification: aapt2 unavailable')
     with zipfile.ZipFile(sys.argv[1]) as z:
         assert z.testzip() is None
         names=z.namelist()
