@@ -488,3 +488,10 @@ The long-press speed indicator is a separate small 13sp badge at the top center 
 - Direct MPV opening remains the default, without CDN preflight. HTTP access errors and MPV failures trigger recovery; missing video, missing audio and stalled seek have independent 10s, 5s and 8s deadlines respectively. On audio-only failure, retain the verified video and try the next audio source. MPV synchronous operations are subject to its 8s network timeout; a native call may delay the Java watchdog.
 - The existing six-retry/45s budget gates starting another recovery; the current attempt is not killed simply because that cumulative budget runs out. Explicitly log audio host/bitrate and resume seek without exposing signed URLs. Apply phase deadlines to quality switching too, preserving rollback behavior.
 - Regression fixtures cover API response order, granted quality, backups and phase deadline boundaries. Live CDN, decoder and Android device behavior require review.
+
+
+## 0.12.11 — Direct upstream GitHub runtime download
+
+- MPV 0.2.1 uses the official GitHub release AAR as the first source. Its complete file SHA-256 and the exact 19,199,080-byte ARM64 range match the existing Maven Central artifact; on GitHub network, range or checksum failure, try the previously pinned Maven URL once. Cancellation prevents fallback.
+- Piper 1.1 already downloads its verified ARM64/eSpeak ranges directly from the upstream GitHub release and remains unchanged. Neither runtime nor voice models are added to Base, and manual ZIP import remains available. No third-party binary is rehosted in the BiliDub repository.
+- Confirmed the MPV GitHub release returned HTTP 206 and the exact pinned SHA-256 of the ARM64 range. Device download/playback requires review.

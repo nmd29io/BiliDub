@@ -4,6 +4,8 @@ import java.nio.file.*;
 
 public final class MpvRuntimeDownloadTest {
     public static void main(String[] args)throws Exception{
+        if(!MpvRuntimeDownload.URL.equals("https://github.com/abdallahmehiz/mpv-android/releases/download/v0.2.1/mpv-android-lib-v0.2.1.aar"))throw new AssertionError("GitHub primary");
+        if(!MpvRuntimeDownload.FALLBACK_URL.startsWith("https://repo.maven.apache.org/maven2/"))throw new AssertionError("Maven fallback");
         if(!MpvRuntimeDownload.validRange("bytes 3068016-22267095/81120729",MpvRuntimeDownload.SIZE))throw new AssertionError();
         if(MpvRuntimeDownload.validRange("bytes 0-22267095/81120729",MpvRuntimeDownload.SIZE))throw new AssertionError();
         if(MpvRuntimeDownload.validRange("bytes 3068016-22267095/81120729",99))throw new AssertionError();
@@ -22,6 +24,6 @@ public final class MpvRuntimeDownloadTest {
         PiperCatalog.Job canceled=new PiperCatalog.Job();canceled.cancel();
         try(InputStream in=new FileInputStream(verified)){try{MpvRuntimeDownload.receive(in,new ByteArrayOutputStream(),canceled,null);throw new AssertionError("cancel ignored");}catch(IOException expected){}}
         MpvRuntimePack.delete(target);if(MpvRuntimePack.available(target)||target.exists())throw new AssertionError();
-        System.out.println("PASS verified Maven ARM64 byte range, pinned upstream libraries, tamper rejection, cancellation and deletion");
+        System.out.println("PASS verified upstream ARM64 byte range, pinned upstream libraries, tamper rejection, cancellation and deletion");
     }
 }
