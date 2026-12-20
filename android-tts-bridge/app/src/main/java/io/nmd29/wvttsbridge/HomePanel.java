@@ -13,7 +13,7 @@ final class HomePanel {
     final SeekBar ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final SharedPreferences prefs;
     private final int accent;
-    private final Switch skipMusic,autoPip,backgroundAudio;
+    private final Switch autoPip,backgroundAudio;
     HomePanel(Activity a,Runnable preview,Runnable translateTest){
         this.a=a;prefs=TtsChoices.prefs(a);
         android.util.TypedValue v=new android.util.TypedValue();
@@ -33,11 +33,12 @@ final class HomePanel {
         voice=row("Giọng đọc",()->TtsChoices.voices(a,this::refresh));
         row("Model Piper",()->TtsChoices.piperModels(a)).setText("PiperHub / NghiTTS");
         row("Cài đặt TTS",()->{if(PiperModels.ENGINE.equals(prefs.getString("ttsEngine","")))TtsChoices.piperModels(a);else TtsChoices.androidSettings(a);}).setText("Quản lý");
+        row("Xử lý văn bản TTS",()->SpeechTextOptions.show(a,this::refresh)).setText("Nhạc · lọc · thay thế");
         row("Thử TTS",preview).setText("Nghe thử");
         section("Nhận dạng và đồng bộ");
         row("Model ASR",()->a.startActivity(new android.content.Intent(a,AsrModelsActivity.class))).setText("Quản lý");
         syncMode=row("Đồng bộ giọng đọc",()->SyncOptions.show(a,this::refresh));
-        skipMusic=new Switch(a);skipMusic.setText("Không đọc TTS lời bài hát");skipMusic.setMinHeight(dp(48));skipMusic.setChecked(prefs.getBoolean("skipMusicTts",true));skipMusic.setOnCheckedChangeListener((b,c)->prefs.edit().putBoolean("skipMusicTts",c).apply());body.addView(skipMusic);divider();
+        divider();
         section("Phát nền");
         autoPip=toggle("Tự mở cửa sổ nổi khi rời ứng dụng",BackgroundPolicy.AUTO_PIP);
         backgroundAudio=toggle("Tiếp tục nghe khi tắt màn hình",BackgroundPolicy.AUDIO);
@@ -71,7 +72,7 @@ final class HomePanel {
         return b;
     }
     void message(String text){feedback.setText(text);feedback.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);if(feedback.isShown())view.post(()->view.smoothScrollTo(0,0));}
-    void refresh(){mpvRuntime.setText(MpvRuntime.available(a)?"Đã cài":"Chưa cài");autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));skipMusic.setChecked(prefs.getBoolean("skipMusicTts",true));try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
+    void refresh(){mpvRuntime.setText(MpvRuntime.available(a)?"Đã cài":"Chưa cài");autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
         syncMode.setText(SyncOptions.label(prefs));engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
         int origin=prefs.getInt("originalVolume",100),dub=prefs.getInt("voiceVolume",100);
         videoVolume.setProgress(origin);videoLabel.setText("Âm lượng video · "+origin+"%");

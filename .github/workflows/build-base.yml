@@ -28,6 +28,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bilidub-tests"
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/StartupDeadline.java tests/StartupDeadlineTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.StartupDeadlineTest
+      - name: Test TTS literal filters and replacements
+        run: |
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/SpeechTextRules.java tests/SpeechTextRulesTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SpeechTextRulesTest
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:

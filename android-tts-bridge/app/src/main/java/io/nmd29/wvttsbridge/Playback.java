@@ -21,7 +21,7 @@ final class Playback {
         default void cancel(){}
     }
     // A successfully translated cue which intentionally has no narration.
-    private static final byte[] SILENT_AUDIO=new byte[0];
+    static final byte[] SILENT_AUDIO=new byte[0];
     interface Captions {
         void show(String previous,String current,String original,String next,boolean inCue);
         default void transcript(String id,int count,int row,long revision,boolean playing){}
@@ -466,7 +466,7 @@ final class Playback {
                             long elapsed=clock.getAsLong()-started;
                             average=average==0?elapsed:.8*average+.2*elapsed;
                             audio.put(at,result);bytes+=result.length;remember(at,result);
-                            log.accept((silent?"Dịch nhạc (không TTS) ":"Ready ")+(at+1)+" · "+elapsed+" ms");
+                            log.accept((silent?"Dịch nhạc (không TTS) ":result==SILENT_AUDIO?"Lọc văn bản (không TTS) ":"Ready ")+(at+1)+" · "+elapsed+" ms");
                         }
                     }
                     tick();

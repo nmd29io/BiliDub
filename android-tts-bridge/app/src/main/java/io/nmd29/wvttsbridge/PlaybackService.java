@@ -111,12 +111,16 @@ public final class PlaybackService extends Service {
     }
     private PowerManager.WakeLock timelineLock,bufferLock;
     private android.content.SharedPreferences preferences;
+    private volatile SpeechTextRules speechRules=SpeechTextRules.create(false,"",false,"");
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener volumeListener=(prefs,key)->{
         if(SyncOptions.KEY.equals(key)&&playback!=null){playback.setSyncMode(SyncOptions.get(prefs));BridgeLog.add("Sync TTS · "+SyncOptions.label(prefs));}
         if("voiceVolume".equals(key)&&audioOutput!=null)audioOutput.setVolume(prefs.getInt(key,100)/100f);
         if("ttsEngine".equals(key)||"ttsVoice".equals(key)||"piperSpeaker".equals(key))scheduleTts();
+        if(SpeechTextOptions.isRuleKey(key))scheduleSpeechRules();
         if("skipMusicTts".equals(key)&&playback!=null){playback.setSkipMusic(prefs.getBoolean(key,true));BridgeLog.add("Bỏ đọc nhạc · "+(prefs.getBoolean(key,true)?"Bật":"Tắt"));}
     };
+    private void scheduleSpeechRules(){mainHandler.removeCallbacks(applySpeechRules);mainHandler.post(applySpeechRules);}
+    private final Runnable applySpeechRules=()->{if(!running)return;speechRules=SpeechTextOptions.read(preferences);if(playback!=null)playback.refreshRenderer(true);BridgeLog.add("TTS · cập nhật bộ lọc văn bản");};
     private volatile CountDownLatch engineInit=new CountDownLatch(1);
     private int engineGeneration;
     private String enginePackage="";
@@ -318,6 +322,8 @@ public final class PlaybackService extends Service {
         Settings config=translator.settings;
         String text=translateCue(translator,language,items,ctx);
         translated.accept(text);
+        text=speechRules.apply(text);
+        if(text.trim().isEmpty())return Playback.SILENT_AUDIO;
         long start;
         boolean nativePiper=usingPiper();
         String provider=nativePiper?"Piper Native":"Android TTS";
@@ -351,6 +357,7 @@ public final class PlaybackService extends Service {
         super.onCreate();
         BridgeLog.add("Khởi tạo trình phát");
         preferences=getSharedPreferences("bridge",MODE_PRIVATE);
+        speechRules=SpeechTextOptions.read(preferences);
         piper=PiperRuntime.get(this);disk=DiskCache.get(this);
         audioOutput=new AudioOutput(this);audioOutput.setVolume(preferences.getInt("voiceVolume",100)/100f);
         preferences.registerOnSharedPreferenceChangeListener(volumeListener);
@@ -469,7 +476,7 @@ public final class PlaybackService extends Service {
     @Override public void onDestroy(){
         if(ownedSession!=null){ownedSession.serviceStopped();ownedSession=null;}
         holdBuffer(false);if(mediaSession!=null){mediaSession.setActive(false);mediaSession.release();mediaSession=null;}
-        running=ready=false;synchronized(nativeLock){cancelSubtitleJob();}engineGeneration++;mainHandler.removeCallbacks(applyTts);engineInit.countDown();if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);nativeMedia=null;activePlayback=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(softsub!=null)softsub.stop();status="Sẵn sàng mở link";
+        running=ready=false;synchronized(nativeLock){cancelSubtitleJob();}engineGeneration++;mainHandler.removeCallbacks(applyTts);mainHandler.removeCallbacks(applySpeechRules);engineInit.countDown();if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);nativeMedia=null;activePlayback=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(softsub!=null)softsub.stop();status="Sẵn sàng mở link";
         Pending p=pending;if(p!=null)p.done.countDown();
         TextToSpeech t=engine;engine=null;if(t!=null){t.stop();t.shutdown();}
         // Keep Piper warm across preview/video service lifetimes.
