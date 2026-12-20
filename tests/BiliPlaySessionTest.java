@@ -21,9 +21,9 @@ class BiliPlaySessionTest {
             if(u.equals(BiliLogin.NAV)){navs[0]++;return nav(true);}
             plays[0]++;ok(u.encodedPath().equals("/x/player/wbi/playurl"),"signed endpoint");
             ok(u.queryParameter("w_rid").matches("[a-f0-9]{32}"),"signature");
-            ok(u.queryParameter("qn").equals("80")&&u.queryParameter("fourk").equals("0")&&u.queryParameter("platform")==null,"request HD");
+            ok(u.queryParameter("qn").equals("80")&&u.queryParameter("fourk").equals("1")&&u.queryParameter("platform")==null,"request HD");
             ok(ref.equals(BiliPlaySession.REFERER),"homepage referer");
-            ok(u.queryParameter("otype")==null&&u.queryParameter("type")==null,"old request shape");
+            ok(u.queryParameter("fnval").equals("4048")&&u.queryParameter("web_location").equals("1315873")&&u.queryParameter("dm_img_str")!=null,"web request shape");
             return streams(false);
         },logs::add);
         ok(valid.get(VIDEO,4096).getJSONObject("data").getJSONObject("dash").getJSONArray("video").length()==4,"HD retained");
@@ -32,7 +32,7 @@ class BiliPlaySessionTest {
             BiliPlaySession guest=new BiliPlaySession(saved,(u,max,c,ref)->{
                 if(u.equals(BiliLogin.NAV)){ok(c.equals(saved),"check provided session");return nav(false);}
                 ok(c.isEmpty(),"no expired credential on playurl");
-                ok(u.queryParameter("qn").equals("32")&&u.queryParameter("fourk").equals("0"),"guest SD");
+                ok(u.queryParameter("qn").equals("32")&&u.queryParameter("fourk").equals("1"),"guest SD");
                 return streams(false);
             },logs::add);
             JSONArray videos=guest.get(VIDEO,4096).getJSONObject("data").getJSONObject("dash").getJSONArray("video");
@@ -44,7 +44,7 @@ class BiliPlaySessionTest {
                 BiliPlaySession exact=new BiliPlaySession(login?COOKIE:"",(u,max,c,ref)->{
                     if(u.equals(BiliLogin.NAV))return nav(login);
                     ok(u.queryParameter("qn").equals(Integer.toString(expected)),"requested quality capped only by account");
-                    ok(u.queryParameter("fourk").equals("0"),"no 4K flag");
+                    ok(u.queryParameter("fourk").equals("1"),"web request format flag (rights remain capped)");
                     return streams(false);
                 },logs::add);
                 exact.get(VIDEO.newBuilder().setQueryParameter("qn",Integer.toString(requested)).build(),4096);
@@ -82,6 +82,10 @@ class BiliPlaySessionTest {
         },logs::add);
         try{denied.get(VIDEO,4096);throw new AssertionError("expected re-login");}catch(IOException expected){}
         for(String line:logs)ok(!line.contains(COOKIE)&&!line.contains("w_rid")&&!line.contains("https://"),"secret-free log");
+        String device=BiliCookie.guest("guest3","guest4",123);
+        ok(BiliCookie.hasDevice(device)&&!device.contains("SESSDATA"),"guest identity only");
+        ok(BiliCookie.withDevice(COOKIE+"; buvid3=account3",device).contains("buvid3=account3"),"account identity precedence");
+        ok(!BiliCookie.withDevice("",device).contains("SESSDATA"),"no login secret in guest");
         System.out.println("PASS verified session WBI HD, canonical referrer, expired/guest SD, PGC, network failure, safe diagnostics");
     }
 }

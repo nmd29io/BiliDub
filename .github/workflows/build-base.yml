@@ -72,6 +72,11 @@ jobs:
         run: |
           echo "DEPS=$RUNNER_TEMP/bilidub-deps" >> "$GITHUB_ENV"
           DEPS="$RUNNER_TEMP/bilidub-deps" bash tools/fetch-build-deps.sh
+      - name: Fetch JVM JSON implementation for Bilibili tests
+        run: |
+          url=https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar
+          curl -fsSL --max-time 45 "$url" -o "$RUNNER_TEMP/json.jar"
+          echo "BILI_TEST_JSON_JAR=$RUNNER_TEMP/json.jar" >> "$GITHUB_ENV"
       - name: Build compact unsigned Base
         shell: bash
         run: |

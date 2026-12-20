@@ -448,6 +448,9 @@ final class PlaybackSession implements AutoCloseable {
     private void applyVideoVolume(){if(mpv==null||preferences==null)return;int v=preferences.getInt("originalVolume",100);if(preferences.getBoolean("duckVideo",false)&&playback.speechActive())v=Math.round(v*.35f);if(v!=appliedVolume){mpv.setPropertyDouble("volume",v);appliedVolume=v;}}
     private void submit(Runnable task){if(!closed&&!worker.isShutdown())try{long queued=SystemClock.elapsedRealtime();worker.execute(()->{if(!closed)try{if(trace.enabled())diagnostics.commandDelay(SystemClock.elapsedRealtime()-queued);task.run();}catch(Throwable t){fail("MPV · "+t.getClass().getSimpleName());}});}catch(RejectedExecutionException ignored){}}
     private void option(MPV m,String key,String value){int result=m.setOptionString(key,value);if(result<0)BridgeLog.add("MPV · option "+key+" · "+m.errorString(result));}
+    private void requiredOption(MPV m,String key,String value)throws IOException{
+        int result=m.setOptionString(key,value);if(result<0){String why="MPV · option "+key+" · "+m.errorString(result);BridgeLog.add(why);throw new IOException(why);}
+    }
     private File caFile()throws IOException{
         File file=new File(app.getCacheDir(),"mpv-ca.pem");
         if(!file.isFile()||file.length()<1024)try(InputStream in=app.getAssets().open("cacert.pem");OutputStream out=new FileOutputStream(file)){
@@ -463,12 +466,14 @@ final class PlaybackSession implements AutoCloseable {
         option(m,"volume",Integer.toString(app.getSharedPreferences("bridge",android.content.Context.MODE_PRIVATE).getInt("originalVolume",100)));option(m,"audio-display","no");option(m,"ytdl","no");option(m,"load-scripts","no");option(m,"autoload-files","no");
         option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","5");
         // Leave cache and demuxer buffer options unset: libmpv chooses its own defaults.
-        option(m,"user-agent",BiliPlaySession.PLAYBACK_UA);option(m,"referrer",BiliPlaySession.REFERER);option(m,"cookies","no");
-        // The 0.8.1 configuration bounds both packaged curl and lavf backends.
-        option(m,"curl-max-request-size","1048576");
-        option(m,"stream-lavf-o","request_size=1048576,multiple_requests=1,short_seek_size=1048576");
-        BridgeLog.add("MPV · nguồn chính 0.8.1 · mobile UA · Referer trang chủ");
-        BridgeLog.add("MPV · phát trực tiếp · cache mặc định MPV · yêu cầu Range 1 MiB");
+        requiredOption(m,"user-agent",BiliPlaySession.PLAYBACK_UA);requiredOption(m,"referrer",BiliPlaySession.REFERER);requiredOption(m,"cookies","no");
+        // The pinned Android AAR has FFmpeg 9.0.2 with bounded HTTP requests.
+        // Select one backend deterministically; never set a fixed Range header (seeks must change the offset).
+        requiredOption(m,"curl-enabled","no");
+        requiredOption(m,"stream-lavf-o","initial_request_size=1048576,request_size=1048576,multiple_requests=1,short_seek_size=1048576,reconnect=0");
+        requiredOption(m,"http-header-fields","Accept-Encoding: identity");
+        BridgeLog.add("MPV · FFmpeg trực tiếp · Safari UA · Referer trang chủ");
+        BridgeLog.add("MPV · cache mặc định · tùy chọn Range hữu hạn 1 MiB đã nhận");
         if(m.setOptionString("tls-verify","yes")<0||m.setOptionString("tls-ca-file",caFile().getAbsolutePath())<0)throw new IOException("Không cấu hình được TLS MPV");
         m.setPropertyBoolean("pause",true);
         attach();

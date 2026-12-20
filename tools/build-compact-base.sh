@@ -31,6 +31,14 @@ JARS=("$BUILD/mpv-slim.jar" "$DEPS/okhttp.jar" "$DEPS/okio.jar" "$DEPS/kotlin23.
 CP="$(IFS=:; echo "${JARS[*]}")"
 find "$APP/src/main/java" "$BUILD/io" -name '*.java' > "$BUILD/sources"
 java -jar "$DEPS/ecj.jar" -1.8 -proc:none -nowarn -bootclasspath "$ANDROID_JAR:$BUILD_TOOLS/core-lambda-stubs.jar" -cp "$CP" -d "$BUILD/classes" @"$BUILD/sources"
+if [[ -n "${BILI_TEST_JSON_JAR:-}" ]]; then
+  TEST_CP="$BILI_TEST_JSON_JAR:$BUILD/classes:$CP:$ANDROID_JAR"
+  mkdir -p "$BUILD/testclasses"
+  javac -cp "$TEST_CP" -d "$BUILD/testclasses" "$ROOT/tests/BiliPlaySessionTest.java" "$ROOT/tests/BiliAccountTest.java" "$ROOT/tests/BiliSourceTest.java"
+  for test in BiliPlaySessionTest BiliAccountTest BiliSourceTest; do
+    java -cp "$BUILD/testclasses:$TEST_CP" "io.nmd29.wvttsbridge.$test"
+  done
+fi
 (cd "$BUILD/classes" && zip -qr "$BUILD/app.jar" .)
 java -cp "$DEPS/r8-new.jar" com.android.tools.r8.R8 --release --min-api 26 --lib "$ANDROID_JAR" --pg-conf "$ROOT/tools/compact.pro" --output "$BUILD/dex" "$BUILD/app.jar" "${JARS[@]}"
 python3 - "$BUILD" "$DEPS" <<'PY'

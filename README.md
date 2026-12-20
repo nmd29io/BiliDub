@@ -1,4 +1,6 @@
-# BiliDub 0.12.25 (ARM64)
+# BiliDub 0.12.26 (ARM64)
+
+**0.12.26:** Uses the verified public Bilibili web API profile (HTTP/2-capable client, server-issued guest BUVID, WBI, full DASH format request and account permission caps), and the tested media User-Agent/Referer. Selects FFmpeg HTTP directly with bounded initial and subsequent Range requests; cache/demuxer defaults are untouched. The pinned ARM64 AAR already contains the relevant FFmpeg options (binary hash verified); no runtime replacement, relay, disk-range cache or automatic CDN fallback. Guest HTTP tests passed 7/7; actual Android playback and authenticated HD require device verification.
 
 **0.12.25:** Leaves all MPV cache/demuxer buffer options unset, removes the custom video-buffer preference, preserves the HTTP 1 MiB request limits and network timeout. Quality menu uses actual DASH IDs from the current response, intersected with advertised formats when present and explicit permission flags; no hardcoded options in the resolved menu, no stale merged variants. Explicit retry requests remain available if there is no resolved API list. Refresh requests the highest account-permitted quality without changing playback. Live CDN behavior remains unverified.
 

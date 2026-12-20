@@ -6,7 +6,7 @@ import okhttp3.Cookie;
 
 /** A minimal, bounded cookie header, never a general browser cookie jar. */
 final class BiliCookie {
-    static final List<String> NAMES=Arrays.asList("SESSDATA","bili_jct","DedeUserID","DedeUserID__ckMd5","buvid3","buvid4","sid");
+    static final List<String> NAMES=Arrays.asList("SESSDATA","bili_jct","DedeUserID","DedeUserID__ckMd5","buvid3","buvid4","b_nut","sid");
     static boolean api(HttpUrl u){return u!=null&&u.isHttps()&&u.port()==443&&"api.bilibili.com".equals(u.host())&&u.username().isEmpty()&&u.password().isEmpty();}
     static boolean passport(HttpUrl u){return u!=null&&u.isHttps()&&u.port()==443&&u.username().isEmpty()&&u.password().isEmpty()&&u.fragment()==null&&
         ("passport.bilibili.com".equals(u.host())||"passport.biligame.com".equals(u.host()));}
@@ -33,9 +33,28 @@ final class BiliCookie {
     }
     static String header(Map<String,String> out){
         if(!out.containsKey("SESSDATA"))throw new IllegalArgumentException("Thiếu SESSDATA");
+        return sessionHeader(out);
+    }
+    private static String sessionHeader(Map<String,String> values){
         StringJoiner join=new StringJoiner("; ");
-        for(String n:NAMES)if(out.containsKey(n))join.add(n+"="+out.get(n));
+        for(String n:NAMES)if(values.containsKey(n))join.add(n+"="+values.get(n));
         return join.toString();
+    }
+    private static Map<String,String> parse(String header){
+        Map<String,String> out=new HashMap<>();
+        for(String item:header.split(";")){int eq=item.indexOf('=');if(eq>=0)put(out,item.substring(0,eq).trim(),item.substring(eq+1).trim());}
+        return out;
+    }
+    static boolean hasDevice(String header){Map<String,String> v=parse(header);return v.containsKey("buvid3")&&v.containsKey("buvid4");}
+    static String guest(String b3,String b4,long now){
+        Map<String,String> v=new HashMap<>();put(v,"buvid3",b3);put(v,"buvid4",b4);put(v,"b_nut",Long.toString(now));
+        if(!v.containsKey("buvid3")||!v.containsKey("buvid4"))throw new IllegalArgumentException("Bilibili không cấp BUVID");
+        return sessionHeader(v);
+    }
+    // Guest device identity is never a login credential. Saved account cookies take precedence.
+    static String withDevice(String auth,String guest){
+        Map<String,String> v=parse(guest);v.keySet().retainAll(Arrays.asList("buvid3","buvid4","b_nut"));
+        v.putAll(parse(auth));return sessionHeader(v);
     }
     static void collect(Map<String,String> out,HttpUrl url,List<String> headers){
         if(!passport(url))return;

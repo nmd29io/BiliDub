@@ -26,6 +26,28 @@ final class BiliSource implements AutoCloseable {
     private final android.content.Context accountContext;
     private final SessionTrace trace;
     private String cookie=null,wbiKey="";
+    private static volatile GuestIdentity guestIdentity;
+    private static final class GuestIdentity {
+        final String header;final long until;
+        GuestIdentity(String h,long now){header=h;until=now+24L*60*60*1000;}
+    }
+    private String deviceCookie(String auth)throws Exception{
+        if(BiliCookie.hasDevice(auth))return auth;
+        long now=System.currentTimeMillis();GuestIdentity guest=guestIdentity;
+        if(guest==null||guest.until<=now){
+            HttpUrl finger=Objects.requireNonNull(HttpUrl.parse("https://api.bilibili.com/x/frontend/finger/spi"));
+            JSONObject body=readJsonResponse(finger,1024*1024,"",BiliPlaySession.REFERER);
+            JSONObject d=data(body,"Phiên khách Bilibili");
+            guest=new GuestIdentity(BiliCookie.guest(d.optString("b_3"),d.optString("b_4"),now/1000),now);
+            guestIdentity=guest;
+            BridgeLog.add("Bilibili · đã khởi tạo phiên khách BUVID");
+        }
+        return BiliCookie.withDevice(auth,guest.header);
+    }
+    private BiliPlaySession session(){
+        if(playSession==null)playSession=new BiliPlaySession(credential(),this::rawJson,BridgeLog::add);
+        return playSession;
+    }
     private BiliPlaySession playSession;
     BiliSource(){accountContext=null;trace=SessionTrace.OFF;deadline=0;client=client(false);}
     BiliSource(android.content.Context c){this(c,SessionTrace.OFF);}
@@ -70,8 +92,9 @@ final class BiliSource implements AutoCloseable {
     private Response request(HttpUrl url,String auth,String referer)throws IOException{
         if(closed)throw new IOException("Đã hủy");
         if(!BiliCookie.api(url))auth="";
-        Request.Builder req=new Request.Builder().url(url).header("User-Agent",BiliLogin.UA)
-            .header("Referer",referer).header("Accept",shortHost(url)?"text/html":"application/json");
+        Request.Builder req=new Request.Builder().url(url).header("User-Agent",BiliCookie.api(url)?BiliPlaySession.API_UA:BiliLogin.UA)
+            .header("Referer",referer).header("Accept",BiliCookie.api(url)?"*/*":shortHost(url)?"text/html":"application/json");
+        if(BiliCookie.api(url))req.header("env","prod").header("app-key","android64").header("x-bili-aurora-zone","sh001");
         if(!auth.isEmpty())req.header("Cookie",auth);
         trace.inc(url.encodedPath().endsWith("/playurl")?SessionTrace.Count.PLAYURL:SessionTrace.Count.OTHER_HTTP);
         return execute(req.build());
@@ -106,15 +129,18 @@ final class BiliSource implements AutoCloseable {
     }
     private JSONObject json(HttpUrl url,int max)throws Exception{
         if(BiliPlaySession.isPlay(url)){
-            if(playSession==null)playSession=new BiliPlaySession(credential(),this::rawJson,BridgeLog::add);
-            return playSession.get(url,max);
+            return session().get(url,max);
         }
+        if(playSession!=null&&BiliCookie.api(url))return rawJson(url,max,playSession.auth(),BiliPlaySession.REFERER);
         return rawJson(url,max);
     }
     private JSONObject rawJson(HttpUrl url,int max)throws Exception{
-        return rawJson(url,max,BiliCookie.api(url)?credential():"","https://www.bilibili.com/");
+        return rawJson(url,max,BiliCookie.api(url)?credential():"",BiliPlaySession.REFERER);
     }
     private JSONObject rawJson(HttpUrl url,int max,String auth,String referer)throws Exception{
+        return readJsonResponse(url,max,BiliCookie.api(url)?deviceCookie(auth):"",referer);
+    }
+    private JSONObject readJsonResponse(HttpUrl url,int max,String auth,String referer)throws Exception{
         try(Response r=request(url,auth,referer)){
             if(!r.isSuccessful())throw new IOException(url.host()+" · HTTP "+r.code());
             ResponseBody b=r.body();
@@ -261,6 +287,7 @@ final class BiliSource implements AutoCloseable {
         if(shortHost(u))progress.accept("Đang mở link rút gọn b23.tv…");
         u=expand(u);
         Matcher pgc=BANGUMI.matcher(u.encodedPath());
+        session().auth(); // Establish the same validated API session before view/playurl.
         if(pgc.matches())return resolveBangumiMedia(pgc.group(1),pgc.group(2),this::json,progress,qn);
         Video v=video(u);
         progress.accept("Đã xác định video · "+v.id+" · P"+v.part);
