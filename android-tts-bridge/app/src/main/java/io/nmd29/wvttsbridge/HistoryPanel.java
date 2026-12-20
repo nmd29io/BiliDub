@@ -67,6 +67,7 @@ final class HistoryPanel implements AutoCloseable {
             public View getView(int i,View old,ViewGroup parent){
                 LinearLayout row;
                 if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,pad/2,0,pad/2);ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.CENTER_CROP);row.addView(image,new LinearLayout.LayoutParams(pad*8,pad*5));View text=a.getLayoutInflater().inflate(android.R.layout.simple_list_item_2,row,false);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));}else row=(LinearLayout)old;
+                NativeMotion.reset(row);
                 WatchEntry entry=visible.get(i);ImageView thumbnail=(ImageView)row.getChildAt(0);thumbnail.setVisibility(entry.cover.isEmpty()?View.GONE:View.VISIBLE);CoverLoader.bind(thumbnail,entry.cover,FeedCache.epoch());TextView label=row.findViewById(android.R.id.text1);label.setMaxLines(2);label.setEllipsize(TextUtils.TruncateAt.END);label.setText(display(entry));
                 TextView info=row.findViewById(android.R.id.text2);
                 info.setTextSize(12);info.setText(HistoryViewModel.summary(entry));return row;
@@ -92,7 +93,7 @@ final class HistoryPanel implements AutoCloseable {
         footer.setLayoutParams(new AbsListView.LayoutParams(-1,Math.max(1,px)));}}
     private void select(boolean local){
         if(localOnly==local)return;
-        pullRefresh.finish();refreshingLocal=false;localOnly=local;cancel();reload();
+        pullRefresh.finish();refreshingLocal=false;localOnly=local;cancel();reload();NativeMotion.enter(pullRefresh,local?1:-1,200);
     }
     private void options(View anchor){
         PopupMenu menu=new PopupMenu(host,anchor);
@@ -176,10 +177,11 @@ final class HistoryPanel implements AutoCloseable {
             }
             all.clear();all.addAll(next);translate();return;
         }
+        Map<Long,Integer> before=NativeMotion.rowPositions(list);
         all.clear();all.addAll(next);
         for(WatchEntry e:all)if(previous.containsKey(e.url)&&!Objects.equals(previous.get(e.url),e.title)){titles.remove(e.url);attempted.remove(e.url);}
         Set<String> keys=new HashSet<>();for(WatchEntry e:all)keys.add(e.url);titles.keySet().retainAll(keys);attempted.retainAll(keys);
-        render();translate();
+        render();NativeMotion.rowsChanged(list,before);translate();
     }
     private void render(){
         int first=list.getFirstVisiblePosition();View child=list.getChildAt(0);int top=child==null?0:child.getTop();

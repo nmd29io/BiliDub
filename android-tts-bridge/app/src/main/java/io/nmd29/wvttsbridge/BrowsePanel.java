@@ -21,6 +21,9 @@ final class BrowsePanel {
     private final Consumer<VideoOpenRequest> open;
     private final TextView title; private final LinearLayout header; private final Button searchIcon;
     private final Button[] nav=new Button[3];
+    private final View highlight; private final FrameLayout navFrame;
+    private android.animation.ObjectAnimator highlightMotion;
+    int navHeight(){return navFrame.getHeight()>0?navFrame.getHeight()+dp(1):dp(65);}
     private final String[] labels={"Khám phá","Lịch sử","Cài đặt"};
     private int page=EXPLORE;
     private int bottomInset;
@@ -37,11 +40,13 @@ final class BrowsePanel {
         searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(feed!=null)feed.openSearch();});header.addView(searchIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));view.addView(header);
         content=new FrameLayout(a);view.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         View line=new View(a);line.setBackgroundColor(0x22777777);view.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+        navFrame=new FrameLayout(a);highlight=new View(a);highlight.setBackground(UiStyle.rounded(a,UiStyle.surface(a),12));
+        FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(0,dp(56),Gravity.TOP|Gravity.LEFT);hp.topMargin=dp(4);navFrame.addView(highlight,hp);
         LinearLayout bar=new LinearLayout(a);bar.setPadding(dp(8),dp(4),dp(8),dp(4));
         for(int i=0;i<nav.length;i++){final int target=i;Button b=button(labels[i],()->select(target));b.setGravity(Gravity.CENTER);b.setPadding(0,dp(4),0,dp(4));b.setCompoundDrawablePadding(dp(2));b.setSingleLine(true);nav[i]=b;bar.addView(b,new LinearLayout.LayoutParams(0,dp(56),1));}
-        view.addView(bar);style();
+        navFrame.addView(bar,new FrameLayout.LayoutParams(-1,-2));view.addView(navFrame,new LinearLayout.LayoutParams(-1,dp(64)));bar.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)moveHighlight(false);});style();
     }
-    private Button icon(int glyph,String label,Runnable action){Button b=new PlayerIconButton(a,glyph,label);b.setBackgroundColor(Color.TRANSPARENT);b.setOnClickListener(v->action.run());return b;}
+    private Button icon(int glyph,String label,Runnable action){Button b=new PlayerIconButton(a,glyph,label);b.setBackground(UiStyle.ripple(a,Color.TRANSPARENT,12));b.setOnClickListener(v->action.run());return b;}
     private int theme(int attr,int fallback){android.util.TypedValue t=new android.util.TypedValue();return a.getTheme().resolveAttribute(attr,t,true)?t.data:fallback;}
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private Button button(String text,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
@@ -49,11 +54,17 @@ final class BrowsePanel {
         header.setVisibility(View.VISIBLE);searchIcon.setVisibility(page==EXPLORE?View.VISIBLE:View.GONE);
         title.setText(page==EXPLORE?"BiliDub":labels[page]);
         for(int i=0;i<nav.length;i++){
-            Button b=nav[i];NativeTabs.style(b,i==page);
+            Button b=nav[i];NativeTabs.style(b,i==page);b.setBackground(UiStyle.ripple(a,Color.TRANSPARENT,12));
             b.setCompoundDrawablesWithIntrinsicBounds(null,new BottomTabIcon(a,i,b.getCurrentTextColor()),null,null);
         }
     }
-    void select(int target){if(target<EXPLORE||target>SETTINGS||target==page)return;detach();page=target;style();if(active)attach();}
+    private void moveHighlight(boolean animate){
+        Button target=nav[page];if(target.getWidth()==0)return;
+        FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)highlight.getLayoutParams();if(p.width!=target.getWidth()){p.width=target.getWidth();highlight.setLayoutParams(p);}
+        if(highlightMotion!=null)highlightMotion.cancel();
+        if(animate&&NativeMotion.enabled()){highlightMotion=android.animation.ObjectAnimator.ofFloat(highlight,View.TRANSLATION_X,target.getLeft());highlightMotion.setDuration(180);highlightMotion.setInterpolator(new android.view.animation.DecelerateInterpolator());highlightMotion.start();}else highlight.setTranslationX(target.getLeft());
+    }
+    void select(int target){if(target<EXPLORE||target>SETTINGS||target==page)return;int direction=Integer.signum(target-page);detach();page=target;style();moveHighlight(true);if(active){attach();View child=content.getChildAt(0);if(child!=null)NativeMotion.enter(child,direction,150);}}
     boolean back(){if(page==EXPLORE)return feed!=null&&feed.back();select(EXPLORE);return true;}
     void active(boolean visible){
         if(active==visible)return;active=visible;
@@ -71,8 +82,8 @@ final class BrowsePanel {
         }
     }
  
-    private void detach(){if(feed!=null)feed.suspend();if(history!=null)history.active(false);content.removeAllViews();}
-    void close(){active(false);if(feed!=null){feed.close();feed=null;}if(history!=null){history.close();history=null;}content.removeAllViews();}
+    private void detach(){View child=content.getChildAt(0);if(child!=null)NativeMotion.reset(child);if(feed!=null)feed.suspend();if(history!=null)history.active(false);content.removeAllViews();}
+    void close(){if(highlightMotion!=null)highlightMotion.cancel();active(false);if(feed!=null){feed.close();feed=null;}if(history!=null){history.close();history=null;}content.removeAllViews();}
     private void linkDialog(){
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(20),dp(4),dp(20),0);
         EditText input=new EditText(a);input.setTextSize(15);input.setHint("Link Bilibili / b23.tv");input.setSingleLine(false);input.setMaxLines(4);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);box.addView(input);

@@ -97,7 +97,8 @@ final class FeedPanel {
         FeedCache.save(a,cacheKey,lastSaved,cacheEpoch);
     }
     private void select(BiliFeed.Mode target){
-        remember();selectSaved(target);
+        int direction=Integer.signum(target.ordinal()-mode.ordinal());boolean changed=target!=mode;
+        remember();selectSaved(target);if(changed)NativeMotion.enter(pullRefresh,direction,200);
     }
     private void selectSaved(BiliFeed.Mode target){
         mode=target;headerVisibility.accept(true);
@@ -156,11 +157,12 @@ final class FeedPanel {
                 BiliFeed.Page result=source.feed(m,q,n);ui.post(()->{
                     if(closed||suspended||!validScope()||generation!=token)return;
                     job=null;loading=false;pullRefresh.finish();retryReset=false;
+                    Map<Long,Integer> before=NativeMotion.rowPositions(list);
                     if(reset){items.clear();ids.clear();translatedTitles.clear();titleStatus.setText("");}
                     page=n;int added=0;
                     for(BiliFeed.Item item:result.items)if(ids.add(item.id)&&items.size()<300){items.add(item);added++;}
                     hasMore=result.more&&items.size()<300&&(m!=BiliFeed.Mode.FOLLOWING||!result.cursor.equals(q));cursor=result.cursor;updated=System.currentTimeMillis();
-                    adapter.notifyDataSetChanged();if(reset){list.setSelection(0);FeedCache.save(a,cacheKey,new FeedCache.Snapshot(items,cursor,page,hasMore,0,0,updated),cacheEpoch);}else remember();
+                    adapter.notifyDataSetChanged();if(added>0)NativeMotion.rowsChanged(list,before);if(reset){list.setSelection(0);FeedCache.save(a,cacheKey,new FeedCache.Snapshot(items,cursor,page,hasMore,0,0,updated),cacheEpoch);}else remember();
                     status.setText(items.isEmpty()?"Không có video phù hợp":(mode==BiliFeed.Mode.FOLLOWING?"Đang theo dõi · ":mode==BiliFeed.Mode.RECOMMEND?(BiliAccountStore.exists(a)?"Theo phiên Bilibili":"Đề xuất khách")+" · ":"")+items.size()+" video"+(added==0&&n>1?" · Chưa có video mới":""));
                     more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);translateVisible();
                 });
@@ -227,6 +229,7 @@ final class FeedPanel {
                 TextView title=new TextView(a);title.setTextSize(15);title.setMaxLines(3);title.setEllipsize(TextUtils.TruncateAt.END);text.addView(title);
                 TextView who=new TextView(a);who.setTextSize(12);who.setMaxLines(2);who.setAlpha(.75f);text.addView(who);
             }else r=(LinearLayout)old;
+            NativeMotion.reset(r);
             BiliFeed.Item item=items.get(i);LinearLayout text=(LinearLayout)r.getChildAt(1);
             String value=translateTitles.isChecked()?translatedTitles.get(item.id):null;((TextView)text.getChildAt(0)).setText(value==null?item.title:value);((TextView)text.getChildAt(1)).setText(item.author+(item.duration.isEmpty()?"":" · "+item.duration));
             image(item.cover,(ImageView)r.getChildAt(0));return r;

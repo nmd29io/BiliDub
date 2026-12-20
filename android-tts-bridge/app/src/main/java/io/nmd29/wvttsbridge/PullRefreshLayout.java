@@ -18,7 +18,7 @@ final class PullRefreshLayout extends FrameLayout {
     private final TextView label;
     private final int threshold, slop;
     private float downX, downY;
-    private boolean candidate, dragging, armed, refreshing;
+    private boolean candidate, dragging, armed, refreshing, settling;
 
     PullRefreshLayout(Context c,ListView list,BooleanSupplier canRefresh,Runnable refresh){
         super(c);this.list=list;this.canRefresh=canRefresh;this.refresh=refresh;
@@ -40,6 +40,7 @@ final class PullRefreshLayout extends FrameLayout {
     }
     private int dp(int n){return UiStyle.dp(getContext(),n);}
     private void pull(float dy){
+        indicator.animate().withEndAction(null).cancel();settling=false;indicator.setAlpha(1);
         float progress=Math.max(0,Math.min(1,dy/threshold));
         boolean ready=progress>=1;
         if(ready&&!armed)performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
@@ -53,18 +54,25 @@ final class PullRefreshLayout extends FrameLayout {
     }
     private void begin(){
         refreshing=true;candidate=false;dragging=false;armed=false;
-        indicator.setVisibility(VISIBLE);indicator.setTranslationY(0);
+        indicator.animate().withEndAction(null).cancel();settling=false;indicator.setAlpha(1);indicator.setVisibility(VISIBLE);
+        indicator.animate().translationY(0).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
         icon.setVisibility(GONE);spinner.setVisibility(VISIBLE);
         label.setTextColor(UiStyle.accent(getContext()));label.setText("Đang làm mới…");
         refresh.run();
     }
     void finish(){
         refreshing=false;candidate=false;dragging=false;armed=false;
-        indicator.setVisibility(GONE);spinner.setVisibility(GONE);indicator.setTranslationY(0);
+        if(settling)return;
+        if(indicator.getVisibility()!=VISIBLE||!NativeMotion.enabled()||!isShown()){hideIndicator();return;}
+        indicator.animate().withEndAction(null).cancel();settling=true;
+        indicator.animate().translationY(-dp(12)).alpha(0).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(this::hideIndicator).start();
+    }
+    private void hideIndicator(){settling=false;indicator.setVisibility(GONE);spinner.setVisibility(GONE);indicator.setTranslationY(0);indicator.setAlpha(1);
     }
     @Override public boolean onInterceptTouchEvent(MotionEvent e){
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
+                if(settling){indicator.animate().withEndAction(null).cancel();hideIndicator();}
                 candidate=!refreshing&&canRefresh.getAsBoolean()&&!list.canScrollVertically(-1)
                     &&e.getX()>dp(24)&&e.getX()<getWidth()-dp(24);
                 dragging=false;armed=false;downX=e.getX();downY=e.getY();break;

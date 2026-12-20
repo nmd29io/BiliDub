@@ -13,6 +13,7 @@ final class HomePanel {
     final SeekBar ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final SharedPreferences prefs;
     private final int accent;
+    private LinearLayout sectionBody;
     private final Switch autoPip,backgroundAudio,deepDiagnostics;
     HomePanel(Activity a,Runnable preview,Runnable translateTest){
         this.a=a;prefs=TtsChoices.prefs(a);
@@ -42,36 +43,46 @@ final class HomePanel {
         autoPip=toggle("Tự mở cửa sổ nổi khi rời ứng dụng",BackgroundPolicy.AUTO_PIP);
         backgroundAudio=toggle("Tiếp tục nghe khi tắt màn hình",BackgroundPolicy.AUDIO);
         section("Âm lượng");
-        videoLabel=new TextView(a);videoLabel.setTextSize(15);body.addView(videoLabel);
+        videoLabel=new TextView(a);videoLabel.setTextSize(15);sectionBody.addView(videoLabel);
         videoVolume=slider("originalVolume",videoLabel,"Âm lượng video");
-        ttsLabel=new TextView(a);ttsLabel.setTextSize(15);body.addView(ttsLabel);
+        ttsLabel=new TextView(a);ttsLabel.setTextSize(15);sectionBody.addView(ttsLabel);
         ttsVolume=slider("voiceVolume",ttsLabel,"Âm lượng giọng đọc");
         divider();
         section("Dữ liệu và chẩn đoán");
         mpvRuntime=row("Quản lý runtime",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class)));
         row("Bộ nhớ cache",()->CacheOptions.show(a)).setText("Quản lý");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
-        deepDiagnostics=new Switch(a);deepDiagnostics.setText("Chẩn đoán sâu · từ video tiếp theo");deepDiagnostics.setMinHeight(dp(48));deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));deepDiagnostics.setOnCheckedChangeListener((button,on)->prefs.edit().putBoolean(SessionTrace.PREF,on).apply());body.addView(deepDiagnostics);
+        deepDiagnostics=new Switch(a);deepDiagnostics.setText("Chẩn đoán sâu · từ video tiếp theo");deepDiagnostics.setMinHeight(dp(48));deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));deepDiagnostics.setOnCheckedChangeListener((button,on)->prefs.edit().putBoolean(SessionTrace.PREF,on).apply());sectionBody.addView(deepDiagnostics);
         refresh();
     }
     private int dp(int v){return Math.round(v*a.getResources().getDisplayMetrics().density);}
-    private Switch toggle(String label,String key){Switch b=new Switch(a);b.setText(label);b.setMinHeight(dp(48));b.setChecked(prefs.getBoolean(key,true));b.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean(key,c).apply());body.addView(b);return b;}
-    private void section(String name){TextView t=new TextView(a);t.setText(name);t.setTextSize(13);t.setTextColor(accent);t.setTypeface(null,Typeface.BOLD);t.setPadding(0,dp(16),0,dp(4));body.addView(t);}
-    private void divider(){View v=new View(a);v.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.topMargin=dp(5);p.bottomMargin=dp(5);body.addView(v,p);}
+    private Switch toggle(String label,String key){Switch b=new Switch(a);b.setText(label);b.setMinHeight(dp(48));b.setChecked(prefs.getBoolean(key,true));b.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean(key,c).apply());sectionBody.addView(b);return b;}
+    private void section(String name){
+        LinearLayout heading=new LinearLayout(a);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setPadding(0,dp(12),0,dp(4));heading.setMinimumHeight(dp(40));heading.setBackground(UiStyle.ripple(a,0x00000000,8));
+        TextView t=new TextView(a);t.setText(name);t.setTextSize(13);t.setTextColor(accent);t.setTypeface(null,Typeface.BOLD);heading.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+        TextView arrow=new TextView(a);arrow.setText("⌄");arrow.setTextSize(18);arrow.setTextColor(accent);heading.addView(arrow,new LinearLayout.LayoutParams(dp(24),-2));body.addView(heading);
+        LinearLayout group=new LinearLayout(a);group.setOrientation(LinearLayout.VERTICAL);body.addView(group);sectionBody=group;
+        heading.setContentDescription(name+" · Thu gọn");heading.setFocusable(true);heading.setOnClickListener(v->{
+            boolean expand=group.getVisibility()!=View.VISIBLE;
+            if(NativeMotion.enabled())android.transition.TransitionManager.beginDelayedTransition(body,new android.transition.AutoTransition().setDuration(180));
+            group.setVisibility(expand?View.VISIBLE:View.GONE);arrow.animate().rotation(expand?0:180).setDuration(180).start();heading.setContentDescription(name+(expand?" · Thu gọn":" · Mở rộng"));
+        });
+    }
+    private void divider(){View v=new View(a);v.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.topMargin=dp(5);p.bottomMargin=dp(5);sectionBody.addView(v,p);}
     private TextView row(String label,Runnable call){
         LinearLayout r=new LinearLayout(a);r.setGravity(Gravity.CENTER_VERTICAL);r.setMinimumHeight(dp(52));r.setPadding(0,dp(5),0,dp(5));
         TextView l=new TextView(a);l.setText(label);l.setTextSize(16);r.addView(l,new LinearLayout.LayoutParams(0,-2,1));
         TextView value=new TextView(a);value.setTextSize(14);value.setMaxLines(2);value.setGravity(Gravity.END);r.addView(value,new LinearLayout.LayoutParams(0,-2,1));
         TextView chevron=new TextView(a);chevron.setText("  ›");chevron.setTextSize(23);r.addView(chevron);
         android.util.TypedValue attr=new android.util.TypedValue();if(a.getTheme().resolveAttribute(android.R.attr.selectableItemBackground,attr,true))r.setBackgroundResource(attr.resourceId);
-        r.setOnClickListener(x->call.run());r.setFocusable(true);body.addView(r);divider();return value;
+        r.setOnClickListener(x->call.run());r.setFocusable(true);sectionBody.addView(r);divider();return value;
     }
     private SeekBar slider(String key,TextView label,String name){
-        SeekBar b=new SeekBar(a);b.setMax(100);b.setProgress(prefs.getInt(key,100));body.addView(b);
+        SeekBar b=new SeekBar(a);b.setMax(100);b.setProgress(prefs.getInt(key,100));sectionBody.addView(b);
         b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int progress,boolean user){label.setText(name+" · "+progress+"%");if(user)prefs.edit().putInt(key,progress).apply();}});
         return b;
     }
-    private TextView feedback(){TextView t=new TextView(a);t.setTextSize(13);t.setPadding(0,0,0,dp(8));t.setVisibility(View.GONE);body.addView(t);return t;}
+    private TextView feedback(){TextView t=new TextView(a);t.setTextSize(13);t.setPadding(0,0,0,dp(8));t.setVisibility(View.GONE);sectionBody.addView(t);return t;}
     private void message(TextView target,String text){target.setText(text);target.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);}
     void translationMessage(String text){message(translationFeedback,text);}
     void message(String text){message(ttsFeedback,text);}

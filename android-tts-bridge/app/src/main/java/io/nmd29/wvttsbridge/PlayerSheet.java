@@ -35,11 +35,12 @@ final class PlayerSheet extends LinearLayout {
     void show(String heading,View view){
         reset();title.setText(heading);
         if(content!=view){body.removeAllViews();body.addView(view,new FrameLayout.LayoutParams(-1,-1));content=view;}
-        setVisibility(VISIBLE);bringToFront();
+        boolean wasVisible=getVisibility()==VISIBLE;setVisibility(VISIBLE);bringToFront();
+        if(!wasVisible&&NativeMotion.enabled()){setAlpha(.5f);setTranslationY(dp(24));animate().alpha(1).translationY(0).setDuration(180).start();}
     }
     void hide(){reset();setVisibility(GONE);}
     private void drag(float y){animate().cancel();setTranslationY(Math.max(0,Math.min(getHeight(),y)));}
-    private void reset(){animate().cancel();setTranslationY(0);}
+    private void reset(){animate().cancel();setAlpha(1);setTranslationY(0);}
     private void release(float y){if(y>dp(56)){reset();dismiss.run();}else animate().translationY(0).setDuration(140).start();}
     ListView newList(){return new ListView(getContext()){
         float x,y;boolean eligible,pulling;
