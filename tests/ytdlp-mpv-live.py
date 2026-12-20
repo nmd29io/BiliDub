@@ -26,12 +26,12 @@ def classify(raw):
     if "429" in codes: categories.append("HTTP429")
     if "567" in codes: categories.append("HTTP567")
     if "certificate" in lower or "ssl certificate" in lower:categories.append("certificate")
-    if "timed out" in lower or "timeout" in lower:categories.append("timeout")
+    if "timed out" in lower or "connection timeout" in lower:categories.append("timeout")
     if "youtube-dl failed" in lower or "yt-dlp failed" in lower or "youtube-dl error" in lower:categories.append("extractor-failed")
     if "no video formats" in lower or "requested format is not available" in lower:categories.append("format-unavailable")
     if "login" in lower and "required" in lower:categories.append("login-required")
     if "failed to open" in lower or "error opening" in lower:categories.append("open-failed")
-    if "not found" in lower and ("yt-dlp" in lower or "youtube-dl" in lower):categories.append("extractor-not-found")
+    if "executable not found" in lower or "could not find youtube-dl" in lower:categories.append("extractor-not-found")
     return codes,categories
 def trial(bv):
     with tempfile.TemporaryDirectory(prefix="bilidub-ytdlp-") as tmp:
@@ -76,8 +76,24 @@ def trial(bv):
                 "http_codes":codes,"categories":causes,"natural_exit":exitcode,"elapsed_s":round(time.monotonic()-start,1)}
         print("RESULT "+json.dumps(result),flush=True)
         return ok
+
+def standalone():
+    bv=VIDEOS[0]
+    cmd=["yt-dlp","--ignore-config","--no-playlist","--skip-download","--dump-single-json","--socket-timeout","10","--retries","0","--extractor-retries","0","--format",FMT,"https://www.bilibili.com/video/"+bv+"/"]
+    try:
+        result=subprocess.run(cmd,capture_output=True,text=True,timeout=35)
+        codes,categories=classify(result.stderr)
+        out={"bvid":bv,"exit":result.returncode,"http_codes":codes,"categories":categories}
+        if result.returncode==0:
+            j=json.loads(result.stdout)
+            out.update({"format_count":len(j.get("formats") or []),"requested_formats":len(j.get("requested_formats") or []),"extractor":j.get("extractor_key")})
+        print("STANDALONE "+json.dumps(out),flush=True)
+    except (ValueError,subprocess.TimeoutExpired) as e:
+        print("STANDALONE exception="+type(e).__name__,flush=True)
+
 def main():
     if not shutil.which("yt-dlp") or not shutil.which("mpv"):sys.exit("Missing runtime")
+    if len(sys.argv)>1 and sys.argv[1]=="--standalone":standalone();return
     print("Guest format selection "+FMT,flush=True)
     success=sum(trial(bv) for bv in VIDEOS)
     print(f"SUMMARY verified playback {success}/{len(VIDEOS)}",flush=True)

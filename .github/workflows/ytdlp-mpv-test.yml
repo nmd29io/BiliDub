@@ -22,5 +22,5 @@ jobs:
           sudo apt-get install -y --no-install-recommends mpv
           yt-dlp --version
           mpv --version | head -n 3
-      - name: Headless actual video and audio playback (guest)
-        run: python -u tests/ytdlp-mpv-live.py
+      - name: Independent yt-dlp extractor check (one public video)
+        run: python -u tests/ytdlp-mpv-live.py --standalone
