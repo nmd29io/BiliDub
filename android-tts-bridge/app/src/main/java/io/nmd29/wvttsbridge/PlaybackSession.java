@@ -654,7 +654,7 @@ final class PlaybackSession implements AutoCloseable {
                     }
                 }
                 started=true;ready=true;everReady=true;startupBegan=-1;
-                Double t=m.getPropertyDouble("time-pos");double target=resumeAt>0?resumeAt:(t==null?0:t);position=target;if(historyRecorder!=null)historyRecorder.enqueue(app,target,SystemClock.elapsedRealtime(),true);resumeAt=0;resumeSeekIssued=false;
+                Double t=m.getPropertyDouble("time-pos");double target=resumeAt>0?resumeAt:(t==null?0:t);position=target;resumeAt=0;resumeSeekIssued=false;
                 double rate=1;timing.anchor(target,rate,SystemClock.elapsedRealtime());
                 playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",target).put("rate",rate)
                     .put("native",true).put("playing",false).put("intentPlaying",false).put("visible",presentation.showsVideo()));
@@ -701,6 +701,7 @@ final class PlaybackSession implements AutoCloseable {
             int mediaState=eof?android.media.session.PlaybackState.STATE_STOPPED:paused?android.media.session.PlaybackState.STATE_PAUSED:run?android.media.session.PlaybackState.STATE_PLAYING:android.media.session.PlaybackState.STATE_BUFFERING;
             if(statePublisher.shouldPublish(mediaState,position,r,jumped,SystemClock.elapsedRealtime()))PlaybackService.playerState(id,mediaState,position,r);
             if(changingQuality)return;
+            if(historyRecorder!=null)historyRecorder.observe(app,position,now,run,!waiting&&(paused||eof));
             running=run;if(!presentation.showsVideo())return;
             Playback.Row row=playback.currentRow(id);
             final String text=row==null?"":MusicCue.display(row.original,row.text,row.music)+(row.failed?" · Lỗi dịch/TTS":"");

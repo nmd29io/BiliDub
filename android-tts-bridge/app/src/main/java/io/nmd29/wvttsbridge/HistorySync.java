@@ -19,11 +19,25 @@ final class HistorySync {
         }catch(Exception e){result.accept("Không đồng bộ được · "+e.getClass().getSimpleName());}},"history-pull").start();
     }
     static void report(Context c,NativeMedia media,WatchEntry e){
-        Context app=c.getApplicationContext();if(!HistoryRepository.syncEnabled(app)||!BiliAccountStore.exists(app)||e.position<=0)return;
+        Context app=c.getApplicationContext();if(!HistoryRepository.syncEnabled(app)||!BiliAccountStore.exists(app)||e.position<1)return;
         String session=BiliAccountStore.feedScope(app);
-        IO.execute(()->{if(!HistoryRepository.enabled(app)||!HistoryRepository.syncEnabled(app)||!session.equals(BiliAccountStore.feedScope(app))||!media.historyScope.equals(HistoryRepository.scope(app))||!HistoryRepository.isLatest(app,media.historyScope,e))return;
-            try(BiliHistoryApi api=new BiliHistoryApi(BiliAccountStore.read(app))){if(session.equals(BiliAccountStore.feedScope(app)))api.report(e);}
-            catch(Exception err){BridgeLog.add("Lịch sử Bilibili · chưa gửi được tiến độ");}
+        IO.execute(()->{
+            for(int attempt=0;attempt<2;attempt++){
+                if(!eligible(app,media,e,session))return;
+                try(BiliHistoryApi api=new BiliHistoryApi(BiliAccountStore.read(app))){
+                    if(!eligible(app,media,e,session))return;
+                    api.report(e,media.bvid);BridgeLog.add("Lịch sử Bilibili · đã gửi "+HistoryRepository.stamp(e.position));return;
+                }catch(BiliHistoryApi.Rejected err){
+                    BridgeLog.add("Lịch sử Bilibili · "+err.status);return;
+                }catch(java.io.IOException err){
+                    if(attempt==0)continue;
+                    BridgeLog.add("Lịch sử Bilibili · lỗi mạng · "+err.getClass().getSimpleName());
+                }catch(Exception err){BridgeLog.add("Lịch sử Bilibili · "+err.getClass().getSimpleName());return;}
+            }
         });
+    }
+    private static boolean eligible(Context c,NativeMedia media,WatchEntry e,String session){
+        return HistoryRepository.enabled(c)&&HistoryRepository.syncEnabled(c)&&session.equals(BiliAccountStore.feedScope(c))
+            &&media.historyScope.equals(HistoryRepository.scope(c))&&HistoryRepository.isLatest(c,media.historyScope,e);
     }
 }

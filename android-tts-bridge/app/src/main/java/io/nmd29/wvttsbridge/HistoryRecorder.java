@@ -4,12 +4,16 @@ import android.content.Context;
 /** Event-driven history. The IO queue serializes opening/closing with history UI operations. */
 final class HistoryRecorder {
     private static final java.util.concurrent.ExecutorService IO=java.util.concurrent.Executors.newSingleThreadExecutor(r->new Thread(r,"bilidub-history"));
+    private final HistoryCheckpoint cadence=new HistoryCheckpoint();
     private double saved=Double.NaN;
     private final NativeMedia media;
     HistoryRecorder(NativeMedia media){this.media=media;}
     void enqueue(Context c,double position,long now,boolean force){
         if(!force||PlaybackService.currentMedia()!=media||!Double.isFinite(position))return;
         Context app=c.getApplicationContext();IO.execute(()->checkpoint(app,position));
+    }
+    void observe(Context c,double position,long now,boolean running,boolean stopped){
+        if(cadence.due(position,now,running,stopped))enqueue(c,position,now,true);
     }
     static void afterPending(Runnable task){IO.execute(task);}
     private void checkpoint(Context c,double position){

@@ -24,7 +24,7 @@ final class RelatedPanel {
     private final AutoCloseable events;
     private BiliSource job;
     private TitleRepository.Job titleJob;
-    private boolean loaded,loading;
+    private boolean loaded,loading,previewOnly;
     private volatile boolean closed;
     private int generation;
     private final VideoRows adapter;
@@ -44,7 +44,7 @@ final class RelatedPanel {
             void cover(int i,ImageView target){image(items.get(i).cover,target);}
         };
         list=new ListView(a);list.setDividerHeight(dp(1));list.addHeaderView(about,null,false);list.addFooterView(bar,null,false);list.setAdapter(adapter);view.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-        events=AppEvents.observe(change->{if(closed)return;if(change==AppEvents.Change.TITLES)refreshTitlePreference();else{invalidateScope();if(view.isShown())show();}});
+        events=AppEvents.observe(change->{if(closed)return;if(change==AppEvents.Change.TITLES)refreshTitlePreference();else{invalidateScope();if(view.isShown()&&!previewOnly)show();}});
         list.setOnItemClickListener((p,v,i,id)->adapter.activate(i-list.getHeaderViewsCount(),false));
         heading.addView(VideoRows.chooser(a,"Video liên quan",()->adapter.layout,next->{if(!closed&&next!=adapter.layout){VideoRows.save(a,VideoRows.RELATED,next);adapter.change(list,next);}}),new LinearLayout.LayoutParams(dp(44),dp(44)));
     }
@@ -102,7 +102,19 @@ final class RelatedPanel {
             public void done(String error){a.runOnUiThread(()->{if(!closed&&validScope()&&generation==token&&titleJob==t)titleJob=null;});}
         }),"related-titles").start();
     }
-    private void image(String url,ImageView target){if(!closed)CoverLoader.bind(target,url,cacheEpoch);}
+    void previewOnly(boolean value){
+        if(previewOnly==value)return;previewOnly=value;
+        if(!value){
+            int first=list.getFirstVisiblePosition();View child=list.getChildAt(0);int top=child==null?0:child.getTop();
+            adapter.notifyDataSetChanged();if(child!=null)list.setSelectionFromTop(first,top);
+            show();
+        }
+    }
+    private void image(String url,ImageView target){
+        if(closed)return;
+        if(previewOnly){target.setTag(null);target.setImageBitmap(FeedCache.usable(cacheEpoch)?FeedCovers.get(BiliFeed.cover(url)):null);}
+        else CoverLoader.bind(target,url,cacheEpoch);
+    }
     void close(){
         if(closed)return;closed=true;AppEvents.forget(events);generation++;if(job!=null)job.close();if(titleJob!=null)titleJob.cancel();
     }

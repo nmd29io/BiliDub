@@ -234,3 +234,17 @@ assert 'layout==VideoLayout.GRID&&click!=null' in videoRows and 'index>=size()' 
 assert 'if(cachedOnly)' in feed and 'if(cachedOnly)' in history and 'FeedCovers.get(BiliFeed.cover(url))' in history
 assert 'android.content.Context c){super(c);}' in videoRows and 'width*9/16' in videoRows
 print('PASS review 106 independent layout preferences, shared previews, logical scroll and per-card actions')
+
+# Review 8: tabs live outside the scrolling list, only body transitions; history piggybacks on sampling.
+tabs=(java/'PlayerContentTabs.java').read_text()
+recorder=(java/'HistoryRecorder.java').read_text();sync=(java/'HistorySync.java').read_text();historyApi=(java/'BiliHistoryApi.java').read_text()
+assert 'dp(36)' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
+assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(active+' in tabs
+assert 'PlayerIconButton.TRANSCRIPT' in tabs and 'hasSeries?seriesBody:null' in overlay
+assert 'contentTabs.body.addView(sheet' in overlay and 'contentTabs.barVisible(inline)' in overlay
+assert 'seriesActive)CoverLoader.bind' in overlay and 'previewOnly' in related
+assert 'historyRecorder.observe(app,position,now,run' in session
+assert 'cadence.due(' in recorder and 'HistoryRepository.syncEnabled' in sync and 'HistoryRepository.isLatest' in sync
+assert '/x/click-interface/web/heartbeat' in historyApi and '.add("played_time"' in historyApi
+assert 'attempt<2' in sync and 'catch(BiliHistoryApi.Rejected' in sync
+print('PASS review 107 fixed content tabs, preview-only navigation and opt-in heartbeat wiring')

@@ -10,6 +10,7 @@ Historical summaries only; earlier behavior may have been superseded. See [curre
 - Review 5: suspend/reselect only independent DASH video instead of switching VO, dismiss/guard native dialogs across PiP; versionCode 104.
 - Review 6: compressed CDN covers with bounded retry, finger-tracked fullscreen preview and mini dismissal, sheet entrance and transcript text-options shortcut, cache UI cleanup, live log follow; versionCode 105.
 - Review 7: independent list/large/grid layouts for Explore, History and Related; align cached history previews, distinct text-edit icon; versionCode 106.
+- Review 8: fixed 36dp information/series tabs, interactive swipe, transcript shortcut and account-scoped periodic history heartbeat; versionCode 107.
 - [Review scope and limitations](docs/releases/v0.12.41.md).
 
 ## v0.12.40
