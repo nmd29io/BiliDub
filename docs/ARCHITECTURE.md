@@ -65,3 +65,5 @@ Cache limits are preferences, not RAM guarantees. Video disk-range files/prefere
 - Compact Base uses pinned dependencies and SDK 34 build tools, ECJ/R8, resource/package verification; MPV 0.2.1 and Piper 1.1 ARM64 runtime packages and models are installed separately. Runtime updates are not in-process hot swaps.
 - CI and signing in [GITHUB-ACTIONS.md](../GITHUB-ACTIONS.md). Tests in `tests/`; required gates defined in the workflow. JVM/static/package tests are not real Android playback tests. See [development rules](../AGENTS.md) for device verification and release reporting.
 
+
+- Explore, History and Related have independent presentation-only list/large/grid preferences. Live and cached swipe preview share the row renderer; navigation anchors use logical item indices, with no feed reload on layout selection.

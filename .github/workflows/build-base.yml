@@ -62,6 +62,10 @@ jobs:
         run: |
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/CoverPath.java tests/CoverPathTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.CoverPathTest
+      - name: Test video list layout positions
+        run: |
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/VideoLayout.java tests/VideoLayoutTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VideoLayoutTest
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:

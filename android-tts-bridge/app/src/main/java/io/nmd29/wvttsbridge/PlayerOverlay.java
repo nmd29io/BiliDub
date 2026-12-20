@@ -783,8 +783,8 @@ final class PlayerOverlay {
             TextView count=new TextView(host);count.setText((current<0?"":(current+1)+"/")+media.series.episodes.size()+"  ›");count.setTextColor(UiStyle.accent(host));count.setTextSize(13);count.setPadding(dp(8),0,0,0);seriesRow.addView(count,new LinearLayout.LayoutParams(-2,-2));
             details.addView(seriesRow,new LinearLayout.LayoutParams(-1,dp(44)));
         }
-        TextView relatedLabel=new TextView(host);relatedLabel.setText("Video liên quan");relatedLabel.setTextSize(13);relatedLabel.setAlpha(.75f);relatedLabel.setPadding(dp(2),dp(10),0,dp(4));about.addView(relatedLabel);
-        relatedPanel=new RelatedPanel(host,media.bvid,about,raw->openOther(VideoOpenRequest.open(raw)));transcript.addView(relatedPanel.view,new FrameLayout.LayoutParams(-1,-1));
+        TextView relatedLabel=new TextView(host);relatedLabel.setText("Video liên quan");relatedLabel.setTextSize(13);relatedLabel.setAlpha(.75f);relatedLabel.setPadding(dp(2),dp(10),0,dp(4));LinearLayout relatedHeading=new LinearLayout(host);relatedHeading.setGravity(Gravity.CENTER_VERTICAL);relatedHeading.addView(relatedLabel,new LinearLayout.LayoutParams(0,-2,1));about.addView(relatedHeading);
+        relatedPanel=new RelatedPanel(host,media.bvid,about,relatedHeading,raw->openOther(VideoOpenRequest.open(raw)));transcript.addView(relatedPanel.view,new FrameLayout.LayoutParams(-1,-1));
         sheet=new PlayerSheet(host,this::closeSheet);transcript.addView(sheet,new FrameLayout.LayoutParams(-1,-1));
         transcriptBody=new LinearLayout(host);transcriptBody.setOrientation(1);transcriptBody.setPadding(dp(8),0,dp(8),dp(4));
         search=new EditText(host);search.setSingleLine(true);search.setTextSize(14);search.setHint("Tìm lời thoại");transcriptBody.addView(search,new LinearLayout.LayoutParams(-1,dp(44)));

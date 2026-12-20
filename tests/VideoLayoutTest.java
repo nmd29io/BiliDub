@@ -1,0 +1,15 @@
+package io.nmd29.wvttsbridge;
+final class VideoLayoutTest {
+    public static void main(String[] args){
+        check(VideoLayout.parse("invalid")==VideoLayout.LIST);
+        check(VideoLayout.parse("GRID")==VideoLayout.GRID);
+        check(VideoLayout.LIST.rows(5)==5&&VideoLayout.LARGE.rows(5)==5);
+        check(VideoLayout.GRID.rows(0)==0&&VideoLayout.GRID.rows(1)==1&&VideoLayout.GRID.rows(5)==3);
+        check(VideoLayout.GRID.item(2)==4&&VideoLayout.GRID.row(5)==2);
+        for(VideoLayout m:VideoLayout.values())for(int count=1;count<50;count++)for(int i=0;i<count;i++){
+            int row=m.row(i);check(row<m.rows(count)&&m.item(row)<=i&&i<m.item(row)+m.columns);
+        }
+        System.out.println("PASS independent layout defaults, odd grids and stable logical scroll mapping");
+    }
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
+}

@@ -33,7 +33,7 @@ final class HistoryPanel implements AutoCloseable {
     private final Map<String,Map<String,String>> titlesByScope=new HashMap<>();
     private final Map<String,Set<String>> attemptedByScope=new HashMap<>();
     private final Map<String,int[]> scrollByScope=new HashMap<>();
-    private final BaseAdapter adapter;
+    private final VideoRows adapter;
     private TitleRepository.Job job;
     private AutoCloseable events;
     private boolean active,closed;
@@ -68,33 +68,34 @@ final class HistoryPanel implements AutoCloseable {
             public void release(float speed,boolean cancelled){releaseHistory(speed,cancelled);}
         });
         pager.addView(pullRefresh,new FrameLayout.LayoutParams(-1,-1));view.addView(pager,new LinearLayout.LayoutParams(-1,0,1));
-        adapter=new BaseAdapter(){
-            public int getCount(){return visible.size();}
-            public Object getItem(int i){return visible.get(i);}
-            public long getItemId(int i){return visible.get(i).url.hashCode();}public boolean hasStableIds(){return true;}
-            public View getView(int i,View old,ViewGroup parent){
-                LinearLayout row;
-                if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,pad/2,0,pad/2);ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.CENTER_CROP);row.addView(image,new LinearLayout.LayoutParams(pad*8,pad*5));View text=a.getLayoutInflater().inflate(android.R.layout.simple_list_item_2,row,false);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));}else row=(LinearLayout)old;
-                WatchEntry entry=visible.get(i);ImageView thumbnail=(ImageView)row.getChildAt(0);thumbnail.setVisibility(entry.cover.isEmpty()?View.GONE:View.VISIBLE);CoverLoader.bind(thumbnail,entry.cover,FeedCache.epoch());TextView label=row.findViewById(android.R.id.text1);label.setMaxLines(2);label.setEllipsize(TextUtils.TruncateAt.END);label.setText(display(entry));
-                TextView info=row.findViewById(android.R.id.text2);
-                info.setTextSize(12);info.setText(HistoryViewModel.summary(entry));return row;
-            }
-        };
-        footer=new View(a);footer.setLayoutParams(new AbsListView.LayoutParams(-1,1));
-        list.addFooterView(footer,null,false);list.setAdapter(adapter);
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){render();}public void afterTextChanged(Editable e){}});
-        list.setOnItemClickListener((p,v,i,id)->{
-            if(i<0||i>=visible.size())return;
-            WatchEntry e=visible.get(i);open.accept(VideoOpenRequest.resume(e.url,e.position));
-        });
-        list.setOnItemLongClickListener((p,v,i,id)->{
-            if(i<0||i>=visible.size())return false;
-            WatchEntry e=visible.get(i);String scope=shownScope;
+        java.util.function.IntConsumer openItem=i->{if(i<0||i>=visible.size())return;WatchEntry e=visible.get(i);open.accept(VideoOpenRequest.resume(e.url,e.position));};
+        java.util.function.IntConsumer longItem=i->{if(i<0||i>=visible.size())return;WatchEntry e=visible.get(i);String scope=shownScope;
             new AlertDialog.Builder(a).setTitle(display(e)).setItems(new String[]{"Phát lại từ đầu","Xóa khỏi lịch sử"},(d,k)->{
                 if(k==0)open.accept(VideoOpenRequest.restart(e.url));
                 else HistoryRecorder.afterPending(()->HistoryRepository.delete(a.getApplicationContext(),e,scope));
-            }).show();return true;
-        });
+            }).show();};
+        adapter=rows(visible,titles,VideoRows.preference(a,VideoRows.HISTORY),false,openItem,longItem);
+        bar.addView(VideoRows.chooser(a,"Lịch sử",()->adapter.layout,this::changeLayout),new LinearLayout.LayoutParams(pad*4,pad*4));bar.removeView(menu);bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));
+        pullRefresh.setBackgroundColor(UiStyle.bg(a));
+        footer=new View(a);footer.setLayoutParams(new AbsListView.LayoutParams(-1,1));
+        list.addFooterView(footer,null,false);list.setAdapter(adapter);
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){render();}public void afterTextChanged(Editable e){}});
+        list.setOnItemClickListener((p,v,i,id)->adapter.activate(i,false));
+        list.setOnItemLongClickListener((p,v,i,id)->adapter.activate(i,true));
+    }
+    private void changeLayout(VideoLayout next){
+        if(closed||next==adapter.layout)return;
+        cancelHistorySwipe();VideoRows.save(host,VideoRows.HISTORY,next);adapter.change(list,next);
+    }
+    private VideoRows rows(List<WatchEntry> data,Map<String,String> saved,VideoLayout layout,boolean cachedOnly,java.util.function.IntConsumer click,java.util.function.IntConsumer longClick){
+        return new VideoRows(host,layout,96,60,2,16,true,click,longClick){
+            int size(){return data.size();}
+            Object entry(int i){return data.get(i);}
+            long stableId(int i){return data.get(i).url.hashCode();}
+            String title(int i){WatchEntry e=data.get(i);return TitleRepository.enabled(host)?saved.getOrDefault(e.url,e.title):e.title;}
+            String detail(int i){return HistoryViewModel.summary(data.get(i));}
+            void cover(int i,ImageView image){String url=data.get(i).cover;if(cachedOnly)image.setImageBitmap(FeedCovers.get(BiliFeed.cover(url)));else CoverLoader.bind(image,url,FeedCache.epoch());}
+        };
     }
     void inset(int px){if(footer.getLayoutParams().height!=Math.max(1,px)){
         footer.setLayoutParams(new AbsListView.LayoutParams(-1,Math.max(1,px)));}}
@@ -108,24 +109,10 @@ final class HistoryPanel implements AutoCloseable {
         Map<String,String> saved=titlesByScope.getOrDefault(scope,Collections.emptyMap());
         List<WatchEntry> rows=HistoryViewModel.filter(rowsByScope.getOrDefault(scope,Collections.emptyList()),saved,search.getText().toString());
         ListView cached=new ListView(host);cached.setBackgroundColor(UiStyle.bg(host));
-        cached.setAdapter(new BaseAdapter(){
-            public int getCount(){return rows.size();}
-            public Object getItem(int i){return rows.get(i);}
-            public long getItemId(int i){return rows.get(i).url.hashCode();}
-            public View getView(int i,View old,ViewGroup parent){
-                LinearLayout row;
-                if(old==null){
-                    row=new LinearLayout(host);row.setGravity(Gravity.CENTER_VERTICAL);int pad=UiStyle.dp(host,12);row.setPadding(0,pad/2,0,pad/2);
-                    ImageView image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);row.addView(image,new LinearLayout.LayoutParams(pad*8,pad*5));
-                    row.addView(host.getLayoutInflater().inflate(android.R.layout.simple_list_item_2,row,false),new LinearLayout.LayoutParams(0,-2,1));
-                }else row=(LinearLayout)old;
-                WatchEntry e=rows.get(i);ImageView image=(ImageView)row.getChildAt(0);
-                image.setVisibility(e.cover.isEmpty()?View.GONE:View.VISIBLE);image.setImageBitmap(FeedCovers.get(BiliFeed.cover(e.cover)));
-                ((TextView)row.findViewById(android.R.id.text1)).setText(saved.getOrDefault(e.url,e.title));
-                ((TextView)row.findViewById(android.R.id.text2)).setText(HistoryViewModel.summary(e));return row;
-            }
-        });
-        int[] scroll=scrollByScope.get(scope);if(scroll!=null&&!rows.isEmpty())cached.setSelectionFromTop(Math.min(scroll[0],rows.size()-1),scroll[1]);
+        cached.setDividerHeight(list.getDividerHeight());
+        View padding=new View(host);padding.setLayoutParams(new AbsListView.LayoutParams(-1,footer.getLayoutParams().height));cached.addFooterView(padding,null,false);
+        VideoRows cachedRows=rows(rows,saved,adapter.layout,true,null,null);cached.setAdapter(cachedRows);
+        int[] scroll=scrollByScope.get(scope);if(scroll!=null&&!rows.isEmpty())cachedRows.restore(cached,scroll[0],scroll[1]);
         return cached;
     }
     private void dragHistory(float dx){
@@ -148,7 +135,12 @@ final class HistoryPanel implements AutoCloseable {
     private void clearHistorySwipe(){if(preview!=null){pager.removeView(preview);preview=null;}swipeOffset=0;NativeMotion.reset(pullRefresh);tabs.position(localOnly?1:0,false);}
     private void finishHistorySwipe(boolean commit){clearHistorySwipe();if(commit){select(!localOnly,false);tabs.position(localOnly?1:0,false);}}
     private void cancelHistorySwipe(){if(swipeMotion!=null){swipeMotion.cancel();swipeMotion=null;}clearHistorySwipe();}
-    private void select(boolean local){cancelHistorySwipe();select(local,true);}
+    private void select(boolean local){
+        cancelHistorySwipe();if(localOnly==local)return;
+        if(!NativeMotion.enabled()||pager.getWidth()==0||!canSwipe(local?1:-1)){select(local,false);return;}
+        int direction=local?1:-1;dragHistory(-direction);
+        swipeMotion=SwipePager.settle(-direction,-direction*pager.getWidth(),dx->positionHistory(dx,direction),()->{swipeMotion=null;finishHistorySwipe(true);});swipeMotion.start();
+    }
     private void select(boolean local,boolean animate){
         if(localOnly==local)return;
         pullRefresh.finish();refreshingLocal=false;localOnly=local;cancel();reload();if(animate)NativeMotion.enter(pullRefresh,local?1:-1,200);
@@ -192,7 +184,7 @@ final class HistoryPanel implements AutoCloseable {
             if(!shownScope.isEmpty()){
                 titlesByScope.put(shownScope,new HashMap<>(titles));
                 attemptedByScope.put(shownScope,new HashSet<>(attempted));
-                scrollByScope.put(shownScope,new int[]{list.getFirstVisiblePosition(),
+                scrollByScope.put(shownScope,new int[]{adapter.firstItem(list),
                     list.getChildAt(0)==null?0:list.getChildAt(0).getTop()});
             }
             shownScope=scope;all.clear();titles.clear();attempted.clear();
@@ -202,7 +194,7 @@ final class HistoryPanel implements AutoCloseable {
             if(cached!=null)all.addAll(cached);
             render();
             int[] scroll=scrollByScope.get(scope);
-            if(scroll!=null&&!visible.isEmpty())list.setSelectionFromTop(Math.min(scroll[0],visible.size()-1),scroll[1]);
+            if(!visible.isEmpty())adapter.restore(list,scroll==null?0:scroll[0],scroll==null?0:scroll[1]);
             translate();
         }
         long revision=HistoryRepository.prefs(host).getLong("revision",0);
@@ -221,16 +213,12 @@ final class HistoryPanel implements AutoCloseable {
     private void applyRows(List<WatchEntry> next){
         Map<String,String> previous=new HashMap<>();for(WatchEntry e:all)previous.put(e.url,e.title);
         if(!all.isEmpty()&&HistoryViewModel.sameStructure(all,next)){
-            int first=list.getFirstVisiblePosition(),offset=0;
+            int offset=0;
             for(int i=0;i<all.size();i++){
                 WatchEntry old=all.get(i),updated=next.get(i);
                 if(offset>=visible.size()||visible.get(offset)!=old)continue;
                 visible.set(offset,updated);
-                View row=offset>=first?list.getChildAt(offset-first):null;
-                if(row!=null&&(old.position!=updated.position||old.at!=updated.at||old.duration!=updated.duration)){
-                    TextView info=row.findViewById(android.R.id.text2);
-                    if(info!=null)info.setText(HistoryViewModel.summary(updated));
-                }
+                if(old.position!=updated.position||old.at!=updated.at||old.duration!=updated.duration)adapter.updateDetail(list,offset,HistoryViewModel.summary(updated));
                 offset++;
             }
             all.clear();all.addAll(next);translate();return;
@@ -241,10 +229,10 @@ final class HistoryPanel implements AutoCloseable {
         render();translate();
     }
     private void render(){
-        int first=list.getFirstVisiblePosition();View child=list.getChildAt(0);int top=child==null?0:child.getTop();
+        int first=adapter.firstItem(list);View child=list.getChildAt(0);int top=child==null?0:child.getTop();
         visible.clear();visible.addAll(HistoryViewModel.filter(all,titles,search.getText().toString()));
         notice.setText(all.isEmpty()?"Chưa có video":visible.isEmpty()?"Không tìm thấy video":"");notice.setVisibility(notice.length()==0?View.GONE:View.VISIBLE);
-        adapter.notifyDataSetChanged();if(!visible.isEmpty())list.setSelectionFromTop(Math.min(first,visible.size()-1),top);
+        adapter.notifyDataSetChanged();if(!visible.isEmpty())adapter.restore(list,first,top);
     }
     private void gestureRefresh(){
         if(!localOnly&&BiliAccountStore.exists(host))pull();
@@ -268,3 +256,4 @@ final class HistoryPanel implements AutoCloseable {
     }
     @Override public void close(){active(false);closed=true;}
 }
+

@@ -6,7 +6,7 @@ import android.widget.Button;
 
 /** Lightweight, resolution-independent native Android icons without external dependencies. */
 final class PlayerIconButton extends Button {
-    static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14;
+    static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private int icon;private boolean crossed;
     PlayerIconButton(Context c,int icon,String description){super(c);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
@@ -43,9 +43,15 @@ final class PlayerIconButton extends Button {
             case SEARCH:c.drawCircle(10,10,6,paint);line(c,15,15,21,21);break;
             case LINK:path(c,10,7,13,4,17,4,20,7,20,11,17,14);path(c,14,17,11,20,7,20,4,17,4,13,7,10);line(c,9,15,15,9);break;
             case SHARE:c.drawCircle(5,12,2.5f,paint);c.drawCircle(19,5,2.5f,paint);c.drawCircle(19,19,2.5f,paint);line(c,7.4f,10.8f,16.6f,6.2f);line(c,7.4f,13.2f,16.6f,17.8f);break;
+            case TEXT_EDIT:
+                path(c,13,3,5,3,5,21,15,21,15,17);line(c,8,7,11,7);line(c,8,11,12,11);
+                path(c,11,16,19,8,22,11,14,19,10,20,11,16);break;
+            case LAYOUT:
+                c.drawRoundRect(3,4,21,20,2,2,paint);line(c,3,10,21,10);line(c,12,10,12,20);break;
             case CLOSE:line(c,6,6,18,18);line(c,18,6,6,18);break;
         }
         if(crossed){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.5f);line(c,3,3,21,21);}
         c.restore();
     }
 }
+

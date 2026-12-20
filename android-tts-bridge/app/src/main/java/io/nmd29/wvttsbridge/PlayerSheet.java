@@ -23,7 +23,7 @@ final class PlayerSheet extends LinearLayout {
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(36),dp(4));hp.topMargin=dp(9);hp.bottomMargin=dp(5);header.addView(handle,hp);
         title=new TextView(c);title.setTextSize(16);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setMaxLines(2);title.setPadding(dp(12),dp(5),dp(12),dp(8));LinearLayout headingRow=new LinearLayout(c);headingRow.setGravity(Gravity.CENTER_VERTICAL);
         headingRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        action=new PlayerIconButton(c,PlayerIconButton.SETTINGS,"Xử lý văn bản");
+        action=new PlayerIconButton(c,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");
         action.setTextColor(UiStyle.accent(c));action.setBackgroundColor(android.graphics.Color.TRANSPARENT);action.setVisibility(GONE);
         headingRow.addView(action,new LinearLayout.LayoutParams(dp(48),dp(44)));header.addView(headingRow,new LinearLayout.LayoutParams(-1,-2));
         header.setContentDescription("Kéo xuống hoặc chạm để đóng");header.setOnClickListener(v->dismiss.run());

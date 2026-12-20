@@ -222,3 +222,15 @@ assert 'sheet.setHeadingAction(()->' in overlay and 'SpeechTextOptions.show(host
 assert 'setHeadingAction(null)' in overlay and 'animate().translationY(0).setDuration(220)' in sheet
 assert 'boolean follow=!s.canScrollVertically(1)' in choices and 'dialog.setOnDismissListener(d->ui.removeCallbacks(refresh))' in choices
 print('PASS review 105 cover fallback/recycle guards, cache UI, interactive gestures, sheet and log follow')
+
+# Build 106: one card renderer for live and cached previews, each scope saves its own layout.
+history=(java/'HistoryPanel.java').read_text();videoRows=(java/'VideoRows.java').read_text()
+assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in sheet
+assert 'VideoRows.EXPLORE' in feed and 'VideoRows.HISTORY' in history and 'VideoRows.RELATED' in related
+assert 'VideoRows cachedRows=rows(' in history and 'VideoRows cachedRows=rows(' in feed
+assert 'adapter.firstItem(list)' in feed and 'adapter.firstItem(list)' in history
+assert 'adapter.updateDetail(list,offset' in history and 'list.getHeaderViewsCount()+layout.row' in videoRows
+assert 'layout==VideoLayout.GRID&&click!=null' in videoRows and 'index>=size()' in videoRows
+assert 'if(cachedOnly)' in feed and 'if(cachedOnly)' in history and 'FeedCovers.get(BiliFeed.cover(url))' in history
+assert 'android.content.Context c){super(c);}' in videoRows and 'width*9/16' in videoRows
+print('PASS review 106 independent layout preferences, shared previews, logical scroll and per-card actions')

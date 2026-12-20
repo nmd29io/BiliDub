@@ -27,16 +27,26 @@ final class RelatedPanel {
     private boolean loaded,loading;
     private volatile boolean closed;
     private int generation;
-    private final Adapter adapter=new Adapter();
-    RelatedPanel(Activity a,String bvid,View about,Consumer<String> open){
+    private final VideoRows adapter;
+    RelatedPanel(Activity a,String bvid,View about,LinearLayout heading,Consumer<String> open){
         this.a=a;this.bvid=bvid;this.open=open;scope=FeedCache.scope(a);cacheEpoch=FeedCache.epoch();cacheKey=FeedCache.key(scope,BiliFeed.Mode.RELATED,bvid);
         view=new LinearLayout(a);view.setOrientation(1);
         LinearLayout bar=new LinearLayout(a);bar.setGravity(Gravity.CENTER_VERTICAL);
         status=new TextView(a);status.setTextSize(13);bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         retry=new Button(a);retry.setAllCaps(false);retry.setText("Làm mới");retry.setTextSize(13);retry.setOnClickListener(v->{load(true);});bar.addView(retry,new LinearLayout.LayoutParams(-2,dp(44)));
+        java.util.function.IntConsumer openItem=i->{if(!closed&&i>=0&&i<items.size())open.accept(items.get(i).url());};
+        adapter=new VideoRows(a,VideoRows.preference(a,VideoRows.RELATED),128,72,3,14,false,openItem,null){
+            int size(){return items.size();}
+            Object entry(int i){return items.get(i);}
+            long stableId(int i){return items.get(i).id.hashCode();}
+            String title(int i){BiliFeed.Item e=items.get(i);return TitleRepository.enabled(a)?translations.getOrDefault(e.id,e.title):e.title;}
+            String detail(int i){BiliFeed.Item e=items.get(i);return e.author+(e.duration.isEmpty()?"":" · "+e.duration);}
+            void cover(int i,ImageView target){image(items.get(i).cover,target);}
+        };
         list=new ListView(a);list.setDividerHeight(dp(1));list.addHeaderView(about,null,false);list.addFooterView(bar,null,false);list.setAdapter(adapter);view.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         events=AppEvents.observe(change->{if(closed)return;if(change==AppEvents.Change.TITLES)refreshTitlePreference();else{invalidateScope();if(view.isShown())show();}});
-        list.setOnItemClickListener((p,v,i,id)->{int index=i-list.getHeaderViewsCount();if(!closed&&index>=0&&index<items.size())open.accept(items.get(index).url());});
+        list.setOnItemClickListener((p,v,i,id)->adapter.activate(i-list.getHeaderViewsCount(),false));
+        heading.addView(VideoRows.chooser(a,"Video liên quan",()->adapter.layout,next->{if(!closed&&next!=adapter.layout){VideoRows.save(a,VideoRows.RELATED,next);adapter.change(list,next);}}),new LinearLayout.LayoutParams(dp(44),dp(44)));
     }
     int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private boolean validScope(){return cacheEpoch==FeedCache.epoch()&&scope.equals(FeedCache.scope(a));}
@@ -95,23 +105,5 @@ final class RelatedPanel {
     private void image(String url,ImageView target){if(!closed)CoverLoader.bind(target,url,cacheEpoch);}
     void close(){
         if(closed)return;closed=true;AppEvents.forget(events);generation++;if(job!=null)job.close();if(titleJob!=null)titleJob.cancel();
-    }
-    private final class Adapter extends BaseAdapter {
-        public int getCount(){return items.size();}
-        public Object getItem(int i){return items.get(i);}
-        public long getItemId(int i){return items.get(i).id.hashCode();} public boolean hasStableIds(){return true;}
-        public View getView(int i,View old,ViewGroup parent){
-            LinearLayout row;
-            if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(8),0,dp(8));
-                ImageView thumb=new ImageView(a);thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(thumb);row.addView(thumb,new LinearLayout.LayoutParams(dp(128),dp(72)));
-                LinearLayout meta=new LinearLayout(a);meta.setOrientation(1);meta.setPadding(dp(10),0,0,0);row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
-                TextView title=new TextView(a);title.setTextSize(14);title.setMaxLines(3);title.setEllipsize(android.text.TextUtils.TruncateAt.END);meta.addView(title);
-                TextView detail=new TextView(a);detail.setTextSize(12);detail.setMaxLines(2);detail.setAlpha(.75f);meta.addView(detail);
-            }else row=(LinearLayout)old;
-            BiliFeed.Item item=items.get(i);LinearLayout meta=(LinearLayout)row.getChildAt(1);
-            ((TextView)meta.getChildAt(0)).setText(TitleRepository.enabled(a)?translations.getOrDefault(item.id,item.title):item.title);
-            ((TextView)meta.getChildAt(1)).setText(item.author+(item.duration.isEmpty()?"":" · "+item.duration));
-            image(item.cover,(ImageView)row.getChildAt(0));return row;
-        }
     }
 }
