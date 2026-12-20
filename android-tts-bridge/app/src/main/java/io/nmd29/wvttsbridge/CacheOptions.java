@@ -13,24 +13,21 @@ final class CacheOptions {
         Spinner translations=spinner(a,box,"Giới hạn cache bản dịch",textLimits,prefs.getInt("translationCacheMB",32));
         Spinner audio=spinner(a,box,"Giới hạn cache audio (TTS + nghe thử Piper)",audioLimits,prefs.getInt("audioCacheMB",128));
         java.io.File ranges=new java.io.File(a.getCacheDir(),"video-ranges");
-        int[] videoLimits={0,64,128,256,512,1024};
-        Spinner video=spinner(a,box,"Cache video và âm thanh gốc · từ phiên tiếp theo",videoLimits,prefs.getInt("videoCacheMB",0));
-        Runnable update=()->new Thread(()->{long[] stats=disk.stats();long explore=FeedCache.bytes(a),videoBytes=VideoRangeStore.bytes(ranges);a.runOnUiThread(()->{if(!a.isDestroyed())status.setText("Bản dịch: "+stats[2]+" cue · "+size(stats[0])+" (dữ liệu)\nÂm thanh WAV: "+size(stats[1])+" · mẫu Piper: "+size(stats[3])+"\nKhám phá: "+size(explore)+"\nVideo: "+size(videoBytes)+"\nNhật ký: "+size(BridgeLog.bytes()));});},"cache-stats").start();
+        TextView video=new TextView(a);video.setText("Video và audio gốc: bộ đệm tự động của MPV. Không lưu range trên đĩa giữa các phiên.");box.addView(video);
+        Runnable update=()->new Thread(()->{long[] stats=disk.stats();long explore=FeedCache.bytes(a),videoBytes=VideoRangeStore.bytes(ranges);a.runOnUiThread(()->{if(!a.isDestroyed())status.setText("Bản dịch: "+stats[2]+" cue · "+size(stats[0])+" (dữ liệu)\nÂm thanh WAV: "+size(stats[1])+" · mẫu Piper: "+size(stats[3])+"\nKhám phá: "+size(explore)+"\nCache video cũ trên đĩa: "+size(videoBytes)+"\nNhật ký: "+size(BridgeLog.bytes()));});},"cache-stats").start();
         Button clearText=new Button(a),clearAudio=new Button(a);clearText.setText("Xóa cache bản dịch");clearAudio.setText("Xóa cache audio (TTS + Piper)");clearText.setAllCaps(false);clearAudio.setAllCaps(false);box.addView(clearText);box.addView(clearAudio);
         java.util.function.Consumer<Boolean> clear=isText->new AlertDialog.Builder(a).setTitle(isText?"Xóa cache bản dịch?":"Xóa cache âm thanh?").setMessage("Không xóa lịch sử, model hoặc cài đặt. Dữ liệu trong phiên phát hiện tại có thể vẫn còn.").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{if(isText)disk.clearTranslation();else disk.clearAudio();update.run();},"cache-clear").start()).show();
         clearText.setOnClickListener(v->clear.accept(true));clearAudio.setOnClickListener(v->clear.accept(false));
         Button clearExplore=new Button(a);clearExplore.setAllCaps(false);clearExplore.setText("Xóa cache Khám phá");box.addView(clearExplore);
         clearExplore.setOnClickListener(v->new AlertDialog.Builder(a).setTitle("Xóa cache Khám phá?").setMessage("Xóa danh sách, vị trí cuộn, ảnh và bản dịch tiêu đề đã lưu. Không xóa lịch sử xem hoặc cache phụ đề/TTS.")
             .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{FeedCache.clearAll(a);update.run();},"explore-clear").start()).show());
-        Button clearVideo=new Button(a);clearVideo.setText("Xóa cache video");clearVideo.setAllCaps(false);box.addView(clearVideo);
-        clearVideo.setOnClickListener(v->new AlertDialog.Builder(a).setMessage("Xóa các đoạn video và audio đã lưu trên máy?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{VideoRangeStore.clear(ranges);update.run();},"video-clear").start()).show());
+        Button clearVideo=new Button(a);clearVideo.setText("Xóa cache video cũ");clearVideo.setAllCaps(false);box.addView(clearVideo);
+        clearVideo.setOnClickListener(v->new AlertDialog.Builder(a).setMessage("Xóa các đoạn video/audio lưu bởi phiên bản cũ? Bộ đệm MPV hiện tại không bị tắt.").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{VideoRangeStore.clear(ranges);update.run();},"video-clear").start()).show());
         Button clearLog=new Button(a);clearLog.setText("Xóa nhật ký");clearLog.setAllCaps(false);box.addView(clearLog);
         clearLog.setOnClickListener(v->new AlertDialog.Builder(a).setMessage("Xóa nhật ký chẩn đoán đã lưu?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(dd,i)->{BridgeLog.clear();update.run();}).show());
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
         new AlertDialog.Builder(a).setTitle("Bộ nhớ cache").setView(scroll).setPositiveButton("Lưu",(d,i)->{
-            int mb=videoLimits[video.getSelectedItemPosition()];
-            if(mb!=prefs.getInt("videoCacheMB",0))new Thread(()->VideoRangeStore.resize(ranges,mb*1048576L),"video-trim").start();
-            prefs.edit().putInt("videoCacheMB",mb).putInt("translationCacheMB",textLimits[translations.getSelectedItemPosition()]).putInt("audioCacheMB",audioLimits[audio.getSelectedItemPosition()]).apply();
+            prefs.edit().remove("videoCacheMB").putInt("translationCacheMB",textLimits[translations.getSelectedItemPosition()]).putInt("audioCacheMB",audioLimits[audio.getSelectedItemPosition()]).apply();
             new Thread(disk::trim,"cache-trim").start();
         }).setNegativeButton("Đóng",null).show();update.run();
     }
