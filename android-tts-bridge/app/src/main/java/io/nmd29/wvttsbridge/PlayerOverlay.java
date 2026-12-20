@@ -476,10 +476,10 @@ final class PlayerOverlay {
     }
     private void playerSettings(){
         String speedText=java.math.BigDecimal.valueOf(session.speed()).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()+"×";
-        String[] items={"Chất lượng video · "+session.selected().label(),"Tốc độ · "+speedText,"Âm lượng video và TTS","Đồng bộ giọng đọc · "+SyncOptions.label(preferences),"Tài khoản Bilibili","Bản chép lời","Cửa sổ nổi","Chỉ nghe âm thanh nền","Khôi phục hình ảnh","Giải mã video","Dịch và âm thanh"};
+        String[] items={"Chất lượng video · "+session.selected().label(),"Tốc độ · "+speedText,"Âm lượng video và TTS","Tài khoản Bilibili","Bản chép lời","Cửa sổ nổi","Chỉ nghe âm thanh nền","Khôi phục hình ảnh","Giải mã video","Dịch và âm thanh"};
         ui.removeCallbacks(autoHide);
         new android.app.AlertDialog.Builder(host).setTitle("Cài đặt trình phát").setItems(items,(d,i)->{
-            if(i==0)qualityMenu();else if(i==1)speedMenu();else if(i==2)audioMenu();else if(i==3)SyncOptions.show(host,home::refresh);else if(i==4)startActivity(new Intent(host,BiliAccountActivity.class));else if(i==5)openTranscript();else if(i==6)enterFloating(true);else if(i==7)listenInBackground();else if(i==8)session.restoreVideo();else if(i==9)decoderMenu();else if(i==10)serviceMenu();
+            if(i==0)qualityMenu();else if(i==1)speedMenu();else if(i==2)audioMenu();else if(i==3)startActivity(new Intent(host,BiliAccountActivity.class));else if(i==4)openTranscript();else if(i==5)enterFloating(true);else if(i==6)listenInBackground();else if(i==7)session.restoreVideo();else if(i==8)decoderMenu();else if(i==9)serviceMenu();
         }).setNegativeButton("Đóng",null).show();
     }
     private void decoderMenu(){
@@ -639,7 +639,9 @@ final class PlayerOverlay {
         transcriptNotice=new TextView(host);transcriptNotice.setTextSize(13);transcriptBody.addView(transcriptNotice);
         linesList=sheet.newList();linesList.setDividerHeight(dp(1));linesAdapter=new TranscriptAdapter();linesList.setAdapter(linesAdapter);transcriptBody.addView(linesList,new LinearLayout.LayoutParams(-1,0,1));
         linesList.setOnItemClickListener((parent,v,i,item)->{if(i<0||i>=linesAdapter.items.size())return;Playback.Row row=linesAdapter.items.get(i).row;if(row!=null)seekAbsolute(row.start);});
-        Switch followBox=new Switch(host);followBox.setText("Theo lời đang phát");followBox.setChecked(true);followBox.setOnCheckedChangeListener((b,c)->{follow=c;lastActive=-2;updateTranscript();});transcriptBody.addView(followBox);
+        Switch followBox=new Switch(host);followBox.setText("Theo lời đang phát");followBox.setChecked(true);followBox.setOnCheckedChangeListener((b,c)->{follow=c;lastActive=-2;updateTranscript();});followBox.setGravity(Gravity.CENTER_VERTICAL);followBox.setPadding(dp(8),0,dp(8),0);followBox.setBackgroundColor(UiStyle.bg(host));
+        View followDivider=new View(host);followDivider.setBackgroundColor(0x33777777);transcriptBody.addView(followDivider,new LinearLayout.LayoutParams(-1,dp(1)));
+        transcriptBody.addView(followBox,new LinearLayout.LayoutParams(-1,dp(48)));
         makeSeries();relatedPanel.show();
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){lastRevision=-2;updateTranscript();}public void afterTextChanged(android.text.Editable e){}});
         browse.view.setVisibility(View.INVISIBLE);miniBar.setVisibility(View.GONE);transcript.setVisibility(View.GONE);
@@ -698,10 +700,12 @@ final class PlayerOverlay {
             });
         }
         if(active!=lastActive){
-            linesAdapter.current=active;linesAdapter.notifyDataSetChanged();
+            linesAdapter.current=active;
+            for(int i=0;i<linesList.getChildCount();i++){int row=linesList.getFirstVisiblePosition()+i;if(row<linesAdapter.items.size())linesList.getChildAt(i).setBackgroundColor(linesAdapter.items.get(row).index==active?0x33777777:Color.TRANSPARENT);}
             if(active>=0&&follow&&transcriptQuery().isEmpty()){
                 int offset=active; // unfiltered rows retain original order
-                if(offset<linesAdapter.items.size()&&(offset<linesList.getFirstVisiblePosition()||offset>linesList.getLastVisiblePosition()))linesList.setSelection(offset);
+                if(offset<linesAdapter.items.size()){int middle=(linesList.getFirstVisiblePosition()+linesList.getLastVisiblePosition())/2;
+                    if(Math.abs(offset-middle)>1)linesList.setSelectionFromTop(offset,Math.max(0,linesList.getHeight()/3));}
             }
             lastActive=active;
         }

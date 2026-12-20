@@ -151,7 +151,7 @@ final class Playback {
         boolean willPlay=pendingAction==null?!desiredPlaying:!"play".equals(pendingAction)&&!"seek".equals(pendingAction);
         pendingAction=willPlay?"play":"pause";pendingCue=-1;command++;desiredPlaying=willPlay;
         if(!willPlay){
-            long now=clock.getAsLong();base=time(now);stamp=now;localPause=true;setPlaying(false);output.pause();
+            long now=clock.getAsLong();advanceAudio(now);base=time(now);stamp=now;localPause=true;setPlaying(false);output.pause();
         }
         log.accept("Yêu cầu "+(willPlay?"Play · chờ player":"Pause · đã dừng TTS, chờ player"));
         tick();return true;
@@ -181,42 +181,55 @@ final class Playback {
     synchronized int rowCount(String session){return id!=null&&id.equals(session)&&lines!=null?lines.length:0;}
     synchronized int activeRow(String session){return id!=null&&id.equals(session)?captionRow:-1;}
     synchronized long transcriptRevision(String session){return id!=null&&id.equals(session)?revision:-1;}
-    synchronized boolean speechActive(){if(!playing)return false;for(int cue:active.keySet())if(output.hasCue(cue))return true;return false;}
-    private SpeechSync.Mode syncMode=SpeechSync.Mode.AUTO;
-    private final LinkedHashMap<Integer,Double> active=new LinkedHashMap<>();
-    synchronized void setSyncMode(SpeechSync.Mode mode){
-        if(syncMode==mode)return;syncMode=mode;
-        // Keep the newest voice when switching to a single-voice mode.
-        int max=output.supportsOverlap()?SpeechSync.voices(syncMode):1;
-        while(active.size()>max)stopSpeech(active.keySet().iterator().next());
-        if(playing)adjustSpeech(time(clock.getAsLong()));
-        tick();
+    synchronized boolean speechActive(){return playing&&activeCue>=0&&output.hasCue(activeCue);}
+    private int activeCue=-1;
+    private double userRate=1,videoFactor=1,speechRate=1,remaining;
+    private long audioStamp,lastAdapt;
+    private boolean allowSlow,draining;
+    private double lastLoggedSpeech=1,lastLoggedVideo=1;
+    private boolean loggedLate;
+    private final double[] plannedStarts=new double[AdaptiveDubScheduler.LOOKAHEAD],plannedLengths=new double[AdaptiveDubScheduler.LOOKAHEAD];
+    synchronized double videoFactor(){return videoFactor;}
+    private double startDeadline(int cue){return Math.min(ends[cue],limit());}
+    private void advanceAudio(long now){
+        if(activeCue>=0&&playing)remaining=Math.max(0,remaining-Math.max(0,now-audioStamp)*speechRate/1000);
+        if(activeCue>=0){double measured=output.remainingSeconds(activeCue);if(Double.isFinite(measured))remaining=measured;}
+        audioStamp=now;
+        if(activeCue>=0&&!output.hasCue(activeCue)){activeCue=-1;remaining=0;}
     }
-    private double naturalEnd(int cue){
-        return cue==lines.length-1?limit():SpeechSync.naturalEnd(ends[cue],limit());
+    private double duration(byte[] data,int cue){
+        double seconds=AdaptiveDubScheduler.wavSeconds(data);
+        return Double.isFinite(seconds)?seconds:Math.max(.1,cueEnds[cue]-starts[cue]);
     }
-    private double hardEnd(int cue){return SpeechSync.end(syncMode,naturalEnd(cue),limit(),rate);}
-    private double startDeadline(int cue){
-        if(ends[cue]==starts[cue]&&output.supportsOverlap()&&SpeechSync.voices(syncMode)>1)
-            return Math.min(cueEnds[cue],Math.min(hardEnd(cue),starts[cue]+.2*rate));
-        return Math.min(ends[cue],limit());
+    private AdaptiveDubScheduler.Plan plan(double t){
+        int count=0,i=index;
+        while(i<lines.length&&i-index<AdaptiveDubScheduler.LOOKAHEAD&&audio.containsKey(i)){
+            byte[] data=audio.get(i);
+            if(data.length>0){plannedStarts[count]=starts[i];plannedLengths[count]=duration(data,i);count++;}
+            i++;
+        }
+        double boundary=i<starts.length?starts[i]:limit();
+        return AdaptiveDubScheduler.plan(t,userRate,remaining,plannedStarts,plannedLengths,count,boundary,allowSlow&&!draining);
     }
-    private void adjustSpeech(double t){
-        for(int cue:new ArrayList<>(active.keySet())){
-            double end=output.supportsOverlap()?hardEnd(cue):naturalEnd(cue);
-            if(end<=t||!output.hasCue(cue)){stopSpeech(cue);continue;}
-            try{active.put(cue,end);output.resumeCue(cue,(naturalEnd(cue)-t)/rate,(end-t)/rate,rate);}
-            catch(RuntimeException e){error="Audio resume failed · "+e.getMessage();log.accept(error);stopSpeech(cue);}
+    private void adapt(double t,long now,boolean force){
+        AdaptiveDubScheduler.Plan plan=plan(t);
+        if(force||now-lastAdapt>=750){
+            double nextVideo=playing&&!draining&&(activeCue>=0||index<starts.length&&starts[index]<=t+1.5)?plan.video:1;
+            double nextSpeech=userRate*plan.speech;
+            if(activeCue>=0&&playing&&(force||Math.abs(nextSpeech-speechRate)>=.09)){
+                try{output.resumeAdaptive(activeCue,nextSpeech);speechRate=nextSpeech;}
+                catch(RuntimeException ex){log.accept("Sync · không đổi được tốc độ TTS");}
+            }
+            videoFactor=nextVideo;lastAdapt=now;
+            boolean late=plan.delay>AdaptiveDubScheduler.MAX_DELAY;
+            if(Math.abs(plan.speech-lastLoggedSpeech)>.04||Math.abs(nextVideo-lastLoggedVideo)>.04||late!=loggedLate){
+                log.accept(String.format(Locale.ROOT,"Sync · lookahead %d · delay %.0f ms · TTS %.2fx · video %.2fx%s",
+                    AdaptiveDubScheduler.LOOKAHEAD,plan.delay*1000,plan.speech,nextVideo,!late&&loggedLate?" · Recovered":""));
+                lastLoggedSpeech=plan.speech;lastLoggedVideo=nextVideo;loggedLate=late;
+            }
         }
     }
-    private void stopSpeech(int cue){output.stopCue(cue);active.remove(cue);}
-    private void stopSpeech(){output.stop();active.clear();}
-    private void reap(double t){
-        for(int cue:new ArrayList<>(active.keySet())){
-            if(!output.hasCue(cue)){active.remove(cue);continue;}
-            if(active.get(cue)<=t)stopSpeech(cue);
-        }
-    }
+    private void stopSpeech(){output.stop();activeCue=-1;remaining=0;videoFactor=1;}
     interface Output {
         void play(byte[] data,double secondsLeft,double rate)throws Exception;
         void pause();
@@ -227,6 +240,10 @@ final class Playback {
         default void playCue(int cue,byte[] data,double natural,double hard,double rate)throws Exception{play(data,natural,rate);}
         default void resumeCue(int cue,double natural,double hard,double rate){resume(natural,rate);}
         default void stopCue(int cue){stop();}
+        default void playAdaptive(int cue,byte[] data,double rate)throws Exception{playCue(cue,data,3600,3600,rate);}
+        default void resumeAdaptive(int cue,double rate){resumeCue(cue,3600,3600,rate);}
+        default void onCompletion(Runnable listener){}
+        default double remainingSeconds(int cue){return Double.NaN;}
     }
     private final Renderer renderer;
     private final Output output;
@@ -270,6 +287,7 @@ final class Playback {
     Playback(Renderer renderer,Output output,LongSupplier clock,Captions captions,java.util.function.Consumer<String> log){
         this.captions=captions;this.log=log;
         this.renderer=renderer;this.output=output;this.clock=clock;
+        output.onCompletion(this::tick);
     }
 
     synchronized String load(String language,JSONArray cues)throws Exception{
@@ -314,7 +332,7 @@ final class Playback {
         }catch(Exception ignored){}
     }
     private void reset(){
-        hide();prepareAllowed=false;epoch++;cancelRender();resetRetry();audio.clear();bytes=0;active.clear();error=null;building=-1;
+        hide();prepareAllowed=false;epoch++;cancelRender();resetRetry();audio.clear();bytes=0;activeCue=-1;remaining=0;videoFactor=1;draining=false;lastAdapt=0;error=null;building=-1;
         if(alarm!=null)alarm.cancel(false);
         output.stop();
     }
@@ -341,7 +359,10 @@ final class Playback {
         }
         long now=clock.getAsLong();
         double drift=seq<0?0:t-time(now);
-        boolean resetPosition=seq<0||Math.abs(drift)>.65||state.optBoolean("seek")&&Math.abs(t-base)>.1;
+        boolean resetPosition=seq<0||(!nativeMode&&Math.abs(drift)>.65)||state.optBoolean("seek")&&(nativeMode||Math.abs(t-base)>.1);
+        advanceAudio(now);
+        double requested=state.optDouble("userRate",speed);if(!Double.isFinite(requested)||requested<=0||requested>16)requested=speed;
+        boolean requestedChanged=Math.abs(requested-userRate)>.001;userRate=requested;allowSlow=nativeMode&&!state.optBoolean("hold",false);
         if(estimated)log.accept(String.format(Locale.ROOT,"Kết nối lại · lệch %+.2fs · hiệu chỉnh timeline",drift));
         estimated=false;
         boolean shown=state.optBoolean("visible",true);
@@ -357,18 +378,17 @@ final class Playback {
         }
         // A queued native Pause silences speech immediately, even before browser ACK.
         run=run&&!localPause;
-        boolean adjust=run&&(!playing||speed!=rate);
-        if(resetPosition||run!=playing||speed!=rate)
+        boolean eof=state.optBoolean("ended")||t>=limit();
+        draining=eof&&!resetPosition&&(playing||draining)&&(activeCue>=0||index<lines.length);
+        run=run||draining;
+        boolean adjust=run&&(!playing||requestedChanged);
+        if(resetPosition||run!=playing||requestedChanged)
             log.accept(String.format(Locale.ROOT,"Sync · %.2fs · %s · %.2fx",t,run?"Play":"Pause",speed));
         seq=number;base=t;stamp=lastSync=now;rate=speed;setPlaying(run);
         if(pendingAction==null)desiredPlaying=state.optBoolean("intentPlaying",run)&&!state.optBoolean("ended")&&t<limit();
         prepareAllowed=true;
-        if(!run&&!active.isEmpty())output.pause();
-        if(adjust&&!active.isEmpty())adjustSpeech(t);
-        if(state.optBoolean("ended")||t>=limit()){
-            stopSpeech();
-            while(index<lines.length)discard(index++);
-        }
+        if(!run){if(activeCue>=0)output.pause();videoFactor=1;}
+        if(run&&adjust)adapt(t,now,true);
         tick();
         if(pendingAction!=null){
             reply.put("command",command).put("action",pendingAction);
@@ -387,46 +407,37 @@ final class Playback {
         long now=clock.getAsLong(),untilStale=(nativeMode?1500:HEARTBEAT_STALE)-(now-lastSync);
         if(untilStale<=0&&!estimated){
             estimated=true;
-            if(nativeMode){base=time(now);stamp=now;setPlaying(false);output.pause();log.accept("MPV · mất trạng thái native, dừng TTS");}
+            if(nativeMode){advanceAudio(now);base=time(now);stamp=now;setPlaying(false);videoFactor=1;output.pause();log.accept("MPV · mất trạng thái native, dừng TTS");}
             else log.accept(playing?"Tự đồng bộ · mất heartbeat, tiếp tục timeline Android":"Mất heartbeat · giữ trạng thái Pause");
         }
         double t=time(now);
-        if(playing&&t>=limit()){
-            base=limit();stamp=now;setPlaying(false);desiredPlaying=false;stopSpeech();
-            while(index<lines.length)discard(index++);
-            log.accept("Kết thúc timeline · dừng TTS");
+        advanceAudio(now);
+        if(playing&&t>=limit()){base=limit();stamp=now;desiredPlaying=false;draining=true;}
+        if(draining&&activeCue<0&&index>=lines.length){
+            draining=false;setPlaying(false);videoFactor=1;log.accept("Kết thúc timeline · đã đọc hết");
         }
         double boundary=caption(t);
         // Local cue density and measured render latency determine how early to prepare.
         int sample=Math.min(lines.length-1,index+8);
         double spacing=sample>index?(starts[sample]-starts[index])/(sample-index):2;
         double horizon=SpeechSync.lookahead(average,rate,spacing);
-        if(playing)while(index<lines.length&&startDeadline(index)<=t)discard(index++);
         if(retryCue>=0&&retryCue<index&&!busy)resetRetry();
         // Reuse previously synthesized cues on backward seek, bounded by an LRU.
         for(int j=index;j<lines.length&&starts[j]<=t+horizon&&bytes<16*1024*1024;j++){
             if(!audio.containsKey(j)){byte[] hit=cache.get(j);if(hit!=null){trace.inc(SessionTrace.Count.MEMORY_HIT);audio.put(j,hit);bytes+=hit.length;}}
         }
         if(playing){
-            reap(t);
-            while(index<lines.length&&starts[index]<=t&&audio.containsKey(index)){
-                if(startDeadline(index)<=t){discard(index++);continue;}
-                // Do not replay an expired cue. Queue mode waits at most .8s
-                // of wall time and never creates an unbounded narration backlog.
-                if(syncMode==SpeechSync.Mode.QUEUE&&!active.isEmpty()&&audio.get(index).length>0){
-                    if(t<Math.min(naturalEnd(index),starts[index]+.8*rate))break;
-                }
-                byte[] data=discard(index);
-                if(data.length>0){
-                    int max=output.supportsOverlap()?SpeechSync.voices(syncMode):1;
-                    while(active.size()>=max)stopSpeech(active.keySet().iterator().next());
-                    double end=output.supportsOverlap()?hardEnd(index):naturalEnd(index);
-                    try{
-                        output.playCue(index,data,(naturalEnd(index)-t)/rate,(end-t)/rate,rate);
-                        active.put(index,end);log.accept("Phát cue "+(index+1)+(active.size()>1?" · chồng TTS":""));
-                    }catch(Exception e){error="Lỗi phát audio · "+e.getClass().getSimpleName()+" · "+e.getMessage();renderError=error;log.accept(error);stopSpeech();}
-                }
-                index++;
+            adapt(t,now,false);
+            while(activeCue<0&&index<lines.length&&starts[index]<=t&&audio.containsKey(index)){
+                int cue=index;
+                AdaptiveDubScheduler.Plan choice=plan(t);
+                byte[] data=discard(index++);
+                if(data.length==0)continue;
+                try{
+                    remaining=duration(data,cue);speechRate=userRate*choice.speech;audioStamp=now;
+                    activeCue=cue;output.playAdaptive(cue,data,speechRate);
+                    log.accept(String.format(Locale.ROOT,"Phát cue %d · audio %.2fs / cue %.2fs · gap %.2fs · delay %.0fms",cue+1,remaining,cueEnds[cue]-starts[cue],Math.max(0,ends[cue]-cueEnds[cue]),Math.max(0,t-starts[cue])*1000));
+                }catch(Exception ex){error="Lỗi phát audio · "+ex.getMessage();renderError=error;log.accept(error);stopSpeech();}
             }
         }
         int i=index;
@@ -480,13 +491,12 @@ final class Playback {
             if(!estimated||retryAt>now)alarm=timer.schedule(this::tick,Math.max(1,estimated?retryAt-now:retryAt>now?Math.min(untilStale,retryAt-now):untilStale),TimeUnit.MILLISECONDS);
             return;
         }
-        double next=Math.min(limit(),boundary);
-        for(double end:active.values())next=Math.min(next,end);
-        // Detect natural audio completion early for queue mode and ducking.
-        if(!active.isEmpty()&&output.supportsOverlap())next=Math.min(next,t+.10*rate);
-        if(index<lines.length)next=Math.min(next,starts[index]>t?starts[index]:startDeadline(index));
+        double next=boundary>t?boundary:Double.POSITIVE_INFINITY;
+        if(limit()>t)next=Math.min(next,limit());
+        if(activeCue>=0)next=Math.min(next,t+Math.max(.25,remaining/Math.max(.1,speechRate))*rate);
+        if(index<lines.length&&starts[index]>t)next=Math.min(next,starts[index]);
         if(i<lines.length&&starts[i]>t+horizon)next=Math.min(next,starts[i]-horizon);
-        long delay=Math.max(1,(long)Math.ceil((next-t)*1000/rate));
+        long delay=Double.isFinite(next)?Math.max(25,(long)Math.ceil((next-t)*1000/rate)):1000;
         if(!estimated)delay=Math.min(delay,Math.max(1,untilStale));
         if(retryAt>now)delay=Math.min(delay,retryAt-now);
         alarm=timer.schedule(this::tick,delay,TimeUnit.MILLISECONDS);

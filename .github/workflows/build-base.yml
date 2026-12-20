@@ -77,6 +77,12 @@ jobs:
           url=https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar
           curl -fsSL --max-time 45 "$url" -o "$RUNNER_TEMP/json.jar"
           echo "BILI_TEST_JSON_JAR=$RUNNER_TEMP/json.jar" >> "$GITHUB_ENV"
+      - name: Test adaptive dubbing scheduler and playback lifecycle
+        run: |
+          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{AdaptiveDubScheduler,SpeechSync,Playback,CueContext,TrackInfo,MusicCue,SessionTrace}.java tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.SpeechSyncTest
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.AdaptivePlaybackTest
       - name: Build compact unsigned Base
         shell: bash
         run: |

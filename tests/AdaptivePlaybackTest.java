@@ -1,0 +1,39 @@
+package io.nmd29.wvttsbridge;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
+import org.json.*;
+final class AdaptivePlaybackTest {
+    static final class Output implements Playback.Output {
+        volatile int current=-1,starts,stops,pauses,resumes;volatile double rate;volatile Runnable listener=()->{};
+        public void play(byte[] data,double seconds,double rate){throw new AssertionError("legacy play");}
+        public void pause(){pauses++;}
+        public void resume(double seconds,double rate){throw new AssertionError("legacy resume");}
+        public void stop(){current=-1;stops++;}
+        public boolean hasCue(int cue){return current==cue;}
+        public void playAdaptive(int cue,byte[] data,double value){SpeechSyncTest.check(current<0,"no overlap");current=cue;rate=value;starts++;}
+        public void resumeAdaptive(int cue,double value){if(current==cue){rate=value;resumes++;}}
+        public void onCompletion(Runnable value){listener=value;}
+        void complete(){current=-1;listener.run();}
+    }
+    static void waitFor(java.util.function.BooleanSupplier cond)throws Exception{for(int i=0;i<200&&!cond.getAsBoolean();i++)Thread.sleep(10);SpeechSyncTest.check(cond.getAsBoolean(),"timed out");}
+    static JSONObject state(String id,long seq,double time,boolean run,boolean seek,boolean end,double rate)throws Exception{
+        return new JSONObject().put("id",id).put("seq",seq).put("time",time).put("rate",rate).put("userRate",rate).put("native",true).put("playing",run).put("seek",seek).put("ended",end);
+    }
+    public static void main(String[] args)throws Exception{
+        AtomicLong now=new AtomicLong(100);Output out=new Output();
+        Playback p=new Playback((l,items,cb)->{cb.accept(items.getString(0));return SpeechSyncTest.wav(3200);},out,now::get,null);
+        try{
+            String id=p.load("zh",new JSONArray("[[0,1,\"a\"],[2,3,\"b\"],[4,6,\"c\"]]"));
+            p.sync(state(id,1,0,true,false,false,1));waitFor(()->out.current==0);
+            now.set(2100);p.sync(state(id,2,2,true,false,false,1));SpeechSyncTest.check(out.current==0&&out.starts==1,"cue stays across next start");
+            p.sync(state(id,3,2,false,false,false,1));SpeechSyncTest.check(out.pauses>0&&out.current==0,"pause retains cue");
+            p.sync(state(id,4,2,true,false,false,1.25));SpeechSyncTest.check(out.resumes>0&&out.rate>=1.25,"resume and rate change");
+            out.complete();waitFor(()->out.current==1);
+            now.set(6100);p.sync(state(id,5,6,false,false,true,1));SpeechSyncTest.check(out.current==1,"EOF drains");
+            out.complete();waitFor(()->out.current==2);out.complete();SpeechSyncTest.check(out.current<0,"EOF fully read");
+            p.sync(state(id,6,0,true,true,false,1));waitFor(()->out.current==0);
+            p.sync(state(id,7,4,true,true,false,1));waitFor(()->out.current==2);
+            SpeechSyncTest.check(out.starts>=5,"seek replans");System.out.println("PASS adaptive playback queue, pause/resume, EOF, seek");
+        }finally{p.close();}
+    }
+}

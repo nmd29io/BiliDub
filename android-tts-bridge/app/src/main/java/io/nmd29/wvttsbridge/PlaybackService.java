@@ -111,7 +111,6 @@ public final class PlaybackService extends Service {
     private android.content.SharedPreferences preferences;
     private volatile SpeechTextRules speechRules=SpeechTextRules.create(false,"",false,"");
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener volumeListener=(prefs,key)->{
-        if(SyncOptions.KEY.equals(key)&&playback!=null){playback.setSyncMode(SyncOptions.get(prefs));BridgeLog.add("Sync TTS · "+SyncOptions.label(prefs));}
         if("voiceVolume".equals(key)&&audioOutput!=null)audioOutput.setVolume(prefs.getInt(key,100)/100f);
         if("ttsEngine".equals(key)||"ttsVoice".equals(key)||"piperSpeaker".equals(key))scheduleTts();
         if(SpeechTextOptions.isRuleKey(key))scheduleSpeechRules();
@@ -402,7 +401,6 @@ public final class PlaybackService extends Service {
             public void cancel(){Softsub s=softsub;if(s!=null)s.cancelPending();}
         },audioOutput,SystemClock::elapsedRealtime,null,BridgeLog::add);
         playback.setSkipMusic(preferences.getBoolean("skipMusicTts",true));
-        playback.setSyncMode(SyncOptions.get(preferences));
         PowerManager pm=getSystemService(PowerManager.class);
         if(pm!=null){
             timelineLock=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"wvt:timeline");

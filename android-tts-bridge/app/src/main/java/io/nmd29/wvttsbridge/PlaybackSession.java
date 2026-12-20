@@ -89,10 +89,10 @@ final class PlaybackSession implements AutoCloseable {
     }
     private boolean mayPlay(){return presentation.mayPlay(backgroundAllowed,closing||closed);}
     boolean ready(){return ready;} boolean failed(){return failed;} boolean changingQuality(){return changingQuality;}boolean qualityRequest(){return qualityRequest;}
-    double position(){return position;}double speed(){return speed;}boolean intent(){return running||playbackController.intent();}
+    double position(){return position;}double speed(){return userSpeed;}boolean intent(){return running||playbackController.intent();}
     StreamQuality selected(){return selected;}List<StreamQuality> qualities(){return qualities;}int qualityPreference(){return qualityPreference;}
     void zoom(double value){submit(()->{if(mpv!=null)mpv.setPropertyDouble("video-zoom",value);});}
-    void speed(double value){submit(()->{if(ready&&mpv!=null){clearHold();mpv.setPropertyDouble("speed",value);speed=value;}});}
+    void speed(double value){submit(()->{if(ready&&mpv!=null){clearHold();if(mpv.setPropertyDouble("speed",value)>=0){userSpeed=value;speed=value;}}});}
     void volumeChanged(){submit(this::applyVideoVolume);}
     void mediaCommand(String action){
         if(closed)return;
@@ -283,7 +283,7 @@ final class PlaybackSession implements AutoCloseable {
     private long seq,loadStarted,openStarted,startupBegan=-1;
     private boolean everReady;
     private volatile double position;
-    private volatile double speed=1;
+    private volatile double speed=1,userSpeed=1;
     private final PlaybackStatePublisher statePublisher=new PlaybackStatePublisher();
     private HistoryRecorder historyRecorder;
     private AudioManager audioManager;
@@ -319,8 +319,7 @@ final class PlaybackSession implements AutoCloseable {
         submit(()->{
             if(!ready||mpv==null||holdActive||Boolean.TRUE.equals(mpv.getPropertyBoolean("pause"))
                 ||Boolean.TRUE.equals(mpv.getPropertyBoolean("eof-reached")))return;
-            Double original=mpv.getPropertyDouble("speed");
-            restoreSpeed=original==null||!Double.isFinite(original)||original<=0?speed:original;
+            restoreSpeed=userSpeed;
             if(mpv.setPropertyDouble("speed",GesturePolicy.HOLD_SPEED)>=0){
                 holdActive=true;speed=2.0;emit(l->l.holdSpeed(true));
             }
@@ -385,7 +384,7 @@ final class PlaybackSession implements AutoCloseable {
         if(!Double.isFinite(switchAt))switchAt=0;
         switchAt=Math.max(0,Math.min(switchAt,Math.max(0,media.duration-.2)));
         restorePlay=!Boolean.TRUE.equals(m.getPropertyBoolean("pause"))&&!Boolean.TRUE.equals(m.getPropertyBoolean("eof-reached"));
-        switchRate=holdActive?restoreSpeed:speed;clearHold();rollbackQuality=selected;requestedPreference=pref;
+        switchRate=userSpeed;clearHold();rollbackQuality=selected;requestedPreference=pref;
         trace.inc(SessionTrace.Count.QUALITY);restoringQuality=false;changingQuality=true;ready=false;
         loadQuality(next);
     }
@@ -431,7 +430,7 @@ final class PlaybackSession implements AutoCloseable {
         if(Boolean.TRUE.equals(m.getPropertyBoolean("seeking"))||t==null||Math.abs(t-switchAt)>.75){
             if(StartupDeadline.expired(now,switchStarted,StartupDeadline.SEEK_MS)){lastMpvIssue="Timeout seek";qualityFailed();}return;
         }
-        selected=loadingQuality;position=t;wasSeeking=false;speed=switchRate;m.setPropertyDouble("speed",switchRate);
+        selected=loadingQuality;position=t;wasSeeking=false;speed=switchRate;userSpeed=switchRate;m.setPropertyDouble("speed",switchRate);
         playbackController.setIntent(restorePlay&&mayPlay());m.setPropertyBoolean("pause",!restorePlay||!mayPlay()||!requestFocus());
         changingQuality=false;ready=true;
         if(!restoringQuality){qualityPreference=requestedPreference;preferences.edit().putInt("videoQuality",qualityPreference).apply();}
@@ -606,9 +605,11 @@ final class PlaybackSession implements AutoCloseable {
             position=real;speed=r;
             long syncAt=trace.enabled()?SystemClock.elapsedRealtime():0;
             playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",real).put("rate",r)
-                .put("native",true).put("playing",run).put("intentPlaying",!paused&&!Boolean.TRUE.equals(ended))
+                .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("playing",run).put("intentPlaying",!paused&&!Boolean.TRUE.equals(ended))
                 .put("visible",presentation.showsVideo()).put("seek",jumped).put("ended",Boolean.TRUE.equals(ended)));
             if(trace.enabled())diagnostics.syncDelay(SystemClock.elapsedRealtime()-syncAt,playback.speechActive());
+            double targetSpeed=holdActive?GesturePolicy.HOLD_SPEED:userSpeed*(run&&!jumped?playback.videoFactor():1);
+            if(Math.abs(r-targetSpeed)>.015&&m.setPropertyDouble("speed",targetSpeed)>=0)speed=targetSpeed;
             applyVideoVolume();
             checkVideoOutput(m,now,real,run,jumped);
             if(trace.enabled())diagnostics.sample(m,real,r,run,!paused&&!Boolean.TRUE.equals(ended),Boolean.TRUE.equals(buffering),Boolean.TRUE.equals(seeking));

@@ -9,7 +9,7 @@ import android.content.SharedPreferences;
 final class HomePanel {
     final Activity a; final ScrollView view; final LinearLayout body;
     final TextView translationFeedback,ttsFeedback;
-    final TextView translator,engine,voice,syncMode,account,mpvRuntime;
+    final TextView translator,engine,voice,account,mpvRuntime;
     final SeekBar ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final SharedPreferences prefs;
     private final int accent;
@@ -36,7 +36,6 @@ final class HomePanel {
         row("Thử TTS",preview).setText("Nghe thử");ttsFeedback=feedback();
         section("Nhận dạng và đồng bộ");
         row("Model ASR",()->a.startActivity(new android.content.Intent(a,AsrModelsActivity.class))).setText("Quản lý");
-        syncMode=row("Đồng bộ giọng đọc",()->SyncOptions.show(a,this::refresh));
         divider();
         section("Phát nền");
         autoPip=toggle("Tự mở cửa sổ nổi khi rời ứng dụng",BackgroundPolicy.AUTO_PIP);
@@ -76,7 +75,7 @@ final class HomePanel {
     void translationMessage(String text){message(translationFeedback,text);}
     void message(String text){message(ttsFeedback,text);}
     void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));mpvRuntime.setText(MpvRuntime.available(a)?"Đã cài":"Chưa cài");autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
-        syncMode.setText(SyncOptions.label(prefs));engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
+        engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
         int origin=prefs.getInt("originalVolume",100),dub=prefs.getInt("voiceVolume",100);
         videoVolume.setProgress(origin);videoLabel.setText("Âm lượng video · "+origin+"%");
         ttsVolume.setProgress(dub);ttsLabel.setText("Âm lượng giọng đọc · "+dub+"%");

@@ -517,3 +517,6 @@ The long-press speed indicator is a separate small 13sp badge at the top center 
 - Explore automatic pagination near the end of a scrolling list; manual retry retained.
 - Portrait drag to mini-player, mini-player drag up, swipe up for fullscreen and down to leave, double tap seek, hold 2×, pinch zoom and lift for precision seek.
 - No new gesture preferences, no new dependencies or subtitle/playback resolver changes.
+
+### v0.12.36 — Adaptive dubbing
+One narration voice, measured WAV durations, 10-ready-cue lookahead, 500 ms target, 1.30x speech and 0.85x video limits relative to the selected rate. No subtitle deadline cuts; excess work queues and may drain after EOF. Explicit seeks reset narration. Missing/failed synthesis remains an error, not a synchronization skip. UI keeps a fixed transcript footer. No engine or dependency change.
