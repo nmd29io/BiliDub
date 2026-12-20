@@ -125,3 +125,10 @@ assert 'backupUrl' not in source and 'backup_url' not in source and 'videoUrls' 
 assert 'recoverStartup' not in session and 'qualityRecovery' not in session
 assert 'restoringQuality=true;loadQuality(rollbackQuality)' in session
 print('PASS 0.8.1 primary-only selection, mobile headers, no CDN retry, manual quality rollback')
+
+assert 'preference:127;' in streams and 'Tự động · tốt nhất theo tài khoản' in overlay
+piper=(java/'PiperRuntime.java').read_text();app=(java/'BiliApplication.java').read_text()
+assert 'PiperRetention.canTrim(PlaybackService.playbackInUse(),warming.get(),now-lastUse)' in piper
+assert 'PiperRuntime.trimMemory("trim "+level)' in app and 'PiperRuntime.releaseMemory()' not in app
+assert 'requested.equals(loaded)' in piper and 'Piper · giải phóng model · ' in piper
+print('PASS highest permitted Auto quality and process-owned Piper retention')

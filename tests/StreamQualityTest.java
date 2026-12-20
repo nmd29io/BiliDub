@@ -18,8 +18,8 @@ class StreamQualityTest {
         check(!parsed.toString().contains("backup.bilivideo.com"),"No CDN alternatives serialized");
         StreamQuality hd=StreamQuality.select(all,80),auto=StreamQuality.select(all,StreamQuality.AUTO,parsed.getInt("qn"));
         check(hd.video.endsWith("/1080")&&hd.audio.endsWith("/a-high"),"AVC and highest audio bitrate as in 0.8.1");
-        check(auto.qn==64&&auto.label().equals("720p"),"Auto uses 720p when granted");
-        check(StreamQuality.requestQn(StreamQuality.AUTO)==64&&StreamQuality.requestQn(80)==80&&StreamQuality.requestQn(32)==32,"request selected rather than 8K");
+        check(auto.qn==80&&auto.label().equals("1080p"),"Auto uses highest granted quality");
+        check(StreamQuality.requestQn(StreamQuality.AUTO)==127&&StreamQuality.requestQn(80)==80&&StreamQuality.requestQn(32)==32,"Auto asks for account-capped maximum; explicit quality unchanged");
         check(BiliSource.chooseMedia(root,32).getInt("qn")==32,"explicit 480p caps response");
         check(BiliSource.chooseMedia(root,80).getInt("qn")==80,"explicit 1080p");
         JSONObject sd=BiliSource.chooseMedia(root.put("quality",32));

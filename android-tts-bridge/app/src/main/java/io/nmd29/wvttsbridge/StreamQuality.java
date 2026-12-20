@@ -5,7 +5,7 @@ import org.json.*;
 /** Only URLs that the source actually returned are eligible. */
 final class StreamQuality {
     static final int AUTO=-1;
-    static int requestQn(int preference){return preference>0&&preference<=127?preference:64;}
+    static int requestQn(int preference){return preference>0&&preference<=127?preference:127;}
     final int qn,height;final String video,audio,codec;
     final long audioBandwidth;
     StreamQuality(JSONObject x)throws Exception{

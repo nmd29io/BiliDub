@@ -9,7 +9,9 @@ import java.util.concurrent.*;
 final class PiperRuntime {
     private static final ExecutorService WORK=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"BiliDub-Piper");t.setDaemon(true);return t;});
     private final Context context;
-    private PiperEngine engine;private long handle;private String loaded="";
+    private PiperEngine engine;private long handle;private volatile String loaded="";
+    private volatile long lastUse;private long lastTrimLog;
+    private final java.util.concurrent.atomic.AtomicBoolean trimPending=new java.util.concurrent.atomic.AtomicBoolean(false);
     private static PiperRuntime shared;
     private final java.util.concurrent.atomic.AtomicBoolean warming=new java.util.concurrent.atomic.AtomicBoolean(false);
     private PiperRuntime(Context context){this.context=context.getApplicationContext();}
@@ -24,14 +26,29 @@ final class PiperRuntime {
     static void deleteDownloaded(Context c)throws Exception{
         if(PlaybackService.currentMedia()!=null)throw new IOException("Đóng video trước khi xóa Piper runtime");
         if(PiperModels.ENGINE.equals(TtsChoices.prefs(c).getString("ttsEngine","")))TtsChoices.prefs(c).edit().putString("ttsEngine","").remove("ttsVoice").apply();
-        Future<?> task=WORK.submit(()->{PiperRuntime current; synchronized(PiperRuntime.class){current=shared;}if(current!=null)current.release();PiperNativePack.delete(c);synchronized(PiperRuntime.class){verifiedNative=false;}return null;});
+        Future<?> task=WORK.submit(()->{PiperRuntime current; synchronized(PiperRuntime.class){current=shared;}if(current!=null)current.release("xóa runtime");PiperNativePack.delete(c);synchronized(PiperRuntime.class){verifiedNative=false;}return null;});
         task.get();
     }
     static void warmSelected(Context c){if(available(c))get(c).warm();}
     static synchronized void releaseMemory(){if(shared!=null)shared.unload();}
+    static synchronized void trimMemory(String reason){if(shared!=null)shared.requestTrim(reason);}
+    private void touch(){lastUse=android.os.SystemClock.elapsedRealtime();}
+    private void requestTrim(String reason){
+        if(!trimPending.compareAndSet(false,true))return;
+        WORK.execute(()->{try{
+            if(handle==0)return;
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(PiperRetention.canTrim(PlaybackService.playbackInUse(),warming.get(),now-lastUse)){
+                release("bộ nhớ · "+reason);
+            }else if(now-lastTrimLog>=5000){
+                lastTrimLog=now;BridgeLog.add("Piper · giữ model đang dùng · "+reason);
+            }
+        }finally{trimPending.set(false);}});
+    }
     void warm(){
-        if(!available(context)||!PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine",""))||!warming.compareAndSet(false,true))return;
+        if(!available(context)||!PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))return;
         final String requested=TtsChoices.prefs(context).getString("ttsVoice","");
+        if(requested.isEmpty()||requested.equals(loaded)||!warming.compareAndSet(false,true))return;
         WORK.execute(()->{try{
             if(PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))ensure(PiperModels.selected(context));
         }catch(Exception|LinkageError e){BridgeLog.add("Piper · nạp trước chưa thành công · "+e.getMessage());}
@@ -45,7 +62,8 @@ final class PiperRuntime {
         return synthesize(model,text,speaker);
     }
     byte[] synthesize(PiperModels.Model model,String text,int speaker)throws Exception{
-        Future<byte[]> task=WORK.submit(()->run(model,text,speaker));
+        touch();
+        Future<byte[]> task=WORK.submit(()->{touch();try{return run(model,text,speaker);}finally{touch();}});
         try{return task.get();}
         catch(InterruptedException e){task.cancel(true);throw e;}
         catch(ExecutionException e){Throwable cause=e.getCause();if(cause instanceof Exception)throw (Exception)cause;throw new IOException("Piper native · "+cause,cause);}
@@ -87,13 +105,13 @@ final class PiperRuntime {
         if(handle!=0&&loaded.equals(model.id))return;
         long start=android.os.SystemClock.elapsedRealtime();
         if(handle==0||!loaded.equals(model.id)){
-            release();
+            release("đổi model");
             File data=stageEspeak(context);
             if(!PiperLexicons.missing(data,model.info.phonemeVoice).isEmpty())throw new IOException("Thiếu từ điển eSpeak · nhập gói bổ sung trong Piper Native");
             try{engine=new PiperEngine();handle=engine.nativeCreate(model.model.getAbsolutePath(),model.config.getAbsolutePath(),data.getAbsolutePath(),null,null,Math.max(1,Math.min(2,Runtime.getRuntime().availableProcessors())));}
             catch(LinkageError e){throw new IOException("Không nạp được Piper native",e);}
             if(handle==0)throw new IOException("Piper không mở được model ONNX/JSON");
-            loaded=model.id;BridgeLog.add("Piper "+engine.nativeVersion()+" · "+model.label);
+            loaded=model.id;touch();BridgeLog.add("Piper "+engine.nativeVersion()+" · "+model.label);
         }
         BridgeLog.add("Piper · nạp model "+(android.os.SystemClock.elapsedRealtime()-start)+" ms");
     }
@@ -102,7 +120,7 @@ final class PiperRuntime {
             File data=stageEspeak(context);
             try(InputStream in=context.getContentResolver().openInputStream(uri)){
                 if(in==null)throw new IOException("Không đọc được gói từ điển");
-                release();PiperLexicons.install(in,data);
+                release("đổi từ điển");PiperLexicons.install(in,data);
             }
             return null;
         });
@@ -117,8 +135,8 @@ final class PiperRuntime {
     }
     private static void le32(OutputStream out,int x)throws IOException{for(int i=0;i<4;i++)out.write(x>>>(i*8));}
     private static void le16(OutputStream out,int x)throws IOException{out.write(x);out.write(x>>>8);}
-    private void release(){if(handle!=0){try{engine.nativeDestroy(handle);}finally{handle=0;loaded="";}}engine=null;}
-    void unload(){WORK.execute(()->release());}
+    private void release(String reason){if(handle!=0){try{engine.nativeDestroy(handle);}finally{handle=0;loaded="";BridgeLog.add("Piper · giải phóng model · "+reason);}}engine=null;}
+    void unload(){WORK.execute(()->{if(!PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))release("đổi bộ máy TTS");});}
     // Process-owned session survives normal service shutdown.
     private static File stageEspeak(Context c)throws IOException{
         if(PiperNativePack.available(c))return PiperNativePack.data(c);

@@ -50,6 +50,12 @@ class BiliPlaySessionTest {
                 exact.get(VIDEO.newBuilder().setQueryParameter("qn",Integer.toString(requested)).build(),4096);
             }
         }
+        BiliPlaySession vip=new BiliPlaySession(COOKIE,(u,max,c,ref)->{
+            if(u.equals(BiliLogin.NAV)){JSONObject n=nav(true);n.getJSONObject("data").put("vipStatus",1);return n;}
+            ok(u.queryParameter("qn").equals("127")&&u.queryParameter("fourk").equals("1"),"verified VIP auto maximum");
+            return streams(false);
+        },logs::add);
+        vip.get(VIDEO.newBuilder().setQueryParameter("qn",Integer.toString(StreamQuality.requestQn(StreamQuality.AUTO))).build(),4096);
         BiliPlaySession bad=new BiliPlaySession(COOKIE,(u,max,c,ref)->{
             ok(u.equals(BiliLogin.NAV),"not silently downgraded on connection error");throw new IOException("fixture");
         },logs::add);

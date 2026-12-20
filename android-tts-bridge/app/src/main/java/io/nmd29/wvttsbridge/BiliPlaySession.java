@@ -47,7 +47,7 @@ final class BiliPlaySession {
         check();
         boolean pgc=input.encodedPath().startsWith("/pgc/");
         HttpUrl.Builder b=input.newBuilder();
-        int requested=StreamQuality.requestQn(input.queryParameter("qn")==null?64:Integer.parseInt(input.queryParameter("qn")));
+        int requested=StreamQuality.requestQn(input.queryParameter("qn")==null?StreamQuality.AUTO:Integer.parseInt(input.queryParameter("qn")));
         int qn=Math.min(requested,!signedIn&&!pgc?32:vip?127:80);
         b.setQueryParameter("qn",Integer.toString(qn)).setQueryParameter("fourk",qn>=120?"1":"0");
         HttpUrl url=b.build();String ref=REFERER;

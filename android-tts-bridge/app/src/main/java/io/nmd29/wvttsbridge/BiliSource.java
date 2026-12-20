@@ -197,7 +197,7 @@ final class BiliSource implements AutoCloseable {
         boolean avc=x.optString("codecs").startsWith("avc"),old=y.optString("codecs").startsWith("avc");
         return avc!=old?avc:x.optLong("bandwidth")<y.optLong("bandwidth");
     }
-    static JSONObject chooseMedia(JSONObject d)throws Exception{return chooseMedia(d,64);}
+    static JSONObject chooseMedia(JSONObject d)throws Exception{return chooseMedia(d,StreamQuality.requestQn(StreamQuality.AUTO));}
     static JSONObject chooseMedia(JSONObject d,int requested)throws Exception{
         JSONObject dash=d.optJSONObject("dash");
         if(dash!=null){
@@ -285,7 +285,7 @@ final class BiliSource implements AutoCloseable {
     static JSONObject resolveBangumi(String kind,String requested,Fetcher fetch,Consumer<String> progress)throws Exception{
         return resolveSubtitles(resolveBangumiMedia(kind,requested,fetch,progress),fetch,progress);
     }
-    static JSONObject resolveBangumiMedia(String kind,String requested,Fetcher fetch,Consumer<String> progress)throws Exception{return resolveBangumiMedia(kind,requested,fetch,progress,64);}
+    static JSONObject resolveBangumiMedia(String kind,String requested,Fetcher fetch,Consumer<String> progress)throws Exception{return resolveBangumiMedia(kind,requested,fetch,progress,StreamQuality.requestQn(StreamQuality.AUTO));}
     static JSONObject resolveBangumiMedia(String kind,String requested,Fetcher fetch,Consumer<String> progress,int qn)throws Exception{
         if(!("ss".equals(kind)||"ep".equals(kind)))throw new IOException("Bangumi ID không hợp lệ");
         id(requested);
@@ -323,7 +323,7 @@ final class BiliSource implements AutoCloseable {
     static JSONObject resolveVideo(Video v,Fetcher fetch,Consumer<String> progress)throws Exception{
         return resolveSubtitles(resolveVideoMedia(v,fetch,progress),fetch,progress);
     }
-    static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress)throws Exception{return resolveVideoMedia(v,fetch,progress,64);}
+    static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress)throws Exception{return resolveVideoMedia(v,fetch,progress,StreamQuality.requestQn(StreamQuality.AUTO));}
     static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress,int qn)throws Exception{
         String selector=v.id.startsWith("av")?"aid="+v.id.substring(2):"bvid="+v.id;
         JSONObject info=data(fetch.get(api("web-interface/view?"+selector),2*1024*1024),"Thông tin video");

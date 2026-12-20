@@ -1,4 +1,6 @@
-# BiliDub 0.12.23 (ARM64)
+# BiliDub 0.12.24 (ARM64)
+
+**0.12.24:** Auto selects the highest granted primary quality within the verified account's limit; ordinary video guests request up to 480p, normal accounts 1080p, verified VIP up to API-supported maximum. Piper native model stays process-owned across videos; memory callbacks trim only when playback/handoff and recent synthesis are idle, and unload reasons are logged. Playback initialization prewarms only a selected cold model. MPV setup unchanged. Device playback and actual memory-pressure behavior still need review.
 
 **0.12.23:** Request the selected Bilibili quality directly (Auto requests 720p, guest/non-VIP caps, VIP only when verified), scope in-memory stream descriptors by requested quality, request a fresh API stream on manual quality changes, and allow explicit quality reselection/reopen after playback failure. Preserves the 0.12.22 MPV configuration and does not add CDN retries. Live CDN playback remains a device test.
 

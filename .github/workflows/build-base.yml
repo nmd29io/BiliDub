@@ -40,6 +40,10 @@ jobs:
         run: |
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/SessionTrace.java tests/SessionTraceTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SessionTraceTest
+      - name: Test Piper retention policy
+        run: |
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/PiperRetention.java tests/PiperRetentionTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PiperRetentionTest
       - name: Test gesture, timing and surface policies
         run: |
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/GesturePolicy.java tests/GesturePolicyTest.java

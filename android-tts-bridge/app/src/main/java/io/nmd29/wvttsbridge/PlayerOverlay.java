@@ -50,7 +50,7 @@ final class PlayerOverlay {
     }
     private void openingQualityMenu(){
         int[] values={StreamQuality.AUTO,80,64,32,16};
-        String[] items={"Tự động · tối đa 720p","1080p","720p","480p","360p"};
+        String[] items={"Tự động · tốt nhất theo tài khoản","1080p","720p","480p","360p"};
         int pref=TtsChoices.prefs(host).getInt("videoQuality",StreamQuality.AUTO),checked=0;
         for(int i=0;i<values.length;i++)if(values[i]==pref)checked=i;
         new android.app.AlertDialog.Builder(host).setTitle("Thử lại với chất lượng").setSingleChoiceItems(items,checked,(d,i)->{d.dismiss();retryWithQuality(values[i]);}).setNegativeButton("Đóng",null).show();
@@ -454,7 +454,7 @@ final class PlayerOverlay {
         for(StreamQuality q:session.qualities())choices.put(q.qn,q.label()+(q.codec.isEmpty()?"":" · "+codecLabel(q)));
         java.util.List<Integer> available=new java.util.ArrayList<>(choices.keySet());
         String[] items=new String[available.size()+1];
-        items[0]="Tự động · tối đa 720p";
+        items[0]="Tự động · tốt nhất theo tài khoản";
         int checked=session.qualityPreference()==StreamQuality.AUTO?0:-1;
         for(int i=0;i<available.size();i++){
             int qn=available.get(i);items[i+1]=choices.get(qn);

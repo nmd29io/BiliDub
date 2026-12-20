@@ -30,6 +30,7 @@ public final class PlaybackService extends Service {
     static void wakeOpenWaiters(){synchronized(SERVICE_READY){SERVICE_READY.notifyAll();}}
     private static final java.util.concurrent.atomic.AtomicInteger uses=new java.util.concurrent.atomic.AtomicInteger();
     static void acquireUse(){uses.incrementAndGet();}
+    static boolean playbackInUse(){return uses.get()>0||currentMedia()!=null||RuntimeAccess.busy();}
     static void releaseUse(){
         uses.decrementAndGet();
         PlaybackService s=activeService;if(s!=null)s.mainHandler.post(s::stopIfIdle);
@@ -338,6 +339,9 @@ public final class PlaybackService extends Service {
             audio=synthesize(text,preferences.getString("ttsVoice",""),config.language(language),true,ctx!=null&&ctx.force,trace);}
             BridgeLog.add(provider+" · "+(SystemClock.elapsedRealtime()-start)+" ms · "+audio.length+" byte");
             return audio;
+        }catch(InterruptedException e){
+            BridgeLog.add(provider+" · đã hủy tác vụ · "+(SystemClock.elapsedRealtime()-start)+" ms");
+            throw e;
         }catch(Exception e){
             BridgeLog.add(provider+" · lỗi · "+(SystemClock.elapsedRealtime()-start)+" ms");
             throw new Playback.RenderFailure("Lỗi TTS · "+provider+" · "+e.getMessage(),e);
@@ -404,7 +408,7 @@ public final class PlaybackService extends Service {
         if(old!=null){old.stop();old.shutdown();}
         enginePackage=preferences.getString("ttsEngine","");
         if(PiperModels.ENGINE.equals(enginePackage)&&!PiperRuntime.available(this)){status="Piper Runtime chưa cài · mở Quản lý runtime";BridgeLog.add(status);engineInit.countDown();return;}
-        if(PiperModels.ENGINE.equals(enginePackage)){ready=true;engineInit.countDown();status="Piper Native · offline";BridgeLog.add(status);return;}
+        if(PiperModels.ENGINE.equals(enginePackage)){ready=true;engineInit.countDown();status="Piper Native · offline";BridgeLog.add(status);piper.warm();return;}
         // Piper is process-owned; an explicit engine switch releases it in TtsChoices.
         TextToSpeech.OnInitListener listener=result->mainHandler.post(()->{
             if(!running||gen!=engineGeneration||engine==null)return;
