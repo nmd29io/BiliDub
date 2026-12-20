@@ -23,6 +23,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@v3
       - name: Install SDK
         run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
       - name: Resolve project version
