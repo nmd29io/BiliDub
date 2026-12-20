@@ -12,6 +12,9 @@ public final class PiperCatalogTest {
         check(h.size()>70,"snapshot count");
         List<PiperCatalog.Voice> n=PiperCatalog.parseNghi(new String(Files.readAllBytes(Paths.get(root+"nghitts-vi.json")),java.nio.charset.StandardCharsets.UTF_8));
         check(n.size()>=16&&n.get(0).model.equals("https://nghitts.app/api/model/Ban%20Mai.onnx"),"NghiTTS names and URL");
+        check(n.get(0).sample.equals("https://nghitts.app/demo/ban_mai_demo.wav"),"Nghi sample URL");
+        check(PiperCatalog.nghiSample("adam").isEmpty(),"No mismatched sample");
+        check(PiperCatalog.hubSample("nmh19xx/mhtools-piper-voices","hoaimy.onnx").endsWith("nmh19xx--mhtools-piper-voices__hoaimy__sp0__0.wav"),"Hub sample naming");
         check(PiperCatalog.encodePath("Ban Mai/giọng.onnx").startsWith("Ban%20Mai/gi"),"URL path encoding");
         check(h.stream().anyMatch(v->v.model.contains("congchualong/piper-voices/resolve/main/doanhdoanh.onnx")),"Doanhdoanh");
         JSONArray mock=new JSONArray();JSONObject model=new JSONObject().put("name","Voice").put("lang","vi").put("usable",true).put("repo","test/model").put("onnx","x.onnx").put("json","x.json");

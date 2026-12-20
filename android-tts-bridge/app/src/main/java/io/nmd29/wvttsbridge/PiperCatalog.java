@@ -17,8 +17,8 @@ final class PiperCatalog {
     static final OkHttpClient HTTP=new OkHttpClient.Builder().connectTimeout(15,TimeUnit.SECONDS)
         .readTimeout(35,TimeUnit.SECONDS).followSslRedirects(false).build();
     static final class Voice {
-        final String name,source,model,config,detail;
-        Voice(String n,String s,String m,String c,String d){name=n;source=s;model=m;config=c;detail=d;}
+        final String name,source,model,config,detail,sample;
+        Voice(String n,String s,String m,String c,String d,String p){name=n;source=s;model=m;config=c;detail=d;sample=p;}
         String key(){return model+"\n"+config;}
     }
     static final class Job {
@@ -58,10 +58,37 @@ final class PiperCatalog {
             if(!repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")||!validPath(model,".onnx")||!validPath(cfg,".json"))continue;
             String base="https://huggingface.co/"+repo+"/resolve/main/";
             String label=j.optString("name",model).replaceFirst("(?i)\\s*-\\s*Vietnamese.*$","").trim();
-            Voice v=new Voice(label,HUB,base+encodePath(model),base+encodePath(cfg),repo+" · "+j.optString("quality","")+" · "+j.optInt("voices",1)+" giọng · "+j.optString("license","Không rõ giấy phép"));
+            Voice v=new Voice(label,HUB,base+encodePath(model),base+encodePath(cfg),repo+" · "+j.optString("quality","")+" · "+j.optInt("voices",1)+" giọng · "+j.optString("license","Không rõ giấy phép"),hubSample(repo,model));
             voices.put(v.key(),v);
         }
         return new ArrayList<>(voices.values());
+    }
+    static String hubSample(String repo,String model){
+        String base=(repo.replace("/","--")+"__"+model.replace("/","_").replaceFirst("\\.onnx$","")).replaceAll("[^a-zA-Z0-9_.-]","_");
+        return "https://huggingface.co/datasets/fox3000foxy/piper-samples/resolve/main/"+base+"__sp0__0.wav";
+    }
+    static String nghiSample(String name){
+        switch(name){
+            case "Duy Oryx":return "https://nghitts.app/demo/duy_oryx_demo.wav";
+            case "Mạnh Dũng":return "https://nghitts.app/demo/manh_dung_demo.wav";
+            case "Mỹ Tâm":return "https://nghitts.app/demo/my_tam_demo.wav";
+            case "Ngọc Huyền (mới)":return "https://nghitts.app/demo/ngoc_huyen_moi_demo.wav";
+            case "Ngọc Ngạn":return "https://nghitts.app/demo/ngoc_ngan_demo.wav";
+            case "Trấn Thành":return "https://nghitts.app/demo/tran_thanh_demo.wav";
+            case "Việt Thảo":return "https://nghitts.app/demo/viet_thao_demo.wav";
+            case "Minh Quang":return "https://nghitts.app/demo/minh_quang_demo.wav";
+            case "Mai Phương":return "https://nghitts.app/demo/mai_phuong_demo.wav";
+            case "Mỹ Tâm Real":return "https://nghitts.app/demo/my_tam_real_demo.wav";
+            case "Chiếu Thành":return "https://nghitts.app/demo/chieu_thanh_demo.wav";
+            case "Lạc Phi":return "https://nghitts.app/demo/lac_phi_demo.wav";
+            case "Thanh Phương Viettel":return "https://nghitts.app/demo/thanh_phuong_viettel_demo.wav";
+            case "Phương Trang":return "https://nghitts.app/demo/phuong_trang_demo.wav";
+            case "Thiện Tâm":return "https://nghitts.app/demo/thien_tam_demo.wav";
+            case "Ban Mai":return "https://nghitts.app/demo/ban_mai_demo.wav";
+            case "Tài An":return "https://nghitts.app/demo/tai_an_demo.wav";
+            case "Minh Khang":return "https://nghitts.app/demo/minh_khang_demo.wav";
+            default:return "";
+        }
     }
     static boolean validPath(String p,String suffix){
         if(p.isEmpty()||p.length()>512||p.startsWith("/")||p.contains("\\")||!p.endsWith(suffix))return false;
@@ -78,7 +105,7 @@ final class PiperCatalog {
         for(int i=0;i<a.length();i++){
             String n=a.optString(i,"").trim();if(n.isEmpty()||n.contains("/")||n.contains("\\")||n.length()>120||n.equals(".")||n.equals(".."))continue;
             String base="https://nghitts.app/api/model/"+encodePath(n);
-            Voice v=new Voice(n,NGHI,base+".onnx",base+".onnx.json","nghitts.app · Tiếng Việt");voices.put(v.key(),v);
+            Voice v=new Voice(n,NGHI,base+".onnx",base+".onnx.json","nghitts.app · Tiếng Việt",nghiSample(n));voices.put(v.key(),v);
         }
         return new ArrayList<>(voices.values());
     }
@@ -97,6 +124,20 @@ final class PiperCatalog {
         if(cache.isFile())try{String raw=read(new FileInputStream(cache),CATALOG_LIMIT);List<Voice> list=hub?parseHub(raw):parseNghi(raw);if(!list.isEmpty())return list;}catch(Exception ignored){}
         String raw=read(c.getAssets().open(name),CATALOG_LIMIT);
         return hub?parseHub(raw):parseNghi(raw);
+    }
+    private static final OkHttpClient SAMPLE_HTTP=HTTP.newBuilder().connectTimeout(5,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS).callTimeout(15,TimeUnit.SECONDS).build();
+    static void sample(Job job,String url,File to)throws Exception{
+        final long limit=4L*1024*1024;
+        try(Response r=job.open(SAMPLE_HTTP,new Request.Builder().url(url).header("User-Agent","BiliDub").build())){
+            if(!r.isSuccessful()||r.body()==null)throw new IOException("Không có mẫu · HTTP "+r.code());
+            if(r.body().contentLength()>limit)throw new IOException("Mẫu quá lớn");
+            try(InputStream in=r.body().byteStream();OutputStream out=new FileOutputStream(to)){
+                byte[] header=new byte[12];new DataInputStream(in).readFully(header);
+                if(!"RIFF".equals(new String(header,0,4,StandardCharsets.US_ASCII))||!"WAVE".equals(new String(header,8,4,StandardCharsets.US_ASCII)))throw new IOException("Mẫu không phải WAV");
+                out.write(header);byte[] b=new byte[8192];long count=12;int n;
+                while((n=in.read(b))!=-1){job.check();count+=n;if(count>limit)throw new IOException("Mẫu quá lớn");out.write(b,0,n);}
+            }
+        }
     }
     static void download(Job job,String url,File to,long max,Progress progress)throws Exception{
         try(Response r=job.open(HTTP,new Request.Builder().url(url).header("User-Agent","BiliDub/0.7.6").build())){

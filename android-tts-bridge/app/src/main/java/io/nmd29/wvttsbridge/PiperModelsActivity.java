@@ -14,6 +14,9 @@ public final class PiperModelsActivity extends Activity {
     private TextView message;private boolean importing,foreground;
     private final PiperCatalog.JobSlot downloadJob=new PiperCatalog.JobSlot();
     private PiperCatalog.JobSlot catalogJob;private AlertDialog catalogDialog;private AudioOutput preview;
+    private final PiperCatalog.JobSlot sampleJob=new PiperCatalog.JobSlot();
+    private final java.util.concurrent.ExecutorService sampleWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private android.media.MediaPlayer samplePlayer;private AlertDialog sampleDialog;private String sampleInfo;
     private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -135,9 +138,49 @@ public final class PiperModelsActivity extends Activity {
         list.setOnItemClickListener((p,v,pos,id)->{
             if(owned.busy()||pos>=visible.size())return;PiperCatalog.Voice voice=visible.get(pos);
             for(PiperModels.Model m:PiperModels.list(this))if(PiperModels.hasSource(m,voice)){dialog.dismiss();chooseModel(m);return;}
-            new AlertDialog.Builder(this).setTitle("Tải "+voice.name+"?").setMessage(voice.detail+"\nTải model và JSON qua mạng. Model được kiểm tra và gộp nếu trùng bản đã cài.").setPositiveButton("Tải",(d,i)->{dialog.dismiss();download(voice);}).setNegativeButton("Hủy",null).show();
+            String info=voice.detail+"\nTải model và JSON qua mạng.\n"+(voice.sample.isEmpty()?"Nguồn chưa có audio mẫu.":("Nghe mẫu online"+(PiperCatalog.HUB.equals(voice.source)?" (speaker 0)":"")+" · không tải model."));
+            AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("Tải "+voice.name+"?").setMessage(info).setPositiveButton("Tải",(d,i)->{dialog.dismiss();download(voice);}).setNegativeButton("Hủy",null);
+            if(!voice.sample.isEmpty())builder.setNeutralButton("Nghe thử",null);
+            AlertDialog choice=builder.create();
+            choice.setOnDismissListener(d->{if(sampleDialog==choice)stopSample();});
+            choice.show();
+            if(!voice.sample.isEmpty())choice.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(x->{
+                if(sampleDialog==choice){stopSample();choice.setMessage(info);return;}
+                playSample(choice,voice,info);
+            });
         });
         dialog.show();dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->load.accept(true));load.accept(false);
+    }
+    private void stopSample(){
+        sampleJob.cancel();android.media.MediaPlayer p=samplePlayer;samplePlayer=null;
+        if(p!=null)p.release();
+        AlertDialog d=sampleDialog;sampleDialog=null;
+        if(d!=null&&d.isShowing()){d.getButton(AlertDialog.BUTTON_NEUTRAL).setText("Nghe thử");d.setMessage(sampleInfo);}
+        sampleInfo=null;
+    }
+    private void playSample(AlertDialog d,PiperCatalog.Voice voice,String info){
+        stopSample();sampleDialog=d;sampleInfo=info;PiperCatalog.Job job=sampleJob.begin();
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).setText("Dừng");d.setMessage(info+"\nĐang tải audio mẫu…");
+        sampleWorker.execute(()->{
+            java.io.File file=null;String error=null;
+            try{file=java.io.File.createTempFile("piper-sample-",".wav",getCacheDir());PiperCatalog.sample(job,voice.sample,file);}
+            catch(Exception e){error=e.getMessage()==null?"Không tải được mẫu":e.getMessage();}
+            final java.io.File wav=file;final String failure=error;
+            runOnUiThread(()->{
+                try{
+                    if(!sampleJob.complete(job)||sampleDialog!=d||!d.isShowing()||!foreground||isDestroyed())return;
+                    if(failure!=null){stopSample();d.setMessage(info+"\n"+failure);return;}
+                    android.media.MediaPlayer p=new android.media.MediaPlayer();samplePlayer=p;
+                    p.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                    try(java.io.FileInputStream in=new java.io.FileInputStream(wav)){p.setDataSource(in.getFD());}
+                    p.setOnPreparedListener(player->{if(samplePlayer==player&&foreground&&d.isShowing()){player.start();d.setMessage(info+"\nĐang phát mẫu");}});
+                    p.setOnCompletionListener(player->{if(samplePlayer==player){stopSample();d.setMessage(info);}});
+                    p.setOnErrorListener((player,what,extra)->{if(samplePlayer==player){stopSample();d.setMessage(info+"\nKhông phát được mẫu.");}return true;});
+                    p.prepareAsync();
+                }catch(Exception e){stopSample();d.setMessage(info+"\nKhông phát được mẫu.");}
+                finally{if(wav!=null)wav.delete();}
+            });
+        });
     }
     private static String normalize(String s){return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replace('đ','d');}
     private void download(PiperCatalog.Voice v){
@@ -152,8 +195,8 @@ public final class PiperModelsActivity extends Activity {
         });
     }
     @Override protected void onResume(){super.onResume();foreground=true;}
-    @Override protected void onPause(){foreground=false;if(preview!=null){preview.close();preview=null;}super.onPause();}
-    @Override protected void onDestroy(){if(catalogJob!=null)catalogJob.cancel();downloadJob.cancel();worker.shutdownNow();if(preview!=null)preview.close();super.onDestroy();}
+    @Override protected void onPause(){foreground=false;stopSample();if(preview!=null){preview.close();preview=null;}super.onPause();}
+    @Override protected void onDestroy(){if(catalogJob!=null)catalogJob.cancel();downloadJob.cancel();stopSample();sampleWorker.shutdownNow();worker.shutdownNow();if(preview!=null)preview.close();super.onDestroy();}
     private void refreshButtons(){
         modelButton.setText(modelUri==null?"Chọn model ONNX":"ONNX · "+PiperModels.name(this,modelUri));
         configButton.setText(configUri==null?"Chọn config JSON":"JSON · "+PiperModels.name(this,configUri));
