@@ -7,7 +7,7 @@ import org.json.*;
 class BiliPlaySessionTest {
     static void ok(boolean b,String label){if(!b)throw new AssertionError(label);}
     static final String COOKIE="SESSDATA=fixture-only";
-    static final HttpUrl VIDEO=HttpUrl.parse("https://api.bilibili.com/x/player/playurl?bvid=BV1jVC4zhESw&cid=123&qn=127&fnval=16&fourk=1");
+    static final HttpUrl VIDEO=HttpUrl.parse("https://api.bilibili.com/x/player/wbi/playurl?bvid=BV1jVC4zhESw&cid=123&qn=127&fnval=16&fourk=1");
     static JSONObject nav(boolean login)throws Exception{
         return new JSONObject("{code:"+(login?0:-101)+",data:{isLogin:"+login+",vipStatus:0,wbi_img:{img_url:'https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png',sub_url:'https://i0.hdslb.com/bfs/wbi/4932caff0ff746eab6f01bf08b70ac45.png'}}}");
     }
@@ -23,6 +23,7 @@ class BiliPlaySessionTest {
             ok(u.queryParameter("w_rid").matches("[a-f0-9]{32}"),"signature");
             ok(u.queryParameter("qn").equals("127")&&u.queryParameter("platform").equals("pc"),"request HD");
             ok(ref.equals("https://www.bilibili.com/video/BV1jVC4zhESw/"),"video referer");
+            ok("json".equals(u.queryParameter("otype"))&&"".equals(u.queryParameter("type")),"web API shape");
             return streams(false);
         },logs::add);
         ok(valid.get(VIDEO,4096).getJSONObject("data").getJSONObject("dash").getJSONArray("video").length()==4,"HD retained");

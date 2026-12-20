@@ -27,7 +27,8 @@ final class BiliWbi {
         if(!BiliCookie.api(original)||key.length()!=32)throw new IllegalArgumentException("WBI request");
         String path=original.encodedPath(), target;
         switch(path){
-            case "/x/player/playurl": target="/x/player/wbi/playurl";break;
+            case "/x/player/playurl":
+            case "/x/player/wbi/playurl": target="/x/player/wbi/playurl";break;
             case "/x/web-interface/wbi/index/top/feed/rcmd":
             case "/x/web-interface/wbi/search/type": target=path;break;
             default:throw new IllegalArgumentException("WBI request");

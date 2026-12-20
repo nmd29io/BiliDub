@@ -11,7 +11,7 @@ import org.json.*;
 /** Resolves public Bilibili links into the same validated payload as /open. */
 final class BiliSource implements AutoCloseable {
     private static final String API="https://api.bilibili.com/x/";
-    private static final String UA="VoiceBridge/0.2.19";
+    
     private static final Pattern LINK=Pattern.compile("https?://[^\\s<>\\u3000【】（）\\[\\]\"，。；、]+",Pattern.CASE_INSENSITIVE);
     private static final Pattern VIDEO=Pattern.compile("^/(?:[a-z]{2}(?:-[A-Za-z]{2})?/)?video/(BV[0-9A-Za-z]{10}|av[0-9]{1,20})/?$");
     private static final Pattern BANGUMI=Pattern.compile("^/(?:[a-z]{2}(?:-[A-Za-z]{2})?/)?bangumi/play/(ss|ep)([1-9][0-9]{0,19})/?$");
@@ -70,8 +70,9 @@ final class BiliSource implements AutoCloseable {
     private Response request(HttpUrl url,String auth,String referer)throws IOException{
         if(closed)throw new IOException("Đã hủy");
         if(!BiliCookie.api(url))auth="";
-        Request.Builder req=new Request.Builder().url(url).header("User-Agent",BiliCookie.api(url)?BiliLogin.UA:UA)
+        Request.Builder req=new Request.Builder().url(url).header("User-Agent",BiliPlaySession.WEB_UA)
             .header("Referer",referer).header("Accept",shortHost(url)?"text/html":"application/json");
+        if(!shortHost(url))req.header("Origin",BiliPlaySession.ORIGIN);
         if(!auth.isEmpty())req.header("Cookie",auth);
         trace.inc(url.encodedPath().endsWith("/playurl")?SessionTrace.Count.PLAYURL:SessionTrace.Count.OTHER_HTTP);
         return execute(req.build());
@@ -195,7 +196,7 @@ final class BiliSource implements AutoCloseable {
         return new ArrayList<>(urls);
     }
     private static void addStream(Set<String> urls,String raw){
-        if(raw.startsWith("http://"))raw="https://"+raw.substring(7);
+        // HTTPS candidates only. Never change scheme, host, path or signed query.
         try{urls.add(NativeMedia.cdn(raw));}catch(Exception ignored){}
     }
     static String stream(JSONObject o)throws Exception{return streamUrls(o).get(0);}
@@ -255,17 +256,13 @@ final class BiliSource implements AutoCloseable {
         return pgc?pgcResult(fetch.get(pgcApi(params),4*1024*1024),"Luồng Bangumi"):data(fetch.get(api(params),4*1024*1024),"Luồng video");
     }
     private static JSONObject playData(Fetcher fetch,String path,boolean pgc)throws Exception{
-        try{return playExact(fetch,path,pgc,80,false);}
-        catch(Exception ex){
-            if(Thread.currentThread().isInterrupted())throw ex;
-            return playExact(fetch,path,pgc,64,false);
-        }
+        return playExact(fetch,path,pgc,80,false);
     }
     JSONObject refreshMedia(NativeMedia media)throws Exception{return refreshMedia(media,false,127);}
     JSONObject refreshMedia(NativeMedia media,boolean mp4Fallback)throws Exception{return refreshMedia(media,mp4Fallback,80);}
     JSONObject refreshMedia(NativeMedia media,boolean mp4Fallback,int qn)throws Exception{
         boolean pgc=media.route.startsWith("/bangumi/");
-        String path=pgc?"player/web/playurl?ep_id="+media.route.substring("/bangumi/play/ep".length())+"&avid="+media.aid+"&cid="+media.cid:"player/playurl?bvid="+media.bvid+"&cid="+media.cid;
+        String path=pgc?"player/web/playurl?ep_id="+media.route.substring("/bangumi/play/ep".length())+"&avid="+media.aid+"&cid="+media.cid:"player/wbi/playurl?bvid="+media.bvid+"&cid="+media.cid;
         JSONObject d;
         if(mp4Fallback){
             // Ask the ordinary authorized playurl API for a modest single-file stream.
@@ -362,7 +359,7 @@ final class BiliSource implements AutoCloseable {
         if(!Double.isFinite(duration)||duration<=0)throw new IOException("Thời lượng không hợp lệ");
         String title=TitleRef.normalize(info.optString("title",bvid));
         progress.accept("Đang lấy video/audio · "+bvid+" · P"+v.part);
-        JSONObject result=playData(fetch,"player/playurl?bvid="+bvid+"&cid="+cid,false);
+        JSONObject result=playData(fetch,"player/wbi/playurl?bvid="+bvid+"&cid="+cid,false);
         if(result.optBoolean("is_drm")||result.optInt("is_drm",0)==1||result.optBoolean("is_preview")||result.optInt("is_preview",0)==1)throw new IOException("Luồng không khả dụng");
         JSONObject media=chooseMedia(result);
         JSONObject meta=emptyMeta(bvid,aid,cid,v.part,duration,title).put("cover",BiliFeed.cover(info.optString("pic","")));

@@ -68,9 +68,9 @@ assert 'option(m,"cache","auto")' in session and 'getInt("mpvBufferMB",0)' in se
 assert not (java/'VideoRangeRelay.java').exists() and not (java/'VideoRangeStore.java').exists() and 'transport(' not in session
 assert 'smoothScrollTo(0,0)' not in (java/'HomePanel.java').read_text()
 assert 'GesturePolicy.dismissMini' in overlay and 'clearSamples' in (java/'DiskCache.java').read_text()
-assert 'source.refreshMedia(media,false,requested)' in session and 'mp4Startup' not in session
-assert 'MAX_ATTEMPTS=2' in (java/'StreamRecovery.java').read_text()
-print('PASS PiP wiring, stable seek layout, direct MPV and native cache with bounded DASH fallback')
+assert 'beginStartupRefresh' not in session and 'mp4Startup' not in session
+assert 'MAX_ATTEMPTS=1' in (java/'StreamRecovery.java').read_text()
+print('PASS PiP wiring, stable seek layout, direct MPV and native cache with one API-provided backup')
 assert 'request.action!=VideoOpenRequest.Action.OPEN' in main
 assert 'HistoryRepository.resumePosition' in (java/'MediaOpenCoordinator.java').read_text()
 assert 'new LoadingVideoFrame' in overlay and 'resumeAt=opening.position()' in overlay
@@ -97,15 +97,23 @@ assert 'titleRow.addView(title' in overlay and 'panel.addView(titleRow' in overl
 assert 'progressRow.addView(seek' in overlay and 'tr.topMargin=vh;' in overlay
 assert 'progressGroup.getParent()' not in overlay and 'controls.getParent()' not in overlay
 assert 'if(controlsVisible)bottom=Math.max(bottom,panel.getHeight()+dp(5))' in overlay
-assert 'startupRecovery.shouldRefreshVideo' in session and 'MPV · làm mới API' in session
-print('PASS fixed in-video controls, tabs directly below, bounded access-denied API refresh')
+assert 'startupRecovery.shouldRefreshVideo' not in session and 'MPV · làm mới API' not in session
+print('PASS fixed in-video controls, tabs directly below, no repeated access-denied API refresh')
 
 # Preview is activity-owned, not a video-service client; fallback is callback-driven.
 assert "PlaybackService.previewAndroid" not in main and "PlaybackService.previewAndroid" not in overlay
 assert "new TtsPreview(this)" in main and "startForegroundService" not in main
-assert "pauseSampling();" in session and "refreshBudget" in session and "cancelRefreshTimeout()" in session
-assert "new BiliSource(app,trace,deadline)" in session and "awaitReady" in (java/"MediaOpenCoordinator.java").read_text()
+assert "pauseSampling();" in session and "refreshBudget" not in session
+assert "new BiliSource(app,trace,deadline)" not in session and "awaitReady" in (java/"MediaOpenCoordinator.java").read_text()
 assert "media.videoId.url()" in session and "http-header-fields" in session
 assert "return raw;" in (java/"NativeMedia.java").read_text()
 assert "PlaybackService" not in (java/"TtsPreview.java").read_text()
-print("PASS independent TTS preview, bounded callback-driven fallback and stream headers")
+print("PASS independent TTS preview, single backup without API refresh and stream headers")
+
+source=(java/'BiliSource.java').read_text();play=(java/'BiliPlaySession.java').read_text();probe=(java/'BiliCdnProbe.java').read_text()
+assert 'player/wbi/playurl?bvid=' in source and 'setQueryParameter("platform","pc")' in play
+assert 'BiliPlaySession.WEB_UA' in source and 'BiliPlaySession.WEB_UA' in session and 'BiliPlaySession.WEB_UA' in probe
+assert 'raw="https://"+raw.substring(7)' not in source
+assert 'request_size=10485760' in session and 'bytes=0-1048575' in probe
+assert 'peekBody(2048)' in probe and 'reason(' in probe
+print('PASS consistent web request profile, intact HTTPS URLs and bounded diagnostic ranges')

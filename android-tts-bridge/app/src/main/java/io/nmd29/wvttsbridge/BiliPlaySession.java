@@ -7,6 +7,9 @@ import org.json.*;
 
 /** One playback-resolution session: validate the saved login before asking for HD. */
 final class BiliPlaySession {
+    // One coherent web playback profile; account cookies remain scoped to the API host.
+    static final String ORIGIN="https://www.bilibili.com";
+    static final String WEB_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     interface Transport { JSONObject get(HttpUrl url,int max,String cookie,String referer)throws Exception; }
     private final Transport transport;
     private final Consumer<String> log;
@@ -38,7 +41,7 @@ final class BiliPlaySession {
         checked=true;
     }
     static boolean isPlay(HttpUrl u){
-        return BiliCookie.api(u)&&("/x/player/playurl".equals(u.encodedPath())||"/pgc/player/web/playurl".equals(u.encodedPath()));
+        return BiliCookie.api(u)&&("/x/player/playurl".equals(u.encodedPath())||"/x/player/wbi/playurl".equals(u.encodedPath())||"/pgc/player/web/playurl".equals(u.encodedPath()));
     }
     static String referer(HttpUrl u){
         String bv=u.queryParameter("bvid"),ep=u.queryParameter("ep_id");
@@ -51,12 +54,12 @@ final class BiliPlaySession {
         check();
         boolean pgc=input.encodedPath().startsWith("/pgc/");
         HttpUrl.Builder b=input.newBuilder();
-        if(!pgc)b.setQueryParameter("platform","pc");
+        if(!pgc)b.setQueryParameter("platform","pc").setQueryParameter("otype","json").setQueryParameter("type","");
         if(!signedIn&&!pgc)b.setQueryParameter("qn","32").setQueryParameter("fourk","0");
         HttpUrl url=b.build();String ref=referer(url);
         if(!pgc&&!key.isEmpty())url=BiliWbi.sign(url,key,System.currentTimeMillis()/1000);
-        else if(!pgc&&signedIn)throw new IOException("Bilibili · thiếu khóa WBI");
-        log.accept("Bilibili · lấy luồng "+(pgc?"PGC":url.encodedPath().contains("/wbi/")?"WBI":"API khách")+" · "+(signedIn?"đã xác thực":"khách")+" · qn "+url.queryParameter("qn"));
+        else if(!pgc)throw new IOException("Bilibili · thiếu khóa WBI");
+        log.accept("Bilibili · lấy luồng "+(pgc?"PGC":url.encodedPath().contains("/wbi/")?"WBI":"API khách")+" · "+(signedIn?"đã xác thực":"khách")+" · qn "+url.queryParameter("qn")+(pgc?"":" · web PC"));
         JSONObject result=transport.get(url,max,cookie,ref);
         int code=result.optInt("code",-1);
         if(code==-101&&signedIn){
