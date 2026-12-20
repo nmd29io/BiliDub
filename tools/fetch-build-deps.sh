@@ -37,6 +37,6 @@ get okio.jar "$central/com/squareup/okio/okio/1.17.2/okio-1.17.2.jar" f80ce42d2f
 get kotlin23.jar "$central/org/jetbrains/kotlin/kotlin-stdlib/2.3.0/kotlin-stdlib-2.3.0.jar" 887587c91713250ad52fe14ad9166d042c33835049890e9437f355ffc5a195b1
 get coroutines.jar "$central/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.2/kotlinx-coroutines-core-jvm-1.10.2.jar" 5ca175b38df331fd64155b35cd8cae1251fa9ee369709b36d42e0a288ccce3fd
 get coroutines-android.jar "$central/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.2/kotlinx-coroutines-android-1.10.2.jar" e713f1f874244115a07571065cffa0f24f5e78300e9720fea16de3af1d75fd41
-get atomicfu.jar "$central/org/jetbrains/kotlinx/atomicfu-jvm/0.27.0/atomicfu-jvm-0.27.0.jar" 97cd462f8e8ab92571ab8805070e4450c52cb1ad63c224208f71a10943a01e46
+get atomicfu.jar "$central/org/jetbrains/kotlinx/atomicfu-jvm/0.27.0/atomicfu-jvm-0.27.0.jar" 2b68464170070a8b085d8a7224c7c002dbd65ea14e1f8b97a9605115a252f7fb
 get r8-new.jar "$google/com/android/tools/r8/8.13.19/r8-8.13.19.jar" 7712edbae6a71f35937ffc1bd5f4c202919ef2a5e58d3c3544015a868a3cf457
 get mpv.aar "$central/io/github/abdallahmehiz/mpv-android-lib-android/0.2.1/mpv-android-lib-android-0.2.1.aar" 2d52aae094ae873e09441f9936b381a119e38c48b7a645c63cb9a049a20dab9a
