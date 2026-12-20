@@ -9,9 +9,27 @@ get(){
   local name="$1" url="$2" hash="$3"
   local dst="$DEPS/$name"
   if [[ -f "$dst" ]] && printf '%s  %s\n' "$hash" "$dst" | sha256sum -c --status; then return; fi
-  curl --fail --location --retry 3 --connect-timeout 20 "$url" -o "$dst.part"
-  printf '%s  %s\n' "$hash" "$dst.part" | sha256sum -c
-  mv "$dst.part" "$dst"
+  local -a urls=("$url")
+  if [[ "$url" == "$central/"* ]]; then
+    local path="${url#"$central/"}"
+    urls+=("https://repo1.maven.org/maven2/$path" "https://maven-central.storage-download.googleapis.com/maven2/$path" "https://maven.aliyun.com/repository/central/$path")
+  elif [[ "$url" == "$google/"* ]]; then
+    local path="${url#"$google/"}"
+    urls+=("https://maven.google.com/$path" "https://maven.aliyun.com/repository/google/$path")
+  fi
+  local candidate
+  for candidate in "${urls[@]}"; do
+    echo "Fetching $name from $candidate"
+    rm -f "$dst.part"
+    if curl --fail --location --retry 1 --connect-timeout 10 --max-time 60 "$candidate" -o "$dst.part" &&
+       printf '%s  %s\n' "$hash" "$dst.part" | sha256sum -c; then
+      mv "$dst.part" "$dst"
+      return 0
+    fi
+  done
+  rm -f "$dst.part"
+  echo "Failed to fetch verified dependency: $name" >&2
+  return 1
 }
 get ecj.jar "$central/org/eclipse/jdt/ecj/3.37.0/ecj-3.37.0.jar" cde026ff966b48b5e5f148b6f041ceff3cf4f85cf75155f4ec0f40e4ee14b545
 get okhttp.jar "$central/com/squareup/okhttp3/okhttp/3.14.9/okhttp-3.14.9.jar" 2570fab55515cbf881d7a4ceef49fc515490bc027057e666776a2832465aeca0
