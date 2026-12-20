@@ -1,0 +1,27 @@
+name: Curl transport A-B (guest diagnostics only)
+on:
+  push:
+    branches: ['test/curl-impersonate-01225']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned curl-cffi and original MPV CA
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check curl-cffi==0.13.0
+          curl -fsSL --retry 2 https://repo.maven.apache.org/maven2/io/github/abdallahmehiz/mpv-android-lib-android/0.2.1/mpv-android-lib-android-0.2.1.aar -o "$RUNNER_TEMP/mpv.aar"
+          echo "2d52aae094ae873e09441f9936b381a119e38c48b7a645c63cb9a049a20dab9a  $RUNNER_TEMP/mpv.aar" | sha256sum -c
+          unzip -p "$RUNNER_TEMP/mpv.aar" assets/cacert.pem > "$RUNNER_TEMP/mpv-ca.pem"
+          python -c 'import curl_cffi; print("curl_cffi",curl_cffi.__version__)'
+          curl --version | head -n 1
+      - name: Compare API and byte-identical public DASH requests
+        run: python -u tests/curl-impersonate-live.py "$RUNNER_TEMP/mpv-ca.pem"
