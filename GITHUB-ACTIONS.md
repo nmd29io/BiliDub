@@ -1,16 +1,22 @@
-# GitHub Actions — BiliDub Base 0.12.9
+# GitHub Actions — BiliDub Base
 
-This workflow uses the compact build, pins and verifies dependency hashes, and excludes native runtimes and voice models. The Android package remains io.nmd29.bilidub. A GitHub Actions build does not yet exist until a repository is created and this source is committed.
+CI builds the compact Android Base (package `io.nmd29.bilidub`), verifies pinned dependencies and packaging, and keeps native runtimes and voice models separate.
 
-Configure these repository Actions secrets through a trusted authenticated GitHub session:
-- BILIDUB_KEYSTORE_B64: base64 of the original signing PKCS12 file.
-- BILIDUB_KEYSTORE_PASSWORD: its original password.
+## Release signing identity from 0.12.10
+The release certificate was rotated to a new PKCS12 key, alias `bilidub`, SHA-256:
+`adee18c609d4c2145628ebc75c82845b1fbdb9da4cf9afafb69d5b74662c4bde`
 
-Never commit the signing key, password, or their base64 encoding. Version 0.12.9 includes a one-time locally signed bootstrap APK. CI independently builds Base and publishes it only if APK payload entries match and the prior signing certificate verifies. For later versions without a matching bootstrap, missing secrets mean CI uploads an unsigned artifact but will not publish a release. If a different signer is supplied, verification fails rather than publishing an incompatible APK. Releases include APK, source ZIP and SHA-256, and never overwrite an existing version. A public repository makes releases downloadable without login.
+APKs signed with the earlier certificate cannot be upgraded in place to this identity. Back up data before uninstalling the old app. Keep the new key for all future releases.
 
-On an authenticated local terminal holding the original private key:
-```sh
-base64 -w0 /secure/path/bilidub.p12 | gh secret set BILIDUB_KEYSTORE_B64 --repo OWNER/BiliDub
-gh secret set BILIDUB_KEYSTORE_PASSWORD --repo OWNER/BiliDub < /secure/path/password-file
+Configure these encrypted repository Actions secrets in an authenticated GitHub CLI session:
+- `BILIDUB_KEYSTORE_B64`: base64 of the new PKCS12 file.
+- `BILIDUB_KEYSTORE_PASSWORD`: password of the new PKCS12 file.
+
+```bash
+gh auth status
+base64 -w0 BiliDub-release-new.p12 | gh secret set BILIDUB_KEYSTORE_B64 --repo nmd29io/BiliDub
+gh secret set BILIDUB_KEYSTORE_PASSWORD --repo nmd29io/BiliDub
+gh workflow run build-base.yml --repo nmd29io/BiliDub --ref main
 ```
-Do not send these values in chat. After setting secrets, run the BiliDub Base workflow again or push a fresh version. Workflow release job uses GITHUB_TOKEN only for its own repository.
+
+The second `gh secret set` command prompts securely for the password. Never commit the key, its base64 encoding, or its password. CI verifies the expected signer before publishing and uploads an unsigned artifact without releasing if secrets are missing. The old 0.12.9 bootstrap APK is historical and is no longer a signing fallback for the new identity. Releases include signed APK, source ZIP and SHA-256 checksums and do not overwrite an existing version.

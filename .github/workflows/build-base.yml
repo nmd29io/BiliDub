@@ -57,7 +57,7 @@ jobs:
           bash tools/build-compact-base.sh
       - name: Verify Base packaging
         run: python3 tests/single-activity-test.py "dist/BiliDub-${{ steps.version.outputs.name }}-Base-unsigned.apk"
-      - name: Sign with existing release identity
+      - name: Sign with BiliDub release identity
         id: sign
         env:
           KEYSTORE_B64: ${{ secrets.BILIDUB_KEYSTORE_B64 }}
@@ -68,23 +68,18 @@ jobs:
           set -euo pipefail
           signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
           if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASSWORD" ]]; then
-            bootstrap="bootstrap/BiliDub-$VERSION-Base.apk"
-            if [[ ! -f "$bootstrap" ]]; then
-              echo "::warning::Missing signing secrets. Unsigned build only; no release will be published."
-              echo 'signed=false' >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            python3 tools/verify-bootstrap-apk.py "dist/BiliDub-$VERSION-Base-unsigned.apk" "$bootstrap"
-            cp "$bootstrap" "dist/BiliDub-$VERSION-Base.apk"
+            echo "::warning::Missing signing secrets. Unsigned build only; no release will be published."
+            echo 'signed=false' >> "$GITHUB_OUTPUT"
+            exit 0
           else
             umask 077
             key="$(mktemp "$RUNNER_TEMP/bilidub-XXXXXX.p12")"
             trap 'rm -f "$key"' EXIT
             printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
-            "$signer" sign --ks "$key" --ks-pass env:KEYSTORE_PASSWORD --out "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-Base-unsigned.apk"
+            "$signer" sign --ks "$key" --ks-key-alias bilidub --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-Base-unsigned.apk"
           fi
           actual=$("$signer" verify --print-certs "dist/BiliDub-$VERSION-Base.apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}')
-          test "$actual" = 52cb034ef48766060fc7847bfd5148f5b8fb56821af99bb907518c47b4d74c89
+          test "$actual" = adee18c609d4c2145628ebc75c82845b1fbdb9da4cf9afafb69d5b74662c4bde
           "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 "dist/BiliDub-$VERSION-Base.apk"
           python3 tests/single-activity-test.py "dist/BiliDub-$VERSION-Base.apk"
           rm "dist/BiliDub-$VERSION-Base-unsigned.apk"
