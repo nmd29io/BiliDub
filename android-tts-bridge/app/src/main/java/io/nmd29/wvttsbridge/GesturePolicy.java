@@ -19,5 +19,6 @@ final class GesturePolicy {
     static boolean minimize(float dx,float dy,float threshold){
         return dy>=threshold&&dy>Math.abs(dx);
     }
+    static boolean dismissMini(float dx,float dy,float threshold){return (dy>=threshold&&dy>Math.abs(dx))||(Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy));}
     private GesturePolicy(){}
 }

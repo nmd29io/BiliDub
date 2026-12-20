@@ -8,7 +8,7 @@ import android.content.SharedPreferences;
 /** Lightweight reusable platform-widget home content. */
 final class HomePanel {
     final Activity a; final ScrollView view; final LinearLayout body;
-    final TextView feedback;
+    final TextView translationFeedback,ttsFeedback;
     final TextView translator,engine,voice,syncMode,account,mpvRuntime;
     final SeekBar ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final SharedPreferences prefs;
@@ -20,21 +20,20 @@ final class HomePanel {
         a.getTheme().resolveAttribute(android.R.attr.colorAccent,v,true);accent=v.data;
         view=new ScrollView(a);view.setFillViewport(true);
         body=new LinearLayout(a);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(18),dp(16),dp(18));view.addView(body);
-        feedback=new TextView(a);feedback.setTextSize(13);feedback.setMaxLines(4);feedback.setVisibility(View.GONE);body.addView(feedback);
         section("Tài khoản");
         account=row("Tài khoản Bilibili",()->a.startActivity(new android.content.Intent(a,BiliAccountActivity.class)));
         row("Lịch sử xem",()->HistoryOptions.show(a)).setText("Quản lý");
         section("Dịch");
         translator=row("Bộ dịch",()->TtsChoices.translation(a,this::refresh));
         row("Context và phong cách",()->TranslationOptions.style(a,this::refresh)).setText("Cài đặt");
-        row("Thử dịch",translateTest).setText("Kiểm tra");
+        row("Thử dịch",translateTest).setText("Kiểm tra");translationFeedback=feedback();
         section("Giọng đọc");
         engine=row("Bộ máy TTS",()->TtsChoices.engines(a,this::refresh));
         voice=row("Giọng đọc",()->TtsChoices.voices(a,this::refresh));
         row("Model Piper",()->TtsChoices.piperModels(a)).setText("PiperHub / NghiTTS");
         row("Cài đặt TTS",()->{if(PiperModels.ENGINE.equals(prefs.getString("ttsEngine","")))TtsChoices.piperModels(a);else TtsChoices.androidSettings(a);}).setText("Quản lý");
         row("Xử lý văn bản TTS",()->SpeechTextOptions.show(a,this::refresh)).setText("Nhạc · lọc · thay thế");
-        row("Thử TTS",preview).setText("Nghe thử");
+        row("Thử TTS",preview).setText("Nghe thử");ttsFeedback=feedback();
         section("Nhận dạng và đồng bộ");
         row("Model ASR",()->a.startActivity(new android.content.Intent(a,AsrModelsActivity.class))).setText("Quản lý");
         syncMode=row("Đồng bộ giọng đọc",()->SyncOptions.show(a,this::refresh));
@@ -72,7 +71,10 @@ final class HomePanel {
         b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int progress,boolean user){label.setText(name+" · "+progress+"%");if(user)prefs.edit().putInt(key,progress).apply();}});
         return b;
     }
-    void message(String text){feedback.setText(text);feedback.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);if(feedback.isShown())view.post(()->view.smoothScrollTo(0,0));}
+    private TextView feedback(){TextView t=new TextView(a);t.setTextSize(13);t.setPadding(0,0,0,dp(8));t.setVisibility(View.GONE);body.addView(t);return t;}
+    private void message(TextView target,String text){target.setText(text);target.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);}
+    void translationMessage(String text){message(translationFeedback,text);}
+    void message(String text){message(ttsFeedback,text);}
     void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));mpvRuntime.setText(MpvRuntime.available(a)?"Đã cài":"Chưa cài");autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
         syncMode.setText(SyncOptions.label(prefs));engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
         int origin=prefs.getInt("originalVolume",100),dub=prefs.getInt("voiceVolume",100);

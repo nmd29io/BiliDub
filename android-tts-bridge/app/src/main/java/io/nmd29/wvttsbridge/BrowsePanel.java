@@ -25,7 +25,7 @@ final class BrowsePanel {
     private int page=EXPLORE;
     private int bottomInset;
     void inset(int px){bottomInset=px;if(feed!=null)feed.inset(px);if(history!=null)history.inset(px);settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+px);}
-    private boolean active,visited;
+    private boolean active;
     private FeedPanel feed;
     private HistoryPanel history;
     BrowsePanel(Activity a,HomePanel settings,Consumer<VideoOpenRequest> open){
@@ -50,11 +50,9 @@ final class BrowsePanel {
     }
     void select(int target){if(target<EXPLORE||target>SETTINGS||target==page)return;detach();page=target;style();if(active)attach();}
     boolean back(){if(page==EXPLORE)return false;select(EXPLORE);return true;}
-    int page(){return page;}
-    boolean visited(){return visited;}
     void active(boolean visible){
         if(active==visible)return;active=visible;
-        if(visible){visited=true;attach();}
+        if(visible){attach();}
         else {if(feed!=null)feed.suspend();if(history!=null)history.active(false);}
     }
     private void attach(){

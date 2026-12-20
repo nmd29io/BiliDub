@@ -106,7 +106,6 @@ final class PlayerOverlay {
     boolean matches(VideoOpenRequest request){return playerInitialized?!session.failed()&&request.same(media.videoId,media.aid):!openingFailed&&raw!=null&&raw.equals(request.raw)&&request.action==VideoOpenRequest.Action.OPEN;}
     void reveal(Intent intent){if(intent.getBooleanExtra("seekCurrent",false))seekAbsolute(intent.getDoubleExtra("resumeAt",0));if(mini)setMini(false);}
     void reveal(VideoOpenRequest request){if(request.seekCurrent())seekAbsolute(request.at);if(mini)setMini(false);}
-    boolean browsing(){return mini&&!transcriptShown&&!pipMode&&!pipRequest;}
     private FrameLayout videoFrame(){
         return new LoadingVideoFrame(host,()->!closed&&!mini&&!pipMode&&!pipRequest&&(session==null||!session.ready()),()->setMini(true));
     }
@@ -118,6 +117,7 @@ final class PlayerOverlay {
         openingSpinner=new ProgressBar(host);
         videoRoot.addView(openingSpinner,new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER));
         videoRoot.setOnClickListener(v->{if(mini)setMini(false);});
+        videoRoot.setOnTouchListener(miniTouch());
         PlayerIconButton back=openingBack=miniIcon(PlayerIconButton.DOWN,"Thu nhỏ",()->setMini(true));
         back.setTextColor(Color.WHITE);videoRoot.addView(back,new FrameLayout.LayoutParams(dp(44),dp(42),Gravity.TOP|Gravity.LEFT));
         openingStatus=new TextView(host);openingStatus.setText("Đang mở video…");openingStatus.setTextSize(14);openingStatus.setPadding(dp(12),dp(10),dp(12),dp(10));
@@ -141,6 +141,7 @@ final class PlayerOverlay {
         if(mini){
             video.bottomMargin=info.bottomMargin=nav;info.leftMargin=dp(106);close.bottomMargin=nav+dp(14);
         }else info.topMargin=height;
+        openingStatus.setOnTouchListener(miniTouch());
         openingStatus.setBackgroundColor(bg);openingStatus.setGravity(Gravity.CENTER_VERTICAL);
         openingStatus.setPadding(dp(10),dp(8),dp(46),dp(8));
         openingStatus.setOnClickListener(v->{
@@ -329,9 +330,10 @@ final class PlayerOverlay {
                 double z=zoom;session.zoom(z);showGesture("Zoom "+Math.round(100*Math.pow(2,z))+"%",0);return true;
             }
         });
+        final View.OnTouchListener miniTouch=miniTouch();
         area.setOnTouchListener((v,e)->{
             int action=e.getActionMasked();
-            if(mini){if(action==MotionEvent.ACTION_UP)setMini(false);return true;}
+            if(mini)return miniTouch.onTouch(v,e);
             if(action==MotionEvent.ACTION_DOWN){
                 mode[0]=0;x[0]=e.getX();y[0]=e.getY();start[0]=target[0]=session.position();
                 bright[0]=host.getWindow().getAttributes().screenBrightness;if(bright[0]<0)bright[0]=.5f;
@@ -508,13 +510,22 @@ final class PlayerOverlay {
             else TtsChoices.log(host);
         }).show();
     }
-    private Button miniButton(String label,Runnable action){Button b=new Button(host);b.setText(label);b.setAllCaps(false);b.setTextSize(18);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(0,0,0,0);b.setBackgroundColor(Color.TRANSPARENT);b.setOnClickListener(v->action.run());return b;}
     private int themeColor(int attr,int fallback){android.util.TypedValue t=new android.util.TypedValue();return host.getTheme().resolveAttribute(attr,t,true)?t.data:fallback;}
     private void openOther(VideoOpenRequest request){
         try{BiliSource.shareUrl(request.raw);}catch(Exception e){Toast.makeText(host,e.getMessage(),Toast.LENGTH_LONG).show();return;}
         if(request.same(media.videoId,media.aid)){if(request.seekCurrent())seekAbsolute(request.at);setMini(false);return;}
         saveHistory();
         host.openLink(request);
+    }
+    private View.OnTouchListener miniTouch(){
+        return new View.OnTouchListener(){float x,y;boolean tracking;public boolean onTouch(View v,MotionEvent e){
+            if(!mini)return false;int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();tracking=true;return true;}
+            if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){tracking=false;return true;}
+            if(action==MotionEvent.ACTION_UP&&tracking){tracking=false;float dx=e.getRawX()-x,dy=e.getRawY()-y;
+                if(GesturePolicy.dismissMini(dx,dy,dp(45)))returnHome();else if(Math.abs(dx)<dp(12)&&Math.abs(dy)<dp(12))setMini(false);return true;}
+            return true;
+        }};
     }
     private void makeSecondaryViews(){
         browse.view.setBackgroundColor(themeColor(android.R.attr.colorBackground,0xfffafafa));
@@ -528,8 +539,8 @@ final class PlayerOverlay {
             public void onProgressChanged(SeekBar b,int p,boolean fromUser){if(fromUser)miniTime.setText(stamp(media.duration*p/10000.0)+" / "+stamp(media.duration));}
             public void onStopTrackingTouch(SeekBar b){miniDragging=false;seekAbsolute(media.duration*b.getProgress()/10000.0);}
         });
-        miniBar.setOnTouchListener(new View.OnTouchListener(){float x;public boolean onTouch(View v,MotionEvent e){if(e.getAction()==MotionEvent.ACTION_DOWN){x=e.getX();return true;}if(e.getAction()==MotionEvent.ACTION_UP){if(Math.abs(e.getX()-x)>dp(65))returnHome();else setMini(false);return true;}return true;}});
-        miniTitle.setOnClickListener(v->setMini(false));miniTime.setOnClickListener(v->setMini(false));
+        miniBar.setOnTouchListener(miniTouch());
+        miniTitle.setOnClickListener(v->setMini(false));miniTime.setOnClickListener(v->setMini(false));miniTitle.setOnTouchListener(miniTouch());miniTime.setOnTouchListener(miniTouch());
         miniPlay=miniIcon(PlayerIconButton.PLAY,"Phát hoặc tạm dừng",this::togglePlayback);miniPlay.setContentDescription("Phát hoặc tạm dừng");miniBar.addView(miniPlay,new LinearLayout.LayoutParams(dp(44),dp(48)));
         Button close=miniIcon(PlayerIconButton.CLOSE,"Đóng video",this::returnHome);close.setContentDescription("Đóng video");miniBar.addView(close,new LinearLayout.LayoutParams(dp(42),dp(48)));
         transcript=new LinearLayout(host);transcript.setOrientation(LinearLayout.VERTICAL);transcript.setPadding(dp(10),dp(6),dp(10),dp(4));transcript.setBackgroundColor(themeColor(android.R.attr.colorBackground,0xfffafafa));shell.addView(transcript);

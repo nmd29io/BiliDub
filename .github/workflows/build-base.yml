@@ -36,6 +36,16 @@ jobs:
         run: |
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/SessionTrace.java tests/SessionTraceTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SessionTraceTest
+      - name: Test gesture, timing and surface policies
+        run: |
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/GesturePolicy.java tests/GesturePolicyTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.GesturePolicyTest
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/PlaybackTiming.java tests/PlaybackTimingTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PlaybackTimingTest
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/VideoSurfaceState.java tests/VideoSurfaceStateTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VideoSurfaceStateTest
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/VideoOutputHealth.java tests/VideoOutputHealthTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VideoOutputHealthTest
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:

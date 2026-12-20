@@ -45,7 +45,7 @@ final class PiperCatalog {
         }
     }
     static String get(Job job,String url,long limit)throws IOException{
-        try(Response r=job.open(HTTP,new Request.Builder().url(url).header("User-Agent","BiliDub/0.7.6").build())){
+        try(Response r=job.open(HTTP,new Request.Builder().url(url).header("User-Agent","BiliDub").build())){
             if(!r.isSuccessful()||r.body()==null)throw new IOException("HTTP "+r.code());
             return read(r.body().byteStream(),limit);
         }
@@ -127,6 +127,8 @@ final class PiperCatalog {
     }
     private static final OkHttpClient SAMPLE_HTTP=HTTP.newBuilder().connectTimeout(5,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS).callTimeout(15,TimeUnit.SECONDS).build();
     /** The preview shares DiskCache's WAV budget, eviction, statistics and clear action. */
+    static boolean prepareSample(Context context,Job job,Voice voice,File playback)throws Exception{boolean hit=prepareSample(context,job,voice.sample,playback);job.check();DiskCache.get(context).rememberSample(voice);return hit;}
+    static List<Voice> cachedSamples(Context context){DiskCache disk=DiskCache.get(context);Map<String,Voice> rows=new LinkedHashMap<>();for(Voice v:disk.knownSamples())rows.put(v.sample,v);for(String src:new String[]{HUB,NGHI})try{for(Voice v:load(context,src,false,new Job()))if(!v.sample.isEmpty()&&disk.hasSample(v.sample))rows.putIfAbsent(v.sample,v);}catch(Exception ignored){}List<Voice> out=new ArrayList<>(rows.values());out.sort(Comparator.comparing(v->v.name));return out;}
     static boolean prepareSample(Context context,Job job,String url,File playback)throws Exception{
         DiskCache cache=DiskCache.get(context);String key=DiskCache.sampleKey(url);
         job.check();byte[] hit=cache.audio(key);
@@ -151,7 +153,7 @@ final class PiperCatalog {
         }
     }
     static void download(Job job,String url,File to,long max,Progress progress)throws Exception{
-        try(Response r=job.open(HTTP,new Request.Builder().url(url).header("User-Agent","BiliDub/0.7.6").build())){
+        try(Response r=job.open(HTTP,new Request.Builder().url(url).header("User-Agent","BiliDub").build())){
             if(!r.isSuccessful()||r.body()==null)throw new IOException("HTTP "+r.code());
             String type=r.header("Content-Type","");
             if(type.toLowerCase(Locale.ROOT).contains("text/html"))throw new IOException("Nguồn trả về trang web, không phải model");
@@ -167,7 +169,7 @@ final class PiperCatalog {
     }
     static String remoteHash(Job job,Voice v)throws IOException{
         if(!HUB.equals(v.source))return "";
-        try(Response r=job.open(HTTP.newBuilder().followRedirects(false).build(),new Request.Builder().url(v.model).header("User-Agent","BiliDub/0.7.6").head().build())){
+        try(Response r=job.open(HTTP.newBuilder().followRedirects(false).build(),new Request.Builder().url(v.model).header("User-Agent","BiliDub").head().build())){
             String s=r.header("X-Linked-ETag","").replace("\"","").toLowerCase(Locale.ROOT);
             return s.matches("[a-f0-9]{64}")?s:"";
         }

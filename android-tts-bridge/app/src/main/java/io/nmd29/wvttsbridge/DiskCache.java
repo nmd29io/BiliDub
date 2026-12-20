@@ -20,6 +20,9 @@ final class DiskCache extends SQLiteOpenHelper {
     private long limit(String key,int def){return Math.max(0,Math.min(1024,TtsChoices.prefs(c).getInt(key,def)))*1048576L;}
     private long translationLimit(){return limit("translationCacheMB",32);}
     private long audioLimit(){return limit("audioCacheMB",128);}
+    private long sampleLimit(){return limit("piperSampleCacheMB",32);}
+    private static boolean sampleKeyName(String key){return key.startsWith("piper-sample-");}
+    private long wavLimit(String key){return sampleKeyName(key)?sampleLimit():audioLimit();}
     static String scope(Settings s,String track){return CueContext.hash("translation-v2",s.cacheProfile(),track);}
     synchronized Map<Integer,String> restore(String scope){
         Map<Integer,String> result=new HashMap<>();if(translationLimit()==0)return result;
@@ -121,27 +124,33 @@ final class DiskCache extends SQLiteOpenHelper {
         }
     }
     synchronized byte[] audio(String key){
-        if(audioLimit()==0)return null;
+        if(wavLimit(key)==0)return null;
         File f=new File(audioDir,key+".wav");if(!f.isFile()||f.length()<44||f.length()>8*1024*1024)return null;
         try{byte[] bytes=new byte[(int)f.length()];try(DataInputStream in=new DataInputStream(new FileInputStream(f))){in.readFully(bytes);}
             if(!wav(bytes)){f.delete();return null;}f.setLastModified(System.currentTimeMillis());return bytes;
         }catch(IOException e){f.delete();return null;}
     }
     static String sampleKey(String url){return "piper-sample-"+CueContext.hash("piper-sample-v1",url);}
-    private long sampleSize(){long n=0;for(File f:files())if(f.getName().startsWith("piper-sample-")&&f.getName().endsWith(".wav"))n+=f.length();return n;}
+    private long sampleSize(){return audioSize(true);}
+    synchronized boolean hasSample(String url){File f=new File(audioDir,sampleKey(url)+".wav");return sampleLimit()>0&&f.isFile()&&f.length()>=44;}
+    synchronized void deleteSample(String url){deleteWav(new File(audioDir,sampleKey(url)+".wav"));}
+    private void deleteWav(File f){f.delete();if(sampleKeyName(f.getName())&&f.getName().endsWith(".wav"))new File(audioDir,f.getName()+".json").delete();}
+    synchronized void clearSamples(){for(File f:files())if(sampleKeyName(f.getName()))deleteWav(f);File[] meta=audioDir.listFiles((dir,name)->sampleKeyName(name)&&name.endsWith(".json"));if(meta!=null)for(File f:meta)f.delete();}
+    synchronized void rememberSample(PiperCatalog.Voice v){if(!hasSample(v.sample))return;File meta=new File(audioDir,sampleKey(v.sample)+".wav.json");File tmp=new File(audioDir,meta.getName()+".new");try{org.json.JSONObject j=new org.json.JSONObject().put("name",v.name).put("source",v.source).put("model",v.model).put("config",v.config).put("detail",v.detail).put("sample",v.sample);try(FileOutputStream out=new FileOutputStream(tmp)){out.write(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}tmp.renameTo(meta);}catch(Exception ignored){}finally{tmp.delete();}}
+    synchronized java.util.List<PiperCatalog.Voice> knownSamples(){java.util.List<PiperCatalog.Voice> out=new ArrayList<>();File[] meta=audioDir.listFiles((dir,name)->sampleKeyName(name)&&name.endsWith(".wav.json"));if(meta!=null)for(File f:meta)try{org.json.JSONObject j=new org.json.JSONObject(PiperCatalog.read(new FileInputStream(f),16384));String url=j.getString("sample");if(!f.getName().equals(sampleKey(url)+".wav.json")||!hasSample(url)){f.delete();continue;}out.add(new PiperCatalog.Voice(j.getString("name"),j.getString("source"),j.getString("model"),j.getString("config"),j.getString("detail"),url));}catch(Exception ignored){}return out;}
     static boolean wav(byte[] b){return b!=null&&b.length>=44&&b[0]=='R'&&b[1]=='I'&&b[2]=='F'&&b[3]=='F'&&b[8]=='W'&&b[9]=='A'&&b[10]=='V'&&b[11]=='E';}
     synchronized boolean audio(String key,byte[] data){
-        if(audioLimit()==0||data.length>audioLimit()||!wav(data))return false;
+        if(wavLimit(key)==0||data.length>wavLimit(key)||!wav(data))return false;
         if(!audioDir.isDirectory()&&!audioDir.mkdirs())return false;
         File tmp=new File(audioDir,key+".tmp"),f=new File(audioDir,key+".wav");
         try{try(FileOutputStream out=new FileOutputStream(tmp)){out.write(data);}if(!tmp.renameTo(f))throw new IOException();trimAudio();return f.isFile();}
         catch(IOException e){tmp.delete();return false;}
     }
     private File[] files(){File[] x=audioDir.listFiles((d,n)->n.endsWith(".wav")||n.endsWith(".tmp"));return x==null?new File[0]:x;}
-    private long audioSize(){long n=0;for(File f:files())n+=f.length();return n;}
-    private void trimAudio(){File[] all=files();Arrays.sort(all,Comparator.comparingLong(File::lastModified));long total=audioSize(),max=audioLimit();for(File f:all)if(total>max||f.getName().endsWith(".tmp")){long n=f.length();if(f.delete())total-=n;}}
-    synchronized long[] stats(){long t=0,n=0;try{SQLiteDatabase db=getReadableDatabase();t=translationSize(db);n=translationCount(db);}catch(Exception e){BridgeLog.add("Cache dịch · lỗi thống kê · "+e.getClass().getSimpleName());}return new long[]{t,audioSize(),n,sampleSize()};}
+    private long audioSize(boolean sample){long n=0;for(File f:files())if(sampleKeyName(f.getName())==sample&&f.getName().endsWith(".wav"))n+=f.length();return n;}
+    private void trimAudio(){File[] all=files();Arrays.sort(all,Comparator.comparingLong(File::lastModified));for(boolean sample:new boolean[]{false,true}){long total=audioSize(sample),max=sample?sampleLimit():audioLimit();for(File f:all)if(sampleKeyName(f.getName())==sample&&(total>max||f.getName().endsWith(".tmp"))){long n=f.getName().endsWith(".wav")?f.length():0;deleteWav(f);if(!f.exists())total-=n;}}}
+    synchronized long[] stats(){long t=0,n=0;try{SQLiteDatabase db=getReadableDatabase();t=translationSize(db);n=translationCount(db);}catch(Exception e){BridgeLog.add("Cache dịch · lỗi thống kê · "+e.getClass().getSimpleName());}return new long[]{t,audioSize(false),n,sampleSize()};}
     synchronized void trim(){try{trimTranslation(getWritableDatabase());}catch(Exception ignored){}trimAudio();}
     synchronized void clearTranslation(){try{SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{db.delete("cues",null,null);db.delete("cue_items",null,null);db.setTransactionSuccessful();}finally{db.endTransaction();}db.execSQL("VACUUM");}catch(Exception ignored){}}
-    synchronized void clearAudio(){for(File f:files())f.delete();}
+    synchronized void clearAudio(){for(File f:files())if(!sampleKeyName(f.getName()))f.delete();}
 }

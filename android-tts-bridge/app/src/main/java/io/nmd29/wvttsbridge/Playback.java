@@ -40,7 +40,7 @@ final class Playback {
     private boolean estimated,localPause,nativeMode;
     private int captionRow=-1;
     private boolean browserVisible=true;
-    private void hide(){captionRow=-1;captions.show("","","","",false);captions.transcript(null,0,0,revision,false);captions.connection(false,false);}
+    private void hide(){captionRow=-1;if(captions==null)return;captions.show("","","","",false);captions.transcript(null,0,0,revision,false);captions.connection(false,false);}
     private String trackKey="",cacheGroup="";private String[] cueKeys=new String[0];
     private String route="",sourceStatus="Chưa nhận video";
     private TrackInfo metadata;
@@ -162,17 +162,17 @@ final class Playback {
     }
     // Speech may use a gap, but subtitles keep the original end timestamp.
     private double caption(double t){
-        captions.connection(estimated,pendingAction!=null);
+        if(captions!=null)captions.connection(estimated,pendingAction!=null);
         int i=Arrays.binarySearch(starts,t);
         if(i<0)i=-i-2;
         while(i+1<starts.length&&starts[i+1]<=t)i++;
         int row=Math.max(0,i);
-        if(starts.length==0){captionRow=-1;captions.show("","","","",false);return Double.POSITIVE_INFINITY;}
+        if(starts.length==0){captionRow=-1;if(captions!=null)captions.show("","","","",false);return Double.POSITIVE_INFINITY;}
         boolean onTimeline=i>=0&&t<cueEnds[i];
         captionRow=nativeMode&&!onTimeline?-1:row;
         boolean inCue=playing&&onTimeline;
-        captions.show(line(row-1),line(row),lines[row],line(row+1),inCue);
-        captions.transcript(id,lines.length,row,revision,desiredPlaying);
+        if(captions!=null){captions.show(line(row-1),line(row),lines[row],line(row+1),inCue);
+        captions.transcript(id,lines.length,row,revision,desiredPlaying);}
         return onTimeline?Math.min(cueEnds[i],ends[i]):i+1<starts.length?starts[i+1]:Double.POSITIVE_INFINITY;
     }
     synchronized Row currentRow(String session){
@@ -235,7 +235,8 @@ final class Playback {
     synchronized void onRunningChanged(java.util.function.Consumer<Boolean> listener){runningChanged=listener;}
     private void setPlaying(boolean value){if(playing!=value){playing=value;runningChanged.accept(value);}}
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledThreadPoolExecutor timer=new ScheduledThreadPoolExecutor(1);
+    { timer.setRemoveOnCancelPolicy(true); }
     private ScheduledFuture<?> alarm;
     private final Map<Integer,byte[]> audio=new HashMap<>();
     private final LinkedHashMap<Integer,byte[]> cache=new LinkedHashMap<>(16,.75f,true);

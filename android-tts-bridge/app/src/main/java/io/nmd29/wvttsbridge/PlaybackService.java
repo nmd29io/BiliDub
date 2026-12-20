@@ -22,7 +22,6 @@ public final class PlaybackService extends Service {
     private volatile Pending pending;
     private volatile Softsub softsub;
     private Playback playback;
-    private static volatile Playback activePlayback;
     private static volatile PlaybackService activeService;
     private static final java.util.concurrent.atomic.AtomicInteger uses=new java.util.concurrent.atomic.AtomicInteger();
     static void acquireUse(){uses.incrementAndGet();}
@@ -56,7 +55,6 @@ public final class PlaybackService extends Service {
     static boolean retryCurrent(String id){
         Playback p=nativePlayback(id);return p!=null&&p.retryCurrent();
     }
-    static String subtitleStatus(){Playback p=activePlayback;return p==null?"Chưa nhận video":p.sourceStatus();}
     private AudioOutput audioOutput;
     private android.media.session.MediaSession mediaSession;
     private int notificationState=android.media.session.PlaybackState.STATE_NONE;
@@ -370,7 +368,7 @@ public final class PlaybackService extends Service {
             public int batchSize(){Softsub s=softsub;return s==null?8:s.settings.batch;}
             public Map<Integer,String> restore(String track,String source,String group,String[] keys){Softsub s=softsub;return s==null||!s.settings.translate||!"zh".equals(source)?Collections.emptyMap():disk.restoreCues(DiskCache.cueScope(s.settings,group),keys,DiskCache.scope(s.settings,track));}
             public void cancel(){Softsub s=softsub;if(s!=null)s.cancelPending();}
-        },audioOutput,SystemClock::elapsedRealtime,(a,b,c,d,e)->{},BridgeLog::add);
+        },audioOutput,SystemClock::elapsedRealtime,null,BridgeLog::add);
         playback.setSkipMusic(preferences.getBoolean("skipMusicTts",true));
         playback.setSyncMode(SyncOptions.get(preferences));
         PowerManager pm=getSystemService(PowerManager.class);
@@ -389,7 +387,7 @@ public final class PlaybackService extends Service {
             @Override public void onPause(){mediaCommand("PAUSE");}
             @Override public void onStop(){mediaCommand("STOP");stopSelf();}
         },mainHandler);
-        activePlayback=playback;activeService=this;
+        activeService=this;
         NotificationManager nm=getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("bridge","BiliDub",NotificationManager.IMPORTANCE_LOW));
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
@@ -477,7 +475,7 @@ public final class PlaybackService extends Service {
     @Override public void onDestroy(){
         if(ownedSession!=null){ownedSession.serviceStopped();ownedSession=null;}
         holdBuffer(false);if(mediaSession!=null){mediaSession.setActive(false);mediaSession.release();mediaSession=null;}
-        running=ready=false;synchronized(nativeLock){cancelSubtitleJob();}engineGeneration++;mainHandler.removeCallbacks(applyTts);mainHandler.removeCallbacks(applySpeechRules);engineInit.countDown();if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);nativeMedia=null;activePlayback=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(softsub!=null)softsub.stop();status="Sẵn sàng mở link";
+        running=ready=false;synchronized(nativeLock){cancelSubtitleJob();}engineGeneration++;mainHandler.removeCallbacks(applyTts);mainHandler.removeCallbacks(applySpeechRules);engineInit.countDown();if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);nativeMedia=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(softsub!=null)softsub.stop();status="Sẵn sàng mở link";
         Pending p=pending;if(p!=null)p.done.countDown();
         TextToSpeech t=engine;engine=null;if(t!=null){t.stop();t.shutdown();}
         // Keep Piper warm across preview/video service lifetimes.

@@ -62,7 +62,34 @@ public final class PiperModelsActivity extends Activity {
             row.addView(button("⋮",()->modelActions(model)));body.addView(row);
             View line=new View(this);line.setBackgroundColor(0x33777777);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         }
-
+        addCachedSamples();
+    }
+    private void addCachedSamples(){
+        LinearLayout section=new LinearLayout(this);section.setOrientation(LinearLayout.VERTICAL);body.addView(section);
+        TextView header=text("Mẫu nghe thử đã tải",19);header.setPadding(0,dp(20),0,dp(8));header.setTypeface(null,android.graphics.Typeface.BOLD);section.addView(header);
+        TextView count=text("Đang đọc mẫu…",14);section.addView(count);
+        worker.execute(()->{List<PiperCatalog.Voice> rows=PiperCatalog.cachedSamples(getApplicationContext());runOnUiThread(()->{
+            if(isDestroyed()||isFinishing()||section.getParent()!=body)return;
+            count.setText(rows.isEmpty()?"Chưa có mẫu nhận diện được.":""+rows.size()+" mẫu · nghe offline");
+            for(PiperCatalog.Voice voice:rows){
+                LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+                TextView label=text(voice.name+" · "+voice.source,15);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+                row.addView(button("Nghe",()->sampleActions(voice)));
+                row.addView(button("Xóa",()->new AlertDialog.Builder(this).setMessage("Xóa mẫu "+voice.name+"?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->{DiskCache.get(this).deleteSample(voice.sample);render();}).show()));
+                section.addView(row);
+                section.addView(button("Cài giọng",()->installSampleVoice(voice)));
+            }
+        });});
+    }
+    private void installSampleVoice(PiperCatalog.Voice voice){
+        if(importing||downloadJob.busy())return;
+        for(PiperModels.Model m:PiperModels.list(this))if(PiperModels.hasSource(m,voice)){chooseModel(m);return;}
+        new AlertDialog.Builder(this).setTitle("Cài "+voice.name+"?").setMessage("Tải model ONNX và JSON.").setPositiveButton("Cài",(d,i)->download(voice)).setNegativeButton("Hủy",null).show();
+    }
+    private void sampleActions(PiperCatalog.Voice voice){
+        if(importing)return;String info=voice.detail+"\nMẫu đã tải.";
+        AlertDialog d=new AlertDialog.Builder(this).setTitle(voice.name).setMessage(info).setNeutralButton("Nghe thử",null).setPositiveButton("Cài giọng",(x,i)->installSampleVoice(voice)).setNegativeButton("Đóng",null).create();
+        d.setOnDismissListener(x->{if(sampleDialog==d)stopSample();});d.show();d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(x->{if(sampleDialog==d)stopSample();else playSample(d,voice,info);});playSample(d,voice,info);
     }
     private void modelActions(PiperModels.Model m){
         if(importing)return;
@@ -134,7 +161,7 @@ public final class PiperModelsActivity extends Activity {
                 runOnUiThread(()->{if(!owned.complete(task)||isDestroyed()||!dialog.isShowing())return;dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(true);status.setText(msg);if(data!=null){all.clear();all.addAll(data);all.sort(Comparator.comparing(v->normalize(v.name)));filter.run();}});
             });
         };
-        dialog.setOnDismissListener(d->{owned.cancel();if(catalogDialog==dialog){catalogDialog=null;catalogJob=null;}});
+        dialog.setOnDismissListener(d->{owned.cancel();if(catalogDialog==dialog){catalogDialog=null;catalogJob=null;}if(!isDestroyed()&&!isFinishing())render();});
         list.setOnItemClickListener((p,v,pos,id)->{
             if(owned.busy()||pos>=visible.size())return;PiperCatalog.Voice voice=visible.get(pos);
             for(PiperModels.Model m:PiperModels.list(this))if(PiperModels.hasSource(m,voice)){dialog.dismiss();chooseModel(m);return;}
@@ -163,7 +190,7 @@ public final class PiperModelsActivity extends Activity {
         d.getButton(AlertDialog.BUTTON_NEUTRAL).setText("Dừng");d.setMessage(info+"\nĐang mở audio mẫu…");
         sampleWorker.execute(()->{
             java.io.File file=null;String error=null;boolean cached=false;
-            try{file=java.io.File.createTempFile("piper-sample-",".wav",getCacheDir());cached=PiperCatalog.prepareSample(getApplicationContext(),job,voice.sample,file);}
+            try{file=java.io.File.createTempFile("piper-sample-",".wav",getCacheDir());cached=PiperCatalog.prepareSample(getApplicationContext(),job,voice,file);}
             catch(Exception e){error=e.getMessage()==null?"Không tải được mẫu":e.getMessage();}
             final java.io.File wav=file;final String failure=error;final boolean fromCache=cached;
             runOnUiThread(()->{

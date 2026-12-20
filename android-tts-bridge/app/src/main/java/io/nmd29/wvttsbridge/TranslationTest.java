@@ -5,7 +5,7 @@ import org.json.JSONArray;
 final class TranslationTest {
     static final java.util.concurrent.atomic.AtomicBoolean busy=new java.util.concurrent.atomic.AtomicBoolean();
     static void run(Activity a,HomePanel home){
-        home.message("Đang thử dịch…");run(a,home::message);
+        home.translationMessage("Đang thử dịch…");run(a,home::translationMessage);
     }
     static void run(Activity a,java.util.function.Consumer<String> resultCallback){
         if(!busy.compareAndSet(false,true)){resultCallback.accept("Đang có một lần thử dịch khác");return;}

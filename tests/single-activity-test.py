@@ -64,8 +64,10 @@ assert 'progressGroup.addView(status)' not in overlay and 'root.addView(status,n
 assert 'PictureControls.apply' in overlay and 'if(!presentation.showsVideo())' in session
 assert 'watchDetails' not in overlay and 'panel.addView(progressRow' in overlay
 assert 'mpv.command("loadfile",source.video,"replace")' in session and 'm.command("audio-add",selected.audio,"select")' in session
-assert 'option(m,"cache","auto")' in session and 'option(m,"cache-secs"' not in session and 'option(m,"demuxer-max-bytes"' not in session
-assert 'VideoRangeRelay' not in session and 'transport(' not in session and 'getInt("videoCacheMB",0)' not in session
+assert 'option(m,"cache","auto")' in session and 'getInt("mpvBufferMB",0)' in session and 'option(m,"demuxer-max-bytes"' in session
+assert not (java/'VideoRangeRelay.java').exists() and not (java/'VideoRangeStore.java').exists() and 'transport(' not in session
+assert 'smoothScrollTo(0,0)' not in (java/'HomePanel.java').read_text()
+assert 'GesturePolicy.dismissMini' in overlay and 'clearSamples' in (java/'DiskCache.java').read_text()
 assert 'source.refreshMedia(media,false,requested)' in session and 'mp4Startup' not in session
 assert 'MAX_ATTEMPTS=2' in (java/'StreamRecovery.java').read_text()
 print('PASS PiP wiring, stable seek layout, direct MPV and native cache with bounded DASH fallback')

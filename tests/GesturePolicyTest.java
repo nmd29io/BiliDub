@@ -8,6 +8,10 @@ final class GesturePolicyTest {
         check(GesturePolicy.seekTarget(95,10,100)==100);
         check(GesturePolicy.seekTarget(23,10,100)==33);
         check(GesturePolicy.HOLD_SPEED==2);
+        check(GesturePolicy.dismissMini(0,60,45));
+        check(!GesturePolicy.dismissMini(0,-60,45));
+        check(!GesturePolicy.dismissMini(5,8,45));
+        check(GesturePolicy.dismissMini(-60,0,45));
         System.out.println("PASS gesture zones, seek bounds, hold speed");
     }
     private static void check(boolean pass){if(!pass)throw new AssertionError();}
