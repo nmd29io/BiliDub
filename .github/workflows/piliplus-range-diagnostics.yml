@@ -1,0 +1,149 @@
+name: PiliPlus vs BiliDub public playback diagnostics
+on:
+  push:
+    branches: ['test/piliplus-range-01225']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Install HTTP clients
+        run: python -m pip install 'httpx[http2]' requests
+      - name: Compare public guest session and CDN responses
+        shell: bash
+        run: |
+          python -u - <<'PY'
+          import httpx, requests, time, hashlib, urllib.parse as u, random, string, base64
+          VIDEOS=['BV1cD7a6gEAS','BV1eCnQ64E2W','BV1hEUczfE3k','BV17pUaztECL','BV1R9UGzeEHG','BV1AFC4zgE9b','BV1B4C2zpE8P']
+          DUB='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+          DUB_MPV='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'
+          PILI_MPV='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.2 Safari/605.1.15'
+          HOME='https://www.bilibili.com'
+          API='https://api.bilibili.com'
+          ORDER=[46,47,18,2,53,8,23,32,15,50,10,31,58,3,45,35,27,43,5,49,33,9,42,19,29,28,14,39,12,38,41,13]
+          def safe_api(s,path,params=None):
+              try:
+                  r=s.get(API+path,params=params)
+                  try: j=r.json()
+                  except ValueError: j={}
+                  print('API',path,'http',r.status_code,'code',j.get('code'),'protocol',r.http_version,flush=True)
+                  return j.get('data') or {}
+              except Exception as e:
+                  print('API',path,'error',type(e).__name__)
+                  return {}
+          def wbi_key(nav):
+              a=nav.get('wbi_img',{})
+              both=''.join(u.urlsplit(a.get(k,'')).path.rsplit('/',1)[-1].split('.')[0] for k in ('img_url','sub_url'))
+              return ''.join(both[i] for i in ORDER) if len(both)==64 else None
+          def signed(p,key):
+              p={k:str(v).translate(str.maketrans('', '', "!'()*")) for k,v in p.items()}
+              p['wts']=str(int(time.time()))
+              q=u.urlencode(sorted(p.items()),quote_via=u.quote)
+              p['w_rid']=hashlib.md5((q+key).encode()).hexdigest()
+              return p
+          def img(n,m):
+              return base64.b64encode(''.join(random.choices(string.ascii_letters+string.digits,k=random.randint(n,m))).encode()).decode().rstrip('=')
+          def req_range(url,agent,rangeval):
+              h={'User-Agent':agent,'Referer':HOME if agent==PILI_MPV else HOME+'/','Accept-Encoding':'identity'}
+              if rangeval is not None: h['Range']=rangeval
+              try:
+                  with requests.get(url,headers=h,stream=True,timeout=(5,7),allow_redirects=False) as r:
+                      cr=r.headers.get('Content-Range','-')
+                      print('CDN',u.urlsplit(url).hostname,'UA',('pili' if agent==PILI_MPV else 'dub'),'Range',str(rangeval),'HTTP',r.status_code,'Content-Range',cr,'length',r.headers.get('Content-Length','-'))
+              except Exception as e: print('CDN transport',type(e).__name__)
+          def geturl(v):
+              return v.get('baseUrl') or v.get('base_url') or ''
+          clients={
+            'dub':httpx.Client(http2=False,headers={'User-Agent':DUB,'Referer':HOME+'/','Accept':'application/json'},timeout=10,follow_redirects=False),
+            'pili':httpx.Client(http2=True,headers={'User-Agent':'Dart/3.6 (dart:io)','Referer':HOME,'env':'prod','app-key':'android64','x-bili-aurora-zone':'sh001'},timeout=10,follow_redirects=False)
+          }
+          keys={}
+          for name,s in clients.items():
+              print('SESSION',name)
+              if name=='pili':
+                  finger=safe_api(s,'/x/frontend/finger/spi')
+                  if finger.get('b_3') and finger.get('b_4'):
+                      for k,v in [('buvid3',finger['b_3']),('buvid4',finger['b_4']),('b_nut',str(int(time.time())))]: s.cookies.set(k,v,domain='.bilibili.com',path='/')
+                      print('GUEST BUVID initialized (values redacted)')
+                  else: print('GUEST BUVID unavailable; not substituting synthetic values')
+              nav=safe_api(s,'/x/web-interface/nav')
+              keys[name]=wbi_key(nav)
+              print('WBI available',bool(keys[name]),'logged in',bool(nav.get('isLogin')))
+              if name=='dub': s.cookies.clear()
+          for bv in VIDEOS:
+              print('\nVIDEO',bv)
+              for name,s in clients.items():
+                  print('PROFILE',name)
+                  view=safe_api(s,'/x/web-interface/view',{'bvid':bv})
+                  cid=view.get('cid') or ((view.get('pages') or [{}])[0].get('cid'))
+                  if not cid or not keys[name]:
+                      print('SKIP no CID/WBI'); continue
+                  p={'bvid':bv,'cid':cid,'qn':32,'fnver':0,'fnval':16,'fourk':0}
+                  if name=='pili':
+                      p.update(fnval=4048,fourk=1,voice_balance=0,gaia_source='pre-load',isGaiaAvoided='true',web_location=1315873,dm_img_list='[]',dm_img_str=img(16,64),dm_cover_img_str=img(32,128),dm_img_inter='{"ds":[],"wh":[0,0,0],"of":[0,0,0]}')
+                  d=safe_api(s,'/x/player/wbi/playurl',signed(p,keys[name]))
+                  if name=='dub': s.cookies.clear()
+                  dash=d.get('dash') or {}
+                  vs=dash.get('video') or []
+                  allowed=[v for v in vs if v.get('id',0)<=min(32,d.get('quality',32)) and geturl(v)]
+                  allowed.sort(key=lambda v:(v.get('id',0),str(v.get('codecs','')).startswith('avc'),-v.get('bandwidth',0)),reverse=True)
+                  print('QUALITY granted',d.get('quality'),'DASH',sorted(set(v.get('id',0) for v in vs)),'audio count',len(dash.get('audio') or []))
+                  if not allowed: print('SKIP no permitted DASH');continue
+                  v=allowed[0]; url=geturl(v)
+                  if not url.startswith('https://'): print('SKIP non HTTPS');continue
+                  print('REP',v.get('id'),v.get('codecs'),'URL host',u.urlsplit(url).hostname,'query keys',','.join(sorted(u.parse_qs(u.urlsplit(url).query).keys())))
+                  for agent in (DUB_MPV,PILI_MPV):
+                      for rv in ('bytes=0-1048575','bytes=0-',None):
+                          req_range(url,agent,rv)
+                  time.sleep(0.5)
+          print('DONE: guest only, no private account, no signed URLs printed.')
+          PY
+  local-range:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Install Linux MPV and FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mpv ffmpeg >/dev/null
+      - name: Observe actual Range over local HTTP
+        shell: bash
+        run: |
+          mpv --version | head -5
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=640x360:rate=25 -t 12 -c:v libx264 -preset ultrafast -movflags +faststart -y /tmp/range.mp4
+          python -u - <<'PY'
+          import http.server, threading, subprocess, re, os
+          data=open('/tmp/range.mp4','rb').read()
+          class Handler(http.server.BaseHTTPRequestHandler):
+              protocol_version='HTTP/1.1'
+              def log_message(self,*args): pass
+              def do_GET(self):
+                  v=self.headers.get('Range'); print('WIRE',self.path,'Range',v,flush=True)
+                  m=re.fullmatch(r'bytes=(\d+)-(\d*)',v or '')
+                  a=int(m[1]) if m else 0
+                  b=min(int(m[2]) if m and m[2] else len(data)-1,len(data)-1)
+                  self.send_response(206 if m else 200)
+                  self.send_header('Accept-Ranges','bytes')
+                  self.send_header('Content-Type','video/mp4')
+                  self.send_header('Content-Length',str(b-a+1))
+                  if m:self.send_header('Content-Range',f'bytes {a}-{b}/{len(data)}')
+                  self.end_headers()
+                  try:self.wfile.write(data[a:b+1])
+                  except (BrokenPipeError,ConnectionResetError):pass
+          s=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
+          threading.Thread(target=s.serve_forever,daemon=True).start()
+          common=['mpv','--no-config','--vo=null','--ao=null','--no-terminal','--msg-level=all=warn','--ytdl=no','--network-timeout=5','--length=1']
+          profiles={'default':[],'pili-buffer':['--cache=yes','--cache-secs=16','--demuxer-hysteresis-secs=10.667','--demuxer-max-bytes=4194304','--demuxer-max-back-bytes=4194304'],'dub-exact':['--curl-max-request-size=1048576','--stream-lavf-o=request_size=1048576,multiple_requests=1,short_seek_size=1048576'],'dub-lavf-only':['--stream-lavf-o=request_size=1048576,multiple_requests=1,short_seek_size=1048576']}
+          opts=subprocess.run(['mpv','--no-config','--list-options'],capture_output=True,text=True).stdout
+          for opt in ['curl-max-request-size','stream-lavf-o']: print('OPTION',opt,opt in opts)
+          for name,args in profiles.items():
+              print('PROFILE',name,flush=True)
+              try:
+                  r=subprocess.run(common+args+[f'http://127.0.0.1:{s.server_port}/{name}.mp4'],capture_output=True,text=True,timeout=20)
+                  print('EXIT',r.returncode,'stderr',r.stderr[-1000:],'stdout',r.stdout[-1000:])
+              except subprocess.TimeoutExpired:print('TIMEOUT')
+          s.shutdown()
+          PY
