@@ -17,7 +17,8 @@ final class HistoryPanel implements AutoCloseable {
     private final Button account,device;
     private final View tabs;
     private final View footer;
-    private boolean localOnly,pulling;
+    private boolean localOnly,pulling,refreshingLocal;
+    private final PullRefreshLayout pullRefresh;
     private String shownScope="";
     private long lastPull;
     private final TextView notice;
@@ -56,7 +57,9 @@ final class HistoryPanel implements AutoCloseable {
         }
         view.addView(strip);
         notice=new TextView(a);notice.setTextSize(13);view.addView(notice);
-        list=new ListView(a);view.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+        list=new ListView(a);
+        pullRefresh=new PullRefreshLayout(a,list,()->active&&!closed&&!pulling&&!refreshingLocal,this::gestureRefresh);
+        view.addView(pullRefresh,new LinearLayout.LayoutParams(-1,0,1));
         adapter=new BaseAdapter(){
             public int getCount(){return visible.size();}
             public Object getItem(int i){return visible.get(i);}
@@ -89,7 +92,7 @@ final class HistoryPanel implements AutoCloseable {
         footer.setLayoutParams(new AbsListView.LayoutParams(-1,Math.max(1,px)));}}
     private void select(boolean local){
         if(localOnly==local)return;
-        localOnly=local;cancel();reload();
+        pullRefresh.finish();refreshingLocal=false;localOnly=local;cancel();reload();
     }
     private void options(View anchor){
         PopupMenu menu=new PopupMenu(host,anchor);
@@ -116,7 +119,7 @@ final class HistoryPanel implements AutoCloseable {
             events=AppEvents.observe(change->{if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();profile=next;epoch=latestEpoch;render();translate();}});
             reload();if(HistoryRepository.syncEnabled(host)&&BiliAccountStore.exists(host)&&!localOnly&&System.currentTimeMillis()-lastPull>120000)pull();
         }else{
-            readGeneration++;HistoryRepository.prefs(host).unregisterOnSharedPreferenceChangeListener(historyListener);AppEvents.forget(events);events=null;cancel();
+            pullRefresh.finish();refreshingLocal=false;readGeneration++;HistoryRepository.prefs(host).unregisterOnSharedPreferenceChangeListener(historyListener);AppEvents.forget(events);events=null;cancel();
         }
     }
     private void reload(){
@@ -144,7 +147,7 @@ final class HistoryPanel implements AutoCloseable {
             translate();
         }
         long revision=HistoryRepository.prefs(host).getLong("revision",0);
-        if(rowsByScope.containsKey(scope)&&Objects.equals(revisionByScope.get(scope),revision))return;
+        if(!refreshingLocal&&rowsByScope.containsKey(scope)&&Objects.equals(revisionByScope.get(scope),revision))return;
         HistoryRecorder.afterPending(()->{
             List<WatchEntry> next=HistoryRepository.entries(host.getApplicationContext(),scope);
             host.runOnUiThread(()->{
@@ -152,6 +155,7 @@ final class HistoryPanel implements AutoCloseable {
                 rowsByScope.put(scope,new ArrayList<>(next));
                 revisionByScope.put(scope,revision);
                 applyRows(next);
+                if(refreshingLocal){refreshingLocal=false;pullRefresh.finish();}
             });
         });
     }
@@ -183,9 +187,13 @@ final class HistoryPanel implements AutoCloseable {
         notice.setText(all.isEmpty()?"Chưa có video":visible.isEmpty()?"Không tìm thấy video":"");notice.setVisibility(notice.length()==0?View.GONE:View.VISIBLE);
         adapter.notifyDataSetChanged();if(!visible.isEmpty())list.setSelectionFromTop(Math.min(first,visible.size()-1),top);
     }
+    private void gestureRefresh(){
+        if(!localOnly&&BiliAccountStore.exists(host))pull();
+        else {refreshingLocal=true;reload();}
+    }
     private void pull(){
         if(pulling||closed||!BiliAccountStore.exists(host))return;pulling=true;lastPull=System.currentTimeMillis();
-        HistorySync.pull(host,message->host.runOnUiThread(()->{if(closed)return;pulling=false;if(active){Toast.makeText(host,message,Toast.LENGTH_SHORT).show();}}));
+        HistorySync.pull(host,message->host.runOnUiThread(()->{if(closed)return;pulling=false;pullRefresh.finish();if(active){reload();Toast.makeText(host,message,Toast.LENGTH_SHORT).show();}}));
     }
     private void cancel(){if(job!=null){job.cancel();job=null;}}
     private void translate(){

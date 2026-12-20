@@ -38,7 +38,7 @@ final class BrowsePanel {
         content=new FrameLayout(a);view.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         View line=new View(a);line.setBackgroundColor(0x22777777);view.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         LinearLayout bar=new LinearLayout(a);bar.setPadding(dp(8),dp(4),dp(8),dp(4));
-        for(int i=0;i<nav.length;i++){final int target=i;nav[i]=button(new String[]{"⌂\n","◷\n","⚙\n"}[i]+labels[i],()->select(target));bar.addView(nav[i],new LinearLayout.LayoutParams(0,dp(48),1));}
+        for(int i=0;i<nav.length;i++){final int target=i;Button b=button(labels[i],()->select(target));b.setGravity(Gravity.CENTER);b.setPadding(0,dp(4),0,dp(4));b.setCompoundDrawablePadding(dp(2));b.setSingleLine(true);nav[i]=b;bar.addView(b,new LinearLayout.LayoutParams(0,dp(56),1));}
         view.addView(bar);style();
     }
     private Button icon(int glyph,String label,Runnable action){Button b=new PlayerIconButton(a,glyph,label);b.setBackgroundColor(Color.TRANSPARENT);b.setOnClickListener(v->action.run());return b;}
@@ -48,7 +48,10 @@ final class BrowsePanel {
     private void style(){
         header.setVisibility(View.VISIBLE);searchIcon.setVisibility(page==EXPLORE?View.VISIBLE:View.GONE);
         title.setText(page==EXPLORE?"BiliDub":labels[page]);
-        for(int i=0;i<nav.length;i++)NativeTabs.style(nav[i],i==page);
+        for(int i=0;i<nav.length;i++){
+            Button b=nav[i];NativeTabs.style(b,i==page);
+            b.setCompoundDrawablesWithIntrinsicBounds(null,new BottomTabIcon(a,i,b.getCurrentTextColor()),null,null);
+        }
     }
     void select(int target){if(target<EXPLORE||target>SETTINGS||target==page)return;detach();page=target;style();if(active)attach();}
     boolean back(){if(page==EXPLORE)return feed!=null&&feed.back();select(EXPLORE);return true;}
