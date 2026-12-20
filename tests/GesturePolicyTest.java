@@ -15,6 +15,14 @@ final class GesturePolicyTest {
         check(GesturePolicy.seekSensitivity(100,30)==.10f);
         check(GesturePolicy.seekSensitivity(40,30)==.25f);
         check(GesturePolicy.seekSensitivity(0,30)==1f);
+        check(GesturePolicy.fullscreenProgress(8,-50,100)==.5f);
+        check(GesturePolicy.fullscreenProgress(9,-60,100)==0);
+        check(GesturePolicy.fullscreenProgress(9,200,100)==1);
+        check(GesturePolicy.commitFullscreen(8,-56,55)&&!GesturePolicy.commitFullscreen(8,-54,55));
+        check(GesturePolicy.commitFullscreen(9,56,55)&&!GesturePolicy.commitFullscreen(9,-56,55));
+        check(GesturePolicy.miniDismissAxis(-20,5,8)==1);
+        check(GesturePolicy.miniDismissAxis(5,20,8)==2);
+        check(GesturePolicy.miniDismissAxis(5,-20,8)==0);
         check(GesturePolicy.dismissMini(0,60,45));
         check(!GesturePolicy.dismissMini(0,-60,45));
         check(!GesturePolicy.dismissMini(5,8,45));
@@ -33,3 +41,4 @@ final class GesturePolicyTest {
     }
     private static void check(boolean pass){if(!pass)throw new AssertionError();}
 }
+

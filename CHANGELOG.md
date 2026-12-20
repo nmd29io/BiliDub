@@ -8,6 +8,7 @@ Historical summaries only; earlier behavior may have been superseded. See [curre
 - Review 3: declare all PiP layout configuration flags, initialize retained player chrome from actual state, opt-in Activity lifecycle diagnostics; versionCode 102.
 - Review 4: native PiP headphone action, explicit audio-only session retention, geometry-first video reattachment; versionCode 103.
 - Review 5: suspend/reselect only independent DASH video instead of switching VO, dismiss/guard native dialogs across PiP; versionCode 104.
+- Review 6: compressed CDN covers with bounded retry, finger-tracked fullscreen preview and mini dismissal, sheet entrance and transcript text-options shortcut, cache UI cleanup, live log follow; versionCode 105.
 - [Review scope and limitations](docs/releases/v0.12.41.md).
 
 ## v0.12.40

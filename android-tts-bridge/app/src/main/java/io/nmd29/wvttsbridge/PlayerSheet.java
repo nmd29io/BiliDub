@@ -8,6 +8,8 @@ import android.widget.*;
 final class PlayerSheet extends LinearLayout {
     private final TextView title;
     private final FrameLayout body;
+    private final PlayerIconButton action;
+    private int motionGeneration;
     private final Runnable dismiss;
     private View content;
     private boolean selecting;
@@ -19,7 +21,11 @@ final class PlayerSheet extends LinearLayout {
         LinearLayout header=new LinearLayout(c);header.setOrientation(VERTICAL);header.setGravity(Gravity.CENTER_HORIZONTAL);
         View handle=new View(c);handle.setBackground(UiStyle.rounded(c,0xff78838b,3));
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(36),dp(4));hp.topMargin=dp(9);hp.bottomMargin=dp(5);header.addView(handle,hp);
-        title=new TextView(c);title.setTextSize(16);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setMaxLines(2);title.setPadding(dp(12),dp(5),dp(12),dp(8));header.addView(title,new LinearLayout.LayoutParams(-1,-2));
+        title=new TextView(c);title.setTextSize(16);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setMaxLines(2);title.setPadding(dp(12),dp(5),dp(12),dp(8));LinearLayout headingRow=new LinearLayout(c);headingRow.setGravity(Gravity.CENTER_VERTICAL);
+        headingRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        action=new PlayerIconButton(c,PlayerIconButton.SETTINGS,"Xử lý văn bản");
+        action.setTextColor(UiStyle.accent(c));action.setBackgroundColor(android.graphics.Color.TRANSPARENT);action.setVisibility(GONE);
+        headingRow.addView(action,new LinearLayout.LayoutParams(dp(48),dp(44)));header.addView(headingRow,new LinearLayout.LayoutParams(-1,-2));
         header.setContentDescription("Kéo xuống hoặc chạm để đóng");header.setOnClickListener(v->dismiss.run());
         header.setOnTouchListener(new OnTouchListener(){float down;public boolean onTouch(View v,MotionEvent e){
             switch(e.getActionMasked()){
@@ -34,14 +40,28 @@ final class PlayerSheet extends LinearLayout {
         body=new FrameLayout(c);addView(body,new LinearLayout.LayoutParams(-1,0,1));setVisibility(GONE);
     }
     private int dp(int n){return UiStyle.dp(getContext(),n);}
+    void setHeadingAction(Runnable run){
+        action.setVisibility(run==null?GONE:VISIBLE);
+        action.setOnClickListener(run==null?null:v->run.run());
+    }
     void show(String heading,View view){
         reset();title.setText(heading);
         if(content!=view){body.removeAllViews();body.addView(view,new FrameLayout.LayoutParams(-1,-1));content=view;}
         setVisibility(VISIBLE);bringToFront();
+        if(NativeMotion.enabled()){
+            final int token=motionGeneration;setTranslationY(getHeight()>0?getHeight():getResources().getDisplayMetrics().heightPixels);
+            getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+                public boolean onPreDraw(){
+                    if(getViewTreeObserver().isAlive())getViewTreeObserver().removeOnPreDrawListener(this);
+                    if(token==motionGeneration&&getVisibility()==VISIBLE){setTranslationY(getHeight());animate().translationY(0).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
+                    return true;
+                }
+            });
+        }
     }
     void hide(){selecting=false;reset();setVisibility(GONE);}
-    private void drag(float y){animate().cancel();setTranslationY(Math.max(0,Math.min(getHeight(),y)));}
-    private void reset(){animate().cancel();setTranslationY(0);}
+    private void drag(float y){motionGeneration++;animate().cancel();setTranslationY(Math.max(0,Math.min(getHeight(),y)));}
+    private void reset(){motionGeneration++;animate().cancel();setTranslationY(0);}
     private void release(float y){if(y>dp(56)){reset();dismiss.run();}else animate().translationY(0).setDuration(140).start();}
     ListView newList(){ListView list=new ListView(getContext()){
         float x,y;boolean eligible,pulling;
@@ -58,3 +78,4 @@ final class PlayerSheet extends LinearLayout {
         }
     };list.setBackgroundColor(UiStyle.bg(getContext()));list.setVerticalFadingEdgeEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);return list;}
 }
+

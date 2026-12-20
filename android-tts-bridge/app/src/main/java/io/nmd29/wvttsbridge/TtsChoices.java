@@ -92,9 +92,23 @@ final class TtsChoices {
     static void log(Activity a){
         TextView t=new TextView(a);t.setText(BridgeLog.snapshot());t.setTextIsSelectable(true);t.setTextSize(12);
         ScrollView s=new ScrollView(a);s.setPadding(16,12,16,0);s.addView(t);
-        new PlayerDialogs.Builder(a).setTitle("Nhật ký BiliDub · lưu trên thiết bị").setView(s).setPositiveButton("Sao chép",(d,i)->{
+        AlertDialog dialog=new PlayerDialogs.Builder(a).setTitle("Nhật ký BiliDub · lưu trên thiết bị").setView(s).setPositiveButton("Sao chép",(d,i)->{
             ((android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("BiliDub",BridgeLog.snapshot()));
         }).setNeutralButton("Xóa",(d,i)->BridgeLog.clear()).setNegativeButton("Đóng",null).show();
+        if(!dialog.isShowing())return;
+        Handler ui=new Handler(Looper.getMainLooper());
+        Runnable refresh=new Runnable(){public void run(){
+            if(!dialog.isShowing())return;
+            String next=BridgeLog.snapshot();
+            if(!t.hasSelection()&&!next.contentEquals(t.getText())){
+                boolean follow=!s.canScrollVertically(1);int oldY=s.getScrollY();
+                t.setText(next);
+                s.post(()->{if(dialog.isShowing()){if(follow)s.scrollTo(0,t.getHeight());else s.scrollTo(0,oldY);}});
+            }
+            ui.postDelayed(this,500);
+        }};
+        s.post(()->{if(dialog.isShowing())s.scrollTo(0,t.getHeight());});
+        dialog.setOnDismissListener(d->ui.removeCallbacks(refresh));ui.postDelayed(refresh,500);
     }
 }
 

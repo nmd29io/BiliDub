@@ -16,33 +16,63 @@ final class CoverLoader {
     private static final OkHttpClient HTTP=new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(12,TimeUnit.SECONDS).build();
     private static final Map<String,List<Consumer<Bitmap>>> pending=new HashMap<>();
     private static final LinkedHashMap<String,Long> failed=new LinkedHashMap<>();
+    private static final Map<ImageView,Object> bindings=new WeakHashMap<>();
+    // Request a small CDN variant; cache remains keyed by the validated original URL.
+    static String thumbnailUrl(String url){
+        HttpUrl u=HttpUrl.parse(url);
+        if(u==null)return url;
+        return u.newBuilder().encodedPath(CoverPath.thumbnail(u.encodedPath())).build().toString();
+    }
     static void bind(ImageView v,String raw,long epoch){
         String url=BiliFeed.cover(raw),key=epoch+":"+url;
-        if(key.equals(v.getTag())&&v.getDrawable()!=null)return;
+        if(key.equals(v.getTag())&&(v.getDrawable()!=null||bindings.containsKey(v)))return;
         v.setTag(key);v.setImageDrawable(null);
-        WeakReference<ImageView> ref=new WeakReference<>(v);
-        load(v.getContext(),url,epoch,bitmap->{ImageView img=ref.get();if(img!=null&&key.equals(img.getTag())&&bitmap!=null)img.setImageBitmap(bitmap);});
+        Object token=new Object();bindings.put(v,token);
+        bindAttempt(new WeakReference<>(v),url,key,epoch,token,0);
+    }
+    private static void bindAttempt(WeakReference<ImageView> ref,String url,String key,long epoch,Object token,int attempt){
+        ImageView v=ref.get();
+        if(v==null||!key.equals(v.getTag())||bindings.get(v)!=token)return;
+        if(!FeedCache.usable(epoch)||url.isEmpty()||(attempt>0&&!v.isAttachedToWindow())){bindings.remove(v);return;}
+        load(v.getContext(),url,epoch,bitmap->{
+            ImageView img=ref.get();
+            if(img==null||!key.equals(img.getTag())||bindings.get(img)!=token)return;
+            if(bitmap!=null){bindings.remove(img);img.setImageBitmap(bitmap);}
+            else if(attempt==0&&FeedCache.usable(epoch))UI.postDelayed(()->bindAttempt(ref,url,key,epoch,token,1),1500);
+            else bindings.remove(img);
+        });
     }
     /** Main-thread API: all callbacks are delivered on main, including cache hits. */
     static void load(Context context,String raw,long epoch,Consumer<Bitmap> result){
         String url=BiliFeed.cover(raw),key=epoch+":"+url;
         if(url.isEmpty()||!FeedCache.usable(epoch)){result.accept(null);return;}
         Bitmap hit=FeedCovers.get(url);if(hit!=null){result.accept(hit);return;}
-        Long fail=failed.get(key);if(fail!=null&&SystemClock.elapsedRealtime()-fail<30000){result.accept(null);return;}
+        Long fail=failed.get(key);if(fail!=null&&SystemClock.elapsedRealtime()-fail<1000){result.accept(null);return;}
         List<Consumer<Bitmap>> list=pending.get(key);
         if(list!=null){if(list.size()<64)list.add(result);else result.accept(null);return;}
         list=new ArrayList<>();list.add(result);pending.put(key,list);
         Context app=context.getApplicationContext();
         try{IO.execute(()->{
             Bitmap bitmap=FeedCovers.read(app,url,epoch);
-            if(bitmap==null&&FeedCache.usable(epoch))try(Response r=HTTP.newCall(new Request.Builder().url(url).header("Referer","https://www.bilibili.com/").build()).execute()){
-                ResponseBody b=r.body();if(r.isSuccessful()&&b!=null&&!b.source().request(1048577L))bitmap=FeedCovers.store(app,url,b.bytes(),epoch);
-            }catch(Exception ignored){}
+            if(bitmap==null&&FeedCache.usable(epoch)){
+                String thumb=thumbnailUrl(url);
+                bitmap=fetch(app,thumb,url,epoch);
+                if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))bitmap=fetch(app,url,url,epoch);
+            }
             Bitmap decoded=bitmap;UI.post(()->{List<Consumer<Bitmap>> callbacks=pending.remove(key);if(callbacks==null)return;
                 Bitmap value=FeedCache.usable(epoch)?decoded:null;
                 if(value==null&&FeedCache.usable(epoch)){failed.put(key,SystemClock.elapsedRealtime());while(failed.size()>128)failed.remove(failed.keySet().iterator().next());}
+                if(value!=null)failed.remove(key);
                 for(Consumer<Bitmap> callback:callbacks)callback.accept(value);
             });
         });}catch(RejectedExecutionException e){pending.remove(key);result.accept(null);}
     }
+    private static Bitmap fetch(Context app,String request,String key,long epoch){
+        try(Response r=HTTP.newCall(new Request.Builder().url(request).header("Referer","https://www.bilibili.com/").build()).execute()){
+            ResponseBody b=r.body();
+            if(r.isSuccessful()&&b!=null&&!b.source().request(1048577L))return FeedCovers.store(app,key,b.bytes(),epoch);
+        }catch(Exception ignored){}
+        return null;
+    }
 }
+

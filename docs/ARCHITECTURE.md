@@ -53,8 +53,8 @@ Original cues -> raw translation (profile/context/cache) -> display replacements
 | Stream descriptors | StreamCache; account/quality + canonical media identity | RAM only, up to 16 entries, max 5 min or earlier signed expiry; invalidated by scope, clear or actual errors. |
 | Raw subtitles | SubtitleCache; session + route/aid/cid/part + language/track | 32 MiB default, max 128 MiB / 512 entries, 7-day TTL; validated original cues, LRU, clear epoch. |
 | Translations | DiskCache; SQLite profile + cue identity / source timeline | 32 MiB logical default; separate from speech cache and original cue cache. |
-| WAV TTS / preview | DiskCache; final spoken text and voice/model identity | 128 MiB TTS and 32 MiB Piper samples by default; independent controls. |
-| Explore / title / cover | FeedCache, TitleRepository, CoverLoader | Account/mode/query or translator-profile scope; retained scroll, epoch and generation guards. |
+| WAV TTS / preview | DiskCache; final spoken text and voice/model identity | 128 MiB TTS and 32 MiB Piper samples by default; audio TTS limit adjustable, other cache policies retained without limit controls. |
+| Explore / title / cover | FeedCache, TitleRepository, CoverLoader | Account/mode/query or translator-profile scope; retained scroll, epoch and generation guards. Compressed thumbnail variant with original URL fallback and bounded attached-view retry. |
 | Watch history | HistoryRepository, HistoryRecorder | Scoped by account UID/session plus device history, bounded SQLite rows; optional sync. |
 
 Cache limits are preferences, not RAM guarantees. Video disk-range files/preferences are migrated away by BiliApplication/LegacyVideoCache. Model/runtime files and history are not disposable media caches.

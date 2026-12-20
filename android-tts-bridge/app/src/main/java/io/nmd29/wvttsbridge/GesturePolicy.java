@@ -20,6 +20,15 @@ final class GesturePolicy {
     static boolean minimize(float dx,float dy,float threshold){
         return dy>=threshold&&dy>Math.abs(dx);
     }
+    static float fullscreenProgress(int direction,float dy,float travel){
+        return Math.max(0,Math.min(1,(direction==8?-dy:dy)/Math.max(1,travel)));
+    }
+    static boolean commitFullscreen(int direction,float dy,float threshold){return (direction==8&&dy<-threshold)||(direction==9&&dy>threshold);}
+    static int miniDismissAxis(float dx,float dy,float slop){
+        if(Math.abs(dx)>slop&&Math.abs(dx)>Math.abs(dy))return 1;
+        if(dy>slop&&dy>Math.abs(dx))return 2;
+        return 0;
+    }
     static boolean dismissMini(float dx,float dy,float threshold){return (dy>=threshold&&dy>Math.abs(dx))||(Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy));}
     private GesturePolicy(){}
 }
@@ -41,3 +50,4 @@ final class PageSwipePolicy {
         return Math.abs(dx)>=width*.30f;
     }
 }
+

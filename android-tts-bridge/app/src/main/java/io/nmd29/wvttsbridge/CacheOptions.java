@@ -9,12 +9,9 @@ final class CacheOptions {
         DiskCache disk=DiskCache.get(a);android.content.SharedPreferences prefs=TtsChoices.prefs(a);
         LinearLayout box=new LinearLayout(a);box.setOrientation(LinearLayout.VERTICAL);int p=(int)(20*a.getResources().getDisplayMetrics().density);box.setPadding(p,p,p,0);
         TextView status=new TextView(a);status.setText("Đang đọc cache…");box.addView(status);
-        int[] textLimits={0,8,16,32,64,128},audioLimits={0,64,128,256,512,1024},sampleLimits={0,8,16,32,64,128};
-        Spinner translations=spinner(a,box,"Giới hạn cache bản dịch",textLimits,prefs.getInt("translationCacheMB",32));
+        int[] audioLimits={0,64,128,256,512,1024};
         Spinner audio=spinner(a,box,"Giới hạn cache audio TTS",audioLimits,prefs.getInt("audioCacheMB",128));
-        Spinner samples=spinner(a,box,"Giới hạn mẫu Piper",sampleLimits,prefs.getInt("piperSampleCacheMB",32));
         SubtitleCache subtitles=new SubtitleCache(new java.io.File(a.getCacheDir(),"raw-subtitles"));
-        Spinner sub=spinner(a,box,"Giới hạn cache phụ đề gốc",textLimits,prefs.getInt("subtitleCacheMB",32));
         TextView video=new TextView(a);video.setText("Video/audio gốc: dùng bộ đệm mặc định của MPV, không lưu range giữa phiên.");box.addView(video);
         Runnable update=()->new Thread(()->{long[] stats=disk.stats();long explore=FeedCache.bytes(a);long[] raw=subtitles.stats();a.runOnUiThread(()->{if(!a.isDestroyed())status.setText("Phụ đề gốc: "+raw[1]+" video/phần · "+raw[2]+" cue · "+size(raw[0])+"\nBản dịch: "+stats[2]+" cue · "+size(stats[0])+" (dữ liệu)\nÂm thanh TTS: "+size(stats[1])+" · mẫu Piper: "+size(stats[3])+"\nKhám phá: "+size(explore)+"\nNhật ký: "+size(BridgeLog.bytes()));});},"cache-stats").start();
         Button clearText=new Button(a),clearAudio=new Button(a);clearText.setText("Xóa cache bản dịch");clearAudio.setText("Xóa cache TTS");clearText.setAllCaps(false);clearAudio.setAllCaps(false);box.addView(clearText);box.addView(clearAudio);
@@ -31,7 +28,7 @@ final class CacheOptions {
         clearLog.setOnClickListener(v->new AlertDialog.Builder(a).setMessage("Xóa nhật ký chẩn đoán đã lưu?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(dd,i)->{BridgeLog.clear();update.run();}).show());
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
         new AlertDialog.Builder(a).setTitle("Bộ nhớ cache").setView(scroll).setPositiveButton("Lưu",(d,i)->{
-            prefs.edit().putInt("subtitleCacheMB",textLimits[sub.getSelectedItemPosition()]).putInt("piperSampleCacheMB",sampleLimits[samples.getSelectedItemPosition()]).putInt("translationCacheMB",textLimits[translations.getSelectedItemPosition()]).putInt("audioCacheMB",audioLimits[audio.getSelectedItemPosition()]).apply();
+            prefs.edit().putInt("audioCacheMB",audioLimits[audio.getSelectedItemPosition()]).apply();
             new Thread(()->{disk.trim();subtitles.trim(prefs.getInt("subtitleCacheMB",32));},"cache-trim").start();
         }).setNegativeButton("Đóng",null).show();update.run();
     }
@@ -42,4 +39,5 @@ final class CacheOptions {
         spinner.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,names));spinner.setSelection(index);box.addView(spinner);return spinner;
     }
 }
+
 

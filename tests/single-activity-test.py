@@ -210,3 +210,15 @@ assert 'host.canShowUiDialog()' in managed and 'host.trackUiDialog(dialog)' in m
 for name in ('TtsChoices.java','TranslationOptions.java','SpeechTextOptions.java'):
     assert 'new AlertDialog.Builder(a)' not in (java/name).read_text()
 print('PASS independent DASH video suspension, managed dialog dismissal and late popup guard')
+
+# Build 105 UI only: retain playback service/Surface contracts and cache scope.
+covers=(java/'CoverLoader.java').read_text();cache=(java/'CacheOptions.java').read_text();choices=(java/'TtsChoices.java').read_text()
+assert 'CoverPath.thumbnail(u.encodedPath())' in covers and 'fetch(app,thumb,url,epoch)' in covers
+assert 'bindings.get(img)!=token' in covers and 'bindAttempt(ref,url,key,epoch,token,1)' in covers
+assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
+assert 'Spinner audio=' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
+assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
+assert 'sheet.setHeadingAction(()->' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
+assert 'setHeadingAction(null)' in overlay and 'animate().translationY(0).setDuration(220)' in sheet
+assert 'boolean follow=!s.canScrollVertically(1)' in choices and 'dialog.setOnDismissListener(d->ui.removeCallbacks(refresh))' in choices
+print('PASS review 105 cover fallback/recycle guards, cache UI, interactive gestures, sheet and log follow')
