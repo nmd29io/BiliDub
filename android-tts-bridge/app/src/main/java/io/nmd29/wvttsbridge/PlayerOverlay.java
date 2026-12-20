@@ -22,19 +22,19 @@ final class PlayerOverlay {
     private String raw,id;
     private NativeMedia media;
     private long openStarted;
-    private boolean closing,closed,dragging,showCaptions=true,foreground,videoPlaying,pipMode,pipRequest,pipDismissed,manualAudio,pipWasVisible,pipPreparing,pipSuspended;
+    private boolean closing,closed,dragging,showCaptions=true,foreground,videoPlaying,pipMode,pipRequest,pipDismissed,manualAudio,pipWasVisible,pipPreparing,pipSuspended,pipExiting;
     private final PlaybackSession.Listener observer=new PlaybackSession.Listener(){
         public void frame(PlaybackSession.Frame f){renderFrame(f);}
         public void loading(String quality,String message){if(closed)return;refreshPipParams();videoPlaying=false;openingSpinner.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);showControls(true);seek.setEnabled(false);play.setEnabled(false);qualityLabel.setText(quality);status.setVisibility(mini||pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(message);}
         public void ready(String quality,boolean recovered){if(closed)return;refreshPipParams();qualityLabel.setText(quality);qualityLabel.setContentDescription("Chất lượng video · "+quality);openingSpinner.setVisibility(View.GONE);showControls(controlsVisible);seek.setEnabled(true);play.setEnabled(true);if(recovered)message("Không đổi được HD, đã khôi phục nguồn trước");}
-        public void failed(String reason){if(closed||status==null)return;refreshPipParams();if(!foreground&&!pipMode){returnHome();return;}if(mini)setMini(false);openingSpinner.setVisibility(View.GONE);showControls(true);status.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(reason+" · Chạm để chọn lại chất lượng");status.setOnClickListener(v->qualityMenu());play.setEnabled(false);seek.setEnabled(false);}
+        public void failed(String reason){if(closed||status==null)return;refreshPipParams();if(!foreground&&!inSystemPip()){returnHome();return;}if(mini)setMini(false);openingSpinner.setVisibility(View.GONE);showControls(true);status.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(reason+" · Chạm để chọn lại chất lượng");status.setOnClickListener(v->qualityMenu());play.setEnabled(false);seek.setEnabled(false);}
         public void closeRequested(){returnHome();}
         public void gesture(String text,int duration){if(text.isEmpty())clearGesture.run();else showGesture(text,duration);}
         public void holdSpeed(boolean active){if(speedHint!=null)speedHint.setVisibility(active&&!closed&&foreground&&browseResumed&&!mini&&!pipChromeHidden()?View.VISIBLE:View.GONE);}
         public void qualityList(){qualityMenu();}
         public void message(String text){Toast.makeText(host,text,Toast.LENGTH_SHORT).show();}
     };
-    private void presentation(){if(session!=null)session.presentation(foreground,pipMode,pipRequest,pipDismissed);}
+    private void presentation(){if(session!=null)session.presentation(foreground,inSystemPip(),pipRequest,pipDismissed,pipPreparing||pipRequest||pipExiting||pipBoundsPending);}
     private void togglePlayback(){host.stopVoicePreview();session.togglePlayback();}
     private void setPlaying(boolean value){session.setPlaying(value);}
     private void relativeSeek(int seconds){session.relativeSeek(seconds);}
@@ -279,7 +279,7 @@ final class PlayerOverlay {
             else {insetTop=insets.getSystemWindowInsetTop();insetBottom=insets.getSystemWindowInsetBottom();insetLeft=insets.getSystemWindowInsetLeft();insetRight=insets.getSystemWindowInsetRight();}
             if(!immersive()){insetTop=insetBottom=insetLeft=insetRight=0;}
             topInset(minimize,insetLeft,insetTop,true);topInset(settingsIcon,insetRight,insetTop,false);topInset(subIcon,insetRight+dp(44),insetTop,false);
-            FrameLayout.LayoutParams hint=(FrameLayout.LayoutParams)speedHint.getLayoutParams();hint.topMargin=dp(8)+insetTop;speedHint.setLayoutParams(hint);
+            FrameLayout.LayoutParams hint=(FrameLayout.LayoutParams)speedHint.getLayoutParams();if(hint.topMargin!=dp(8)+insetTop){hint.topMargin=dp(8)+insetTop;speedHint.setLayoutParams(hint);}
             panel.setPadding(dp(10)+insetLeft,dp(8),dp(10)+insetRight,dp(4)+insetBottom);updateCaptionPosition();
             return insets;
         });
@@ -444,9 +444,10 @@ final class PlayerOverlay {
         updateCaptionPosition();layoutMode();
     }
     void onConfigurationChanged(Configuration cfg){cancelMiniMotion();if(!playerInitialized&&openingStatus!=null){layoutOpening();return;}endHold();applyOrientation();}
-    void onWindowFocusChanged(boolean focus){if(focus&&panel!=null)applyOrientation();}
-    private boolean pipChromeHidden(){return pipMode||pipRequest||pipPreparing;}
-    private boolean autoPipArmed;
+    void onWindowFocusChanged(boolean focus){if(focus&&panel!=null){if(pipExiting&&browseResumed&&!inSystemPip()){pipExiting=false;pipWasVisible=false;presentation();restoreNormalChrome();}else applyOrientation();}}
+    private boolean inSystemPip(){return pipMode||host.isInPictureInPictureMode();}
+    private boolean pipChromeHidden(){return inSystemPip()||pipRequest||pipPreparing||pipExiting;}
+    private boolean autoPipArmed,pipBoundsPending;
     private android.graphics.Rect lastPipRect;
     private Boolean lastPipAuto,lastPipPlaying;
     private boolean autoPipEligible(){
@@ -456,21 +457,21 @@ final class PlayerOverlay {
     }
     // Source bounds must be available before the system's gesture animation starts.
     private void refreshPipParams(){
-        if(Build.VERSION.SDK_INT<31||closed||!playerInitialized||!pipAvailable()||videoArea==null)return;
+        if(Build.VERSION.SDK_INT<31||closed||!playerInitialized||!pipAvailable()||videoArea==null||pipChromeHidden()||pipBoundsPending)return;
         android.graphics.Rect rect=new android.graphics.Rect();
         if(!videoArea.getGlobalVisibleRect(rect)||rect.isEmpty())return;
         boolean auto=autoPipEligible()&&!pipMode&&!pipRequest;
         boolean playing=latestFrame==null?session.intent():!latestFrame.stopped;
         if(rect.equals(lastPipRect)&&Objects.equals(lastPipAuto,auto)&&Objects.equals(lastPipPlaying,playing))return;
         try{
-            host.setPictureInPictureParams(pipParams());
+            host.setPictureInPictureParams(pipParams(rect,auto));
             lastPipRect=rect;lastPipAuto=auto;lastPipPlaying=playing;autoPipArmed=auto;
         }catch(RuntimeException ignored){autoPipArmed=false;lastPipAuto=null;}
     }
     void suspendAutoPip(){
         pipSuspended=true;autoPipArmed=false;lastPipAuto=null;
         if(Build.VERSION.SDK_INT>=31&&playerInitialized&&pipAvailable()){
-            try{host.setPictureInPictureParams(pipParams());}catch(RuntimeException ignored){}
+            try{if(!inSystemPip())host.setPictureInPictureParams(pipParams(lastPipRect,false));}catch(RuntimeException ignored){}
         }
     }
     private void hidePipChrome(){
@@ -481,11 +482,10 @@ final class PlayerOverlay {
         browse.active(false);browse.view.setVisibility(View.INVISIBLE);
     }
     private boolean pipAvailable(){return host.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE);}
-    private android.app.PictureInPictureParams pipParams(){
-        android.graphics.Rect rect=new android.graphics.Rect();videoArea.getGlobalVisibleRect(rect);
+    private android.app.PictureInPictureParams pipParams(android.graphics.Rect rect,boolean auto){
         android.app.PictureInPictureParams.Builder b=new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(16,9));
-        if(!rect.isEmpty())b.setSourceRectHint(rect);
-        if(Build.VERSION.SDK_INT>=31)b.setAutoEnterEnabled(autoPipEligible()&&!pipMode&&!pipRequest).setSeamlessResizeEnabled(true);
+        if(rect!=null&&!rect.isEmpty())b.setSourceRectHint(rect);
+        if(Build.VERSION.SDK_INT>=31)b.setAutoEnterEnabled(auto).setSeamlessResizeEnabled(true);
         PictureControls.apply(b,host,id,latestFrame==null?session.intent():!latestFrame.stopped);
         return b.build();
     }
@@ -493,7 +493,8 @@ final class PlayerOverlay {
         if(closed||closing||session==null||session.failed()||!session.ready()||pipChromeHidden()||!pipAvailable()){
             if(explicit)Toast.makeText(host,"Cửa sổ nổi chưa khả dụng",Toast.LENGTH_SHORT).show();return;
         }
-        endHold();cancelMiniMotion();pipRequest=true;android.app.PictureInPictureParams params=pipParams();
+        endHold();cancelMiniMotion();android.graphics.Rect rect=new android.graphics.Rect();videoArea.getGlobalVisibleRect(rect);
+        pipRequest=true;android.app.PictureInPictureParams params=pipParams(rect,false);
         presentation();hidePipChrome();
         boolean entered=false;
         try{entered=host.enterPictureInPictureMode(params);}catch(RuntimeException ignored){}
@@ -512,30 +513,57 @@ final class PlayerOverlay {
     void onUserLeaveHint(){
         
         if(!autoPipEligible())return;
-        if(Build.VERSION.SDK_INT>=31&&autoPipArmed){pipPreparing=true;hidePipChrome();}
+        if(Build.VERSION.SDK_INT>=31&&autoPipArmed){pipPreparing=true;presentation();hidePipChrome();}
         else enterFloating(false);
     }
     private boolean playbackIntent(){return session.intent();}
     void onPictureInPictureModeChanged(boolean inPip,Configuration cfg){
-        
-        pipMode=inPip;pipRequest=false;pipPreparing=false;lastPipAuto=null;presentation();
-        if(!playerInitialized)return;
-        if(inPip){pipWasVisible=true;hidePipChrome();layoutMode();}
-        else{applyOrientation();showControls(true);}
-        refreshPipParams();
+        pipMode=inPip;pipRequest=false;pipPreparing=false;lastPipAuto=null;
+        if(inPip){autoPipArmed=false;pipWasVisible=true;pipExiting=false;presentation();if(playerInitialized){hidePipChrome();layoutMode();}}
+        else{
+            // Dismissal can also deliver false; leave chrome hidden until an actual resume.
+            pipExiting=pipWasVisible&&!browseResumed;
+            presentation();restoreNormalChrome();
+        }
+    }
+    private void restoreNormalChrome(){
+        if(!playerInitialized||!browseResumed||inSystemPip()||pipExiting)return;
+        if(!pipBoundsPending){
+            pipBoundsPending=true;presentation();
+            videoArea.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+                public boolean onPreDraw(){
+                    ViewTreeObserver tree=videoArea.getViewTreeObserver();if(tree.isAlive())tree.removeOnPreDrawListener(this);
+                    pipBoundsPending=false;presentation();refreshPipParams();return true;
+                }
+            });
+            videoArea.invalidate();
+        }
+        applyOrientation();openingSpinner.setVisibility(session.ready()||session.failed()?View.GONE:View.VISIBLE);
+        showControls(true);if(latestFrame!=null)renderFrame(latestFrame);
+        // The layout callback refreshes the destination bounds, not the tiny PiP rect.
     }
     void onStart(){foreground=true;pipDismissed=false;presentation();}
-    void onResume(){manualAudio=false;pipSuspended=false;pipPreparing=false;if(!host.isInPictureInPictureMode()){pipWasVisible=false;pipMode=false;pipRequest=false;}browseResumed=true;presentation();completeOpening();if(home!=null)home.refresh();if(browse!=null)browse.active(!pipMode&&mini&&!transcriptShown);applyOrientation();if(playerInitialized&&!pipMode){showControls(true);if(latestFrame!=null)renderFrame(latestFrame);}refreshPipParams();}
-    void onPause(){if(transcriptSelection!=null)transcriptSelection.dismiss();if(seekHintActive)hideGesture();cancelMiniMotion();if(speedHint!=null)speedHint.setVisibility(View.GONE);browseResumed=false;if(browse!=null)browse.active(false);saveHistory();endHold();host.stopVoicePreview();if(autoPipArmed&&!pipSuspended&&!pipMode){pipPreparing=true;hidePipChrome();}}
+    void onResume(){
+        manualAudio=false;pipSuspended=false;browseResumed=true;
+        if(!host.isInPictureInPictureMode()){pipWasVisible=false;pipMode=false;pipRequest=false;pipPreparing=false;pipExiting=false;}
+        presentation();completeOpening();
+        if(browse!=null)browse.active(!pipChromeHidden()&&mini&&!transcriptShown);
+        restoreNormalChrome();
+
+    }
+    void onPause(){
+        if(autoPipArmed&&!pipSuspended&&!inSystemPip()){pipPreparing=true;presentation();hidePipChrome();}
+        if(transcriptSelection!=null)transcriptSelection.dismiss();if(seekHintActive)hideGesture();cancelMiniMotion();
+        if(speedHint!=null)speedHint.setVisibility(View.GONE);browseResumed=false;if(browse!=null)browse.active(false);saveHistory();endHold();host.stopVoicePreview();
+    }
     void onStop(){
         foreground=false;
-        if(host.isInPictureInPictureMode()){pipMode=true;pipWasVisible=true;pipRequest=false;pipPreparing=false;presentation();if(playerInitialized){hidePipChrome();layoutMode();}return;}
-        pipPreparing=false;pipRequest=false;pipMode=false;suspendAutoPip();
+        if(host.isInPictureInPictureMode()){pipMode=true;pipWasVisible=true;pipRequest=false;pipPreparing=false;pipExiting=false;presentation();if(playerInitialized){hidePipChrome();layoutMode();}return;}
+        pipPreparing=false;pipRequest=false;pipMode=false;pipExiting=false;suspendAutoPip();
         PowerManager power=(PowerManager)host.getSystemService(android.content.Context.POWER_SERVICE);
         if(BackgroundPolicy.stopOnHidden(pipWasVisible,power==null||power.isInteractive())){
             pipDismissed=true;presentation();returnHome();
         }else presentation();
-        
     }
     private void playerSettings(){
         String speedText=java.math.BigDecimal.valueOf(session.speed()).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()+"×";
@@ -847,8 +875,8 @@ final class PlayerOverlay {
         int w=shell.getWidth(),h=shell.getHeight();if(w<=0||h<=0)return;
         if(pipChromeHidden()){
             hidePipChrome();
-            if(!pipMode)return; // keep original bounds for native enter animation
-            shell.setBackgroundColor(Color.BLACK);FrameLayout.LayoutParams vp=(FrameLayout.LayoutParams)videoRoot.getLayoutParams();if(vp.width!=-1||vp.height!=-1||vp.gravity!=-1||vp.leftMargin!=0||vp.rightMargin!=0||vp.bottomMargin!=0||vp.topMargin!=0)videoRoot.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));videoRoot.bringToFront();return;
+            if(!inSystemPip())return; // keep original bounds through transition
+            shell.setBackgroundColor(Color.BLACK);FrameLayout.LayoutParams vp=(FrameLayout.LayoutParams)videoRoot.getLayoutParams();if(vp.width!=-1||vp.height!=-1||vp.gravity!=-1||vp.leftMargin!=0||vp.rightMargin!=0||vp.bottomMargin!=0||vp.topMargin!=0)videoRoot.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));bringFrontIfNeeded(videoRoot);return;
         }
         caption.setTextSize(preferences.getInt("captionSize",18));
         int miniH=dp(88),videoW=dp(126);
@@ -863,29 +891,38 @@ final class PlayerOverlay {
         if(mini){
             transcript.setPadding(dp(10),dp(6),dp(10),dp(4));
             int navHeight=browse.navHeight();
-            FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(-1,-1);tr.bottomMargin=miniH;transcript.setLayoutParams(tr);
-            FrameLayout.LayoutParams bar=new FrameLayout.LayoutParams(-1,miniH,Gravity.BOTTOM);bar.bottomMargin=navHeight;miniBar.setLayoutParams(bar);
-            FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-1,dp(22),Gravity.BOTTOM);mp.bottomMargin=navHeight;miniProgress.setLayoutParams(mp);
-            FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(videoW,dp(64),Gravity.BOTTOM|Gravity.LEFT);vp.leftMargin=dp(4);vp.bottomMargin=dp(22)+navHeight;videoRoot.setLayoutParams(vp);
-            videoRoot.bringToFront();miniProgress.bringToFront();gestureHint.setVisibility(View.GONE);speedHint.setVisibility(View.GONE);
+            FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(-1,-1);tr.bottomMargin=miniH;setFrameBounds(transcript,tr);
+            FrameLayout.LayoutParams bar=new FrameLayout.LayoutParams(-1,miniH,Gravity.BOTTOM);bar.bottomMargin=navHeight;setFrameBounds(miniBar,bar);
+            FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-1,dp(22),Gravity.BOTTOM);mp.bottomMargin=navHeight;setFrameBounds(miniProgress,mp);
+            FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(videoW,dp(64),Gravity.BOTTOM|Gravity.LEFT);vp.leftMargin=dp(4);vp.bottomMargin=dp(22)+navHeight;setFrameBounds(videoRoot,vp);
+            if(shell.indexOfChild(videoRoot)!=shell.getChildCount()-2||shell.indexOfChild(miniProgress)!=shell.getChildCount()-1){bringFrontIfNeeded(videoRoot);bringFrontIfNeeded(miniProgress);}gestureHint.setVisibility(View.GONE);speedHint.setVisibility(View.GONE);
         }else{
             FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(-1,-1);
             if(inline){
                 int vh=Math.min(w*9/16,Math.max(dp(140),h-dp(160)));
                 vp.height=vh;
-                FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(-1,-1);tr.topMargin=vh;transcript.setLayoutParams(tr);
+                FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(-1,-1);tr.topMargin=vh;setFrameBounds(transcript,tr);
                 transcript.setPadding(dp(8),0,dp(8),0);
             }else if(transcriptShown){
-                int tw=Math.min(w/2,Math.max(dp(240),w*35/100));vp.rightMargin=tw;FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(tw,-1,Gravity.RIGHT);transcript.setLayoutParams(tr);
+                int tw=Math.min(w/2,Math.max(dp(240),w*35/100));vp.rightMargin=tw;FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(tw,-1,Gravity.RIGHT);setFrameBounds(transcript,tr);
                 transcript.setPadding(dp(10)+insetLeft,dp(6)+insetTop,dp(10)+insetRight,dp(4)+insetBottom);
             }
-            videoRoot.setLayoutParams(vp);videoRoot.bringToFront();
-            if(transcriptShown)transcript.bringToFront();
+            setFrameBounds(videoRoot,vp);if(transcriptShown){
+                // Preserve stacking without toggling two siblings on every layout pass.
+                if(shell.indexOfChild(transcript)<shell.indexOfChild(videoRoot))bringFrontIfNeeded(transcript);
+            }else bringFrontIfNeeded(videoRoot);
         }
         updateCaptionPosition();
     }
+    private static void setFrameBounds(View view,FrameLayout.LayoutParams next){
+        FrameLayout.LayoutParams old=(FrameLayout.LayoutParams)view.getLayoutParams();
+        if(old.width!=next.width||old.height!=next.height||old.gravity!=next.gravity||old.leftMargin!=next.leftMargin||old.rightMargin!=next.rightMargin||old.topMargin!=next.topMargin||old.bottomMargin!=next.bottomMargin)view.setLayoutParams(next);
+    }
+    private static void bringFrontIfNeeded(View view){
+        ViewGroup parent=(ViewGroup)view.getParent();if(parent.indexOfChild(view)!=parent.getChildCount()-1)view.bringToFront();
+    }
     private void topInset(View view,int side,int top,boolean left){
-        FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)view.getLayoutParams();p.topMargin=top;if(left)p.leftMargin=side;else p.rightMargin=side;view.setLayoutParams(p);
+        FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)view.getLayoutParams();if(p.topMargin==top&&(left?p.leftMargin:p.rightMargin)==side)return;p.topMargin=top;if(left)p.leftMargin=side;else p.rightMargin=side;view.setLayoutParams(p);
     }
     private void previewMessage(String message,boolean done){
         home.message(message);
@@ -909,13 +946,14 @@ final class PlayerOverlay {
 
     private void renderFrame(PlaybackSession.Frame f){
         if(closed||!playerInitialized)return;
-        latestFrame=f;refreshPipParams();boolean was=videoPlaying;videoPlaying=f.running;if(!was&&videoPlaying)host.stopVoicePreview();
+        latestFrame=f;boolean was=videoPlaying;videoPlaying=f.running;if(!was&&videoPlaying)host.stopVoicePreview();
         if(pipChromeHidden()){
             // MediaSession already projects play/pause; keep overlays hidden without touching layout.
             if(caption.getVisibility()!=View.GONE)caption.setVisibility(View.GONE);
             return;
         }
         if(!foreground)return;
+        refreshPipParams();
         if(was!=f.running&&!mini)showControls(true);
         String clock=stamp(f.position)+" / "+stamp(media.duration);
         int progress=(int)Math.max(0,Math.min(10000,f.position/media.duration*10000));

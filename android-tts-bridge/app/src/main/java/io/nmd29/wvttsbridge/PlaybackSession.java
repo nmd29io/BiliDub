@@ -76,9 +76,11 @@ final class PlaybackSession implements AutoCloseable {
         if(BackgroundPolicy.AUDIO.equals(key)){backgroundAllowed=prefs.getBoolean(key,true);if(!mayPlay())pauseIfHidden();}
         if("originalVolume".equals(key)||"duckVideo".equals(key))submit(this::applyVideoVolume);
     };
-    void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed){
+    void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed){presentation(visible,pip,requesting,dismissed,requesting);}
+    void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed,boolean transitioning){
         BackgroundPolicy.Presentation before=presentation;
-        presentation=new BackgroundPolicy.Presentation(visible,pip,requesting,dismissed);
+        BackgroundPolicy.Presentation next=new BackgroundPolicy.Presentation(visible,pip,requesting,dismissed,transitioning);
+        if(!next.sameOutputState(before))presentation=next;
         if(before.showsVideo()!=presentation.showsVideo())diagnostics.presentation(presentation.showsVideo());
         if(!mayPlay())pauseIfHidden();
     }
@@ -128,14 +130,13 @@ final class PlaybackSession implements AutoCloseable {
     void surfaceDestroyed(long generation){
         if(!surfaces.destroyed(generation))return;
         diagnostics.surface("destroyed",generation);
-        // SurfaceHolder's lifetime ends at callback return. Serialize an exact-generation
-        // detach ahead of any further attach; bound waiting so a stuck native call cannot ANR UI.
-        try{
-            Future<?> retired=worker.submit(()->{if(attachedGeneration==generation)detach();});
-            retired.get(500,TimeUnit.MILLISECONDS);
-        }catch(InterruptedException e){Thread.currentThread().interrupt();}
-        catch(TimeoutException e){BridgeLog.add("Perf · Surface retire pending");}
-        catch(ExecutionException|RejectedExecutionException e){BridgeLog.add("Perf · Surface retire "+e.getClass().getSimpleName());}
+        // Invalidate immediately; retire only this generation on the MPV worker.
+        // The callback never waits behind native VO calls on the main thread.
+        // MPV owns the old native window until it processes the detach.
+        try{worker.execute(()->{
+            try{if(attachedGeneration==generation)detach();}
+            catch(RuntimeException e){BridgeLog.add("Perf · Surface retire "+e.getClass().getSimpleName());}
+        });}catch(RejectedExecutionException ignored){}
         scheduleSurface();
     }
     void surfaceSize(long generation,int w,int h){if(surfaces.resize(generation,w,h))scheduleSurface();}
@@ -171,7 +172,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     private void updateSurfaceSize(MPV m,VideoSurfaceState.Snapshot<Surface> target){
         if(target.width>0&&target.height>0&&(attachedWidth!=target.width||attachedHeight!=target.height)){
-            if(videoProperty(m,"android-surface-size",target.width+"x"+target.height)){attachedWidth=target.width;attachedHeight=target.height;}
+            if(videoProperty(m,"android-surface-size",target.width+"x"+target.height)){attachedWidth=target.width;attachedHeight=target.height;outputTransition();}
         }
     }
     private void detach(){
@@ -213,10 +214,13 @@ final class PlaybackSession implements AutoCloseable {
             detach();attach();
         }catch(RuntimeException e){BridgeLog.add("Perf · video recovery "+e.getClass().getSimpleName());}
     }
+    private BackgroundPolicy.Presentation observedPresentation=presentation;
     private void checkVideoOutput(MPV m,long now,double time,boolean run,boolean jumped){
         VideoSurfaceState.Snapshot<Surface> target=surfaces.snapshot();
+        BackgroundPolicy.Presentation current=presentation;
+        if(current!=observedPresentation){observedPresentation=current;outputTransition();return;}
         if(reconfigEvent!=observedReconfig){observedReconfig=reconfigEvent;outputTransition();return;}
-        if(!run||jumped||surfacePending.get()||!presentation.showsVideo()||target.surface==null||!target.surface.isValid()||target.generation!=attachedGeneration){
+        if(!run||jumped||surfacePending.get()||!current.canCheckOutput()||target.surface==null||!target.surface.isValid()||target.generation!=attachedGeneration){
             videoHealth.resetObservation();return;
         }
         if(now<nextVideoCheck)return;

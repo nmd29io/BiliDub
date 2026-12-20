@@ -21,6 +21,13 @@ public final class BackgroundPolicyTest {
         check(!new BackgroundPolicy.Presentation(false,false,false,true).mayPlay(true,false));
         // A permission check queued before a foreground/PiP return must use the new snapshot.
         check(!audio.mayPlay(false,false)&&visible.mayPlay(false,false));
+        BackgroundPolicy.Presentation preparing=new BackgroundPolicy.Presentation(true,false,false,false,true);
+        BackgroundPolicy.Presentation exiting=new BackgroundPolicy.Presentation(true,false,false,false,true);
+        check(preparing.mayPlay(false,false)&&!preparing.canCheckOutput());
+        check(exiting.sameOutputState(preparing)&&!exiting.sameOutputState(visible));
+        check(!enteringPip.canCheckOutput()&&pip.canCheckOutput()&&visible.canCheckOutput()&&!audio.canCheckOutput());
+        check(!new BackgroundPolicy.Presentation(true,false,false,true).canCheckOutput());
         System.out.println("PASS PiP transition, background audio, opt-out, dismissal and screen lock policy");
     }
 }
+

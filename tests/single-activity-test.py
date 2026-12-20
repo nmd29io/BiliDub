@@ -155,7 +155,7 @@ print('PASS dedicated search, draggable sheets and system-only PiP actions')
 
 # The review does not replace the native PiP window or reload media on entry.
 assert 'setAutoEnterEnabled' in overlay and 'setSourceRectHint(rect)' in overlay
-assert 'if(!pipMode)return; // keep original bounds' in overlay
+assert 'if(!inSystemPip())return; // keep original bounds' in overlay
 assert 'if(pipChromeHidden())' in overlay and 'hidePipChrome()' in overlay
 assert 'VIDEO_RECONFIG=17, SEEK=20, PLAYBACK_RESTART=21' in session
 assert 'timing.sample(real,r,now,seekNow,seekEvent,restartEvent)' in session
@@ -163,3 +163,13 @@ assert 'put("seek",jumped)' in session
 assert 'Boolean.TRUE.equals(buffering),waiting&&timing.requested()' in session
 assert 'if(attachedGeneration==generation)detach()' in session
 print("PASS native PiP preparation, distinct buffering/seek, MPV restart tracking and generation-exact retire")
+
+# Review 2: no native worker wait on the UI, no PiP-sized hint, no watchdog on transition.
+retire=session.split('void surfaceDestroyed(long generation)',1)[1].split('void surfaceSize(',1)[0]
+assert '.get(' not in retire and 'worker.execute(' in retire and 'if(attachedGeneration==generation)detach()' in retire
+assert 'current.canCheckOutput()' in session and 'current!=observedPresentation' in session
+assert 'attachedHeight=target.height;outputTransition()' in session
+assert 'pipChromeHidden()||pipBoundsPending' in overlay and 'OnPreDrawListener' in overlay
+assert 'pipMode||host.isInPictureInPictureMode()' in overlay
+assert 'setFrameBounds(videoRoot,vp)' in overlay
+print('PASS nonblocking exact-generation retirement, watchdog transition gate, stable PiP bounds and layout')

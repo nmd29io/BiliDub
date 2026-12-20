@@ -3,12 +3,17 @@ package io.nmd29.wvttsbridge;
 /** Distinguish playing while hidden from explicit pause/close and PiP dismissal. */
 final class BackgroundPolicy {
     static final String AUTO_PIP="autoPip", AUDIO="backgroundAudio";
-    /** Publish the complete lifecycle state atomically, not four independent flags. */
+    /** Publish the complete lifecycle state atomically, not independent flags. */
     static final class Presentation {
-        final boolean visible,pip,requesting,dismissed;
+        final boolean visible,pip,requesting,dismissed,transitioning;
         Presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed){
-            this.visible=visible;this.pip=pip;this.requesting=requesting;this.dismissed=dismissed;
+            this(visible,pip,requesting,dismissed,requesting);
         }
+        Presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed,boolean transitioning){
+            this.visible=visible;this.pip=pip;this.requesting=requesting;this.dismissed=dismissed;this.transitioning=transitioning;
+        }
+        boolean sameOutputState(Presentation other){return visible==other.visible&&pip==other.pip&&requesting==other.requesting&&dismissed==other.dismissed&&transitioning==other.transitioning;}
+        boolean canCheckOutput(){return showsVideo()&&!transitioning&&!dismissed;}
         boolean showsVideo(){return visible||pip||requesting;}
         boolean mayPlay(boolean audio,boolean closing){return BackgroundPolicy.mayPlay(visible,pip||requesting,audio,dismissed,closing);}
     }
@@ -19,3 +24,4 @@ final class BackgroundPolicy {
         return pipWasVisible&&interactive;
     }
 }
+
