@@ -13,6 +13,7 @@ activities={a.get(ns+'name'):a for a in manifest.findall('./application/activity
 assert not any(x.endswith('NativeVideoActivity') for x in activities)
 a=activities['io.nmd29.wvttsbridge.MainActivity']
 assert a.get(ns+'launchMode')=='singleTask' and a.get(ns+'supportsPictureInPicture')=='true'
+assert {'screenSize','smallestScreenSize','screenLayout','orientation'} <= set(a.get(ns+'configChanges').split('|'))
 assert main.count('new BrowsePanel(')==1 and 'new BrowsePanel(' not in overlay
 assert main.count('setContentView(')==1 and 'setContentView(' not in overlay
 assert 'shell.addView(browse.view)' not in overlay
@@ -173,3 +174,10 @@ assert 'pipChromeHidden()||pipBoundsPending' in overlay and 'OnPreDrawListener' 
 assert 'pipMode||host.isInPictureInPictureMode()' in overlay
 assert 'setFrameBounds(videoRoot,vp)' in overlay
 print('PASS nonblocking exact-generation retirement, watchdog transition gate, stable PiP bounds and layout')
+
+assert 'pipMode=host.isInPictureInPictureMode();pipWasVisible=pipMode' in overlay
+assert 'status.setText(session.ready()?"":"Đang mở video…")' in overlay
+assert 'time.setText(stamp(session.position())+' in overlay
+assert overlay.index('if(pipChromeHidden())hidePipChrome();\n        if(newShell)host.mountPlayer(shell);')>0
+assert 'lifecycleTrace("destroy config="+isChangingConfigurations()' in main
+print('PASS complete PiP configuration flags, retained UI initialization and opt-in Activity lifecycle traces')

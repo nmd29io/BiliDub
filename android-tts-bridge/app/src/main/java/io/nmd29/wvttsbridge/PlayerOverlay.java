@@ -114,7 +114,7 @@ final class PlayerOverlay {
     private static final String UA="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36";
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
     void open(Intent intent, boolean started, boolean resumed){
-        foreground=started;browseResumed=resumed;
+        foreground=started;browseResumed=resumed;pipMode=host.isInPictureInPictureMode();pipWasVisible=pipMode;
         automaticResume=!intent.hasExtra("resumeAt");resumeAt=intent.getDoubleExtra("resumeAt",0);openStarted=intent.getLongExtra("openStarted",0);
         raw=intent.getStringExtra("raw");
         if(raw!=null){
@@ -252,7 +252,7 @@ final class PlayerOverlay {
         speedHint.setPadding(dp(8),dp(3),dp(8),dp(3));speedHint.setVisibility(View.GONE);
         FrameLayout.LayoutParams speedBadge=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         speedBadge.topMargin=dp(8);root.addView(speedHint,speedBadge);
-        seek=new SeekBar(host);seek.setMax(10000);seek.setContentDescription("Tiến trình video");seek.setEnabled(false);
+        seek=new SeekBar(host);seek.setMax(10000);seek.setContentDescription("Tiến trình video");seek.setEnabled(false);seek.setProgress((int)Math.max(0,Math.min(10000,10000*session.position()/Math.max(1,media.duration))));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onStartTrackingTouch(SeekBar b){dragging=true;ui.removeCallbacks(autoHide);}
             public void onProgressChanged(SeekBar b,int p,boolean user){if(user)time.setText(stamp(media.duration*p/10000.0)+" / "+stamp(media.duration));}
@@ -260,7 +260,7 @@ final class PlayerOverlay {
         });
         installPreciseSeek(seek);
         progressRow=new LinearLayout(host);progressRow.setGravity(Gravity.CENTER_VERTICAL);panel.addView(progressRow,new LinearLayout.LayoutParams(-1,dp(40)));
-        time=new TextView(host);time.setTextColor(Color.WHITE);time.setTextSize(13);time.setText("0:00 / "+stamp(media.duration));time.setTypeface(android.graphics.Typeface.MONOSPACE);time.setMinWidth((int)Math.ceil(time.getPaint().measureText(stamp(media.duration)+" / "+stamp(media.duration))));progressRow.addView(time,new LinearLayout.LayoutParams(-2,-2));
+        time=new TextView(host);time.setTextColor(Color.WHITE);time.setTextSize(13);time.setText(stamp(session.position())+" / "+stamp(media.duration));time.setTypeface(android.graphics.Typeface.MONOSPACE);time.setMinWidth((int)Math.ceil(time.getPaint().measureText(stamp(media.duration)+" / "+stamp(media.duration))));progressRow.addView(time,new LinearLayout.LayoutParams(-2,-2));
         seek.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         seek.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x77ffffff));
@@ -286,8 +286,11 @@ final class PlayerOverlay {
         shell.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)layoutMode();});
         videoArea.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->refreshPipParams());
         videoRoot.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->refreshPipParams());
+        status.setText(session.ready()?"":"Đang mở video…");
+        if(session.ready()){status.setVisibility(View.GONE);openingSpinner.setVisibility(View.GONE);}
+        // Recreated Activity can already be in PiP before its first mode callback.
+        if(pipChromeHidden())hidePipChrome();
         if(newShell)host.mountPlayer(shell);
-        status.setText("Đang mở video…");
         applyOrientation();
     }
     private void showGesture(String text,int duration){

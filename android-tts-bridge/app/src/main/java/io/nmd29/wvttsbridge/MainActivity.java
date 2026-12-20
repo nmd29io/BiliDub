@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
         browse=new BrowsePanel(this,home,this::openLink);root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
         String retained=PlaybackService.retainedId();
+        lifecycleTrace("create restored="+(state!=null)+" retained="+(retained!=null));
         if(retained!=null)openPlayer(new Intent().putExtra("session",retained));
         if(state==null)receiveShare(getIntent());
     }
@@ -87,7 +88,10 @@ public final class MainActivity extends Activity {
     void runVoicePreview(java.util.function.BiConsumer<String,Boolean> message){if(voicePreview!=null)voicePreview.start(message);}
     private void preview(){if(player!=null){player.previewFromSettings();return;}runVoicePreview((message,done)->{home.message(message);if(done)BridgeLog.add(message);});}
     @Override public void onBackPressed(){if(player!=null)player.onBackPressed();else if(!browse.back())super.onBackPressed();}
-    @Override protected void onDestroy(){if(player!=null){player.onDestroy(!isFinishing());player=null;}browse.close();if(voicePreview!=null)voicePreview.close();super.onDestroy();}
+    private void lifecycleTrace(String event){
+        if(TtsChoices.prefs(this).getBoolean(SessionTrace.PREF,false))BridgeLog.add("Perf · Activity #"+Integer.toHexString(System.identityHashCode(this))+" · "+event+" pip="+isInPictureInPictureMode());
+    }
+    @Override protected void onDestroy(){lifecycleTrace("destroy config="+isChangingConfigurations()+" finishing="+isFinishing());if(player!=null){player.onDestroy(!isFinishing());player=null;}browse.close();if(voicePreview!=null)voicePreview.close();super.onDestroy();}
     @Override protected void onStart(){super.onStart();started=true;if(player!=null)player.onStart();}
     @Override protected void onResume(){super.onResume();resumed=true;home.refresh();if(player!=null)player.onResume();else browse.active(true);}
     @Override protected void onPause(){resumed=false;if(player!=null)player.onPause();browse.active(false);stopVoicePreview();super.onPause();}
@@ -95,7 +99,7 @@ public final class MainActivity extends Activity {
     @Override protected void onUserLeaveHint(){super.onUserLeaveHint();if(player!=null)player.onUserLeaveHint();}
     @Override public void onConfigurationChanged(android.content.res.Configuration cfg){super.onConfigurationChanged(cfg);if(player!=null)player.onConfigurationChanged(cfg);}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(player!=null)player.onWindowFocusChanged(focus);}
-    @Override public void onPictureInPictureModeChanged(boolean pip,android.content.res.Configuration cfg){super.onPictureInPictureModeChanged(pip,cfg);if(player!=null)player.onPictureInPictureModeChanged(pip,cfg);}
+    @Override public void onPictureInPictureModeChanged(boolean pip,android.content.res.Configuration cfg){super.onPictureInPictureModeChanged(pip,cfg);lifecycleTrace("PiP callback "+pip);if(player!=null)player.onPictureInPictureModeChanged(pip,cfg);}
     @Override public void startActivity(Intent intent){if(player!=null)player.suspendAutoPip();if(intent.getComponent()!=null&&getPackageName().equals(intent.getComponent().getPackageName()))intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);super.startActivity(intent);}
 }
 
