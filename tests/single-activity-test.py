@@ -63,9 +63,12 @@ print('PASS service ownership, observer handoff, retained-session wiring')
 assert 'progressGroup.addView(status)' not in overlay and 'root.addView(status,note)' in overlay
 assert 'PictureControls.apply' in overlay and 'if(!presentation.showsVideo())' in session
 assert 'watchDetails' not in overlay and 'panel.addView(progressRow' in overlay
-assert 'transport(source.video)' in session and 'transport(selected.audio)' in session
-assert 'getInt("videoCacheMB",0)' in session
-print('PASS PiP wiring, stable seek layout, optional range cache routing')
+assert 'mpv.command("loadfile",source.video,"replace")' in session and 'm.command("audio-add",selected.audio,"select")' in session
+assert 'option(m,"cache","auto")' in session and 'option(m,"cache-secs"' not in session and 'option(m,"demuxer-max-bytes"' not in session
+assert 'VideoRangeRelay' not in session and 'transport(' not in session and 'getInt("videoCacheMB",0)' not in session
+assert 'source.refreshMedia(media,false,requested)' in session and 'mp4Startup' not in session
+assert 'MAX_ATTEMPTS=2' in (java/'StreamRecovery.java').read_text()
+print('PASS PiP wiring, stable seek layout, direct MPV and native cache with bounded DASH fallback')
 assert 'request.action!=VideoOpenRequest.Action.OPEN' in main
 assert 'HistoryRepository.resumePosition' in (java/'MediaOpenCoordinator.java').read_text()
 assert 'new LoadingVideoFrame' in overlay and 'resumeAt=opening.position()' in overlay
