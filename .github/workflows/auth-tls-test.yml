@@ -1,0 +1,58 @@
+name: BiliDub auth and TLS diagnostics
+on:
+  push:
+    branches: ['test/auth-tls-01225']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  auth-tls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34'
+          log-accepted-android-sdk-licenses: false
+      - name: Compile original app auth and source classes
+        id: compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/auth-jars" "$RUNNER_TEMP/auth-classes"
+          d="$RUNNER_TEMP/auth-jars"
+          m=https://repo.maven.apache.org/maven2
+          curl -fsSL --retry 2 "$m/com/squareup/okhttp3/okhttp/3.14.9/okhttp-3.14.9.jar" -o "$d/okhttp.jar"
+          curl -fsSL --retry 2 "$m/com/squareup/okio/okio/1.17.2/okio-1.17.2.jar" -o "$d/okio.jar"
+          curl -fsSL --retry 2 "$m/org/json/json/20240303/json-20240303.jar" -o "$d/json.jar"
+          printf '%s  %s\n' 2570fab55515cbf881d7a4ceef49fc515490bc027057e666776a2832465aeca0 "$d/okhttp.jar" f80ce42d2ffac47ad4c47e1d6f980d604d247ceb1a886705cf4581ab0c9fe2b8 "$d/okio.jar" | sha256sum -c
+          cp="$d/*:$ANDROID_HOME/platforms/android-34/android.jar"
+          src=android-tts-bridge/app/src/main/java
+          javac -encoding UTF-8 -cp "$cp" -sourcepath "$src" -d "$RUNNER_TEMP/auth-classes" tests/BiliAccountTest.java tests/BiliPlaySessionTest.java tests/BiliSourceTest.java tests/BiliAuthRegressionTest.java tests/BiliCdnLiveTest.java
+          echo "AUTH_CP=$RUNNER_TEMP/auth-classes:$cp" >> "$GITHUB_ENV"
+      - name: Existing unit tests (actual production Java)
+        if: steps.compile.outcome == 'success'
+        run: |
+          set -e
+          for t in BiliAccountTest BiliPlaySessionTest BiliSourceTest; do
+            java -cp "$AUTH_CP" "io.nmd29.wvttsbridge.$t"
+          done
+      - name: Guest regression tests (red if old behavior lost)
+        if: always() && steps.compile.outcome == 'success'
+        run: java -cp "$AUTH_CP" io.nmd29.wvttsbridge.BiliAuthRegressionTest
+      - name: Real CDN integration (public guest, original CA vs OS CA)
+        if: always() && steps.compile.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/mpv.aar"
+          curl -fsSL --retry 2 https://repo.maven.apache.org/maven2/io/github/abdallahmehiz/mpv-android-lib-android/0.2.1/mpv-android-lib-android-0.2.1.aar -o "$p"
+          echo "2d52aae094ae873e09441f9936b381a119e38c48b7a645c63cb9a049a20dab9a  $p" | sha256sum -c
+          unzip -p "$p" assets/cacert.pem > "$RUNNER_TEMP/mpv-ca.pem"
+          grep 'Certificate data from Mozilla' "$RUNNER_TEMP/mpv-ca.pem" || true
+          java -cp "$AUTH_CP" io.nmd29.wvttsbridge.BiliCdnLiveTest "$RUNNER_TEMP/mpv-ca.pem"
