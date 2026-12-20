@@ -14,6 +14,7 @@ final class Playback {
         byte[] render(String source,JSONArray lines,java.util.function.Consumer<String> translated)throws Exception;
         default void translateOnly(String source,JSONArray lines,java.util.function.Consumer<String> translated)throws Exception{throw new UnsupportedOperationException("Translate-only renderer unavailable");}
         default byte[] renderContext(String source,JSONArray lines,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{return render(source,lines,translated);}
+        default byte[] renderContext(String source,JSONArray lines,CueContext ctx,java.util.function.Consumer<String> translated,SpeechTextRules rules)throws Exception{return renderContext(source,lines,ctx,translated);}
         default void translateContext(String source,JSONArray lines,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{translateOnly(source,lines,translated);}
         default Map<Integer,String> restore(String track,String source){return Collections.emptyMap();}
         default Map<Integer,String> restore(String track,String source,String group,String[] keys){return restore(track,source);}
@@ -87,21 +88,24 @@ final class Playback {
         manualRetryCue=at;manualRetryStatus="Đang thử lại cue "+(at+1);
         log.accept(manualRetryStatus);tick();return true;
     }
-    synchronized void setSkipMusic(boolean enabled){
-        if(skipMusic==enabled)return;
-        skipMusic=enabled;
-        if(lines==null||music==null)return;
-        boolean any=false;for(boolean marked:music)if(marked){any=true;break;}
-        if(!any)return;
-        double t=seq<0?0:time(clock.getAsLong());boolean allowed=prepareAllowed;
-        reset();
-        for(int i=0;i<music.length;i++)if(music[i]){
-            byte[] old=cache.remove(i);if(old!=null)cacheBytes-=old.length;
-            failed[i]=false;
+    private SpeechTextRules textRules=SpeechTextRules.create(false,"",false,"");
+    synchronized void setSkipMusic(boolean enabled){if(skipMusic!=enabled)setTextRules(textRules,enabled);}
+    private String spoken(int cue,SpeechTextRules rules,boolean skip){
+        if(skip&&music[cue])return "";
+        return rules.apply(translated[cue]==null?lines[cue]:translated[cue]);
+    }
+    /** Preserve current speech and scheduler index; replace only future or cached changed audio. */
+    synchronized void setTextRules(SpeechTextRules next,boolean skip){
+        SpeechTextRules previous=textRules;boolean oldSkip=skipMusic;
+        textRules=next;skipMusic=skip;
+        if(lines==null)return;
+        Set<Integer> candidates=new HashSet<>(cache.keySet());candidates.addAll(audio.keySet());
+        if(retryCue>=0)candidates.add(retryCue);
+        for(int cue:candidates)if(!spoken(cue,previous,oldSkip).equals(spoken(cue,next,skip))){
+            byte[] old=cache.remove(cue);if(old!=null)cacheBytes-=old.length;
+            discard(cue);failed[cue]=false;if(retryCue==cue)resetRetry();
         }
-        renderError="";manualRetryCue=-1;manualRetryStatus="";revision++;
-        index=0;while(index<ends.length&&startDeadline(index)<=t)index++;
-        prepareAllowed=allowed;tick();
+        revision++;if(prepareAllowed&&seq>=0)tick();
     }
     synchronized String sourceStatus(){
         if(lines==null)return sourceStatus;
@@ -137,7 +141,8 @@ final class Playback {
     }
     synchronized Row row(String session,int at){
         if(id==null||!id.equals(session)||lines==null||at<0||at>=lines.length)return null;
-        return new Row(starts[at],lines[at],translated[at],failed[at],music[at]);
+        String shown=textRules.display(translated[at]==null?lines[at]:translated[at]);
+        return new Row(starts[at],lines[at],translated[at]==null&&shown.equals(lines[at])?null:shown,failed[at],music[at]);
     }
     private boolean controllable(String session){
         return id!=null&&id.equals(session)&&lines!=null&&prepareAllowed;
@@ -158,7 +163,7 @@ final class Playback {
     }
     private String line(int i){
         if(i<0||i>=lines.length)return "";
-        return translated[i]==null?lines[i]:translated[i];
+        return textRules.display(translated[i]==null?lines[i]:translated[i]);
     }
     // Speech may use a gap, but subtitles keep the original end timestamp.
     private double caption(double t){
@@ -446,7 +451,7 @@ final class Playback {
             JSONArray items=new JSONArray();
             for(int j=i;j<lines.length&&j<i+Math.max(1,Math.min(32,renderer.batchSize()))&&starts[j]<=t+horizon;j++)items.put(lines[j]);
             final CueContext context=CueContext.from(trackKey,metadata==null?"":metadata.title,i,items.length(),lines,translated,i==manualRetryCue,starts,cueEnds).withKeys(cacheGroup,cueKeys,items.length()).withTrace(trace);
-            final int at=i,version=epoch;final boolean silent=skipMusic&&music[at];
+            final int at=i,version=epoch;final boolean skipAtRender=skipMusic;final SpeechTextRules rulesAtRender=textRules;final boolean silent=skipAtRender&&music[at];
             String lang=source;
             if(retryCue!=i){retryCue=i;retryCount=0;}
             building=i;started=now;busy=true;
@@ -463,13 +468,17 @@ final class Playback {
                         }
                     };
                     if(silent){renderer.translateContext(lang,items,context,update);result=SILENT_AUDIO;}
-                    else result=renderer.renderContext(lang,items,context,update);
+                    else result=renderer.renderContext(lang,items,context,update,rulesAtRender);
                 }
                 catch(Exception e){failure=e.getMessage();}
                 synchronized(Playback.this){
                     if(version!=epoch||closed)return;
                     busy=false;building=-1;renderTask=null;
                     if(at>=index){
+                        // Rule edits during translation/synthesis never publish stale audio.
+                        if(!spoken(at,rulesAtRender,skipAtRender).equals(spoken(at,textRules,skipMusic))){
+                            resetRetry();tick();return;
+                        }
                         if(result==null||result.length==0&&result!=SILENT_AUDIO){
                             error=failure==null?"TTS failed":failure;failed[at]=true;revision++;
                             renderError=error;if(at==manualRetryCue){manualRetryStatus="Thử lại thất bại · cue "+(at+1);manualRetryCue=-1;}retryCount++;retryAt=clock.getAsLong()+Math.min(12000,3000L*retryCount);

@@ -32,7 +32,7 @@ final class HomePanel {
         voice=row("Giọng đọc",()->TtsChoices.voices(a,this::refresh));
         row("Model Piper",()->TtsChoices.piperModels(a)).setText("PiperHub / NghiTTS");
         row("Cài đặt TTS",()->{if(PiperModels.ENGINE.equals(prefs.getString("ttsEngine","")))TtsChoices.piperModels(a);else TtsChoices.androidSettings(a);}).setText("Quản lý");
-        row("Xử lý văn bản TTS",()->SpeechTextOptions.show(a,this::refresh)).setText("Nhạc · lọc · thay thế");
+        row("Xử lý văn bản",()->SpeechTextOptions.show(a,this::refresh)).setText("Nhạc · lọc · thay thế");
         row("Thử TTS",preview).setText("Nghe thử");ttsFeedback=feedback();
         section("Nhận dạng và đồng bộ");
         row("Model ASR",()->a.startActivity(new android.content.Intent(a,AsrModelsActivity.class))).setText("Quản lý");

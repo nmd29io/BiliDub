@@ -80,9 +80,11 @@ jobs:
       - name: Test adaptive dubbing scheduler and playback lifecycle
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{AdaptiveDubScheduler,SpeechSync,Playback,CueContext,TrackInfo,MusicCue,SessionTrace}.java tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{AdaptiveDubScheduler,SpeechSync,Playback,CueContext,TrackInfo,MusicCue,SessionTrace,SpeechTextRules,SeekFeedback}.java tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java tests/SpeechTextRulesTest.java tests/SeekFeedbackTest.java tests/TextRulePlaybackTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.SpeechSyncTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.AdaptivePlaybackTest
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.SeekFeedbackTest
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.TextRulePlaybackTest
       - name: Build compact unsigned Base
         shell: bash
         run: |

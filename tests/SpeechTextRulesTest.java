@@ -10,6 +10,13 @@ public final class SpeechTextRulesTest {
         eq(SpeechTextRules.create(false,"ah",false,"a => b").apply("ah, a"),"ah, a");
         eq(SpeechTextRules.create(false,"",true,"bỏ =>").apply("bỏ!"),"");
         eq(SpeechTextRules.create(false,"",true,"A => $5").apply("A"),"$5");
+        SpeechTextRules split=SpeechTextRules.create(true,"ah",true,"binh => quân\nbinh tuyến => wave lính\nbỏ =>","wave lính");
+        eq(split.display("AH, Binh tuyến, bỏ!"),"AH, wave lính, bỏ!");
+        eq(split.apply("Binh tuyến"),"");
+        eq(split.display("binh tuyến khác"),"wave lính khác");
+        eq(split.display("binh tuyếnx"),"quân tuyếnx");
+        eq(split.display("bi\u0301nh"),"bi\u0301nh");
+        eq(SpeechTextRules.create(false,"ah",false,"","bỏ").apply("bỏ!"),"");
         boolean rejected=false;try{SpeechTextRules.create(true,"ah",true,"sai");}catch(IllegalArgumentException e){rejected=true;}
         if(!rejected)throw new AssertionError("invalid rule accepted");
         System.out.println("Speech rules OK");

@@ -113,11 +113,10 @@ public final class PlaybackService extends Service {
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener volumeListener=(prefs,key)->{
         if("voiceVolume".equals(key)&&audioOutput!=null)audioOutput.setVolume(prefs.getInt(key,100)/100f);
         if("ttsEngine".equals(key)||"ttsVoice".equals(key)||"piperSpeaker".equals(key))scheduleTts();
-        if(SpeechTextOptions.isRuleKey(key))scheduleSpeechRules();
-        if("skipMusicTts".equals(key)&&playback!=null){playback.setSkipMusic(prefs.getBoolean(key,true));BridgeLog.add("Bỏ đọc nhạc · "+(prefs.getBoolean(key,true)?"Bật":"Tắt"));}
+        if(SpeechTextOptions.isRuleKey(key)||"skipMusicTts".equals(key))scheduleSpeechRules();
     };
     private void scheduleSpeechRules(){mainHandler.removeCallbacks(applySpeechRules);mainHandler.post(applySpeechRules);}
-    private final Runnable applySpeechRules=()->{if(!running)return;speechRules=SpeechTextOptions.read(preferences);if(playback!=null)playback.refreshRenderer(true);BridgeLog.add("TTS · cập nhật bộ lọc văn bản");};
+    private final Runnable applySpeechRules=()->{if(!running)return;speechRules=SpeechTextOptions.read(preferences);if(playback!=null)playback.setTextRules(speechRules,preferences.getBoolean("skipMusicTts",true));BridgeLog.add("Văn bản · cập nhật quy tắc");};
     private volatile CountDownLatch engineInit=new CountDownLatch(1);
     private int engineGeneration;
     private String enginePackage="";
@@ -342,14 +341,14 @@ public final class PlaybackService extends Service {
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();
         return text;
     }
-    private byte[] render(String language,JSONArray items,java.util.function.Consumer<String> translated)throws Exception{return render(language,items,null,translated);}
-    private byte[] render(String language,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{
+    private byte[] render(String language,JSONArray items,java.util.function.Consumer<String> translated)throws Exception{return render(language,items,null,translated,speechRules);}
+    private byte[] render(String language,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated,SpeechTextRules rules)throws Exception{
         Softsub translator=softsub;
         Settings config=translator.settings;
         SessionTrace trace=ctx==null?SessionTrace.OFF:ctx.trace;
         String text=translateCue(translator,language,items,ctx);
         translated.accept(text);
-        text=speechRules.apply(text);
+        text=rules.apply(text);
         if(text.trim().isEmpty())return Playback.SILENT_AUDIO;
         long start;
         boolean nativePiper=usingPiper();
@@ -394,13 +393,14 @@ public final class PlaybackService extends Service {
         playback=new Playback(new Playback.Renderer(){
             public byte[] render(String source,JSONArray items,java.util.function.Consumer<String> translated)throws Exception{return PlaybackService.this.render(source,items,translated);}
             public void translateOnly(String source,JSONArray items,java.util.function.Consumer<String> translated)throws Exception{translated.accept(translateCue(softsub,source,items));}
-            public byte[] renderContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{return PlaybackService.this.render(source,items,ctx,translated);}
+            public byte[] renderContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{return PlaybackService.this.render(source,items,ctx,translated,speechRules);}
+            public byte[] renderContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated,SpeechTextRules rules)throws Exception{return PlaybackService.this.render(source,items,ctx,translated,rules);}
             public void translateContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{translated.accept(translateCue(softsub,source,items,ctx));}
             public int batchSize(){Softsub s=softsub;return s==null?8:s.settings.batch;}
             public Map<Integer,String> restore(String track,String source,String group,String[] keys){Softsub s=softsub;return s==null||!s.settings.translate||!"zh".equals(source)?Collections.emptyMap():disk.restoreCues(DiskCache.cueScope(s.settings,group),keys,DiskCache.scope(s.settings,track));}
             public void cancel(){Softsub s=softsub;if(s!=null)s.cancelPending();}
         },audioOutput,SystemClock::elapsedRealtime,null,BridgeLog::add);
-        playback.setSkipMusic(preferences.getBoolean("skipMusicTts",true));
+        playback.setTextRules(speechRules,preferences.getBoolean("skipMusicTts",true));
         PowerManager pm=getSystemService(PowerManager.class);
         if(pm!=null){
             timelineLock=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"wvt:timeline");

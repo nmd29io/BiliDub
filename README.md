@@ -520,3 +520,6 @@ The long-press speed indicator is a separate small 13sp badge at the top center 
 
 ### v0.12.36 — Adaptive dubbing
 One narration voice, measured WAV durations, 10-ready-cue lookahead, 500 ms target, 1.30x speech and 0.85x video limits relative to the selected rate. No subtitle deadline cuts; excess work queues and may drain after EOF. Explicit seeks reset narration. Missing/failed synthesis remains an error, not a synchronization skip. UI keeps a fixed transcript footer. No engine or dependency change.
+
+### v0.12.37 — Text rules and player polish
+Shared transcript/series sheet has square bottom corners and opaque list backgrounds. Relative seek feedback uses side placement and accumulation. Native transcript selection adds replacement, omit and interjection rules. Non-empty replacements apply to display and speech; empty legacy replacements and omissions are speech-only. Raw translation cache is unchanged; invalidate only affected buffered audio. No scheduler, MPV buffer or RAM budget changes.

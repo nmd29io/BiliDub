@@ -10,9 +10,11 @@ final class PlayerSheet extends LinearLayout {
     private final FrameLayout body;
     private final Runnable dismiss;
     private View content;
+    private boolean selecting;
+    void setSelectionActive(boolean value){selecting=value;}
     PlayerSheet(Context c,Runnable dismiss){
         super(c);this.dismiss=dismiss;setOrientation(VERTICAL);
-        setBackground(UiStyle.rounded(c,UiStyle.bg(c),12));setClipToOutline(true);
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(UiStyle.bg(c));float r=dp(12);bg.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});setBackground(bg);setClipToOutline(false);
         setClickable(true);setFocusable(true);
         LinearLayout header=new LinearLayout(c);header.setOrientation(VERTICAL);header.setGravity(Gravity.CENTER_HORIZONTAL);
         View handle=new View(c);handle.setBackground(UiStyle.rounded(c,0xff78838b,3));
@@ -37,22 +39,22 @@ final class PlayerSheet extends LinearLayout {
         if(content!=view){body.removeAllViews();body.addView(view,new FrameLayout.LayoutParams(-1,-1));content=view;}
         setVisibility(VISIBLE);bringToFront();
     }
-    void hide(){reset();setVisibility(GONE);}
+    void hide(){selecting=false;reset();setVisibility(GONE);}
     private void drag(float y){animate().cancel();setTranslationY(Math.max(0,Math.min(getHeight(),y)));}
     private void reset(){animate().cancel();setTranslationY(0);}
     private void release(float y){if(y>dp(56)){reset();dismiss.run();}else animate().translationY(0).setDuration(140).start();}
-    ListView newList(){return new ListView(getContext()){
+    ListView newList(){ListView list=new ListView(getContext()){
         float x,y;boolean eligible,pulling;
         @Override public boolean dispatchTouchEvent(MotionEvent e){
             int a=e.getActionMasked();
-            if(a==MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();eligible=!canScrollVertically(-1);pulling=false;}
+            if(a==MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();eligible=!selecting&&!canScrollVertically(-1);pulling=false;}
             else if(a==MotionEvent.ACTION_POINTER_DOWN){eligible=false;if(pulling){pulling=false;reset();return true;}}
-            else if(a==MotionEvent.ACTION_MOVE&&eligible){float dy=e.getRawY()-y,dx=e.getRawX()-x;
+            else if(a==MotionEvent.ACTION_MOVE&&eligible&&!selecting){float dy=e.getRawY()-y,dx=e.getRawX()-x;
                 if(!pulling&&dy>dp(18)&&dy>Math.abs(dx)*1.5f){pulling=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();}
                 if(pulling){drag(dy);return true;}
                 if(Math.abs(dx)>dp(18)||dy< -dp(18))eligible=false;
             }else if((a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)&&pulling){pulling=false;eligible=false;if(a==MotionEvent.ACTION_UP)release(e.getRawY()-y);else reset();return true;}
             return super.dispatchTouchEvent(e);
         }
-    };}
+    };list.setBackgroundColor(UiStyle.bg(getContext()));list.setVerticalFadingEdgeEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);return list;}
 }
