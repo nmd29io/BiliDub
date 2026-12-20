@@ -450,10 +450,7 @@ final class PlayerOverlay {
         }).setNeutralButton("Làm mới danh sách",(d,i)->refreshQualityMenu()).setNegativeButton("Đóng",null).setOnDismissListener(d->showControls(true)).show();
     }
     private String codecLabel(StreamQuality q){
-        Set<String> names=new LinkedHashSet<>();for(String c:q.videoCodecs.values()){
-            if(!c.isEmpty())names.add(c.startsWith("avc")?"H.264":c.startsWith("hev")||c.startsWith("hvc")?"HEVC":c.startsWith("av01")?"AV1":c);
-        }
-        return String.join(" / ",names);
+        String c=q.codec;return c.startsWith("avc")?"H.264":c.startsWith("hev")||c.startsWith("hvc")?"HEVC":c.startsWith("av01")?"AV1":c;
     }
     private void updateStatus(String label,String retry,String error){
         String text=label;
