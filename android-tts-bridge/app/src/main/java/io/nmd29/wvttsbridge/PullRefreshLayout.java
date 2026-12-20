@@ -41,8 +41,10 @@ final class PullRefreshLayout extends FrameLayout {
     private int dp(int n){return UiStyle.dp(getContext(),n);}
     private void pull(float dy){
         float progress=Math.max(0,Math.min(1,dy/threshold));
-        if(!armed&&progress>=1){armed=true;performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);}
-        if(armed)progress=1;
+        boolean ready=progress>=1;
+        if(ready&&!armed)performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        armed=ready;
+        if(progress==0){indicator.setVisibility(GONE);return;}
         indicator.setVisibility(VISIBLE);icon.setVisibility(VISIBLE);spinner.setVisibility(GONE);
         indicator.setTranslationY(dp(28)*progress);
         icon.update(progress,armed);
