@@ -62,6 +62,8 @@ jobs:
         run: |
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/HistoryCheckpoint.java tests/HistoryCheckpointTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.HistoryCheckpointTest
+      - name: Test explicit history restore predicates
+        run: python3 tests/history-restore-test.py
       - name: Test thumbnail CDN path
         run: |
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/CoverPath.java tests/CoverPathTest.java

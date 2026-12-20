@@ -70,3 +70,5 @@ Cache limits are preferences, not RAM guarantees. Video disk-range files/prefere
 
 - Player portrait content uses a fixed 36dp information/series tab rail and a transcript sheet shortcut. Only lower content translates; two retained lists preserve scroll. Inactive-page thumbnail previews read memory only, with normal binding after selection.
 - History checkpoints use existing playback samples: first positive playing position, every 30 seconds of ongoing playback, pause/EOF and existing lifecycle saves. Opt-in account-scoped UGC web heartbeat, bounded reporting queue and one transport retry; API error codes are logged without credentials.
+
+- Explicit history pull restores pre-request locally hidden account history; automatic pulls preserve hidden rows. Transport controls sit below full-width seek; center double tap toggles playback. Episode titles translate only on visible committed Series rows; transcript selection popup fits the current visible window.

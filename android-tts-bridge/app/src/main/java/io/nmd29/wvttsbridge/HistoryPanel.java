@@ -151,7 +151,7 @@ final class HistoryPanel implements AutoCloseable {
         menu.getMenu().add(0,2,1,"Cài đặt lịch sử");
         menu.getMenu().add(0,3,2,"Xóa lịch sử trên máy").setEnabled(!all.isEmpty());
         menu.setOnMenuItemClickListener(item->{
-            if(item.getItemId()==1)pull();
+            if(item.getItemId()==1)pull(true);
             else if(item.getItemId()==2)HistoryOptions.show(host);
             else {
                 String scope=shownScope;
@@ -168,7 +168,7 @@ final class HistoryPanel implements AutoCloseable {
             String current=TitleRepository.profile(host);long g=FeedCache.epoch();if(!current.equals(profile)||epoch!=g){titles.clear();attempted.clear();}profile=current;epoch=g;
             HistoryRepository.prefs(host).registerOnSharedPreferenceChangeListener(historyListener);
             events=AppEvents.observe(change->{if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();profile=next;epoch=latestEpoch;render();translate();}});
-            reload();if(HistoryRepository.syncEnabled(host)&&BiliAccountStore.exists(host)&&!localOnly&&lastPull==0)pull();
+            reload();if(HistoryRepository.syncEnabled(host)&&BiliAccountStore.exists(host)&&!localOnly&&lastPull==0)pull(false);
         }else{
             cancelHistorySwipe();pullRefresh.finish();refreshingLocal=false;readGeneration++;HistoryRepository.prefs(host).unregisterOnSharedPreferenceChangeListener(historyListener);AppEvents.forget(events);events=null;cancel();
         }
@@ -235,12 +235,12 @@ final class HistoryPanel implements AutoCloseable {
         adapter.notifyDataSetChanged();if(!visible.isEmpty())adapter.restore(list,first,top);
     }
     private void gestureRefresh(){
-        if(!localOnly&&BiliAccountStore.exists(host))pull();
+        if(!localOnly&&BiliAccountStore.exists(host))pull(true);
         else {refreshingLocal=true;reload();}
     }
-    private void pull(){
+    private void pull(boolean manual){
         if(pulling||closed||!BiliAccountStore.exists(host))return;pulling=true;lastPull=System.currentTimeMillis();
-        HistorySync.pull(host,message->host.runOnUiThread(()->{if(closed)return;pulling=false;pullRefresh.finish();if(active){reload();Toast.makeText(host,message,Toast.LENGTH_SHORT).show();}}));
+        HistorySync.pull(host,manual,message->host.runOnUiThread(()->{if(closed)return;pulling=false;pullRefresh.finish();if(active){reload();Toast.makeText(host,message,Toast.LENGTH_SHORT).show();}}));
     }
     private void cancel(){if(job!=null){job.cancel();job=null;}}
     private void translate(){

@@ -6,7 +6,8 @@ import java.util.function.Consumer;
 /** Explicit opt-in reporting; never uploads guest/legacy history or deletes remote rows. */
 final class HistorySync {
     private static final ThreadPoolExecutor IO=new ThreadPoolExecutor(1,1,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(4),new ThreadPoolExecutor.DiscardOldestPolicy());
-    static void pull(Context c,Consumer<String> result){
+    static void pull(Context c,boolean manual,Consumer<String> result){
+        final long restoreBefore=manual?System.currentTimeMillis():0;
         Context app=c.getApplicationContext();String session=BiliAccountStore.feedScope(app);
         new Thread(()->{try{
             String scope=HistoryRepository.scope(app);
@@ -14,7 +15,7 @@ final class HistorySync {
             try(BiliHistoryApi api=new BiliHistoryApi(BiliAccountStore.read(app))){
                 java.util.List<WatchEntry> rows=api.recent();
                 if(!session.equals(BiliAccountStore.feedScope(app)))throw new java.io.IOException("Tài khoản đã đổi");
-                HistoryRepository.merge(app,scope,rows);result.accept("Đã đồng bộ "+rows.size()+" video gần đây");
+                int stored=HistoryRepository.merge(app,scope,rows,restoreBefore);result.accept("Đã đồng bộ "+stored+"/"+rows.size()+" video gần đây");
             }
         }catch(Exception e){result.accept("Không đồng bộ được · "+e.getClass().getSimpleName());}},"history-pull").start();
     }

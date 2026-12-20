@@ -102,7 +102,7 @@ assert '2× · Nhấn giữ' not in session
 print('PASS compact speed badge independent of ordinary gesture hints')
 
 assert 'titleRow' not in overlay and 'detailTitle.setText(media.displayTitle)' in overlay
-assert 'progressRow.addView(seek' in overlay and 'tr.topMargin=vh;' in overlay
+assert 'panel.addView(seek' in overlay and 'tr.topMargin=vh;' in overlay
 assert 'progressGroup.getParent()' not in overlay and 'controls.getParent()' not in overlay
 assert 'if(controlsVisible)bottom=Math.max(bottom,panel.getHeight()+dp(5))' in overlay
 assert 'startupRecovery.shouldRefreshVideo' not in session and 'MPV · làm mới API' not in session
@@ -248,3 +248,20 @@ assert 'cadence.due(' in recorder and 'HistoryRepository.syncEnabled' in sync an
 assert '/x/click-interface/web/heartbeat' in historyApi and '.add("played_time"' in historyApi
 assert 'attempt<2' in sync and 'catch(BiliHistoryApi.Rejected' in sync
 print('PASS review 107 fixed content tabs, preview-only navigation and opt-in heartbeat wiring')
+
+# Review 108: separate seek + transport, bounded selection popup, manual history restore and series labels.
+popup=(java/'TranscriptWordPopup.java').read_text()
+seriesTitles=(java/'SeriesTitles.java').read_text()
+historyRepo=(java/'HistoryRepository.java').read_text()
+assert 'panel.addView(seek,new LinearLayout.LayoutParams(-1,dp(36)))' in overlay
+assert 'progressRow.addView(play,' in overlay and 'root.addView(play,' not in overlay
+doubleTap=overlay.split('public boolean onDoubleTap(MotionEvent e)')[1].split('public boolean onDoubleTapEvent')[0]
+assert 'relativeSeek(side)' in doubleTap and 'togglePlayback()' in doubleTap and 'session.ready()' in doubleTap
+assert 'showAtLocation(anchor.getRootView(),Gravity.CENTER,0,0)' in popup and 'showAsDropDown(' not in popup
+assert 'frame.height()-dp(24)' in popup and 'ScrollView' in popup and 'anchor.removeOnAttachStateChangeListener' in popup
+assert 'duration.setText(e.seconds>0?stamp(e.seconds):"")' in overlay
+assert 'TitleRepository.Job' in seriesTitles and '!active||!list.isShown()' in seriesTitles
+assert 'seriesTitles.active(seriesActive)' in overlay and 'seriesTitles.close()' in overlay
+assert 'pull(true)' in history and 'pull(false)' in history and 'scope=? AND at<?' in historyRepo
+assert 'stored+"/"+rows.size()' in sync and 'if(LOCAL.equals(scope)' in historyRepo
+print('PASS review 108 full-width seek, center double tap, constrained popup, series and history restore wiring')

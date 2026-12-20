@@ -7,8 +7,10 @@ import java.util.*;
 final class SeriesInfo {
     final String title;
     final List<Episode> episodes;
-    static final class Episode {
+    static final class Episode implements TitleRef {
         final String route,title,cover,cid; final long seconds;
+        public String titleId(){return route;}
+        public String originalTitle(){return title;}
         Episode(JSONObject x){route=x.optString("route");title=x.optString("title");cover=x.optString("cover");cid=x.optString("cid");seconds=x.optLong("seconds");}
     }
     SeriesInfo(JSONObject meta){

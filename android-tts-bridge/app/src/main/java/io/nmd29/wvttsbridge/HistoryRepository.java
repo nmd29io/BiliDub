@@ -86,13 +86,23 @@ final class HistoryRepository {
         WatchEntry e=new WatchEntry(media.videoId.url(),media.title,media.duration,position,System.currentTimeMillis(),media.cover,media.aid,media.cid);
         try{SQLiteDatabase db=db(c);db.beginTransaction();try{writeScope(db,LOCAL,e,false);if(!LOCAL.equals(scope))writeScope(db,scope,e,false);db.setTransactionSuccessful();}finally{db.endTransaction();}changed(c);return e;}catch(Exception err){BridgeLog.add("Lịch sử · lỗi lưu tiến độ · "+err.getClass().getSimpleName());return null;}
     }
-    static synchronized void merge(Context c,String scope,List<WatchEntry> rows){
-        if(!scope.equals(scope(c)))return;
-        SQLiteDatabase db=db(c);db.beginTransaction();try{
+    /** Explicit pulls may restore locally deleted account rows; automatic pulls respect tombstones. */
+    static synchronized int merge(Context c,String scope,List<WatchEntry> rows,long restoreBefore){
+        if(LOCAL.equals(scope)||!scope.equals(scope(c)))throw new IllegalStateException("Tài khoản đã đổi");
+        SQLiteDatabase db=db(c);int stored=0;db.beginTransaction();try{
+            if(restoreBefore>0&&!rows.isEmpty())
+                db.delete("hidden","scope=? AND at<?",new String[]{scope,String.valueOf(restoreBefore)});
             Map<String,WatchEntry> old=new HashMap<>();for(WatchEntry e:entries(c,scope))old.put(e.url,e);
-            for(WatchEntry e:rows){WatchEntry prev=old.get(e.url);if((prev==null||e.at>prev.at)&&!hidden(db,scope,e))upsert(db,scope,e);}
-            trim(db,scope);db.setTransactionSuccessful();
-        }catch(Exception e){throw new IllegalStateException("Không lưu được lịch sử",e);}finally{db.endTransaction();}changed(c);
+            Set<String> accepted=new HashSet<>();
+            for(WatchEntry e:rows){
+                WatchEntry prev=old.get(e.url);
+                if(!hidden(db,scope,e)&&(prev==null||e.at>prev.at)){upsert(db,scope,e);old.put(e.url,e);accepted.add(e.url);}
+                else if(prev!=null)accepted.add(e.url);
+            }
+            trim(db,scope);
+            for(String url:accepted)if(contains(db,scope,url))stored++;
+            db.setTransactionSuccessful();
+        }catch(Exception e){throw new IllegalStateException("Không lưu được lịch sử",e);}finally{db.endTransaction();}changed(c);return stored;
     }
     private static boolean hidden(SQLiteDatabase db,String scope,WatchEntry e){
         try(Cursor cur=db.rawQuery("SELECT max(at) FROM hidden WHERE scope=? AND (url=? OR url='*')",new String[]{scope,e.url})){return cur.moveToFirst()&&cur.getLong(0)>=e.at;}
