@@ -1,21 +1,31 @@
 # BiliDub development
 
-- Keep the compact Base APK pipeline (tools/build-compact-base.sh) and existing signing workflow. No new dependencies without confirming build/resource packaging and APK size.
-- Prefer Android SDK gesture detection, nested scrolling, ListView recycling, property animations; evaluate AndroidX/Material when the build supports their transitive AAR resources.
-- Keep navigation animation presentation-only. Previews must not trigger network requests. Preserve cache scope/epoch, scroll position, and history revision guards.
-- Keep the MPV surface/session, translation, subtitle resolver, playback and TTS service lifecycles independent of navigation and gesture transforms.
-- Do not animate settings, list rows, or thumbnail loads. Do not add advanced gesture settings.
-- Run native policy tests and the existing signed GitHub Actions build. Device checks must cover pull-to-refresh cancellation, nested scroll header, tab swipe cancellation, mini/full gestures, MPV rendering and audio, rotation, PiP and accessibility. Report unverified device behavior explicitly.
+Read first; then read only task-relevant source and docs. Current code is authoritative; historical reports are not specifications.
 
-- Adaptive dubbing: one narration voice, never expire on cue boundaries, measured WAV duration, 10-ready-cue lookahead, 500 ms target, 1.30x TTS / 0.85x video bounds. Explicit seeks, track/provider changes and service closure invalidate old audio. Keep MPV user speed separate from its temporary correction. No selectable sync modes.
-- Tests must cover slack, catch-up, dense speech, WAV parsing, rate changes, pause/resume/seek, EOF and provider failures before release. Never claim device timing without measuring it.
+## Reading guide
 
-- Keep raw translations immutable. Display replacement and speech-only omissions are separate; compare the effective spoken text when applying rules, invalidate only affected cue audio, and never reset the active scheduler voice. Let in-flight translation finish and discard stale synthesized output if its spoken text changed. Preserve disk keys based on final spoken text.
-- Shared player sheet must cover its bottom corners; freeze transcript updates while native selection is active. Seek feedback is side-specific and coalesces successful relative seeks.
+- [README](README.md): user-facing features and setup.
+- [Architecture](docs/ARCHITECTURE.md): modules, flows, cache scopes and constants.
+- [CI/signing](GITHUB-ACTIONS.md): compact build, signature and workflow.
+- [Changelog](CHANGELOG.md) / [release reports](docs/releases/): consult only as needed.
 
-- Transcript selection uses a single clickable TextView, UTF-16 word boundaries, one span and PopupWindow. Never allocate a View per word; freeze list revision/follow while selecting and resume on dismissal. Preserve timestamp seek and parent scroll interception.
-- Merge legacy interjection filter and omissions once; migrate empty replacements to omissions. Keep disabled legacy rules recoverable without activating them. One newline-delimited omission list, no duplicate controls. Test migrations and exact/reverse rule editing.
+## Invariants
 
+- Prefer Android SDK gestures, nested scrolling, ListView recycling and native animators. Evaluate AndroidX/Material only after checking compact packaging and transitive resources. No new dependencies without checking APK size.
+- Navigation animation is presentation-only; previews never fetch. Preserve cache scopes/epochs, scroll and history revisions. No settings/list/thumbnail animations or advanced gesture settings.
+- Keep MPV surface/session, subtitle resolution, translation and TTS independent of navigation.
+- One narration voice; never expire at cue boundaries. Seek, track/provider change or close invalidates stale audio. Keep user speed separate from temporary correction. Preserve timing constants and buffer unless requested; no selectable sync modes.
+- Raw translations immutable; display replacements and speech-only omissions separate. Invalidate only cue audio whose effective spoken text changes; preserve active voice and final-spoken-text disk keys. Let translation finish; discard stale synthesis.
+- Shared sheet covers bottom corners. Transcript selection uses one clickable TextView/span/PopupWindow, UTF-16 boundaries; freeze follow/revision until dismissal, preserve timestamp seek/scroll interception. Seek feedback is side-specific and coalesced.
+- Migrate legacy interjections and empty replacements once; retain disabled terms without activating them. One omission list, no duplicate controls.
+- For subtitle changes, inspect BiliDub and reference source first. Preserve CID/part/session checks, HTTPS/cookie boundaries; no invented binary protocols or WebView. Log safe stages/status/categories, no cookies/signed URLs. Cache only validated raw tracks, separately from translation/TTS, respecting clear/limit/account boundaries.
 
-- Before changing subtitle retrieval, inspect actual current BiliDub and reference source, preserve CID/part/session validation and HTTPS/cookie boundaries. Do not invent undocumented binary protocols or add a WebView to recover subtitles. Log safe endpoint/stage/status/error categories, never credentials or signed URLs. Keep raw subtitle cache separate from translation/TTS; cache only validated successful tracks and respect clear/limit/account boundaries.
-- Every functional release requires a versioned docs/releases/vX.Y.Z.md report with base revision, source evidence, before/after pipeline, changed files/functions, tests, known risks, unverified device behavior and rollback instructions. GitHub Actions must pass required regressions and existing signature verification before publication.
+## Verification and release
+
+- Functional changes: run applicable JVM/JS/static regressions and compact signed CI. Test error cases and migrations.
+- Scheduler regression: slack, catch-up, dense speech, WAV parsing, rate, pause/resume/seek, EOF and provider failures.
+- Device checks: refresh cancellation, nested header, tab-swipe cancellation, mini/full, rotation, PiP, accessibility, MPV/audio/TTS, account/cache migration. Disclose unverified behavior; no timing claims without measurement.
+- Keep package/signature/runtime/model compatibility. Bump Gradle version for functional release only; verify CI, signing and actual release; no release if required gates fail.
+- Functional release: short changelog and `docs/releases/vX.Y.Z.md` (base revision, relevant source evidence, before/after, files/functions, tests, risks, unverified device behavior, rollback).
+- Markdown-only maintenance: no code/version edits, build, tag or APK release. Workflow ignores Markdown-only pushes.
+- Keep docs concise and nonduplicative; update architecture when behavior changes. Retain license notices (including packaged assets) and historical evidence in Git.

@@ -1,9 +1,160 @@
 # Changelog
 
+Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
+
 ## v0.12.39
-- Recover from failed subtitle CDN tracks with verified legacy player-info and existing JSON DM compatibility.
-- Distinguish login, no track, network, HTTP, JSON and timeline failures; no secrets in diagnostics.
-- Independent bounded raw subtitle cache, session/part/track scoped; settings summary, quota and clear.
-- Remove obsolete video range cache controls and migrate old files/preferences.
-- Preserve MPV, scheduler, buffer, translation/TTS, gestures and signing identity.
-- See [source comparison, regression gate, and limitations](docs/releases/v0.12.39.md).
+- Ranked alternate subtitle tracks, legacy player catalogue, safe diagnostics and independent raw subtitle cache; remove old range cache.
+- [Detailed report](docs/releases/v0.12.39.md).
+
+## v0.12.38
+- Tap-select transcript words; edit or remove rules; unify legacy omissions and interjections.
+
+## v0.12.37
+- Shared sheet corners, side-specific seek feedback, native text selection and selective text-rule cache invalidation.
+
+## v0.12.36
+- Measured-duration adaptive dubbing scheduler; fixed transcript footer.
+
+## v0.12.35
+- Nested-scroll header, interactive subtabs, lazy pagination and interactive player gestures.
+
+## v0.12.34
+- Finger-tracked native page gestures and fixed header.
+
+## v0.12.33
+- Restore static settings and covers, sliding navigation and signed subtitle catalogue.
+
+## v0.12.32
+- Native navigation, player and list motion.
+
+## v0.12.31
+- Disarm pull-to-refresh when dragged back below the threshold.
+
+## v0.12.30
+- Native refresh indicator and aligned bottom navigation.
+
+## v0.12.29
+- Retain history tab snapshots.
+
+## v0.12.28
+- Compact About, shared player sheet and MediaSession artwork.
+
+## v0.12.27
+- Native browse gestures, series/transcript sheets and video-only PiP.
+
+## v0.12.26
+- Web guest BUVID session, WBI and bounded FFmpeg HTTP Range.
+
+## v0.12.25
+- Native MPV buffer defaults and current API quality list.
+
+## v0.12.24
+- Account-capped Auto quality and Piper retention across media handoffs.
+
+## v0.12.23
+- Actual requested quality, explicit retry and manual quality rollback.
+
+## v0.12.22
+- Restored native buffer and bounded HTTP range options (later superseded).
+
+## v0.12.21
+- Primary stream selection; remove automatic CDN recovery.
+
+## v0.12.20
+- Canonical web playurl, signed source preservation and single CDN alternative (later superseded).
+
+## v0.12.19
+- Bounded stream fallback, CDN request context and isolated TTS preview.
+
+## v0.12.18
+- MPV buffer settings, Piper samples and mini-player UX (buffer settings later removed).
+
+## v0.12.17
+- Opt-in per-session playback diagnostics.
+
+## v0.12.16
+- Direct MPV playback and bounded fallbacks; retire range relay.
+
+## v0.12.15
+- Persistent diagnostics, device history and bounded startup retries.
+
+## v0.12.14
+- Unified narration filters, music skipping and literal replacements.
+
+## v0.12.13
+- Shared Piper preview/audio cache and CDN transport diagnostics.
+
+## v0.12.12
+- Preview Piper voice samples before model download.
+
+## v0.12.11
+- Verified upstream GitHub MPV runtime download.
+
+## v0.12.10
+- API defaults and bounded startup phases; signing identity rotated during subsequent CI setup.
+
+## v0.12.9–0.12.3 — source snapshots
+- 0.12.9: In-video controls and access-error recovery.
+- 0.12.8: Compact temporary 2× indicator.
+- 0.12.7: Surface-only background transitions.
+- 0.12.6: Video-output health and bounded restoration.
+- 0.12.5: STV Cloudflare DoH.
+- 0.12.4: Automatic resume and minimizable opening state.
+- 0.12.3: Player details, PiP and native buffering.
+
+## v0.12.2
+- Service-owned playback, Activity reconnection and account/device history.
+
+## v0.12.1
+- PlaybackSession ownership and UI isolation; [historical review](REVIEW-0.12.1.md).
+
+## v0.12.0
+- Single player host, coalesced UI sampling, serial native worker and compact Base packaging.
+
+## v0.11.0–0.10.0
+- 0.11.0: RAM stream descriptors, SQLite watch history and optional Bilibili sync.
+- 0.10.0: Canonical VideoId/open requests, shared title repository, history and runtime mutation boundaries.
+
+## v0.9.6–0.9.0
+- 0.9.6: Retained browse state and cache epochs.
+- 0.9.5: Native tabs and shared translated titles.
+- 0.9.4: Unified opening and runtime management.
+- 0.9.3: Independent optional native Piper runtime.
+- 0.9.2: Piper model catalogs and SAF export.
+- 0.9.1: MPV runtime manager and pinned range download.
+- 0.9.0: Independent MPV runtime and compact Base.
+
+## v0.8.9–0.8.0
+- 0.8.9: Deferred subtitles, fast media handoff, cached Explore, PiP/background audio.
+- 0.8.8: Bounded recovery and Lite/Full flavors (retired).
+- 0.8.7: Direct MPV startup and related/transcript tabs.
+- 0.8.6: Quality selection and compact controls.
+- 0.8.5: Compact native packaging and optional dictionaries.
+- 0.8.4: Validated account sessions and WBI playurl.
+- 0.8.3: CDN probe failure handling and quality fallback (retired).
+- 0.8.2: CDN probing and startup recovery (retired).
+- 0.8.1: Background network cleanup and crash logging.
+- 0.8.0: Optional translated titles.
+
+## v0.7.9–0.7.0
+- 0.7.9: Following feed, runtime resource repair.
+- 0.7.8: Native discovery and related videos.
+- 0.7.7: Per-cue translation cache migration.
+- 0.7.6: Download ownership fix and ASR model manager.
+- 0.7.5: PiperHub/NghiTTS catalogs, model deduplication and QR handling.
+- 0.7.4: Bilibili account QR/cookie login and miniplayer close.
+- 0.7.3: Player layout, caption offset and quality switching.
+- 0.7.2: Adaptive prefetch and multi-mode sync (later replaced).
+- 0.7.1: Process-owned Piper, persistent caches, custom translation API and context.
+- 0.7.0: Native Piper integration and model import.
+
+## v0.6.3–0.3.1
+- 0.6.3: Music cue suppression and native icons.
+- 0.6.2: Optional STV DoH.
+- 0.6.1: STV endpoint fallback and cue retry.
+- 0.6.0: Inline player, preview tests and watch history.
+- 0.5.0: Native home, Android TTS, miniplayer and transcript.
+- 0.4.1: Bangumi links and episodes.
+- 0.4.0: Full-window player gestures and audio controls.
+- 0.3.2: Player gesture controls and rotation.
+- 0.3.1: Localized routes and short-link parsing.

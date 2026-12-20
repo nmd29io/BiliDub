@@ -1,0 +1,66 @@
+# BiliDub architecture
+
+Current implementation at v0.12.39. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+
+## Entry and lifecycle
+
+```text
+Explore / history / share / paste / browser intent
+  -> MainActivity -> MediaOpenCoordinator -> BiliSource / StreamCache
+  -> PlaybackService -> PlaybackSession -> MPV (video/audio clock)
+                     -> deferred subtitles -> Playback -> translation -> TTS
+  -> PlayerOverlay (observer, same session across presentation changes)
+```
+
+| Area | Source entry points | Responsibility |
+| --- | --- | --- |
+| Navigation and gestures | MainActivity, BrowsePanel, NativeTabs, SwipePager, CollapsingHeaderLayout, PullRefreshLayout, GesturePolicy | One retained browse root; presentational tabs, header, refresh and scroll. |
+| Media opening | VideoId, VideoOpenRequest, MediaOpenCoordinator, BiliSource, StreamCache | Canonical video/part/episode, short-link resolution, account/quality-scoped stream descriptors, explicit resume/restart, stale-open cancellation. |
+| Native playback | PlaybackService, PlaybackSession, PlaybackController, VideoSurfaceState, VideoOutputHealth, PlaybackStatePublisher | Service-owned session, serialized MPV worker, generation-bound surface, seek/quality/rate/audio focus and MediaSession. |
+| Player UI | PlayerOverlay, PlayerSheet, RelatedPanel, SeriesInfo, SeekFeedback, TranscriptWordPopup, WordSelection | Single overlay, mini/full/PiP, shared sheets, transcript selection and seek feedback; no independent MPV ownership. |
+| Account and sources | BiliAccountStore, BiliLogin, BiliCookie, BiliPlaySession, BiliWbi, BiliSubtitle, TrackInfo | Keystore-protected credentials, native session/signing, catalogue/track validation. |
+| Narration | Playback, AdaptiveDubScheduler, SpeechSync, AudioOutput, Softsub, CueContext, AndroidTtsFiles, PiperRuntime | Cue buffering, translation, WAV synthesis/playback, measured-duration scheduling, independent user rate. |
+| Settings and text | HomePanel, Settings, TranslationOptions, TtsChoices, SpeechTextRules, TextRuleConfig, SpeechTextOptions | Translation profile, voice/volume, immutable raw text, display replacement and speech-only omissions. |
+| Browse/history | FeedPanel, BiliFeed, FeedCache, CoverLoader, TitleRepository, HistoryPanel, HistoryViewModel, HistoryRepository, HistoryRecorder, HistorySync | Shared title/cover caching, retained pages, scoped SQLite history and optional sync. |
+| Runtime/models | RuntimeModule, RuntimeManagerActivity, RuntimeAccess, MpvRuntime, MpvRuntimeDownload, PiperNativeDownload, PiperModels, PiperCatalog, AsrModelsActivity | Verified independent native runtime/model packages, gated mutations, preview and cancellation. |
+| Diagnostics | BridgeLog, CrashLog, PlaybackDiagnostics, SessionTrace | Local logs, bounded counters and opt-in diagnostics; redact credentials and signed URLs. |
+
+Activity recreation can reconnect to the service-owned live session; process-death playback restoration is not implemented. Explicit close/task removal ends the session. Surface detach is presentation-only for ordinary transitions; do not seek/reopen media merely to animate a view.
+
+## Video and subtitles
+
+- The media path is short-link/metadata → verified account or guest BUVID → authorized playurl (WBI/PGC) → primary validated video/audio URLs. Select actual response qualities, prefer AVC for a quality and highest audio bitrate. Auto observes account permissions. MPV uses direct FFmpeg HTTP, 1 MiB request settings and native-default cache/demuxer buffering; no loopback relay, disk range store, CDN probing or automatic video CDN alternatives. Manual quality switching may roll back.
+- Subtitles run on a cancellable worker after media handoff. Cache hit first; otherwise signed `/x/player/wbi/v2` → legacy `/x/player/v2` → existing JSON `/x/v2/dm/view`. Preserve bvid/aid/cid/part and episode identity; rank viable vi/zh tracks. Accept `body` or `data.body`, validate timeline and attach cues without restarting MPV.
+- Subtitle-only bounds: six unique CDN URLs, 45 s network deadline, up to three HTTPS requests per redirect chain. Never forward account cookies beyond exact HTTPS API origin. Failed/login-restricted tracks are not cached; original video still plays. No verified protobuf decoder, ASR or OCR fallback.
+- Signed URLs and session cookies are not diagnostics. The source catalogue may change; fixture tests alone cannot prove live connectivity.
+
+## Translation, TTS and text rules
+
+```text
+Original cues -> raw translation (profile/context/cache) -> display replacements -> transcript/caption
+                                                       -> speech text rules -> WAV cache/synthesis -> scheduler
+```
+
+- Index and custom chat/completions can use contextual title, neighboring cues, glossary and style; STV uses its own transport and optional STV-only Cloudflare DoH. Custom API endpoint authentication is separate.
+- One narration voice uses measured WAV durations: `AdaptiveDubScheduler` looks at up to 10 ready cues, targets 500 ms delay, bounds speech at 1.30× and video correction at 0.85× relative to user speed. Use gaps; do not expire started narration at cue end. Excess queued narration can drain after EOF; failures remain errors. Seek/session/provider reset invalidates stale audio.
+- Text edits preserve raw translations and only invalidate affected synthesized speech, with no forced reset of the active voice. Unified omissions are speech-only; nonempty replacements affect display and speech. Music filtering is conservative text/metadata detection.
+- Piper runtime/model loading is process-owned and retained across handoffs. Memory trim is conditional on playback, warming and recent synthesis activity. ASR models are downloadable files only.
+
+## Cache and persistence
+
+| Store | Implementation / scope | Defaults and invalidation |
+| --- | --- | --- |
+| Stream descriptors | StreamCache; account/quality + canonical media identity | RAM only, up to 16 entries, max 5 min or earlier signed expiry; invalidated by scope, clear or actual errors. |
+| Raw subtitles | SubtitleCache; session + route/aid/cid/part + language/track | 32 MiB default, max 128 MiB / 512 entries, 7-day TTL; validated original cues, LRU, clear epoch. |
+| Translations | DiskCache; SQLite profile + cue identity / source timeline | 32 MiB logical default; separate from speech cache and original cue cache. |
+| WAV TTS / preview | DiskCache; final spoken text and voice/model identity | 128 MiB TTS and 32 MiB Piper samples by default; independent controls. |
+| Explore / title / cover | FeedCache, TitleRepository, CoverLoader | Account/mode/query or translator-profile scope; retained scroll, epoch and generation guards. |
+| Watch history | HistoryRepository, HistoryRecorder | Scoped by account UID/session plus device history, bounded SQLite rows; optional sync. |
+
+Cache limits are preferences, not RAM guarantees. Video disk-range files/preferences are migrated away by BiliApplication/LegacyVideoCache. Model/runtime files and history are not disposable media caches.
+
+## Build and verification
+
+- Application ID `io.nmd29.bilidub`, namespace `io.nmd29.wvttsbridge`, minSdk 26 / targetSdk 34. Version in app/build.gradle.
+- Compact Base uses pinned dependencies and SDK 34 build tools, ECJ/R8, resource/package verification; MPV 0.2.1 and Piper 1.1 ARM64 runtime packages and models are installed separately. Runtime updates are not in-process hot swaps.
+- CI and signing in [GITHUB-ACTIONS.md](../GITHUB-ACTIONS.md). Tests in `tests/`; required gates defined in the workflow. JVM/static/package tests are not real Android playback tests. See [development rules](../AGENTS.md) for device verification and release reporting.
