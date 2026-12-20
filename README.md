@@ -511,3 +511,9 @@ The long-press speed indicator is a separate small 13sp badge at the top center 
 - MPV 0.2.1 uses the official GitHub release AAR as the first source. Its complete file SHA-256 and the exact 19,199,080-byte ARM64 range match the existing Maven Central artifact; on GitHub network, range or checksum failure, try the previously pinned Maven URL once. Cancellation prevents fallback.
 - Piper 1.1 already downloads its verified ARM64/eSpeak ranges directly from the upstream GitHub release and remains unchanged. Neither runtime nor voice models are added to Base, and manual ZIP import remains available. No third-party binary is rehosted in the BiliDub repository.
 - Confirmed the MPV GitHub release returned HTTP 206 and the exact pinned SHA-256 of the ARM64 range. Device download/playback requires review.
+
+### v0.12.35 — Navigation and player gestures
+- Native nested-scroll header with fixed content viewport; bottom and subtab gestures preserve cache/scroll state.
+- Explore automatic pagination near the end of a scrolling list; manual retry retained.
+- Portrait drag to mini-player, mini-player drag up, swipe up for fullscreen and down to leave, double tap seek, hold 2×, pinch zoom and lift for precision seek.
+- No new gesture preferences, no new dependencies or subtitle/playback resolver changes.

@@ -249,6 +249,7 @@ final class PlayerOverlay {
             public void onProgressChanged(SeekBar b,int p,boolean user){if(user)time.setText(stamp(media.duration*p/10000.0)+" / "+stamp(media.duration));}
             public void onStopTrackingTouch(SeekBar b){double t=media.duration*b.getProgress()/10000.0;dragging=false;seekAbsolute(t);showControls(true);}
         });
+        installPreciseSeek(seek);
         progressRow=new LinearLayout(host);progressRow.setGravity(Gravity.CENTER_VERTICAL);panel.addView(progressRow,new LinearLayout.LayoutParams(-1,dp(40)));
         time=new TextView(host);time.setTextColor(Color.WHITE);time.setTextSize(13);time.setText("0:00 / "+stamp(media.duration));time.setTypeface(android.graphics.Typeface.MONOSPACE);time.setMinWidth((int)Math.ceil(time.getPaint().measureText(stamp(media.duration)+" / "+stamp(media.duration))));progressRow.addView(time,new LinearLayout.LayoutParams(-2,-2));
         seek.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
@@ -301,60 +302,107 @@ final class PlayerOverlay {
         if(p.bottomMargin!=bottom||p.leftMargin!=left||p.rightMargin!=right){p.bottomMargin=bottom;p.leftMargin=left;p.rightMargin=right;caption.setLayoutParams(p);}
     }
     private void installGestures(FrameLayout area){
-        final int[] mode={0};final float[] x={0},y={0},bright={0};final int[] vol={0};
-        final double[] start={0},target={0};
+        final int[] mode={0},lastSide={0};final float[] x={0},y={0};final long[] lastTap={0};
+        final int slop=ViewConfiguration.get(host).getScaledTouchSlop();
         GestureDetector detector=new GestureDetector(host,new GestureDetector.SimpleOnGestureListener(){
             public boolean onDown(MotionEvent e){return true;}
-            public boolean onSingleTapConfirmed(MotionEvent e){if(mini)setMini(false);else showControls(!controlsVisible);return true;}
+            public boolean onSingleTapConfirmed(MotionEvent e){
+                int side=GesturePolicy.doubleTapSeconds(e.getX(),area.getWidth());
+                if(side!=0&&side==lastSide[0]&&e.getEventTime()-lastTap[0]<650){relativeSeek(side);lastTap[0]=e.getEventTime();}
+                else showControls(!controlsVisible);return true;
+            }
             public boolean onDoubleTap(MotionEvent e){
-                int jump=GesturePolicy.doubleTapSeconds(e.getX(),area.getWidth());
-                if(jump!=0)relativeSeek(jump);else togglePlayback();return true;
+                int side=GesturePolicy.doubleTapSeconds(e.getX(),area.getWidth());
+                if(side!=0){relativeSeek(side);lastSide[0]=side;lastTap[0]=e.getEventTime();}
+                else showControls(!controlsVisible);return true;
             }
-            public void onLongPress(MotionEvent e){if(mode[0]==0){mode[0]=5;startHold();}}
-            public boolean onScroll(MotionEvent e1,MotionEvent e2,float dx,float dy){
-                if(mini||!session.ready()||mode[0]>=4||e1==null)return false;
-                float h=e2.getX()-x[0],v=y[0]-e2.getY();
-                if(mode[0]==0)mode[0]=GesturePolicy.dragMode(h,v,x[0],area.getWidth(),immersive());
-                if(mode[0]==6||mode[0]==7)return true;
-                if(mode[0]==1){
-                    target[0]=Math.max(0,Math.min(media.duration,start[0]+h/Math.max(1,area.getWidth())*Math.min(media.duration,120)));
-                    dragging=true;showGesture(stamp(target[0])+" / "+stamp(media.duration),0);
-                }else if(mode[0]==2){
-                    float b=Math.max(.03f,Math.min(1f,bright[0]+v/Math.max(1,area.getHeight())));
-                    WindowManager.LayoutParams lp=host.getWindow().getAttributes();lp.screenBrightness=b;host.getWindow().setAttributes(lp);
-                    showGesture("Độ sáng "+Math.round(b*100)+"%",0);
-                }else{
-                    int value=Math.max(0,Math.min(100,vol[0]+Math.round(v/Math.max(1,area.getHeight())*100)));
-                    preferences.edit().putInt("originalVolume",value).apply();
-                    showGesture("Tiếng video "+value+"%",0);
-                }
-                return true;
-            }
+            public boolean onDoubleTapEvent(MotionEvent e){return true;}
+            public void onLongPress(MotionEvent e){if(mode[0]==0&&session.ready()){mode[0]=5;startHold();}}
         });
         ScaleGestureDetector scale=new ScaleGestureDetector(host,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
             public boolean onScale(ScaleGestureDetector d){
                 if(mini||!session.ready())return false;zoom=Math.max(0,Math.min(1.5f,zoom+(float)(Math.log(d.getScaleFactor())/Math.log(2))));
-                double z=zoom;session.zoom(z);showGesture("Zoom "+Math.round(100*Math.pow(2,z))+"%",0);return true;
+                session.zoom(zoom);showGesture("Zoom "+Math.round(100*Math.pow(2,zoom))+"%",0);return true;
             }
         });
+        scale.setQuickScaleEnabled(false);
         final View.OnTouchListener miniTouch=miniTouch();
         area.setOnTouchListener((v,e)->{
             int action=e.getActionMasked();
             if(mini)return miniTouch.onTouch(v,e);
-            if(action==MotionEvent.ACTION_DOWN){
-                mode[0]=0;x[0]=e.getX();y[0]=e.getY();start[0]=target[0]=session.position();
-                bright[0]=host.getWindow().getAttributes().screenBrightness;if(bright[0]<0)bright[0]=.5f;
-                vol[0]=preferences.getInt("originalVolume",100);
+            if(action==MotionEvent.ACTION_DOWN){mode[0]=0;x[0]=e.getRawX();y[0]=e.getRawY();}
+            float dx=e.getRawX()-x[0],dy=e.getRawY()-y[0];
+            if(action==MotionEvent.ACTION_POINTER_DOWN){
+                if(mode[0]==6)abortPlayerDrag();
+                mode[0]=4;endHold();cancelDetector(detector,e);
             }
-            if(action==MotionEvent.ACTION_POINTER_DOWN){mode[0]=4;dragging=false;endHold();MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);detector.onTouchEvent(cancel);cancel.recycle();}
+            if(action==MotionEvent.ACTION_MOVE&&mode[0]==0){
+                int direction=GesturePolicy.playerSwipe(dx,dy,slop,immersive());
+                if(direction!=0){mode[0]=direction;cancelDetector(detector,e);if(direction==6)beginPlayerDrag();}
+                else if(Math.abs(dx)>slop&&Math.abs(dx)>Math.abs(dy)){mode[0]=7;cancelDetector(detector,e);}
+            }
+            if(mode[0]==6&&action==MotionEvent.ACTION_MOVE)dragPlayer(dy);
             scale.onTouchEvent(e);
-            if(mode[0]!=4)detector.onTouchEvent(e);
+            if(mode[0]==0||mode[0]==5)detector.onTouchEvent(e);
             if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
-                if(mode[0]==6&&action==MotionEvent.ACTION_UP&&e.getY()-y[0]>dp(45))setMini(true);
-                if(mode[0]==1&&action==MotionEvent.ACTION_UP)seekAbsolute(target[0]);dragging=false;endHold();
-                if(mode[0]!=0&&mode[0]!=5){ui.removeCallbacks(clearGesture);ui.postDelayed(clearGesture,700);if(controlsVisible)showControls(true);}
+                boolean up=action==MotionEvent.ACTION_UP;
+                if(mode[0]==6){if(up&&dy>dp(55))setMini(true);else abortPlayerDrag();}
+                else if(up&&((mode[0]==8&&dy<-dp(55))||(mode[0]==9&&dy>dp(55))))rotateScreen();
+                endHold();
+                if(mode[0]==4){ui.removeCallbacks(clearGesture);ui.postDelayed(clearGesture,700);}
+                mode[0]=0;
             }
             return true;
+        });
+    }
+    private static void cancelDetector(GestureDetector detector,MotionEvent e){
+        MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);detector.onTouchEvent(cancel);cancel.recycle();
+    }
+    private android.graphics.RectF dragStart,dragEnd;
+    private void beginPlayerDrag(){
+        cancelMiniMotion();
+        if(!playerInitialized||shell==null||pipMode||pipRequest||immersive())return;
+        dragStart=miniBounds();if(dragStart==null)return;
+        int w=shell.getWidth(),h=shell.getHeight(),nav=browse.navHeight();
+        dragEnd=mini?new android.graphics.RectF(0,0,w,Math.min(w*9/16,Math.max(dp(140),h-dp(160)))):
+            new android.graphics.RectF(dp(4),h-nav-dp(86),dp(130),h-nav-dp(22));
+        if(!mini){browse.view.setVisibility(View.VISIBLE);shell.setBackgroundColor(Color.TRANSPARENT);videoRoot.bringToFront();}
+    }
+    private void dragPlayer(float dy){
+        if(dragStart==null||dragEnd==null)return;
+        float travel=Math.max(dp(100),Math.abs(dragEnd.top-dragStart.top));
+        float t=Math.max(0,Math.min(1,(mini?-dy:dy)/travel));
+        float left=dragStart.left+(dragEnd.left-dragStart.left)*t,top=dragStart.top+(dragEnd.top-dragStart.top)*t;
+        float width=dragStart.width()+(dragEnd.width()-dragStart.width())*t,height=dragStart.height()+(dragEnd.height()-dragStart.height())*t;
+        videoRoot.setPivotX(0);videoRoot.setPivotY(0);
+        videoRoot.setTranslationX(left-videoRoot.getLeft());videoRoot.setTranslationY(top-videoRoot.getTop());
+        videoRoot.setScaleX(width/videoRoot.getWidth());videoRoot.setScaleY(height/videoRoot.getHeight());
+        if(mini){miniBar.setAlpha(1-t);miniProgress.setAlpha(1-t);}else transcript.setAlpha(1-t);
+    }
+    private void abortPlayerDrag(){
+        if(dragStart==null)return;
+        android.graphics.RectF previous=miniBounds();cancelMiniMotion();layoutMode();animateMini(previous);
+    }
+    private void installPreciseSeek(SeekBar bar){
+        bar.setOnTouchListener(new View.OnTouchListener(){
+            float lastX,startY;int original;float progress;
+            public boolean onTouch(View v,MotionEvent e){
+                if(!bar.isEnabled())return false;
+                int action=e.getActionMasked();int width=Math.max(1,bar.getWidth()-bar.getPaddingLeft()-bar.getPaddingRight());
+                if(action==MotionEvent.ACTION_DOWN){
+                    original=bar.getProgress();lastX=e.getRawX();startY=e.getRawY();
+                    progress=10000f*(e.getX()-bar.getPaddingLeft())/width;dragging=true;ui.removeCallbacks(autoHide);bar.getParent().requestDisallowInterceptTouchEvent(true);
+                }else if(action==MotionEvent.ACTION_MOVE){
+                    progress+=(e.getRawX()-lastX)*10000f/width*GesturePolicy.seekSensitivity(startY-e.getRawY(),dp(30));
+                    lastX=e.getRawX();
+                }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                    dragging=false;bar.getParent().requestDisallowInterceptTouchEvent(false);
+                    if(action==MotionEvent.ACTION_UP)seekAbsolute(media.duration*bar.getProgress()/10000.0);else bar.setProgress(original);
+                    showControls(true);return true;
+                }else return true;
+                progress=Math.max(0,Math.min(10000,progress));bar.setProgress(Math.round(progress));
+                time.setText(stamp(media.duration*progress/10000.0)+" / "+stamp(media.duration));return true;
+            }
         });
     }
     private void rotateScreen(){
@@ -525,12 +573,21 @@ final class PlayerOverlay {
         host.openLink(request);
     }
     private View.OnTouchListener miniTouch(){
-        return new View.OnTouchListener(){float x,y;boolean tracking;public boolean onTouch(View v,MotionEvent e){
+        return new View.OnTouchListener(){float x,y;boolean tracking,expanding;public boolean onTouch(View v,MotionEvent e){
             if(!mini)return false;int action=e.getActionMasked();
-            if(action==MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();tracking=true;return true;}
-            if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){tracking=false;return true;}
-            if(action==MotionEvent.ACTION_UP&&tracking){tracking=false;float dx=e.getRawX()-x,dy=e.getRawY()-y;
-                if(GesturePolicy.dismissMini(dx,dy,dp(45)))returnHome();else if((dy< -dp(45)&&Math.abs(dy)>Math.abs(dx)*1.4f)||(Math.abs(dx)<dp(12)&&Math.abs(dy)<dp(12)))setMini(false);return true;}
+            if(action==MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();tracking=true;expanding=false;return true;}
+            float dx=e.getRawX()-x,dy=e.getRawY()-y;
+            if(action==MotionEvent.ACTION_MOVE&&tracking){
+                if(!expanding&&dy<-dp(8)&&Math.abs(dy)>Math.abs(dx)*1.4f){expanding=true;beginPlayerDrag();}
+                if(expanding)dragPlayer(dy);return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){tracking=false;if(expanding)abortPlayerDrag();expanding=false;return true;}
+            if(action==MotionEvent.ACTION_UP&&tracking){tracking=false;
+                if(expanding){if(dy<-dp(55))setMini(false);else abortPlayerDrag();}
+                else if(GesturePolicy.dismissMini(dx,dy,dp(45)))returnHome();
+                else if(Math.abs(dx)<dp(12)&&Math.abs(dy)<dp(12))setMini(false);
+                expanding=false;return true;
+            }
             return true;
         }};
     }
@@ -664,7 +721,7 @@ final class PlayerOverlay {
         if(videoRoot==null||videoRoot.getWidth()==0||videoRoot.getHeight()==0||!NativeMotion.enabled()||pipMode||pipRequest||host.getResources().getConfiguration().orientation!=Configuration.ORIENTATION_PORTRAIT)return null;
         return new android.graphics.RectF(videoRoot.getX(),videoRoot.getY(),videoRoot.getX()+videoRoot.getWidth()*videoRoot.getScaleX(),videoRoot.getY()+videoRoot.getHeight()*videoRoot.getScaleY());
     }
-    private void cancelMiniMotion(){miniMotionGeneration++;if(videoRoot!=null)NativeMotion.reset(videoRoot);if(miniBar!=null)NativeMotion.reset(miniBar);if(miniProgress!=null)NativeMotion.reset(miniProgress);}
+    private void cancelMiniMotion(){miniMotionGeneration++;dragStart=null;dragEnd=null;if(transcript!=null)transcript.setAlpha(1);if(videoRoot!=null)NativeMotion.reset(videoRoot);if(miniBar!=null)NativeMotion.reset(miniBar);if(miniProgress!=null)NativeMotion.reset(miniProgress);}
     private void animateMini(android.graphics.RectF previous){
         if(previous==null||videoRoot==null||shell==null)return;
         final int token=miniMotionGeneration;final FrameLayout target=videoRoot;

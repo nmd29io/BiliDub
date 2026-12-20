@@ -8,6 +8,13 @@ final class GesturePolicyTest {
         check(GesturePolicy.seekTarget(95,10,100)==100);
         check(GesturePolicy.seekTarget(23,10,100)==33);
         check(GesturePolicy.HOLD_SPEED==2);
+        check(GesturePolicy.playerSwipe(0,60,8,false)==6);
+        check(GesturePolicy.playerSwipe(0,-60,8,false)==8);
+        check(GesturePolicy.playerSwipe(0,60,8,true)==9);
+        check(GesturePolicy.playerSwipe(60,10,8,false)==0);
+        check(GesturePolicy.seekSensitivity(100,30)==.10f);
+        check(GesturePolicy.seekSensitivity(40,30)==.25f);
+        check(GesturePolicy.seekSensitivity(0,30)==1f);
         check(GesturePolicy.dismissMini(0,60,45));
         check(!GesturePolicy.dismissMini(0,-60,45));
         check(!GesturePolicy.dismissMini(5,8,45));

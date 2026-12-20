@@ -73,7 +73,7 @@ final class PullRefreshLayout extends FrameLayout {
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
                 if(settling){indicator.animate().withEndAction(null).cancel();hideIndicator();}
-                candidate=!refreshing&&canRefresh.getAsBoolean()&&!list.canScrollVertically(-1)
+                candidate=!CollapsingHeaderLayout.hasHiddenHeader(this)&&!refreshing&&canRefresh.getAsBoolean()&&!list.canScrollVertically(-1)
                     &&e.getX()>dp(24)&&e.getX()<getWidth()-dp(24);
                 dragging=false;armed=false;downX=e.getX();downY=e.getY();break;
             case MotionEvent.ACTION_MOVE:

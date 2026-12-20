@@ -15,7 +15,9 @@ final class HistoryPanel implements AutoCloseable {
     private final Consumer<VideoOpenRequest> open;
     private final EditText search;
     private final Button account,device;
-    private final View tabs;
+    private final TabRail tabs;
+    private final SwipePager pager;
+    private View preview; private float swipeOffset; private android.animation.ValueAnimator swipeMotion;
     private final View footer;
     private boolean localOnly,pulling,refreshingLocal;
     private final PullRefreshLayout pullRefresh;
@@ -48,7 +50,7 @@ final class HistoryPanel implements AutoCloseable {
         Button menu=new Button(a);menu.setText("⋮");menu.setTextSize(23);menu.setContentDescription("Tùy chọn lịch sử");
         NativeTabs.style(menu,false);menu.setOnClickListener(this::options);
         bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));view.addView(bar);
-        LinearLayout strip=new LinearLayout(a);tabs=strip;
+        TabRail strip=new TabRail(a);tabs=strip;
         account=new Button(a);device=new Button(a);
         account.setText("Tài khoản");device.setText("Thiết bị");
         for(Button tab:new Button[]{account,device}){
@@ -57,9 +59,15 @@ final class HistoryPanel implements AutoCloseable {
         }
         view.addView(strip);
         notice=new TextView(a);notice.setTextSize(13);view.addView(notice);
-        list=new ListView(a);
+        list=new ListView(a);list.setNestedScrollingEnabled(true);
         pullRefresh=new PullRefreshLayout(a,list,()->active&&!closed&&!pulling&&!refreshingLocal,this::gestureRefresh);
-        view.addView(pullRefresh,new LinearLayout.LayoutParams(-1,0,1));
+        pager=new SwipePager(a,new SwipePager.Host(){
+            public boolean canStart(int direction,float x,float y){return canSwipe(direction);}
+            public boolean busy(){return swipeMotion!=null;}
+            public void drag(float dx){dragHistory(dx);}
+            public void release(float speed,boolean cancelled){releaseHistory(speed,cancelled);}
+        });
+        pager.addView(pullRefresh,new FrameLayout.LayoutParams(-1,-1));view.addView(pager,new LinearLayout.LayoutParams(-1,0,1));
         adapter=new BaseAdapter(){
             public int getCount(){return visible.size();}
             public Object getItem(int i){return visible.get(i);}
@@ -90,9 +98,60 @@ final class HistoryPanel implements AutoCloseable {
     }
     void inset(int px){if(footer.getLayoutParams().height!=Math.max(1,px)){
         footer.setLayoutParams(new AbsListView.LayoutParams(-1,Math.max(1,px)));}}
-    private void select(boolean local){
+    private boolean canSwipe(int direction){return active&&!closed&&BiliAccountStore.exists(host)&&direction==(localOnly?-1:1);}
+    boolean handlesSwipe(int direction,float x,float y){
+        int[] loc=new int[2];pager.getLocationOnScreen(loc);
+        return canSwipe(direction)&&x>=loc[0]&&x<loc[0]+pager.getWidth()&&y>=loc[1]&&y<loc[1]+pager.getHeight();
+    }
+    private View cachedPreview(){
+        String scope=localOnly?HistoryRepository.scope(host.getApplicationContext()):HistoryRepository.LOCAL;
+        Map<String,String> saved=titlesByScope.getOrDefault(scope,Collections.emptyMap());
+        List<WatchEntry> rows=HistoryViewModel.filter(rowsByScope.getOrDefault(scope,Collections.emptyList()),saved,search.getText().toString());
+        ListView cached=new ListView(host);cached.setBackgroundColor(UiStyle.bg(host));
+        cached.setAdapter(new BaseAdapter(){
+            public int getCount(){return rows.size();}
+            public Object getItem(int i){return rows.get(i);}
+            public long getItemId(int i){return rows.get(i).url.hashCode();}
+            public View getView(int i,View old,ViewGroup parent){
+                LinearLayout row;
+                if(old==null){
+                    row=new LinearLayout(host);row.setGravity(Gravity.CENTER_VERTICAL);int pad=UiStyle.dp(host,12);row.setPadding(0,pad/2,0,pad/2);
+                    ImageView image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);row.addView(image,new LinearLayout.LayoutParams(pad*8,pad*5));
+                    row.addView(host.getLayoutInflater().inflate(android.R.layout.simple_list_item_2,row,false),new LinearLayout.LayoutParams(0,-2,1));
+                }else row=(LinearLayout)old;
+                WatchEntry e=rows.get(i);ImageView image=(ImageView)row.getChildAt(0);
+                image.setVisibility(e.cover.isEmpty()?View.GONE:View.VISIBLE);image.setImageBitmap(FeedCovers.get(BiliFeed.cover(e.cover)));
+                ((TextView)row.findViewById(android.R.id.text1)).setText(saved.getOrDefault(e.url,e.title));
+                ((TextView)row.findViewById(android.R.id.text2)).setText(HistoryViewModel.summary(e));return row;
+            }
+        });
+        int[] scroll=scrollByScope.get(scope);if(scroll!=null&&!rows.isEmpty())cached.setSelectionFromTop(Math.min(scroll[0],rows.size()-1),scroll[1]);
+        return cached;
+    }
+    private void dragHistory(float dx){
+        int direction=PageSwipePolicy.direction(dx);
+        if(!canSwipe(direction)){clearHistorySwipe();return;}
+        if(preview==null){preview=cachedPreview();preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);pager.addView(preview,new FrameLayout.LayoutParams(-1,-1));}
+        positionHistory(dx,direction);
+    }
+    private void positionHistory(float dx,int direction){
+        swipeOffset=dx;pullRefresh.setTranslationX(dx);
+        if(preview!=null)preview.setTranslationX(dx+direction*pager.getWidth());
+        tabs.position((localOnly?1:0)-dx/Math.max(1,pager.getWidth()),false);
+    }
+    private void releaseHistory(float speed,boolean cancelled){
+        float from=swipeOffset;int direction=PageSwipePolicy.direction(from);
+        boolean commit=!cancelled&&preview!=null&&SwipePager.commit(pager,from,speed);
+        if(preview==null||!NativeMotion.enabled()){finishHistorySwipe(commit);return;}
+        swipeMotion=SwipePager.settle(from,commit?Math.signum(from)*pager.getWidth():0,dx->positionHistory(dx,direction),()->{swipeMotion=null;finishHistorySwipe(commit);});swipeMotion.start();
+    }
+    private void clearHistorySwipe(){if(preview!=null){pager.removeView(preview);preview=null;}swipeOffset=0;NativeMotion.reset(pullRefresh);tabs.position(localOnly?1:0,false);}
+    private void finishHistorySwipe(boolean commit){clearHistorySwipe();if(commit){select(!localOnly,false);tabs.position(localOnly?1:0,false);}}
+    private void cancelHistorySwipe(){if(swipeMotion!=null){swipeMotion.cancel();swipeMotion=null;}clearHistorySwipe();}
+    private void select(boolean local){cancelHistorySwipe();select(local,true);}
+    private void select(boolean local,boolean animate){
         if(localOnly==local)return;
-        pullRefresh.finish();refreshingLocal=false;localOnly=local;cancel();reload();NativeMotion.enter(pullRefresh,local?1:-1,200);
+        pullRefresh.finish();refreshingLocal=false;localOnly=local;cancel();reload();if(animate)NativeMotion.enter(pullRefresh,local?1:-1,200);
     }
     private void options(View anchor){
         PopupMenu menu=new PopupMenu(host,anchor);
@@ -117,16 +176,16 @@ final class HistoryPanel implements AutoCloseable {
             String current=TitleRepository.profile(host);long g=FeedCache.epoch();if(!current.equals(profile)||epoch!=g){titles.clear();attempted.clear();}profile=current;epoch=g;
             HistoryRepository.prefs(host).registerOnSharedPreferenceChangeListener(historyListener);
             events=AppEvents.observe(change->{if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();profile=next;epoch=latestEpoch;render();translate();}});
-            reload();if(HistoryRepository.syncEnabled(host)&&BiliAccountStore.exists(host)&&!localOnly&&System.currentTimeMillis()-lastPull>120000)pull();
+            reload();if(HistoryRepository.syncEnabled(host)&&BiliAccountStore.exists(host)&&!localOnly&&lastPull==0)pull();
         }else{
-            pullRefresh.finish();refreshingLocal=false;readGeneration++;HistoryRepository.prefs(host).unregisterOnSharedPreferenceChangeListener(historyListener);AppEvents.forget(events);events=null;cancel();
+            cancelHistorySwipe();pullRefresh.finish();refreshingLocal=false;readGeneration++;HistoryRepository.prefs(host).unregisterOnSharedPreferenceChangeListener(historyListener);AppEvents.forget(events);events=null;cancel();
         }
     }
     private void reload(){
         boolean logged=BiliAccountStore.exists(host);if(!logged)localOnly=false;
         String scope=localOnly?HistoryRepository.LOCAL:HistoryRepository.scope(host.getApplicationContext());
         tabs.setVisibility(logged?View.VISIBLE:View.GONE);
-        NativeTabs.style(account,!localOnly);NativeTabs.style(device,localOnly);
+        tabs.style(account,!localOnly);tabs.style(device,localOnly);if(preview==null)tabs.position(localOnly?1:0,true);
         final int token=++readGeneration;
         if(!scope.equals(shownScope)){
             cancel();

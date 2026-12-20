@@ -10,12 +10,13 @@ final class GesturePolicy {
     static double seekTarget(double position,int delta,double duration){
         return Math.max(0,Math.min(duration,position+delta));
     }
-    // 1 seek, 2 brightness, 3 video volume, 6 minimize, 7 ignored.
-    static int dragMode(float horizontal,float vertical,float x,int width,boolean fullscreen){
-        if(Math.abs(horizontal)>Math.abs(vertical))return 1;
-        if(!fullscreen)return vertical<0?6:7;
-        return x<width/2f?2:3;
+    // 6: portrait minimize, 8: enter fullscreen, 9: leave fullscreen.
+    static int playerSwipe(float dx,float dy,float slop,boolean fullscreen){
+        if(Math.abs(dy)<=slop||Math.abs(dy)<=Math.abs(dx)*1.35f)return 0;
+        if(fullscreen)return dy>0?9:0;
+        return dy>0?6:8;
     }
+    static float seekSensitivity(float lift,float threshold){return lift>threshold*3?.10f:lift>threshold?.25f:1f;}
     static boolean minimize(float dx,float dy,float threshold){
         return dy>=threshold&&dy>Math.abs(dx);
     }

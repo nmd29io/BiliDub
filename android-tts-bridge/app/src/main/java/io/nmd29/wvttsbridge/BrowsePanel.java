@@ -16,6 +16,7 @@ final class BrowsePanel {
     static final int EXPLORE=0,HISTORY=1,SETTINGS=2;
     final LinearLayout view;
     private final SwipePager content;
+    private final CollapsingHeaderLayout scrollingHeader;
     private final Activity a;
     private final HomePanel settings;
     private final Consumer<VideoOpenRequest> open;
@@ -29,7 +30,7 @@ final class BrowsePanel {
     private final String[] labels={"Khám phá","Lịch sử","Cài đặt"};
     private int page=EXPLORE;
     private int bottomInset;
-    void inset(int px){bottomInset=px;if(feed!=null)feed.inset(px);if(history!=null)history.inset(px);settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+px);}
+    void inset(int px){bottomInset=px;if(feed!=null)feed.inset(px+dp(56));if(history!=null)history.inset(px+dp(56));settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+px+dp(56));}
     private boolean active;
     private FeedPanel feed;
     private HistoryPanel history;
@@ -39,16 +40,16 @@ final class BrowsePanel {
         view.setBackgroundColor(UiStyle.bg(a));
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(4),dp(8),dp(4));
         title=new TextView(a);title.setTextSize(23);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);
-        searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(feed!=null)feed.openSearch();});header.addView(searchIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));view.addView(header,new LinearLayout.LayoutParams(-1,dp(56)));
+        searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(feed!=null)feed.openSearch();});header.addView(searchIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
         content=new SwipePager(a,new SwipePager.Host(){
             public boolean canStart(int direction,float x,float y){
                 int target=page+direction;return active&&target>=EXPLORE&&target<=SETTINGS
-                    &&!(page==EXPLORE&&feed!=null&&feed.handlesSwipe(direction,x,y));
+                    &&!(page==EXPLORE&&feed!=null&&feed.handlesSwipe(direction,x,y))&&!(page==HISTORY&&history!=null&&history.handlesSwipe(direction,x,y));
             }
             public boolean busy(){return outgoingPage!=null||dragMotion!=null;}
             public void drag(float dx){dragPage(dx);}
             public void release(float speed,boolean cancelled){releasePage(speed,cancelled);}
-        });view.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+        });scrollingHeader=new CollapsingHeaderLayout(a,header,content,dp(56));view.addView(scrollingHeader,new LinearLayout.LayoutParams(-1,0,1));
         View line=new View(a);line.setBackgroundColor(0x22777777);view.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         navFrame=new FrameLayout(a);highlight=new View(a);highlight.setBackground(UiStyle.rounded(a,UiStyle.surface(a),12));
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(0,dp(56),Gravity.TOP|Gravity.LEFT);hp.topMargin=dp(4);navFrame.addView(highlight,hp);
@@ -143,12 +144,13 @@ final class BrowsePanel {
         else {cancelPageSwipe();finishSlide();if(feed!=null)feed.suspend();if(history!=null)history.active(false);}
     }
     private void attach(){
+        scrollingHeader.allow(page!=SETTINGS);settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+bottomInset+dp(56));
         if(page==EXPLORE){
             if(feed!=null&&!feed.validScope()){content.removeView(feed.view);feed.close();feed=null;}
-            if(feed==null)feed=FeedPanel.embed(a,raw->open.accept(VideoOpenRequest.open(raw)));else feed.resume();feed.inset(bottomInset);
+            if(feed==null)feed=FeedPanel.embed(a,raw->open.accept(VideoOpenRequest.open(raw)));else feed.resume();feed.inset(bottomInset+dp(56));
             if(feed.view.getParent()!=content){if(outgoingPage==null)content.removeAllViews();content.addView(feed.view,new FrameLayout.LayoutParams(-1,-1));}
         }else{
-            if(page==HISTORY){if(history==null)history=new HistoryPanel(a,open);if(history.view.getParent()!=content){if(outgoingPage==null)content.removeAllViews();content.addView(history.view,new FrameLayout.LayoutParams(-1,-1));}history.inset(bottomInset);history.active(true);}
+            if(page==HISTORY){if(history==null)history=new HistoryPanel(a,open);if(history.view.getParent()!=content){if(outgoingPage==null)content.removeAllViews();content.addView(history.view,new FrameLayout.LayoutParams(-1,-1));}history.inset(bottomInset+dp(56));history.active(true);}
             else {settings.refresh();if(settings.view.getParent()!=content){if(outgoingPage==null)content.removeAllViews();content.addView(settings.view,new FrameLayout.LayoutParams(-1,-1));}}
         }
     }
