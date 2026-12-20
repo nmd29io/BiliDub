@@ -8,6 +8,7 @@ import org.json.JSONObject;
 final class NativeMedia implements TitleRef {
     final String id,route,title,video,audio,aid,cid,bvid,cover;
     volatile String historyScope="";
+    SessionTrace trace=SessionTrace.OFF;
     final VideoId videoId;
     volatile String displayTitle;
     public String titleId(){return id;}

@@ -13,7 +13,7 @@ final class HomePanel {
     final SeekBar ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final SharedPreferences prefs;
     private final int accent;
-    private final Switch autoPip,backgroundAudio;
+    private final Switch autoPip,backgroundAudio,deepDiagnostics;
     HomePanel(Activity a,Runnable preview,Runnable translateTest){
         this.a=a;prefs=TtsChoices.prefs(a);
         android.util.TypedValue v=new android.util.TypedValue();
@@ -52,6 +52,7 @@ final class HomePanel {
         mpvRuntime=row("Quản lý runtime",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class)));
         row("Bộ nhớ cache",()->CacheOptions.show(a)).setText("Quản lý");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
+        deepDiagnostics=new Switch(a);deepDiagnostics.setText("Chẩn đoán sâu · từ video tiếp theo");deepDiagnostics.setMinHeight(dp(48));deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));deepDiagnostics.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(SessionTrace.PREF,on).apply());body.addView(deepDiagnostics);
         refresh();
     }
     private int dp(int v){return Math.round(v*a.getResources().getDisplayMetrics().density);}
@@ -72,7 +73,7 @@ final class HomePanel {
         return b;
     }
     void message(String text){feedback.setText(text);feedback.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);if(feedback.isShown())view.post(()->view.smoothScrollTo(0,0));}
-    void refresh(){mpvRuntime.setText(MpvRuntime.available(a)?"Đã cài":"Chưa cài");autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
+    void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));mpvRuntime.setText(MpvRuntime.available(a)?"Đã cài":"Chưa cài");autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
         syncMode.setText(SyncOptions.label(prefs));engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
         int origin=prefs.getInt("originalVolume",100),dub=prefs.getInt("voiceVolume",100);
         videoVolume.setProgress(origin);videoLabel.setText("Âm lượng video · "+origin+"%");

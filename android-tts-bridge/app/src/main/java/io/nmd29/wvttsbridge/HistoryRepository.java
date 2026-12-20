@@ -77,7 +77,7 @@ final class HistoryRepository {
         WatchEntry entry=new WatchEntry(media.videoId.url(),media.title,media.duration,position,System.currentTimeMillis(),media.cover,media.aid,media.cid);
         try{SQLiteDatabase db=db(c);db.beginTransaction();try{
             writeScope(db,LOCAL,entry,true);if(!LOCAL.equals(scope))writeScope(db,scope,entry,true);db.setTransactionSuccessful();
-        }finally{db.endTransaction();}changed(c);BridgeLog.add("Lịch sử · đã lưu video vào thiết bị");}
+        }finally{db.endTransaction();}changed(c);media.trace.inc(SessionTrace.Count.HISTORY_OPEN);BridgeLog.add("Lịch sử · đã lưu video vào thiết bị");}
         catch(Exception err){BridgeLog.add("Lịch sử · lỗi lưu khi mở · "+err.getClass().getSimpleName());}
     }
     static synchronized WatchEntry save(Context c,NativeMedia media,double position){

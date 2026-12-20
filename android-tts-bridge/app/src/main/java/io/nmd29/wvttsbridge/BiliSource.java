@@ -22,10 +22,12 @@ final class BiliSource implements AutoCloseable {
     private volatile boolean closed;
     private volatile Call activeCall;
     private final android.content.Context accountContext;
+    private final SessionTrace trace;
     private String cookie=null,wbiKey="";
     private BiliPlaySession playSession;
-    BiliSource(){accountContext=null;}
-    BiliSource(android.content.Context c){accountContext=c.getApplicationContext();}
+    BiliSource(){accountContext=null;trace=SessionTrace.OFF;}
+    BiliSource(android.content.Context c){this(c,SessionTrace.OFF);}
+    BiliSource(android.content.Context c,SessionTrace trace){accountContext=c.getApplicationContext();this.trace=trace;}
     private String credential(){
         if(cookie==null){
             cookie="";
@@ -68,6 +70,7 @@ final class BiliSource implements AutoCloseable {
         Request.Builder req=new Request.Builder().url(url).header("User-Agent",BiliCookie.api(url)?BiliLogin.UA:UA)
             .header("Referer",referer).header("Accept",shortHost(url)?"text/html":"application/json");
         if(!auth.isEmpty())req.header("Cookie",auth);
+        trace.inc(url.encodedPath().endsWith("/playurl")?SessionTrace.Count.PLAYURL:SessionTrace.Count.OTHER_HTTP);
         return execute(req.build());
     }
     interface RedirectFetcher { String location(HttpUrl url)throws IOException; }
@@ -90,7 +93,7 @@ final class BiliSource implements AutoCloseable {
             Request req=new Request.Builder().url(url)
                 .header("User-Agent","Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
                 .header("Accept","text/html,application/xhtml+xml,*/*;q=0.8").build();
-            try(Response r=execute(req)){
+            trace.inc(SessionTrace.Count.OTHER_HTTP);try(Response r=execute(req)){
                 String location=r.header("Location");
                 if(r.code()<300||r.code()>=400||location==null)
                     throw new IOException("b23.tv · HTTP "+r.code()+" · không có chuyển hướng video");

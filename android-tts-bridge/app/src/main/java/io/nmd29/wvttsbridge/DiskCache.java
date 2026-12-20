@@ -130,12 +130,12 @@ final class DiskCache extends SQLiteOpenHelper {
     static String sampleKey(String url){return "piper-sample-"+CueContext.hash("piper-sample-v1",url);}
     private long sampleSize(){long n=0;for(File f:files())if(f.getName().startsWith("piper-sample-")&&f.getName().endsWith(".wav"))n+=f.length();return n;}
     static boolean wav(byte[] b){return b!=null&&b.length>=44&&b[0]=='R'&&b[1]=='I'&&b[2]=='F'&&b[3]=='F'&&b[8]=='W'&&b[9]=='A'&&b[10]=='V'&&b[11]=='E';}
-    synchronized void audio(String key,byte[] data){
-        if(audioLimit()==0||data.length>audioLimit()||!wav(data))return;
-        if(!audioDir.isDirectory()&&!audioDir.mkdirs())return;
+    synchronized boolean audio(String key,byte[] data){
+        if(audioLimit()==0||data.length>audioLimit()||!wav(data))return false;
+        if(!audioDir.isDirectory()&&!audioDir.mkdirs())return false;
         File tmp=new File(audioDir,key+".tmp"),f=new File(audioDir,key+".wav");
-        try{try(FileOutputStream out=new FileOutputStream(tmp)){out.write(data);}if(!tmp.renameTo(f))throw new IOException();trimAudio();}
-        catch(IOException e){tmp.delete();}
+        try{try(FileOutputStream out=new FileOutputStream(tmp)){out.write(data);}if(!tmp.renameTo(f))throw new IOException();trimAudio();return f.isFile();}
+        catch(IOException e){tmp.delete();return false;}
     }
     private File[] files(){File[] x=audioDir.listFiles((d,n)->n.endsWith(".wav")||n.endsWith(".tmp"));return x==null?new File[0]:x;}
     private long audioSize(){long n=0;for(File f:files())n+=f.length();return n;}

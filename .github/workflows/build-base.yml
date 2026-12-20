@@ -32,6 +32,10 @@ jobs:
         run: |
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/SpeechTextRules.java tests/SpeechTextRulesTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SpeechTextRulesTest
+      - name: Test opt-in playback diagnostics
+        run: |
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/SessionTrace.java tests/SessionTraceTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SessionTraceTest
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:

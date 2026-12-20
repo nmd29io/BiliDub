@@ -199,12 +199,12 @@ public final class PlaybackService extends Service {
     static boolean canAcceptShared(){
         PlaybackService s=activeService;return s!=null&&s.running&&s.playback!=null;
     }
-    static String acceptShared(JSONObject body,java.util.function.BooleanSupplier canceled)throws Exception{
+    static String acceptShared(JSONObject body,java.util.function.BooleanSupplier canceled,SessionTrace trace)throws Exception{
         PlaybackService s=activeService;
         if(s==null||!s.running||s.playback==null)throw new IOException("Trình phát chưa sẵn sàng");
-        return s.acceptMedia(body,false,canceled).getString("id");
+        return s.acceptMedia(body,false,canceled,trace).getString("id");
     }
-    private JSONObject acceptMedia(JSONObject body,boolean launch,java.util.function.BooleanSupplier canceled)throws Exception{synchronized(nativeLock){
+    private JSONObject acceptMedia(JSONObject body,boolean launch,java.util.function.BooleanSupplier canceled,SessionTrace trace)throws Exception{synchronized(nativeLock){
         if(canceled.getAsBoolean())throw new IOException("Đã hủy mở video");
         String route=body.getString("route"),language=body.getString("source");
         JSONObject metadata=body.getJSONObject("metadata"),stream=body.getJSONObject("media");
@@ -223,8 +223,8 @@ public final class PlaybackService extends Service {
                 if(config!=null&&(softsub==null||!config.same(softsub.settings))){
                     Softsub old=softsub;softsub=translator(config);if(old!=null)old.stop();BridgeLog.add("Bộ dịch · "+config.translationLabel());
                 }
-                playback.load(id,language,cues,metadata);
-                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.historyScope=HistoryRepository.scope(this);nativeMedia.subtitlePending=pendingTrack;
+                playback.setTrace(trace);playback.load(id,language,cues,metadata);
+                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.trace=trace;nativeMedia.historyScope=HistoryRepository.scope(this);nativeMedia.subtitlePending=pendingTrack;
             }catch(Exception e){
                 nativeMedia=null;playback.source(new JSONObject().put("state","close").put("id",id));throw e;
             }
@@ -236,10 +236,10 @@ public final class PlaybackService extends Service {
     }}
     // All ownership checks and writes are scoped to the exact native session.
     private void cancelSubtitleJob(){
-        BiliSource job=subtitleJob;subtitleJob=null;if(job!=null)job.close();
+        BiliSource job=subtitleJob;subtitleJob=null;if(job!=null){if(nativeMedia!=null)nativeMedia.trace.inc(SessionTrace.Count.SUB_CANCEL);job.close();}
     }
     private void startSubtitleJob(NativeMedia expected,JSONObject initial){
-        final BiliSource job=new BiliSource(this);subtitleJob=job;
+        final BiliSource job=new BiliSource(this,expected.trace);subtitleJob=job;expected.trace.inc(SessionTrace.Count.SUB_START);
         new Thread(()->{
             try{
                 JSONObject resolved=job.resolveSubtitles(initial,BridgeLog::add);
@@ -269,7 +269,7 @@ public final class PlaybackService extends Service {
                 }
             }finally{
                 synchronized(nativeLock){if(subtitleJob==job)subtitleJob=null;}
-                job.close();
+                expected.trace.inc(SessionTrace.Count.SUB_END);job.close();
             }
         },"bili-subtitles").start();
     }
@@ -280,7 +280,7 @@ public final class PlaybackService extends Service {
     private String translateCue(Softsub translator,String language,JSONArray items)throws Exception{return translateCue(translator,language,items,null);}
     private String translateCue(Softsub translator,String language,JSONArray items,CueContext ctx)throws Exception{
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-        Settings config=translator.settings;
+        Settings config=translator.settings;SessionTrace trace=ctx==null?SessionTrace.OFF:ctx.trace;
         long start=SystemClock.elapsedRealtime();
         String text;
         String label="zh".equals(language)&&config.translate?config.translationLabel():"Không dịch";
@@ -293,7 +293,7 @@ public final class PlaybackService extends Service {
                 String scope=DiskCache.cueScope(config,ctx.group);
                 boolean stable=ctx.keys.length>0&&!ctx.group.isEmpty();
                 String hit=ctx.force?null:ctx.existing!=null?ctx.existing:stable?disk.cue(scope,ctx.keys[0]):disk.translation(legacy,ctx.index);
-                if(hit!=null){BridgeLog.add("Cache dịch · cue "+(ctx.index+1));return hit;}
+                if(hit!=null){trace.inc(SessionTrace.Count.TRANSLATE_HIT);BridgeLog.add("Cache dịch · cue "+(ctx.index+1));return hit;}
                 JSONArray batch=new JSONArray();int remaining=4000;
                 for(int i=0;i<Math.min(ctx.force?1:config.batch,items.length());i++){
                     if(i>0&&(stable?disk.cue(scope,ctx.keys[i]):disk.translation(legacy,ctx.index+i))!=null)break;
@@ -305,9 +305,9 @@ public final class PlaybackService extends Service {
                 for(int i=batch.length();i<Math.min(items.length(),batch.length()+4);i++)following.append(CueContext.bounded(items.getString(i),300)).append('\n');
                 following.append(ctx.following);
                 CueContext bounded=ctx.withFollowing(CueContext.bounded(following.toString(),1200));
-                JSONArray output=translator.batch(batch,bounded,ctx.force);
+                trace.inc(SessionTrace.Count.TRANSLATE_REQUEST);JSONArray output=translator.batch(batch,bounded,ctx.force);
                 // A completed translation belongs to this immutable context even if playback was closed.
-                if(stable)disk.cues(scope,ctx.keys,output);else disk.translations(legacy,ctx.index,output);
+                trace.inc(SessionTrace.Count.TRANSLATE_WRITE);if(stable)disk.cues(scope,ctx.keys,output);else disk.translations(legacy,ctx.index,output);
                 text=output.getString(0);
             }
         }
@@ -320,6 +320,7 @@ public final class PlaybackService extends Service {
     private byte[] render(String language,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{
         Softsub translator=softsub;
         Settings config=translator.settings;
+        SessionTrace trace=ctx==null?SessionTrace.OFF:ctx.trace;
         String text=translateCue(translator,language,items,ctx);
         translated.accept(text);
         text=speechRules.apply(text);
@@ -334,12 +335,12 @@ public final class PlaybackService extends Service {
                 PiperModels.Model model=PiperModels.selected(this);int speaker=preferences.getInt("piperSpeaker",0);
                 String key=CueContext.hash("piper-pcm16-v1",model.id,String.valueOf(speaker),text);
                 audio=ctx!=null&&ctx.force?null:disk.audio(key);
-                if(audio==null){audio=piper.synthesize(model,text,speaker);if(!Thread.currentThread().isInterrupted())disk.audio(key,audio);}
-                else BridgeLog.add("Cache TTS · Piper");
+                if(audio==null){trace.inc(SessionTrace.Count.TTS_SYNTH);audio=piper.synthesize(model,text,speaker);if(!Thread.currentThread().isInterrupted()&&disk.audio(key,audio))trace.inc(SessionTrace.Count.TTS_WRITE);}
+                else{trace.inc(SessionTrace.Count.TTS_HIT);BridgeLog.add("Cache TTS · Piper");}
             }
             else{if(!ready)engineInit.await(8,TimeUnit.SECONDS);
             if(!ready)throw new IOException("Android TTS not ready");
-            audio=synthesize(text,preferences.getString("ttsVoice",""),config.language(language),true,ctx!=null&&ctx.force);}
+            audio=synthesize(text,preferences.getString("ttsVoice",""),config.language(language),true,ctx!=null&&ctx.force,trace);}
             BridgeLog.add(provider+" · "+(SystemClock.elapsedRealtime()-start)+" ms · "+audio.length+" byte");
             return audio;
         }catch(Exception e){
@@ -440,8 +441,8 @@ public final class PlaybackService extends Service {
         String x=a.getLanguage(),y=b.getLanguage();
         return x.equals(y)||"vi".equals(x)&&"vie".equals(y)||"zh".equals(x)&&("zho".equals(y)||"cmn".equals(y));
     }
-    private byte[] synthesize(String text,String id,String language)throws Exception{return synthesize(text,id,language,false,false);}
-    private synchronized byte[] synthesize(String text,String id,String language,boolean cache,boolean force)throws Exception{
+    private byte[] synthesize(String text,String id,String language)throws Exception{return synthesize(text,id,language,false,false,SessionTrace.OFF);}
+    private synchronized byte[] synthesize(String text,String id,String language,boolean cache,boolean force,SessionTrace trace)throws Exception{
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();
         TextToSpeech t=engine;if(t==null||!running)throw new IOException("TTS not ready");
         Locale locale=Locale.forLanguageTag(language.replace('_','-'));
@@ -457,18 +458,18 @@ public final class PlaybackService extends Service {
             Voice actual=t.getVoice();String engineId=enginePackage.isEmpty()?t.getDefaultEngine():enginePackage;
             String voiceId=actual==null?id:actual.getName();if(engineId!=null&&!engineId.isEmpty()&&voiceId!=null&&!voiceId.isEmpty()){
                 audioKey=CueContext.hash("android-wav-v1",engineId,voiceId,language,text);
-                if(!force&&t==engine){byte[] hit=disk.audio(audioKey);if(hit!=null){BridgeLog.add("Cache TTS · Android");return hit;}}
+                if(!force&&t==engine){byte[] hit=disk.audio(audioKey);if(hit!=null){trace.inc(SessionTrace.Count.TTS_HIT);BridgeLog.add("Cache TTS · Android");return hit;}}
             }
         }
         File file=File.createTempFile("tts-",".wav",getCacheDir());Pending p=new Pending();pending=p;
         try{
-            if(t.synthesizeToFile(text,new Bundle(),file,p.id)!=TextToSpeech.SUCCESS)throw new IOException("Engine refused synthesis");
+            trace.inc(SessionTrace.Count.TTS_SYNTH);if(t.synthesizeToFile(text,new Bundle(),file,p.id)!=TextToSpeech.SUCCESS)throw new IOException("Engine refused synthesis");
             if(!p.done.await(20,TimeUnit.SECONDS)){t.stop();throw new IOException("Synthesis timeout");}
             if(!p.success||!running||t!=engine)throw new IOException("Engine synthesis failed · "+p.errorCode);
             long length=file.length();if(length<44||length>MAX_AUDIO)throw new IOException("Invalid WAV size");
             byte[] bytes;try(InputStream input=new FileInputStream(file)){bytes=readBody(input,(int)length);}
             if(bytes[0]!='R'||bytes[1]!='I'||bytes[2]!='F'||bytes[3]!='F'||bytes[8]!='W'||bytes[9]!='A'||bytes[10]!='V'||bytes[11]!='E')throw new IOException("Engine did not return WAV");
-            if(audioKey!=null&&!Thread.currentThread().isInterrupted())disk.audio(audioKey,bytes);
+            if(audioKey!=null&&!Thread.currentThread().isInterrupted()&&disk.audio(audioKey,bytes))trace.inc(SessionTrace.Count.TTS_WRITE);
             return bytes;
         }catch(InterruptedException e){t.stop();throw e;}finally{pending=null;file.delete();}
     }

@@ -14,6 +14,6 @@ final class HistoryRecorder {
     static void afterPending(Runnable task){IO.execute(task);}
     private void checkpoint(Context c,double position){
         if(Double.isFinite(saved)&&Math.abs(position-saved)<.5)return;
-        WatchEntry entry=HistoryRepository.save(c,media,position);if(entry!=null){saved=position;HistorySync.report(c,media,entry);}
+        WatchEntry entry=HistoryRepository.save(c,media,position);if(entry!=null){media.trace.inc(SessionTrace.Count.HISTORY_SAVE);saved=position;HistorySync.report(c,media,entry);}
     }
 }

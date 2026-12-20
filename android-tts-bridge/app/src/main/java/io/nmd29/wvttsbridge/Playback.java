@@ -53,6 +53,8 @@ final class Playback {
     private long retryAt;
     private int retryCue=-1,retryCount;
     private Future<?> renderTask;
+    private SessionTrace trace=SessionTrace.OFF;
+    synchronized void setTrace(SessionTrace value){trace=value;}
     private String renderError="",manualRetryStatus="";
     private int manualRetryCue=-1;
     synchronized String retryStatus(){return manualRetryStatus;}
@@ -248,7 +250,7 @@ final class Playback {
     private void resetRetry(){retryAt=0;retryCue=-1;retryCount=0;}
     private void cancelRender(){
         Future<?> task=renderTask;renderTask=null;
-        if(task!=null&&!task.isDone()){task.cancel(true);renderer.cancel();}
+        if(task!=null&&!task.isDone()){trace.inc(SessionTrace.Count.CUE_CANCEL);task.cancel(true);renderer.cancel();}
         busy=false;building=-1;
     }
     private String id,source,error;
@@ -402,7 +404,7 @@ final class Playback {
         if(retryCue>=0&&retryCue<index&&!busy)resetRetry();
         // Reuse previously synthesized cues on backward seek, bounded by an LRU.
         for(int j=index;j<lines.length&&starts[j]<=t+horizon&&bytes<16*1024*1024;j++){
-            if(!audio.containsKey(j)){byte[] hit=cache.get(j);if(hit!=null){audio.put(j,hit);bytes+=hit.length;}}
+            if(!audio.containsKey(j)){byte[] hit=cache.get(j);if(hit!=null){trace.inc(SessionTrace.Count.MEMORY_HIT);audio.put(j,hit);bytes+=hit.length;}}
         }
         if(playing){
             reap(t);
@@ -431,13 +433,13 @@ final class Playback {
         if(!busy&&i<lines.length&&starts[i]<=t+horizon&&bytes<16*1024*1024&&now>=retryAt){
             JSONArray items=new JSONArray();
             for(int j=i;j<lines.length&&j<i+Math.max(1,Math.min(32,renderer.batchSize()))&&starts[j]<=t+horizon;j++)items.put(lines[j]);
-            final CueContext context=CueContext.from(trackKey,metadata==null?"":metadata.title,i,items.length(),lines,translated,i==manualRetryCue,starts,cueEnds).withKeys(cacheGroup,cueKeys,items.length());
+            final CueContext context=CueContext.from(trackKey,metadata==null?"":metadata.title,i,items.length(),lines,translated,i==manualRetryCue,starts,cueEnds).withKeys(cacheGroup,cueKeys,items.length()).withTrace(trace);
             final int at=i,version=epoch;final boolean silent=skipMusic&&music[at];
             String lang=source;
             if(retryCue!=i){retryCue=i;retryCount=0;}
             building=i;started=now;busy=true;
             log.accept("Chuẩn bị cue "+(i+1)+" / "+lines.length);
-            renderTask=worker.submit(()->{
+            trace.inc(SessionTrace.Count.CUE_RENDER);renderTask=worker.submit(()->{
                 byte[] result=null;String failure=null;
                 try{
                     java.util.function.Consumer<String> update=text->{
