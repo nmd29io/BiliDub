@@ -22,7 +22,7 @@ assert 'HistoryRecorder.afterPending' in session and 'historyRecorder.enqueue' i
 assert 'session.surfaceDestroyed(generation)' in overlay and 'detach()' in session
 assert 'framePending.compareAndSet(false,true)' in session
 assert 'browse.view.setLayoutParams' not in overlay and 'browse.view.setLayoutParams' not in main
-assert 'qualityWorker.execute' in session and 'beginStartupRefresh' in session
+assert 'qualityWorker.execute' in session and 'beginStartupRefresh' not in session
 assert 'getApplicationContext()' in session and 'MainActivity' not in session
 assert 'getPropertyDouble(' not in overlay and 'loadfile' not in overlay
 assert 'NativeVideoActivity' not in (java/'PlaybackService.java').read_text()
