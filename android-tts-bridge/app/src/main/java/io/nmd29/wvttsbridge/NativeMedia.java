@@ -13,6 +13,7 @@ final class NativeMedia implements TitleRef {
     public String titleId(){return id;}
     public String originalTitle(){return title;}
     final java.util.List<StreamQuality> qualities;
+    final int apiQuality;
     volatile boolean hasSubtitles,subtitlePending;
     volatile String subtitleError="";
     String subtitleLabel(){return subtitlePending?"Đang tải phụ đề…":!subtitleError.isEmpty()?subtitleError:hasSubtitles?"":"Không có phụ đề";}
@@ -24,7 +25,7 @@ final class NativeMedia implements TitleRef {
         video=cdn(stream.getString("video"));
         String a=stream.optString("audio","");
         audio=a.isEmpty()?"":cdn(a);
-        qualities=StreamQuality.read(stream);
+        qualities=StreamQuality.read(stream);apiQuality=stream.optInt("qn",qualities.get(0).qn);
     }
     static String cdn(String raw) throws Exception {
         if(raw.length()>8192||raw.indexOf('\r')>=0||raw.indexOf('\n')>=0)throw new IllegalArgumentException("Invalid stream URL");

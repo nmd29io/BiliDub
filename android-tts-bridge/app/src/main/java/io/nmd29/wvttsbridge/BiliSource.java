@@ -197,32 +197,27 @@ final class BiliSource implements AutoCloseable {
         int q=o.optInt("id",0);if(q>0&&q<=127)return q;
         int h=o.optInt("height",0);return h>=2160?120:h>=1440?112:h>=1080?80:h>=720?64:h>=480?32:h>=360?16:0;
     }
-    static boolean prefer(JSONObject x,JSONObject y){
-        boolean avc=x.optString("codecs").startsWith("avc"),old=y.optString("codecs").startsWith("avc");
-        return avc!=old?avc:x.optLong("bandwidth")<y.optLong("bandwidth");
-    }
     static JSONObject chooseMedia(JSONObject d)throws Exception{
         JSONObject dash=d.optJSONObject("dash");
         if(dash!=null){
             JSONArray videos=dash.optJSONArray("video"), audios=dash.optJSONArray("audio");
-            TreeMap<Integer,List<JSONObject>> choices=new TreeMap<>();
+            TreeMap<Integer,List<JSONObject>> choices=new TreeMap<>();int firstQuality=0;
             List<JSONObject> audioTracks=new ArrayList<>();
             if(videos!=null)for(int i=0;i<videos.length();i++){JSONObject x=videos.optJSONObject(i);if(x==null)continue;
                 try{stream(x);}catch(Exception e){continue;}
-                int q=quality(x);if(q<=0)continue;choices.computeIfAbsent(q,k->new ArrayList<>()).add(x);}
+                int q=quality(x);if(q<=0)continue;if(firstQuality==0)firstQuality=q;choices.computeIfAbsent(q,k->new ArrayList<>()).add(x);}
             if(audios!=null)for(int i=0;i<audios.length();i++){JSONObject x=audios.optJSONObject(i);if(x==null)continue;
                 try{stream(x);}catch(Exception e){continue;}
                 audioTracks.add(x);}
             if(choices.isEmpty()||audioTracks.isEmpty())throw new IOException("DASH thiếu video/audio khả dụng");
-            audioTracks.sort(Comparator.comparingLong((JSONObject a)->a.optLong("bandwidth")).reversed());
-            // Try a different bitrate before another CDN for the same bitrate.
+            // First valid API audio representation is the initial source; keep primary/backup order.
             LinkedHashMap<String,Long> audioRates=new LinkedHashMap<>();
-            for(JSONObject a:audioTracks)audioRates.putIfAbsent(stream(a),a.optLong("bandwidth"));
             for(JSONObject a:audioTracks)for(String u:streamUrls(a))audioRates.putIfAbsent(u,a.optLong("bandwidth"));
             List<String> audioUrls=new ArrayList<>(audioRates.keySet());String audio=audioUrls.get(0);
             JSONObject rates=new JSONObject();for(Map.Entry<String,Long> a:audioRates.entrySet())rates.put(a.getKey(),a.getValue());
             JSONArray variants=new JSONArray();JSONObject chosen=null;
-            Integer q=choices.floorKey(64);if(q==null)q=choices.firstKey();
+            int granted=d.optInt("quality",firstQuality);if(granted<=0)granted=firstQuality;
+            Integer q=choices.floorKey(granted);if(q==null)q=choices.firstKey();
             for(Map.Entry<Integer,List<JSONObject>> entry:choices.descendingMap().entrySet()){
                 JSONObject rendition=videoVariant(entry.getKey(),entry.getValue(),audio,audioUrls).put("audioRates",rates);
                 variants.put(rendition);if(entry.getKey().equals(q))chosen=rendition;
@@ -235,15 +230,8 @@ final class BiliSource implements AutoCloseable {
     }
     // One menu entry per quality, but preserve the server-returned codecs and CDN backups.
     static JSONObject videoVariant(int q,List<JSONObject> entries,String audio,List<String> audioUrls)throws Exception{
-        entries.sort((x,y)->prefer(x,y)?-1:prefer(y,x)?1:0);
+        // Do not rank codecs: use the first valid API representation and its backup URLs.
         JSONObject primary=entries.get(0);LinkedHashMap<String,String> sources=new LinkedHashMap<>();
-        Set<String> codecs=new HashSet<>();
-        // First test one representative per codec, then the remaining CDN backups.
-        for(JSONObject v:entries){
-            String codec=v.optString("codecs");
-            if(codecs.add(codec))sources.putIfAbsent(stream(v),codec);
-            if(sources.size()>=4)break;
-        }
         for(JSONObject v:entries){if(sources.size()>=4)break;for(String u:streamUrls(v)){
             sources.putIfAbsent(u,v.optString("codecs"));if(sources.size()>=4)break;
         }}

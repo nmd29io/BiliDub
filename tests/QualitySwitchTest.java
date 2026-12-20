@@ -19,7 +19,7 @@ class QualitySwitchTest {
         List<StreamQuality> all=StreamQuality.read(BiliSource.chooseMedia(media));
         StreamQuality hd=StreamQuality.exact(all,80),sd=StreamQuality.exact(all,32);
         check(all.size()==2&&hd.videoUrls.size()==4&&hd.video.endsWith("/avc"),"one entry per quality and 4 candidate URLs");
-        check(hd.videoUrls.get(1).endsWith("/av1")||hd.videoUrls.get(1).endsWith("/hevc"),"alternative codec retained");
+        check(hd.videoUrls.get(1).equals("https://backup.bilivideo.com/avc")&&hd.videoUrls.get(2).endsWith("/hevc"),"API backup then alternative codec retained");
         check(StreamQuality.exact(all,64)==null,"no synthetic HD");
         check(StreamQuality.merge(Collections.singletonList(sd),Collections.singletonList(hd)).size()==2,"fresh exact result preserves other menu choices");
         StreamQuality actual=StartupSources.choose(hd,all,false,Collections.singleton(hd.video),Collections.emptySet());

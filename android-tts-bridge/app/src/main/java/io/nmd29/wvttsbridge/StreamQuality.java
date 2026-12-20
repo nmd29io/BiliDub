@@ -44,7 +44,10 @@ final class StreamQuality {
         return Collections.unmodifiableList(new ArrayList<>(map.values()));
     }
     static StreamQuality select(List<StreamQuality> all,int preference){
-        int cap=preference==AUTO?64:preference;
+        return select(all,preference,all.get(0).qn);
+    }
+    static StreamQuality select(List<StreamQuality> all,int preference,int apiQuality){
+        int cap=preference==AUTO?apiQuality:preference;
         for(StreamQuality q:all)if(q.qn<=cap)return q;
         return all.get(all.size()-1);
     }

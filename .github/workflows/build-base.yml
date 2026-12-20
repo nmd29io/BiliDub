@@ -23,6 +23,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test MPV phase deadlines
+        run: |
+          mkdir -p "$RUNNER_TEMP/bilidub-tests"
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/StartupDeadline.java tests/StartupDeadlineTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.StartupDeadlineTest
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
       - name: Install SDK
