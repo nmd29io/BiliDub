@@ -55,7 +55,7 @@ final class PlayerOverlay {
         for(int i=0;i<values.length;i++)if(values[i]==pref)checked=i;
         new android.app.AlertDialog.Builder(host).setTitle("Thử lại với chất lượng").setSingleChoiceItems(items,checked,(d,i)->{d.dismiss();retryWithQuality(values[i]);}).setNegativeButton("Đóng",null).show();
     }
-    private void refreshQualityMenu(){if(session.failed())requestQuality(session.qualityPreference());else session.refreshQualityMenu();
+    private void refreshQualityMenu(){if(session.failed())requestQuality(session.qualityPreference());else session.refreshQualityMenu();}
     private void saveHistory(){if(session!=null)session.saveHistory();}
 
     PlayerOverlay(MainActivity host, HomePanel home, BrowsePanel browse){this.host=host;this.home=home;this.browse=browse;}
