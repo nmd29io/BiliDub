@@ -15,9 +15,9 @@ final class BiliSource implements AutoCloseable {
     private static final Pattern LINK=Pattern.compile("https?://[^\\s<>\\u3000【】（）\\[\\]\"，。；、]+",Pattern.CASE_INSENSITIVE);
     private static final Pattern VIDEO=Pattern.compile("^/(?:[a-z]{2}(?:-[A-Za-z]{2})?/)?video/(BV[0-9A-Za-z]{10}|av[0-9]{1,20})/?$");
     private static final Pattern BANGUMI=Pattern.compile("^/(?:[a-z]{2}(?:-[A-Za-z]{2})?/)?bangumi/play/(ss|ep)([1-9][0-9]{0,19})/?$");
-    private static final Pattern SUB_ID=Pattern.compile("/ai_subtitle/prod/([0-9]+)[a-fA-F0-9]{32}(?:\\.json)?$");
     private final OkHttpClient client;
     private final long deadline;
+    private long subtitleDeadline;
     private static OkHttpClient client(boolean bounded){return new OkHttpClient.Builder().connectTimeout(bounded?2500:12000,TimeUnit.MILLISECONDS)
         .readTimeout(bounded?2500:15000,TimeUnit.MILLISECONDS).callTimeout(bounded?5000:25000,TimeUnit.MILLISECONDS)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();}
@@ -173,42 +173,11 @@ final class BiliSource implements AutoCloseable {
     }
     static final class NoTrack extends IOException { NoTrack(){super("Chưa có softsub vi/zh khả dụng");} }
     static Track track(JSONArray tracks,String aid,String cid)throws Exception{
-        Track best=null;int score=-1;
-        for(int i=0;i<tracks.length();i++){
-            JSONObject t=tracks.optJSONObject(i);if(t==null)continue;
-            String name=t.optString("lan"),language=lang(name),raw=t.optString("subtitle_url");
-            if(!"vi".equals(language)&&!"zh".equals(language)||raw.isEmpty())continue;
-            HttpUrl u=HttpUrl.parse(raw.startsWith("//")?"https:"+raw:raw);
-            if(u==null||!u.username().isEmpty()||!u.password().isEmpty()||u.port()!=(u.isHttps()?443:80)||
-                !(u.host().endsWith(".hdslb.com")||"subtitle.bilibili.com".equals(u.host())))continue;
-            u=u.newBuilder().scheme("https").port(443).fragment(null).build();
-            Matcher match=SUB_ID.matcher(u.encodedPath());boolean verified=match.find();
-            if(verified&&!match.group(1).equals(aid+cid))continue;
-            int rank=(verified?10:0)+("vi".equals(language)?2:1);
-            if(rank>score){best=new Track(u,name,verified?"url":"query");score=rank;}
-        }
-        if(best==null)throw new NoTrack();
-        return best;
+        List<BiliSubtitle.Track> found=BiliSubtitle.tracks(tracks,aid,cid);
+        if(found.isEmpty())throw new NoTrack();
+        BiliSubtitle.Track t=found.get(0);return new Track(t.url,t.name,t.verification);
     }
-    static JSONArray cues(JSONArray body,double duration)throws Exception{
-        List<JSONArray> list=new ArrayList<>();
-        if(body==null||body.length()>50000)throw new IOException("Track phụ đề không hợp lệ");
-        for(int i=0;i<body.length();i++){
-            JSONObject cue=body.optJSONObject(i);if(cue==null)continue;
-            double a=cue.optDouble("from",Double.NaN),b=cue.optDouble("to",Double.NaN);
-            String text=cue.optString("content").replaceAll("<[^>]*>","").replaceAll("\\s+"," ").trim();
-            if(!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||text.isEmpty())continue;
-            if(b>duration+2||text.length()>3995)throw new IOException("Timeline hoặc nội dung phụ đề không hợp lệ");
-            JSONArray item=new JSONArray().put(a).put(b).put(text);
-            String kind=cue.optString("type","").toLowerCase(Locale.ROOT);
-            if(MusicCue.isMusic(text)||cue.optBoolean("music",false)||"music".equals(kind)||"lyrics".equals(kind)||"singing".equals(kind))item.put(true);
-            list.add(item);
-        }
-        if(list.isEmpty())throw new IOException("Track không có nội dung");
-        list.sort(Comparator.comparingDouble(a->a.optDouble(0)));
-        JSONArray result=new JSONArray();for(JSONArray cue:list)result.put(cue);
-        return result;
-    }
+    static JSONArray cues(JSONArray body,double duration)throws Exception{return BiliSubtitle.cues(body,duration);}
     /** 0.8.1: exactly one primary URL from a representation, never a CDN backup. */
     static String stream(JSONObject o)throws Exception{
         String raw=o.optString("baseUrl",o.optString("base_url",o.optString("url")));
@@ -278,7 +247,7 @@ final class BiliSource implements AutoCloseable {
         return chooseMedia(d,qn);
     }
     JSONObject resolve(String share,Consumer<String> progress)throws Exception{
-        JSONObject media=resolveMedia(share,progress);return resolveSubtitles(media,this::json,progress);
+        JSONObject media=resolveMedia(share,progress);return resolveSubtitles(media,progress);
     }
     JSONObject resolveMedia(String share,Consumer<String> progress)throws Exception{return resolveMedia(share,progress,StreamQuality.AUTO);}
     JSONObject resolveMedia(String share,Consumer<String> progress,int preference)throws Exception{
@@ -380,51 +349,57 @@ final class BiliSource implements AutoCloseable {
         return new JSONObject().put("route",route).put("source","none").put("metadata",meta).put("cues",new JSONArray()).put("media",media).put("subtitlePending",true);
     }
     JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress)throws Exception{
-        return resolveSubtitles(media,this::json,progress);
+        subtitleDeadline=android.os.SystemClock.elapsedRealtime()+45000;
+        if(accountContext==null)return resolveSubtitles(media,this::subtitleJson,progress);
+        String scope=BiliAccountStore.feedScope(accountContext);
+        SubtitleCache cache=new SubtitleCache(new java.io.File(accountContext.getCacheDir(),"raw-subtitles"));
+        int limit=SubtitleCache.limit(TtsChoices.prefs(accountContext).getInt("subtitleCacheMB",32));
+        long epoch=cache.epoch();
+        JSONObject hit=cache.read(media,scope,limit);
+        if(hit!=null){progress.accept("Phụ đề cache · "+hit.getString("source")+" · "+hit.getJSONArray("cues").length()+" cue");return hit;}
+        progress.accept("Phụ đề cache · miss");
+        JSONObject result=resolveSubtitles(media,this::subtitleJson,progress);
+        if(!closed&&scope.equals(BiliAccountStore.feedScope(accountContext))){
+            int current=SubtitleCache.limit(TtsChoices.prefs(accountContext).getInt("subtitleCacheMB",32));
+            if(cache.write(result,scope,current,epoch))progress.accept("Phụ đề cache · đã lưu");
+        }
+        return result;
     }
     static JSONObject resolveSubtitles(JSONObject media,Fetcher fetch,Consumer<String> progress)throws Exception{
-        String route=media.getString("route");JSONObject meta=new JSONObject(media.getJSONObject("metadata").toString());
-        TrackInfo info=new TrackInfo(meta,route);
-        progress.accept("Đang tải phụ đề nền");
-        Track t=null;String method="wbi";Exception primaryError=null;
-        // The signed player-info endpoint returns the actual subtitle catalogue.
-        // Use this video's own bvid/cid, including ep_id for PGC.
-        try{
-            String key=BiliWbi.key(fetch.get(BiliLogin.NAV,1024*1024));
-            HttpUrl.Builder params=api("player/wbi/v2").newBuilder()
-                .addQueryParameter("bvid",info.bvid).addQueryParameter("cid",info.cid);
-            String ep=meta.optString("ep","");if(!ep.isEmpty())params.addQueryParameter("ep_id",ep);
-            HttpUrl signed=BiliWbi.sign(params.build(),key,System.currentTimeMillis()/1000);
-            JSONObject player=data(fetch.get(signed,2*1024*1024),"Phụ đề WBI");
-            JSONArray tracks=subtitleTracks(player);
-            progress.accept("Phụ đề WBI · "+tracks.length()+" track");
-            try{t=track(tracks,info.aid,info.cid);}catch(NoTrack ignored){}
-        }catch(Exception e){primaryError=e;progress.accept("Phụ đề WBI · lỗi "+e.getClass().getSimpleName());}
-        // Preserve the previous REST catalogue as compatibility for older responses.
-        if(t==null){
-            method="dm";
-            try{
-                JSONObject dm=data(fetch.get(api("v2/dm/view?type=1&aid="+info.aid+"&oid="+info.cid),2*1024*1024),"Danh sách phụ đề DM");
-                JSONArray tracks=subtitleTracks(dm);progress.accept("Phụ đề DM · "+tracks.length()+" track");
-                try{t=track(tracks,info.aid,info.cid);}catch(NoTrack ignored){}
-            }catch(Exception e){progress.accept("Phụ đề DM · lỗi "+e.getClass().getSimpleName());if(primaryError!=null){e.addSuppressed(primaryError);throw e;}}
-        }
-        JSONArray lines=t==null?new JSONArray():cues(fetch.get(t.url,8*1024*1024).optJSONArray("body"),info.duration);
-        if(lines.length()==0)t=null;
-        if(t==null)progress.accept("Không có phụ đề vi/zh · phát nguyên bản");
-        if(t!=null)meta.put("track",t.name).put("method",method).put("verification",t.verification).put("objectPath",t.url.encodedPath());
-        new TrackInfo(meta,route);
-        return new JSONObject(media.toString()).put("source",t==null?"none":t.language).put("metadata",meta).put("cues",lines).put("subtitlePending",false);
+        return BiliSubtitle.resolve(media,fetch::get,progress);
     }
-    private static JSONArray subtitleTracks(JSONObject data){
-        JSONObject sub=data.optJSONObject("subtitle");JSONArray tracks=sub==null?null:sub.optJSONArray("subtitles");
-        return tracks==null?new JSONArray():tracks;
+    private JSONObject subtitleJson(HttpUrl url,int max)throws Exception{
+        if(BiliCookie.api(url)){
+            try{return json(url,max);}
+            catch(IOException e){
+                // Existing HTTP error is generated locally; never include raw URL or cookie in logs.
+                String message=e.getMessage();
+                if(message!=null&&message.matches("api\\.bilibili\\.com · HTTP [0-9]{3}"))
+                    throw new BiliSubtitle.Status(message.substring(message.lastIndexOf("HTTP")));
+                throw e;
+            }
+        }
+        for(int i=0;i<3;i++){
+            if(!BiliSubtitle.cdn(url))throw new BiliSubtitle.Status("CDN không hợp lệ");
+            try(Response r=request(url,"",BiliPlaySession.REFERER)){
+                if(r.code()>=300&&r.code()<400){
+                    String location=r.header("Location");url=location==null?null:url.resolve(location);continue;
+                }
+                if(!r.isSuccessful())throw new BiliSubtitle.Status("HTTP "+r.code());
+                ResponseBody b=r.body();
+                if(b==null||b.contentLength()>max||b.source().request((long)max+1))throw new BiliSubtitle.Status("CDN quá lớn/rỗng");
+                return new JSONObject(b.string());
+            }
+        }
+        throw new BiliSubtitle.Status("CDN chuyển hướng quá nhiều");
     }
     private Response execute(Request req)throws IOException{
         Call call=client.newCall(req);activeCall=call;
-        if(deadline>0){long remaining=deadline-android.os.SystemClock.elapsedRealtime();if(remaining<=0)throw new java.io.InterruptedIOException("API fallback quá hạn");call.timeout().timeout(remaining,TimeUnit.MILLISECONDS);}
+        long limit=deadline>0?(subtitleDeadline>0?Math.min(deadline,subtitleDeadline):deadline):subtitleDeadline;
+        if(limit>0){long remaining=limit-android.os.SystemClock.elapsedRealtime();if(remaining<=0)throw new java.io.InterruptedIOException("API fallback quá hạn");call.timeout().timeout(Math.min(remaining,deadline>0?5000:25000),TimeUnit.MILLISECONDS);}
         if(closed){call.cancel();throw new IOException("Đã hủy");}
         return call.execute();
     }
     @Override public synchronized void close(){if(closed)return;closed=true;NetworkCleanup.close(client,activeCall);}
 }
+

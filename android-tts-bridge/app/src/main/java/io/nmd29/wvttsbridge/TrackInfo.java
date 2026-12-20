@@ -25,7 +25,7 @@ final class TrackInfo {
             if(!verification.equals("none")||!track.isEmpty())throw new IllegalArgumentException("Invalid empty track");
         }else if(method.equals("native")){
             if(!verification.equals("native"))throw new IllegalArgumentException("Invalid native track");
-        }else if(method.equals("dm")||method.equals("wbi")){
+        }else if(method.equals("dm")||method.equals("wbi")||method.equals("player")){
             String path=bounded(j.getString("objectPath"),1000);
             Matcher m=Pattern.compile("/ai_subtitle/prod/([0-9]+)[a-fA-F0-9]{32}(?:\\.json)?$").matcher(path);
             boolean hasId=m.find();
@@ -46,3 +46,4 @@ final class TrackInfo {
             title+"\n"+bvid+" · P"+part+" · CID "+cid+" · "+String.format(Locale.ROOT,"%.1fs",duration)+"\n"+verdict;
     }
 }
+

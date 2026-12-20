@@ -79,6 +79,12 @@ jobs:
           url=https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar
           curl -fsSL --max-time 45 "$url" -o "$RUNNER_TEMP/json.jar"
           echo "BILI_TEST_JSON_JAR=$RUNNER_TEMP/json.jar" >> "$GITHUB_ENV"
+      - name: Test subtitle discovery, raw cache and legacy migration
+        run: |
+          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
+          cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar"
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliSubtitle,SubtitleCache,BiliWbi,BiliCookie,TrackInfo,MusicCue,LegacyVideoCache}.java tests/SubtitleResolverTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$cp" io.nmd29.wvttsbridge.SubtitleResolverTest
       - name: Test adaptive dubbing scheduler and playback lifecycle
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
@@ -162,3 +168,4 @@ jobs:
             exit 0
           fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BiliDub $VERSION" --notes "Signed compact Android Base. MPV, Piper and models remain separate." "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-source.zip" dist/SHA256SUMS.txt
+

@@ -15,3 +15,7 @@
 
 - Transcript selection uses a single clickable TextView, UTF-16 word boundaries, one span and PopupWindow. Never allocate a View per word; freeze list revision/follow while selecting and resume on dismissal. Preserve timestamp seek and parent scroll interception.
 - Merge legacy interjection filter and omissions once; migrate empty replacements to omissions. Keep disabled legacy rules recoverable without activating them. One newline-delimited omission list, no duplicate controls. Test migrations and exact/reverse rule editing.
+
+
+- Before changing subtitle retrieval, inspect actual current BiliDub and reference source, preserve CID/part/session validation and HTTPS/cookie boundaries. Do not invent undocumented binary protocols or add a WebView to recover subtitles. Log safe endpoint/stage/status/error categories, never credentials or signed URLs. Keep raw subtitle cache separate from translation/TTS; cache only validated successful tracks and respect clear/limit/account boundaries.
+- Every functional release requires a versioned docs/releases/vX.Y.Z.md report with base revision, source evidence, before/after pipeline, changed files/functions, tests, known risks, unverified device behavior and rollback instructions. GitHub Actions must pass required regressions and existing signature verification before publication.

@@ -289,7 +289,7 @@ public final class PlaybackService extends Service {
                     if(nativeMedia==expected&&subtitleJob==job){
                         expected.subtitleError="Lỗi tải phụ đề · video vẫn phát";
                         expected.subtitlePending=false;
-                        BridgeLog.add("Phụ đề · "+e.getClass().getSimpleName());
+                        BridgeLog.add("Phụ đề · "+BiliSubtitle.error(e));
                     }
                 }
             }finally{
@@ -489,3 +489,4 @@ public final class PlaybackService extends Service {
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
     }
 }
+

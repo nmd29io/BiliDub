@@ -1,4 +1,6 @@
-# BiliDub 0.12.28 (ARM64)
+# BiliDub 0.12.39 (ARM64)
+
+**0.12.39:** Subtitle retrieval with alternate tracks, legacy catalogue fallback, safe diagnostics, and independent bounded raw subtitle cache. Obsolete video range cache removed; MPV buffer and dubbing scheduler unchanged. See [release report](docs/releases/v0.12.39.md).
 
 **0.12.28:** Compact About with one recycled scroll list, transport-only video controls, a shared lower-video sheet for episodes and transcript, and improved Android MediaSession cover, author, seek and session activity. MPV/runtime remain unchanged.
 
@@ -526,3 +528,4 @@ Shared transcript/series sheet has square bottom corners and opaque list backgro
 
 ### v0.12.38 — Tap to select transcript words
 Tap a word and expand/shrink each end using native popup controls, then replace, omit or copy. Existing matching rules can be edited/deleted. Follow pauses only while selecting. Unified omissions include active legacy interjections and empty replacement rules; inactive legacy terms can be recovered in settings. No scheduler, buffer or provider changes.
+

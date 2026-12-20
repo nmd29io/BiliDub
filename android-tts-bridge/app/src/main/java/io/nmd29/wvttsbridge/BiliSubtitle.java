@@ -1,0 +1,156 @@
+package io.nmd29.wvttsbridge;
+
+import java.io.*;
+import java.net.*;
+import javax.net.ssl.SSLException;
+import java.util.*;
+import java.util.regex.*;
+import java.util.function.Consumer;
+import okhttp3.HttpUrl;
+import org.json.*;
+
+/** Independent, bounded subtitle discovery. No playback or translation side effects. */
+final class BiliSubtitle {
+    interface Fetcher { JSONObject get(HttpUrl url,int max)throws Exception; }
+    static final int MAX_BODY=8*1024*1024;
+    private static final Pattern SUB_ID=Pattern.compile("/ai_subtitle/prod/([0-9]+)[a-fA-F0-9]{32}(?:\\.json)?$");
+    static String lang(String name){return name.toLowerCase(Locale.ROOT).replaceFirst("^ai-","").split("[-_]",2)[0];}
+    static boolean cdn(HttpUrl u){return u!=null&&u.isHttps()&&u.port()==443&&u.username().isEmpty()&&u.password().isEmpty()&&
+        (u.host().endsWith(".hdslb.com")||"subtitle.bilibili.com".equals(u.host()));}
+    static final class Status extends IOException {
+        final String label;
+        Status(String label){super(label);this.label=label;}
+    }
+    static String error(Throwable e){
+        for(Throwable c=e;c!=null;c=c.getCause()){
+            if(c instanceof Status)return ((Status)c).label;
+            if(c instanceof UnknownHostException)return "DNS";
+            if(c instanceof SSLException)return "TLS";
+            if(c instanceof SocketTimeoutException||c instanceof InterruptedIOException)return "timeout/hủy";
+            if(c instanceof ConnectException)return "kết nối";
+            if(c instanceof JSONException)return "JSON không hợp lệ";
+        }
+        return e instanceof IllegalArgumentException?"dữ liệu không hợp lệ":e instanceof IOException?"I/O":e.getClass().getSimpleName();
+    }
+    static final class Track{
+        final HttpUrl url;final String language,name,verification;
+        Track(HttpUrl url,String name,String verification){this.url=url;this.name=name;this.language=lang(name);this.verification=verification;}
+    }
+    static List<Track> tracks(JSONArray tracks,String aid,String cid)throws Exception{
+        List<Track> found=new ArrayList<>();
+        for(int i=0;i<tracks.length();i++){
+            JSONObject t=tracks.optJSONObject(i);if(t==null)continue;
+            String name=t.optString("lan"),language=lang(name),raw=t.optString("subtitle_url");
+            if(!"vi".equals(language)&&!"zh".equals(language)||raw.isEmpty())continue;
+            HttpUrl u=HttpUrl.parse(raw.startsWith("//")?"https:"+raw:raw);
+            if(u==null||!u.username().isEmpty()||!u.password().isEmpty()||u.port()!=(u.isHttps()?443:80)||
+                !(u.host().endsWith(".hdslb.com")||"subtitle.bilibili.com".equals(u.host())))continue;
+            u=u.newBuilder().scheme("https").port(443).fragment(null).build();
+            Matcher match=SUB_ID.matcher(u.encodedPath());boolean verified=match.find();
+            if(verified&&!match.group(1).equals(aid+cid))continue;
+            if(name.length()<=100&&u.encodedPath().length()<=1000)found.add(new Track(u,name,verified?"url":"query"));
+        }
+        found.sort(Comparator.comparingInt((Track t)->(t.verification.equals("url")?10:0)+("vi".equals(t.language)?2:1)).reversed());
+        return found;
+    }
+    static JSONArray cues(JSONArray body,double duration)throws Exception{
+        List<JSONArray> list=new ArrayList<>();
+        if(body==null||body.length()>50000)throw new Status("body phụ đề thiếu/quá lớn");
+        for(int i=0;i<body.length();i++){
+            JSONObject cue=body.optJSONObject(i);if(cue==null)continue;
+            double a=cue.optDouble("from",Double.NaN),b=cue.optDouble("to",Double.NaN);
+            String text=cue.optString("content").replaceAll("<[^>]*>","").replaceAll("\\s+"," ").trim();
+            if(!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||text.isEmpty())continue;
+            if(b>duration+2||text.length()>3995)throw new Status("timeline/nội dung không hợp lệ");
+            JSONArray item=new JSONArray().put(a).put(b).put(text);
+            String kind=cue.optString("type","").toLowerCase(Locale.ROOT);
+            if(MusicCue.isMusic(text)||cue.optBoolean("music",false)||"music".equals(kind)||"lyrics".equals(kind)||"singing".equals(kind))item.put(true);
+            list.add(item);
+        }
+        if(list.isEmpty())throw new Status("track rỗng");
+        list.sort(Comparator.comparingDouble(a->a.optDouble(0)));
+        JSONArray result=new JSONArray();for(JSONArray cue:list)result.put(cue);
+        return result;
+    }
+    private static HttpUrl api(String path){return Objects.requireNonNull(HttpUrl.parse("https://api.bilibili.com/x/"+path));}
+    private static JSONObject data(JSONObject root)throws Exception{
+        int code=root.optInt("code",-1);
+        if(code!=0)throw new Status("API "+code);
+        JSONObject data=root.optJSONObject("data");
+        if(data==null)throw new Status("thiếu data");
+        return data;
+    }
+    private static JSONArray catalogue(JSONObject data)throws Exception{
+        JSONObject sub=data.optJSONObject("subtitle");
+        if(sub==null)return new JSONArray();
+        JSONArray tracks=sub.optJSONArray("subtitles");
+        if(tracks==null&&sub.has("subtitles")&&!sub.isNull("subtitles"))throw new Status("catalogue sai cấu trúc");
+        return tracks==null?new JSONArray():tracks;
+    }
+    static JSONObject result(JSONObject media,JSONObject evidence,String source,JSONArray lines)throws Exception{
+        JSONObject meta=new JSONObject(media.getJSONObject("metadata").toString());
+        for(String key:new String[]{"track","method","verification","objectPath"})meta.put(key,evidence.getString(key));
+        new TrackInfo(meta,media.getString("route"));
+        return new JSONObject(media.toString()).put("source",source).put("metadata",meta).put("cues",lines).put("subtitlePending",false);
+    }
+    static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log)throws Exception{
+        JSONObject meta=new JSONObject(media.getJSONObject("metadata").toString());
+        TrackInfo info=new TrackInfo(meta,media.getString("route"));
+        log.accept("Phụ đề · CID "+info.cid+" · P"+info.part);
+        boolean empty=false,login=false,failedTrack=false;
+        String failure="không có catalogue hợp lệ",trackFailure="track không khả dụng";
+        Set<String> tried=new HashSet<>();
+        int downloads=0;
+        for(String method:new String[]{"wbi","player","dm"}){
+            long start=System.nanoTime();
+            try{
+                HttpUrl url;
+                if(method.equals("dm"))url=api("v2/dm/view?type=1&aid="+info.aid+"&oid="+info.cid);
+                else{
+                    HttpUrl.Builder b=api(method.equals("wbi")?"player/wbi/v2":"player/v2").newBuilder()
+                        .addQueryParameter("bvid",info.bvid).addQueryParameter("cid",info.cid);
+                    String ep=meta.optString("ep","");
+                    if(!ep.isEmpty())b.addQueryParameter("aid",info.aid).addQueryParameter("ep_id",ep);
+                    url=b.build();
+                    if(method.equals("wbi")){
+                        String key=BiliWbi.key(fetch.get(api("web-interface/nav"),1024*1024));
+                        url=BiliWbi.sign(url,key,System.currentTimeMillis()/1000);
+                    }
+                }
+                JSONObject player=data(fetch.get(url,2*1024*1024));
+                JSONArray catalog=catalogue(player);
+                boolean needsLogin=player.optBoolean("need_login_subtitle",false)||player.optInt("need_login_subtitle",0)==1;
+                login|=needsLogin;
+                List<Track> candidates=tracks(catalog,info.aid,info.cid);
+                log.accept("Phụ đề "+method+" · API 0 · "+catalog.length()+" track / "+candidates.size()+" vi/zh · "+ms(start)+" ms"+(needsLogin?" · cần đăng nhập":""));
+                if(candidates.isEmpty()){
+                    // An advertised vi/zh track with an unusable URL is not authoritative absence.
+                    boolean advertised=false;
+                    for(int i=0;i<catalog.length();i++){JSONObject t=catalog.optJSONObject(i);if(t!=null&&Arrays.asList("vi","zh").contains(lang(t.optString("lan"))))advertised=true;}
+                    if(advertised){failedTrack=true;trackFailure="track vi/zh thiếu URL hợp lệ";}
+                    else if(!needsLogin&&!method.equals("dm"))empty=true;
+                    else if(!needsLogin&&player.optJSONObject("subtitle")!=null)empty=true;
+                }
+                for(Track t:candidates){
+                    // Limit worst-case requests; don't retry exactly the same failed signed URL from another catalogue.
+                    if(downloads>=6||!tried.add(t.url.toString()))continue;
+                    downloads++;long dl=System.nanoTime();
+                    try{
+                        JSONObject json=fetch.get(t.url,MAX_BODY);
+                        JSONArray body=json.optJSONArray("body");
+                        if(body==null&&json.optJSONObject("data")!=null)body=json.getJSONObject("data").optJSONArray("body");
+                        JSONArray lines=cues(body,info.duration);
+                        meta.put("track",t.name).put("method",method).put("verification",t.verification).put("objectPath",t.url.encodedPath());
+                        JSONObject result=result(media,meta,t.language,lines);
+                        log.accept("Phụ đề CDN · "+t.language+" · "+lines.length()+" cue · "+ms(dl)+" ms");
+                        return result;
+                    }catch(Exception e){failedTrack=true;trackFailure=error(e);log.accept("Phụ đề CDN · "+t.language+" · "+trackFailure+" · "+ms(dl)+" ms");}
+                }
+            }catch(Exception e){failure=error(e);log.accept("Phụ đề "+method+" · "+failure+" · "+ms(start)+" ms");}
+        }
+        if(failedTrack||login||!empty)throw new Status(login?"cần đăng nhập hoặc track không khả dụng":failedTrack?trackFailure:failure);
+        log.accept("Không có phụ đề vi/zh · phát nguyên bản");
+        return result(media,media.getJSONObject("metadata"),"none",new JSONArray());
+    }
+    private static long ms(long start){return (System.nanoTime()-start)/1000000;}
+}
