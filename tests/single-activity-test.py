@@ -64,13 +64,14 @@ assert 'progressGroup.addView(status)' not in overlay and 'root.addView(status,n
 assert 'PictureControls.apply' in overlay and 'if(!presentation.showsVideo())' in session
 assert 'watchDetails' not in overlay and 'panel.addView(progressRow' in overlay
 assert 'mpv.command("loadfile",source.video,"replace")' in session and 'm.command("audio-add",selected.audio,"select")' in session
-assert all(('option(m,"'+key+'"') not in session for key in ('cache','cache-secs','demuxer-max-bytes','demuxer-max-back-bytes','cache-on-disk'))
+assert all(all((method+'(m,"'+key+'"') not in session for method in ('option','requiredOption')) for key in ('cache','cache-secs','demuxer-max-bytes','demuxer-max-back-bytes','cache-on-disk'))
 assert 'getInt("mpvBufferMB",0)' not in session
 assert 'Spinner videoCache=' not in (java/'CacheOptions.java').read_text()
 assert 'for(int qn:new int[]{80,64,32,16})' not in overlay
 assert 'qualities=StreamQuality.merge(qualities,fresh)' not in session and 'source.refreshMedia(media,StreamQuality.AUTO)' in session
-assert 'option(m,"curl-max-request-size","1048576")' in session
-assert 'option(m,"stream-lavf-o","request_size=1048576,multiple_requests=1,short_seek_size=1048576")' in session
+assert 'requiredOption(m,"curl-enabled","no")' in session and 'curl-max-request-size' not in session
+assert 'requiredOption(m,"stream-lavf-o","initial_request_size=1048576,request_size=1048576,multiple_requests=1,short_seek_size=1048576,reconnect=0")' in session
+assert 'requiredOption(m,"http-header-fields","Accept-Encoding: identity")' in session and 'Range: bytes=' not in session
 assert not (java/'VideoRangeRelay.java').exists() and not (java/'VideoRangeStore.java').exists() and 'transport(' not in session
 assert 'smoothScrollTo(0,0)' not in (java/'HomePanel.java').read_text()
 assert 'GesturePolicy.dismissMini' in overlay and 'clearSamples' in (java/'DiskCache.java').read_text()
@@ -111,14 +112,16 @@ assert "PlaybackService.previewAndroid" not in main and "PlaybackService.preview
 assert "new TtsPreview(this)" in main and "startForegroundService" not in main
 assert "pauseSampling();" in session and "refreshBudget" not in session
 assert "new BiliSource(app,trace,deadline)" not in session and "awaitReady" in (java/"MediaOpenCoordinator.java").read_text()
-assert 'option(m,"referrer",BiliPlaySession.REFERER)' in session and "http-header-fields" not in session
+assert 'requiredOption(m,"referrer",BiliPlaySession.REFERER)' in session and 'requiredOption(m,"cookies","no")' in session
 assert "return raw;" in (java/"NativeMedia.java").read_text()
 assert "PlaybackService" not in (java/"TtsPreview.java").read_text()
 print("PASS independent TTS preview, no CDN fallback and stream headers")
 
 source=(java/'BiliSource.java').read_text();play=(java/'BiliPlaySession.java').read_text();streams=(java/'StreamQuality.java').read_text()
 assert 'player/wbi/playurl?bvid=' in source and 'setQueryParameter("platform","pc")' not in play
-assert 'BiliLogin.UA' in source and 'BiliPlaySession.PLAYBACK_UA' in session
+assert 'BiliPlaySession.API_UA' in source and 'BiliPlaySession.PLAYBACK_UA' in session
+assert '/x/frontend/finger/spi' in source and 'BiliCookie.withDevice' in source
+assert 'setQueryParameter("fnval","4048")' in play and 'setQueryParameter("web_location","1315873")' in play
 assert 'return playExact(fetch,path,pgc,qn,false)' in source and 'Math.min(requested,granted)' in source
 assert 'source.refreshMedia(media,pref)' in session and 'if(session.failed())retryWithQuality(quality)' in overlay
 assert 'qualityScope=scope+":qn="+StreamQuality.requestQn(preference)' in (java/'MediaOpenCoordinator.java').read_text()
@@ -127,7 +130,7 @@ assert 'startsWith("avc")' in source and 'prefer(x,old)' in source and 'audioTra
 assert 'backupUrl' not in source and 'backup_url' not in source and 'videoUrls' not in streams and 'audioUrls' not in streams
 assert 'recoverStartup' not in session and 'qualityRecovery' not in session
 assert 'restoringQuality=true;loadQuality(rollbackQuality)' in session
-print('PASS 0.8.1 primary-only selection, mobile headers, no CDN retry, manual quality rollback')
+print('PASS primary-only selection, web API guest session, native FFmpeg Range, no CDN retry, manual quality rollback')
 
 assert 'preference:127;' in streams and 'Tự động · tốt nhất theo tài khoản' in overlay
 piper=(java/'PiperRuntime.java').read_text();app=(java/'BiliApplication.java').read_text()
