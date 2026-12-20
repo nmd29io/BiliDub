@@ -22,3 +22,21 @@ final class GesturePolicy {
     static boolean dismissMini(float dx,float dy,float threshold){return (dy>=threshold&&dy>Math.abs(dx))||(Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy));}
     private GesturePolicy(){}
 }
+
+
+/** Pixel-space gesture decisions, independent of Android views. */
+final class PageSwipePolicy {
+    static int axis(float dx,float dy,float slop){
+        float x=Math.abs(dx),y=Math.abs(dy);
+        if(x>slop&&x>y*1.35f)return 1;
+        if(y>slop&&y>=x)return -1;
+        return 0;
+    }
+    static int direction(float dx){return dx<0?1:dx>0?-1:0;}
+    static float clamp(float dx,int width){return Math.max(-width,Math.min(width,dx));}
+    static boolean commit(float dx,int width,float velocity,float minVelocity,float slop){
+        if(width<=0||Math.abs(dx)<slop)return false;
+        if(Math.abs(velocity)>=minVelocity)return dx*velocity>0;
+        return Math.abs(dx)>=width*.30f;
+    }
+}

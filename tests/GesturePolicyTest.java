@@ -12,7 +12,17 @@ final class GesturePolicyTest {
         check(!GesturePolicy.dismissMini(0,-60,45));
         check(!GesturePolicy.dismissMini(5,8,45));
         check(GesturePolicy.dismissMini(-60,0,45));
-        System.out.println("PASS gesture zones, seek bounds, hold speed");
+        check(PageSwipePolicy.axis(100,20,8)==1);
+        check(PageSwipePolicy.axis(10,100,8)==-1);
+        check(PageSwipePolicy.axis(4,2,8)==0);
+        check(PageSwipePolicy.clamp(-500,300)==-300);
+        check(PageSwipePolicy.direction(-1)==1&&PageSwipePolicy.direction(1)==-1);
+        check(PageSwipePolicy.commit(-120,300,0,650,8));
+        check(!PageSwipePolicy.commit(-50,300,0,650,8));
+        check(PageSwipePolicy.commit(-30,300,-800,650,8));
+        check(!PageSwipePolicy.commit(-120,300,800,650,8));
+        check(!PageSwipePolicy.commit(0,300,800,650,8));
+        System.out.println("PASS gesture zones, seek bounds, hold speed, interactive page swipe");
     }
     private static void check(boolean pass){if(!pass)throw new AssertionError();}
 }

@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 final class BrowsePanel {
     static final int EXPLORE=0,HISTORY=1,SETTINGS=2;
     final LinearLayout view;
-    private final FrameLayout content;
+    private final SwipePager content;
     private final Activity a;
     private final HomePanel settings;
     private final Consumer<VideoOpenRequest> open;
@@ -23,8 +23,8 @@ final class BrowsePanel {
     private final Button[] nav=new Button[3];
     private final View highlight; private final FrameLayout navFrame;
     private android.animation.ObjectAnimator highlightMotion;
-    private android.animation.ValueAnimator headerMotion;
-    private View outgoingPage;private boolean headerShown=true;
+    private View outgoingPage,dragPreview;
+    private int dragTarget=-1;private float dragOffset;private android.animation.ValueAnimator dragMotion;
     int navHeight(){return navFrame.getHeight()>0?navFrame.getHeight()+dp(1):dp(65);}
     private final String[] labels={"Khám phá","Lịch sử","Cài đặt"};
     private int page=EXPLORE;
@@ -40,7 +40,15 @@ final class BrowsePanel {
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(4),dp(8),dp(4));
         title=new TextView(a);title.setTextSize(23);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);
         searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(feed!=null)feed.openSearch();});header.addView(searchIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));view.addView(header,new LinearLayout.LayoutParams(-1,dp(56)));
-        content=new FrameLayout(a){@Override public boolean dispatchTouchEvent(android.view.MotionEvent e){return outgoingPage!=null||super.dispatchTouchEvent(e);}};view.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+        content=new SwipePager(a,new SwipePager.Host(){
+            public boolean canStart(int direction,float x,float y){
+                int target=page+direction;return active&&target>=EXPLORE&&target<=SETTINGS
+                    &&!(page==EXPLORE&&feed!=null&&feed.handlesSwipe(direction,x,y));
+            }
+            public boolean busy(){return outgoingPage!=null||dragMotion!=null;}
+            public void drag(float dx){dragPage(dx);}
+            public void release(float speed,boolean cancelled){releasePage(speed,cancelled);}
+        });view.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         View line=new View(a);line.setBackgroundColor(0x22777777);view.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         navFrame=new FrameLayout(a);highlight=new View(a);highlight.setBackground(UiStyle.rounded(a,UiStyle.surface(a),12));
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(0,dp(56),Gravity.TOP|Gravity.LEFT);hp.topMargin=dp(4);navFrame.addView(highlight,hp);
@@ -53,7 +61,7 @@ final class BrowsePanel {
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private Button button(String text,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
     private void style(){
-        setHeader(true,false);searchIcon.setVisibility(page==EXPLORE?View.VISIBLE:View.GONE);
+        searchIcon.setVisibility(page==EXPLORE?View.VISIBLE:View.GONE);
         title.setText(page==EXPLORE?"BiliDub":labels[page]);
         for(int i=0;i<nav.length;i++){
             Button b=nav[i];NativeTabs.style(b,i==page);b.setBackground(UiStyle.ripple(a,Color.TRANSPARENT,12));
@@ -67,7 +75,8 @@ final class BrowsePanel {
         if(animate&&NativeMotion.enabled()){highlightMotion=android.animation.ObjectAnimator.ofFloat(highlight,View.TRANSLATION_X,target.getLeft());highlightMotion.setDuration(180);highlightMotion.setInterpolator(new android.view.animation.DecelerateInterpolator());highlightMotion.start();}else highlight.setTranslationX(target.getLeft());
     }
     void select(int target){
-        if(target<EXPLORE||target>SETTINGS||target==page)return;
+        if(target<EXPLORE||target>SETTINGS)return;
+        cancelPageSwipe();if(target==page)return;
         finishSlide();int direction=Integer.signum(target-page);View previous=content.getChildAt(0);
         if(feed!=null)feed.suspend();if(history!=null)history.active(false);
         page=target;style();moveHighlight(true);
@@ -88,29 +97,55 @@ final class BrowsePanel {
         if(old!=null){NativeMotion.reset(old);old.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);content.removeView(old);}
         View current=content.getChildAt(0);if(current!=null)NativeMotion.reset(current);
     }
-    private void setHeader(boolean visible,boolean animate){
-        if(headerShown==visible&&animate)return;headerShown=visible;
-        if(headerMotion!=null)headerMotion.cancel();
-        int full=dp(56),from=header.getLayoutParams().height,to=visible?full:0;
-        if(!animate||!NativeMotion.enabled()||!header.isAttachedToWindow()){applyHeader(to,full);return;}
-        headerMotion=android.animation.ValueAnimator.ofInt(Math.max(0,from),to);headerMotion.setDuration(180);headerMotion.setInterpolator(new android.view.animation.DecelerateInterpolator());
-        headerMotion.addUpdateListener(v->applyHeader((Integer)v.getAnimatedValue(),full));headerMotion.start();
+    private View pagePreview(int target){
+        View cached=target==EXPLORE?(feed!=null&&feed.validScope()?feed.view:null):target==HISTORY?(history==null?null:history.view):settings.view;
+        if(cached!=null&&cached.getParent()==null)return cached;
+        TextView placeholder=new TextView(a);placeholder.setText(labels[target]);placeholder.setGravity(Gravity.CENTER);placeholder.setBackgroundColor(UiStyle.bg(a));return placeholder;
     }
-    private void applyHeader(int height,int full){
-        header.setVisibility(height==0?View.INVISIBLE:View.VISIBLE);
-        LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)header.getLayoutParams();p.height=height;header.setLayoutParams(p);
-        header.setTranslationY(height-full);
+    private void dragPage(float dx){
+        int direction=PageSwipePolicy.direction(dx),target=page+direction;
+        if(direction==0||target<EXPLORE||target>SETTINGS){clearDragPreview();dragOffset=0;View current=content.getChildAt(0);if(current!=null)current.setTranslationX(0);highlight.setTranslationX(nav[page].getLeft());return;}
+        if(dragTarget!=target){
+            clearDragPreview();dragTarget=target;dragPreview=pagePreview(target);
+            dragPreview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            content.addView(dragPreview,new FrameLayout.LayoutParams(-1,-1));
+        }
+        dragOffset=dx;positionDrag(dx,direction);
     }
+    private void positionDrag(float dx,int direction){
+        View current=content.getChildAt(0);if(current!=null)current.setTranslationX(dx);
+        if(dragPreview!=null)dragPreview.setTranslationX(dx+direction*content.getWidth());
+        if(dragTarget>=0&&content.getWidth()>0){float progress=Math.min(1,Math.abs(dx)/content.getWidth());highlight.setTranslationX(nav[page].getLeft()+(nav[dragTarget].getLeft()-nav[page].getLeft())*progress);}
+    }
+    private void releasePage(float speed,boolean cancelled){
+        final int target=dragTarget;final float from=dragOffset;final int direction=PageSwipePolicy.direction(from);
+        boolean commit=!cancelled&&target>=0&&SwipePager.commit(content,from,speed);
+        if(target<0||!NativeMotion.enabled()){finishPageSwipe(commit?target:-1);return;}
+        dragMotion=SwipePager.settle(from,commit?Math.signum(from)*content.getWidth():0,dx->positionDrag(dx,direction),()->{dragMotion=null;finishPageSwipe(commit?target:-1);});dragMotion.start();
+    }
+    private void clearDragPreview(){
+        if(dragPreview!=null){NativeMotion.reset(dragPreview);dragPreview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);content.removeView(dragPreview);}
+        dragPreview=null;dragTarget=-1;
+    }
+    private void finishPageSwipe(int target){
+        clearDragPreview();dragOffset=0;View current=content.getChildAt(0);if(current!=null)NativeMotion.reset(current);
+        if(target>=0&&target!=page){
+            if(feed!=null)feed.suspend();if(history!=null)history.active(false);
+            page=target;style();content.removeAllViews();if(active)attach();
+        }
+        moveHighlight(false);
+    }
+    private void cancelPageSwipe(){if(dragMotion!=null){dragMotion.cancel();dragMotion=null;}if(dragPreview!=null||dragOffset!=0)finishPageSwipe(-1);}
     boolean back(){if(page==EXPLORE)return feed!=null&&feed.back();select(EXPLORE);return true;}
     void active(boolean visible){
         if(active==visible)return;active=visible;
         if(visible){attach();}
-        else {finishSlide();if(feed!=null)feed.suspend();if(history!=null)history.active(false);}
+        else {cancelPageSwipe();finishSlide();if(feed!=null)feed.suspend();if(history!=null)history.active(false);}
     }
     private void attach(){
         if(page==EXPLORE){
             if(feed!=null&&!feed.validScope()){content.removeView(feed.view);feed.close();feed=null;}
-            if(feed==null)feed=FeedPanel.embed(a,raw->open.accept(VideoOpenRequest.open(raw)));else feed.resume();feed.inset(bottomInset);feed.headerChanges(visible->{if(page==EXPLORE)setHeader(visible,true);});
+            if(feed==null)feed=FeedPanel.embed(a,raw->open.accept(VideoOpenRequest.open(raw)));else feed.resume();feed.inset(bottomInset);
             if(feed.view.getParent()!=content){if(outgoingPage==null)content.removeAllViews();content.addView(feed.view,new FrameLayout.LayoutParams(-1,-1));}
         }else{
             if(page==HISTORY){if(history==null)history=new HistoryPanel(a,open);if(history.view.getParent()!=content){if(outgoingPage==null)content.removeAllViews();content.addView(history.view,new FrameLayout.LayoutParams(-1,-1));}history.inset(bottomInset);history.active(true);}
@@ -119,7 +154,7 @@ final class BrowsePanel {
     }
  
     private void detach(){View child=content.getChildAt(0);if(child!=null)NativeMotion.reset(child);if(feed!=null)feed.suspend();if(history!=null)history.active(false);content.removeAllViews();}
-    void close(){if(headerMotion!=null)headerMotion.cancel();finishSlide();if(highlightMotion!=null)highlightMotion.cancel();active(false);if(feed!=null){feed.close();feed=null;}if(history!=null){history.close();history=null;}content.removeAllViews();}
+    void close(){cancelPageSwipe();finishSlide();if(highlightMotion!=null)highlightMotion.cancel();active(false);if(feed!=null){feed.close();feed=null;}if(history!=null){history.close();history=null;}content.removeAllViews();}
     private void linkDialog(){
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(20),dp(4),dp(20),0);
         EditText input=new EditText(a);input.setTextSize(15);input.setHint("Link Bilibili / b23.tv");input.setSingleLine(false);input.setMaxLines(4);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);box.addView(input);
