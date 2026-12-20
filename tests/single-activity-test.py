@@ -151,3 +151,15 @@ assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
 assert 'METADATA_KEY_ART' in service and 'ACTION_SEEK_TO' in service and 'onSeekTo(long position)' in service and 'CoverLoader.load(this,m.cover' in service
 assert 'setActions(Collections.emptyList())' in (java/'PictureControls.java').read_text()
 print('PASS dedicated search, draggable sheets and system-only PiP actions')
+
+
+# The review does not replace the native PiP window or reload media on entry.
+assert 'setAutoEnterEnabled' in overlay and 'setSourceRectHint(rect)' in overlay
+assert 'if(!pipMode)return; // keep original bounds' in overlay
+assert 'if(pipChromeHidden())' in overlay and 'hidePipChrome()' in overlay
+assert 'VIDEO_RECONFIG=17, SEEK=20, PLAYBACK_RESTART=21' in session
+assert 'timing.sample(real,r,now,seekNow,seekEvent,restartEvent)' in session
+assert 'put("seek",jumped)' in session
+assert 'Boolean.TRUE.equals(buffering),waiting&&timing.requested()' in session
+assert 'if(attachedGeneration==generation)detach()' in session
+print("PASS native PiP preparation, distinct buffering/seek, MPV restart tracking and generation-exact retire")

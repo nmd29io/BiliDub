@@ -28,9 +28,9 @@ final class PlaybackSession implements AutoCloseable {
         void message(String text);
     }
     static final class Frame {
-        final double position; final boolean running,stopped,ended,buffering,ready; final String caption,retry,error; final int active; final long revision;
-        Frame(double p,boolean run,boolean stop,boolean end,boolean buf,String text,boolean ready,String retry,String error,int active,long revision){
-            position=p;running=run;stopped=stop;ended=end;buffering=buf;caption=text;this.ready=ready;this.retry=retry;this.error=error;this.active=active;this.revision=revision;
+        final double position; final boolean running,stopped,ended,buffering,seeking,ready; final String caption,retry,error; final int active; final long revision;
+        Frame(double p,boolean run,boolean stop,boolean end,boolean buf,boolean seek,String text,boolean ready,String retry,String error,int active,long revision){
+            position=p;running=run;stopped=stop;ended=end;buffering=buf;seeking=seek;caption=text;this.ready=ready;this.retry=retry;this.error=error;this.active=active;this.revision=revision;
         }
     }
     private final Context app;
@@ -54,7 +54,7 @@ final class PlaybackSession implements AutoCloseable {
     private volatile BackgroundPolicy.Presentation presentation=new BackgroundPolicy.Presentation(false,false,false,false);
     private SharedPreferences preferences;
     private double resumeAt; private int appliedVolume=-1;
-    private boolean holdActive;private double restoreSpeed=1;private long lastClockAt;
+    private boolean holdActive;private double restoreSpeed=1;private final PlaybackTiming timing=new PlaybackTiming();
     private MPV mpv;
     private SessionTrace trace=SessionTrace.OFF;
     private volatile Frame latestFrame;
@@ -89,7 +89,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     private boolean mayPlay(){return presentation.mayPlay(backgroundAllowed,closing||closed);}
     boolean ready(){return ready;} boolean failed(){return failed;} boolean changingQuality(){return changingQuality;}boolean qualityRequest(){return qualityRequest;}
-    double position(){return position;}double speed(){return userSpeed;}boolean intent(){return running||playbackController.intent();}
+    double position(){return position;}double speed(){return userSpeed;}boolean intent(){return playbackController.intent();}
     StreamQuality selected(){return selected;}List<StreamQuality> qualities(){return qualities;}int qualityPreference(){return qualityPreference;}
     void zoom(double value){submit(()->{if(mpv!=null)mpv.setPropertyDouble("video-zoom",value);});}
     void speed(double value){submit(()->{if(ready&&mpv!=null){clearHold();if(mpv.setPropertyDouble("speed",value)>=0){userSpeed=value;speed=value;}}});}
@@ -126,7 +126,17 @@ final class PlaybackSession implements AutoCloseable {
     }
     void surfaceDestroyed(){surfaceDestroyed(surfaces.snapshot().generation);}
     void surfaceDestroyed(long generation){
-        if(surfaces.destroyed(generation)){diagnostics.surface("destroyed",generation);scheduleSurface();}
+        if(!surfaces.destroyed(generation))return;
+        diagnostics.surface("destroyed",generation);
+        // SurfaceHolder's lifetime ends at callback return. Serialize an exact-generation
+        // detach ahead of any further attach; bound waiting so a stuck native call cannot ANR UI.
+        try{
+            Future<?> retired=worker.submit(()->{if(attachedGeneration==generation)detach();});
+            retired.get(500,TimeUnit.MILLISECONDS);
+        }catch(InterruptedException e){Thread.currentThread().interrupt();}
+        catch(TimeoutException e){BridgeLog.add("Perf · Surface retire pending");}
+        catch(ExecutionException|RejectedExecutionException e){BridgeLog.add("Perf · Surface retire "+e.getClass().getSimpleName());}
+        scheduleSurface();
     }
     void surfaceSize(long generation,int w,int h){if(surfaces.resize(generation,w,h))scheduleSurface();}
     private void scheduleSurface(){
@@ -148,20 +158,20 @@ final class PlaybackSession implements AutoCloseable {
                 if(surfaces.snapshot().generation!=target.generation||!s.isValid())return;
                 m.attachSurface(s);
                 attachedSurface=s;attachedGeneration=target.generation;
+                if(surfaces.snapshot().generation!=target.generation||!s.isValid()){detach();return;}
                 // Geometry before GPU reconfiguration avoids another resize/reinit.
                 updateSurfaceSize(m,target);
-                videoProperty(m,"vo","gpu");videoProperty(m,"force-window","yes");
+                videoProperty(m,"force-window","yes");videoProperty(m,"vo","gpu");
                 // Restore selection only if MPV actually disabled the video track.
                 if(restoreVideoTrack||"no".equals(m.getPropertyString("vid")))restoreVideoTrack=!videoProperty(m,"vid","auto");
-                videoHealth.resetObservation();
+                outputTransition();
                 diagnostics.surface("attached",attachedGeneration);
             }else updateSurfaceSize(m,target);
         }catch(RuntimeException e){BridgeLog.add("Perf · Surface attach "+e.getClass().getSimpleName());}
     }
     private void updateSurfaceSize(MPV m,VideoSurfaceState.Snapshot<Surface> target){
         if(target.width>0&&target.height>0&&(attachedWidth!=target.width||attachedHeight!=target.height)){
-            videoProperty(m,"android-surface-size",target.width+"x"+target.height);
-            attachedWidth=target.width;attachedHeight=target.height;
+            if(videoProperty(m,"android-surface-size",target.width+"x"+target.height)){attachedWidth=target.width;attachedHeight=target.height;}
         }
     }
     private void detach(){
@@ -171,11 +181,11 @@ final class PlaybackSession implements AutoCloseable {
         try{
             // Lifecycle transition changes output only. Switching tracks here can
             // reconfigure the demux/decoder and disturb the continuing audio clock.
-            videoProperty(m,"force-window","no");videoProperty(m,"vo","null");
+            videoProperty(m,"vo","null");videoProperty(m,"force-window","no");
         }finally{
             try{m.detachSurface();}finally{
                 attachedSurface=null;attachedGeneration=-1;attachedWidth=attachedHeight=0;
-                videoHealth.resetObservation();diagnostics.surface("detached",generation);
+                outputTransition();diagnostics.surface("detached",generation);
                 if(trace.enabled())diagnostics.surfaceTransition(SystemClock.elapsedRealtime()-began);
             }
         }
@@ -205,7 +215,8 @@ final class PlaybackSession implements AutoCloseable {
     }
     private void checkVideoOutput(MPV m,long now,double time,boolean run,boolean jumped){
         VideoSurfaceState.Snapshot<Surface> target=surfaces.snapshot();
-        if(!run||jumped||!presentation.showsVideo()||target.surface==null||!target.surface.isValid()||target.generation!=attachedGeneration){
+        if(reconfigEvent!=observedReconfig){observedReconfig=reconfigEvent;outputTransition();return;}
+        if(!run||jumped||surfacePending.get()||!presentation.showsVideo()||target.surface==null||!target.surface.isValid()||target.generation!=attachedGeneration){
             videoHealth.resetObservation();return;
         }
         if(now<nextVideoCheck)return;
@@ -230,7 +241,7 @@ final class PlaybackSession implements AutoCloseable {
     private volatile BiliSource qualityRefresh;
     private Playback playback;
     private ScheduledFuture<?> sampler;
-    private boolean audioAdded,started,verified,wasSeeking;
+    private boolean audioAdded,started,verified;
     private final PlaybackController playbackController=new PlaybackController();
     private boolean resumeSeekIssued;
 
@@ -238,6 +249,14 @@ final class PlaybackSession implements AutoCloseable {
     private volatile boolean lastMpvTls;
     private volatile boolean mpvEndError,mpvFileLoaded,mpvAudioError,mpvStartSeen;
     private volatile Long mpvEntry;
+    private static final int VIDEO_RECONFIG=17, SEEK=20, PLAYBACK_RESTART=21;
+    private final java.util.concurrent.atomic.AtomicLong eventOrder=new java.util.concurrent.atomic.AtomicLong();
+    private volatile long seekEvent,restartEvent,reconfigEvent;
+    private long observedReconfig;
+    private void outputTransition(){
+        videoHealth.resetObservation();
+        nextVideoCheck=0;
+    }
     private final MPV.EventObserver mpvEvents=new MPV.EventObserver(){
         public void eventProperty(String p){}
         public void eventProperty(String p,long v){}
@@ -246,7 +265,10 @@ final class PlaybackSession implements AutoCloseable {
         public void eventProperty(String p,double v){}
         public void eventProperty(String p,MPVNode v){}
         public void event(int event,MPVNode data){
-            if(event==6){mpvEndError=false;mpvFileLoaded=false;mpvStartSeen=true;MPVNode n=data==null?null:data.get("playlist_entry_id");mpvEntry=n==null?null:n.asInt();}
+            if(event==VIDEO_RECONFIG){reconfigEvent=eventOrder.incrementAndGet();diagnostics.mpvEvent("VIDEO_RECONFIG");}
+            else if(event==SEEK){seekEvent=eventOrder.incrementAndGet();diagnostics.mpvEvent("SEEK");}
+            else if(event==PLAYBACK_RESTART){restartEvent=eventOrder.incrementAndGet();diagnostics.mpvEvent("PLAYBACK_RESTART");}
+            else if(event==6){mpvEndError=false;mpvFileLoaded=false;mpvStartSeen=true;MPVNode n=data==null?null:data.get("playlist_entry_id");mpvEntry=n==null?null:n.asInt();}
             else if(event==8&&mpvStartSeen)mpvFileLoaded=true;
             else if(event==7&&data!=null&&mpvStartSeen){
                 MPVNode entry=data.get("playlist_entry_id");Long eventEntry=entry==null?null:entry.asInt();
@@ -398,7 +420,16 @@ final class PlaybackSession implements AutoCloseable {
             emit(l->l.loading(next.label(),"Đang đổi "+next.label()+"…"));
         }catch(Exception e){qualityFailed();}
     }
-    private int seekCommand(MPV m,String target,String mode){trace.inc(SessionTrace.Count.SEEK);return m.command("seek",target,mode);}
+    private int seekCommand(MPV m,String target,String mode){
+        trace.inc(SessionTrace.Count.SEEK);
+        long event=eventOrder.get();
+        int result=m.command("seek",target,mode);
+        // Startup and quality restore use their own phase deadlines and must retain cue state.
+        if(result>=0&&started&&ready&&!changingQuality){
+            long now=SystemClock.elapsedRealtime();timing.request(Double.parseDouble(target),event,now,now+StartupDeadline.SEEK_MS);
+        }
+        return result;
+    }
     private void pausedQualityClock()throws Exception{
         playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",switchAt).put("rate",switchRate)
             .put("native",true).put("playing",false).put("intentPlaying",restorePlay).put("visible",presentation.showsVideo()));
@@ -430,7 +461,7 @@ final class PlaybackSession implements AutoCloseable {
         if(Boolean.TRUE.equals(m.getPropertyBoolean("seeking"))||t==null||Math.abs(t-switchAt)>.75){
             if(StartupDeadline.expired(now,switchStarted,StartupDeadline.SEEK_MS)){lastMpvIssue="Timeout seek";qualityFailed();}return;
         }
-        selected=loadingQuality;position=t;wasSeeking=false;speed=switchRate;userSpeed=switchRate;m.setPropertyDouble("speed",switchRate);
+        selected=loadingQuality;position=t;timing.anchor(t,switchRate,now);speed=switchRate;userSpeed=switchRate;m.setPropertyDouble("speed",switchRate);
         playbackController.setIntent(restorePlay&&mayPlay());m.setPropertyBoolean("pause",!restorePlay||!mayPlay()||!requestFocus());
         changingQuality=false;ready=true;
         if(!restoringQuality){qualityPreference=requestedPreference;preferences.edit().putInt("videoQuality",qualityPreference).apply();}
@@ -582,7 +613,7 @@ final class PlaybackSession implements AutoCloseable {
                 }
                 started=true;ready=true;everReady=true;startupBegan=-1;
                 Double t=m.getPropertyDouble("time-pos");double target=resumeAt>0?resumeAt:(t==null?0:t);position=target;if(historyRecorder!=null)historyRecorder.enqueue(app,target,SystemClock.elapsedRealtime(),true);resumeAt=0;resumeSeekIssued=false;
-                double rate=1;
+                double rate=1;timing.anchor(target,rate,SystemClock.elapsedRealtime());
                 playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",target).put("rate",rate)
                     .put("native",true).put("playing",false).put("intentPlaying",false).put("visible",presentation.showsVideo()));
                 boolean intended=playbackController.intent();
@@ -596,30 +627,42 @@ final class PlaybackSession implements AutoCloseable {
             Double real=m.getPropertyDouble("time-pos"),r=m.getPropertyDouble("speed");
             Boolean paused=m.getPropertyBoolean("pause"),buffering=m.getPropertyBoolean("paused-for-cache"),
                 seeking=m.getPropertyBoolean("seeking"),ended=m.getPropertyBoolean("eof-reached");
-            if(real==null||r==null||paused==null){return;}
+            if(real==null||r==null||paused==null||!Double.isFinite(real)||!Double.isFinite(r)||r<=0){
+                playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",position).put("rate",speed)
+                    .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive)
+                    .put("playing",false).put("intentPlaying",playbackController.intent()).put("visible",presentation.showsVideo()));
+                running=false;
+                int mediaState=android.media.session.PlaybackState.STATE_BUFFERING;
+                if(statePublisher.shouldPublish(mediaState,position,speed,false,SystemClock.elapsedRealtime()))
+                    PlaybackService.playerState(id,mediaState,position,speed);
+                return;
+            }
             playbackController.setIntent(!paused&&!Boolean.TRUE.equals(ended));
-            boolean run=mayPlay()&&!paused&&!Boolean.TRUE.equals(buffering)&&!Boolean.TRUE.equals(seeking)&&!Boolean.TRUE.equals(ended);
             boolean seekNow=Boolean.TRUE.equals(seeking);long now=SystemClock.elapsedRealtime();
-            boolean jumped=PlaybackTiming.jumped(position,real,lastClockAt==0?-1:now-lastClockAt,speed,r,running,seekNow,wasSeeking);
-            wasSeeking=seekNow;lastClockAt=now;
-            position=real;speed=r;
+            PlaybackTiming.Result clock=timing.sample(real,r,now,seekNow,seekEvent,restartEvent);
+            boolean waiting=clock==PlaybackTiming.Result.WAITING;
+            boolean jumped=clock==PlaybackTiming.Result.USER_SEEK||clock==PlaybackTiming.Result.NATIVE_JUMP;
+            if(jumped)diagnostics.timeline(clock.name(),timing.position());
+            boolean eof=!waiting&&Boolean.TRUE.equals(ended);
+            boolean run=mayPlay()&&!paused&&!Boolean.TRUE.equals(buffering)&&!waiting&&!eof;
+            position=timing.position();speed=r;
             long syncAt=trace.enabled()?SystemClock.elapsedRealtime():0;
-            playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",real).put("rate",r)
+            playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",position).put("rate",r)
                 .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("playing",run).put("intentPlaying",!paused&&!Boolean.TRUE.equals(ended))
-                .put("visible",presentation.showsVideo()).put("seek",jumped).put("ended",Boolean.TRUE.equals(ended)));
+                .put("visible",presentation.showsVideo()).put("seek",jumped).put("ended",eof));
             if(trace.enabled())diagnostics.syncDelay(SystemClock.elapsedRealtime()-syncAt,playback.speechActive());
             double targetSpeed=holdActive?GesturePolicy.HOLD_SPEED:userSpeed*(run&&!jumped?playback.videoFactor():1);
             if(Math.abs(r-targetSpeed)>.015&&m.setPropertyDouble("speed",targetSpeed)>=0)speed=targetSpeed;
             applyVideoVolume();
-            checkVideoOutput(m,now,real,run,jumped);
+            checkVideoOutput(m,now,position,run,jumped);
             if(trace.enabled())diagnostics.sample(m,real,r,run,!paused&&!Boolean.TRUE.equals(ended),Boolean.TRUE.equals(buffering),Boolean.TRUE.equals(seeking));
-            int mediaState=Boolean.TRUE.equals(ended)?android.media.session.PlaybackState.STATE_STOPPED:paused?android.media.session.PlaybackState.STATE_PAUSED:run?android.media.session.PlaybackState.STATE_PLAYING:android.media.session.PlaybackState.STATE_BUFFERING;
-            if(statePublisher.shouldPublish(mediaState,real,r,jumped,SystemClock.elapsedRealtime()))PlaybackService.playerState(id,mediaState,real,r);
+            int mediaState=eof?android.media.session.PlaybackState.STATE_STOPPED:paused?android.media.session.PlaybackState.STATE_PAUSED:run?android.media.session.PlaybackState.STATE_PLAYING:android.media.session.PlaybackState.STATE_BUFFERING;
+            if(statePublisher.shouldPublish(mediaState,position,r,jumped,SystemClock.elapsedRealtime()))PlaybackService.playerState(id,mediaState,position,r);
             if(changingQuality)return;
             running=run;if(!presentation.showsVideo())return;
             Playback.Row row=playback.currentRow(id);
             final String text=row==null?"":MusicCue.display(row.original,row.text,row.music)+(row.failed?" · Lỗi dịch/TTS":"");
-            Frame next=new Frame(real,run,paused||Boolean.TRUE.equals(ended),Boolean.TRUE.equals(ended),Boolean.TRUE.equals(buffering)||Boolean.TRUE.equals(seeking),text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id));
+            Frame next=new Frame(position,run,paused||eof,eof,Boolean.TRUE.equals(buffering),waiting&&timing.requested(),text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id));
             latestFrame=next;postFrame();
         }catch(Throwable e){fail("MPV · "+e.getClass().getSimpleName()+": "+safe(e.getMessage()));}finally{if(trace.enabled())diagnostics.workerEnd(SystemClock.elapsedRealtime()-tickStart);}
     }
@@ -636,3 +679,4 @@ final class PlaybackSession implements AutoCloseable {
     void saveHistory(){if(everReady&&historyRecorder!=null)historyRecorder.enqueue(app,position,SystemClock.elapsedRealtime(),true);}
 
 }
+

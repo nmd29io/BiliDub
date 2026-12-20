@@ -25,7 +25,7 @@ Explore / history / share / paste / browser intent
 | Runtime/models | RuntimeModule, RuntimeManagerActivity, RuntimeAccess, MpvRuntime, MpvRuntimeDownload, PiperNativeDownload, PiperModels, PiperCatalog, AsrModelsActivity | Verified independent native runtime/model packages, gated mutations, preview and cancellation. |
 | Diagnostics | BridgeLog, CrashLog, PlaybackDiagnostics, SessionTrace | Local logs, bounded counters and opt-in diagnostics; redact credentials and signed URLs. |
 
-Activity recreation can reconnect to the service-owned live session; process-death playback restoration is not implemented. Explicit close/task removal ends the session. Surface detach is presentation-only for ordinary transitions; do not seek/reopen media merely to animate a view.
+Activity recreation can reconnect to the service-owned live session; process-death playback restoration is not implemented. Explicit close/task removal ends the session. Surface detach is presentation-only for ordinary transitions; do not seek/reopen media merely to animate a view. PiP on Android 12+ uses early auto-enter parameters and video bounds; resize after entry. Surface retirement is exact-generation and serialized (bounded callback acknowledgement); MPV VIDEO_RECONFIG resets watchdog observation. PlaybackTiming preserves the last stable clock while seeking, identifies explicit seek completion or actual discontinuity, and keeps TTS audio/cue during ordinary interruptions. The existing MediaSession remains shared with native PiP.
 
 ## Video and subtitles
 
@@ -64,3 +64,4 @@ Cache limits are preferences, not RAM guarantees. Video disk-range files/prefere
 - Application ID `io.nmd29.bilidub`, namespace `io.nmd29.wvttsbridge`, minSdk 26 / targetSdk 34. Version in app/build.gradle.
 - Compact Base uses pinned dependencies and SDK 34 build tools, ECJ/R8, resource/package verification; MPV 0.2.1 and Piper 1.1 ARM64 runtime packages and models are installed separately. Runtime updates are not in-process hot swaps.
 - CI and signing in [GITHUB-ACTIONS.md](../GITHUB-ACTIONS.md). Tests in `tests/`; required gates defined in the workflow. JVM/static/package tests are not real Android playback tests. See [development rules](../AGENTS.md) for device verification and release reporting.
+

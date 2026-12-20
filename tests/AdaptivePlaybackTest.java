@@ -28,12 +28,23 @@ final class AdaptivePlaybackTest {
             now.set(2100);p.sync(state(id,2,2,true,false,false,1));SpeechSyncTest.check(out.current==0&&out.starts==1,"cue stays across next start");
             p.sync(state(id,3,2,false,false,false,1));SpeechSyncTest.check(out.pauses>0&&out.current==0,"pause retains cue");
             p.sync(state(id,4,2,true,false,false,1.25));SpeechSyncTest.check(out.resumes>0&&out.rate>=1.25,"resume and rate change");
+            // PiP / background reconfiguration: retain currently playing cue and pre-rendered queue.
+            PlaybackTiming timing=new PlaybackTiming();timing.anchor(2,1.25,2100);
+            int stops=out.stops,starts=out.starts;
+            now.set(2350);PlaybackTiming.Result transition=timing.sample(2.1,1.25,2350,true,1,0);
+            SpeechSyncTest.check(transition==PlaybackTiming.Result.WAITING,"surface seeking waits");
+            p.sync(state(id,5,timing.position(),false,false,false,1.25).put("visible",false));
+            now.set(2600);PlaybackTiming.Result resumed=timing.sample(2.2,1.25,2600,false,1,2);
+            SpeechSyncTest.check(resumed==PlaybackTiming.Result.CONTINUOUS,"surface restart is not seek");
+            p.sync(state(id,6,timing.position(),true,false,false,1.25).put("visible",true));
+            SpeechSyncTest.check(out.current==0&&out.starts==starts&&out.stops==stops,"PiP retains audio and cue");
             out.complete();waitFor(()->out.current==1);
-            now.set(6100);p.sync(state(id,5,6,false,false,true,1));SpeechSyncTest.check(out.current==1,"EOF drains");
+            now.set(6100);p.sync(state(id,7,6,false,false,true,1));SpeechSyncTest.check(out.current==1,"EOF drains");
             out.complete();waitFor(()->out.current==2);out.complete();SpeechSyncTest.check(out.current<0,"EOF fully read");
-            p.sync(state(id,6,0,true,true,false,1));waitFor(()->out.current==0);
-            p.sync(state(id,7,4,true,true,false,1));waitFor(()->out.current==2);
+            p.sync(state(id,8,0,true,true,false,1));waitFor(()->out.current==0);
+            p.sync(state(id,9,4,true,true,false,1));waitFor(()->out.current==2);
             SpeechSyncTest.check(out.starts>=5,"seek replans");System.out.println("PASS adaptive playback queue, pause/resume, EOF, seek");
         }finally{p.close();}
     }
 }
+

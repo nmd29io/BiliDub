@@ -2,6 +2,10 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.41 (review candidate)
+- Native auto-enter PiP, generation-bound Surface retirement and MPV event-aware seek classification; keep narration through output transitions.
+- [Review scope and limitations](docs/releases/v0.12.41.md).
+
 ## v0.12.40
 - Normalize subtitle cues individually: discard malformed/out-of-video cues, clamp end time and retain valid cues. Log counts; regression for BV1fhU4z2EsA.
 - [Detailed report](docs/releases/v0.12.40.md).
@@ -162,3 +166,4 @@ Historical summaries only; earlier behavior may have been superseded. See [curre
 - 0.4.0: Full-window player gestures and audio controls.
 - 0.3.2: Player gesture controls and rotation.
 - 0.3.1: Localized routes and short-link parsing.
+

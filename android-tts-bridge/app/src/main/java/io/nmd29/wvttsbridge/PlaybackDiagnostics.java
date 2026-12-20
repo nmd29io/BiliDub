@@ -33,6 +33,8 @@ final class PlaybackDiagnostics {
         }catch(RuntimeException ignored){}
     }
     private static String delta(Integer now,Integer old){return now==null||old==null||now<old?"?":String.valueOf(now-old);}
+    void mpvEvent(String event){if(trace.enabled())BridgeLog.add("Perf · MPV event "+event);}
+    void timeline(String reason,double position){if(trace.enabled())BridgeLog.add("Perf · timeline reset "+reason+" · "+position);}
     void presentation(boolean visible){if(!trace.enabled())return;BridgeLog.add("Perf · presentation "+(visible?"visible":"background"));}
     void surfaceTransition(long delay){if(!trace.enabled())return;BridgeLog.add("Perf · Surface output transition "+delay+" ms");}
     void surface(String event,long generation){if(!trace.enabled())return;switch(event){case "created":trace.inc(SessionTrace.Count.SURFACE_CREATE);break;case "attached":trace.inc(SessionTrace.Count.SURFACE_ATTACH);break;case "detached":trace.inc(SessionTrace.Count.SURFACE_DETACH);break;case "destroyed":trace.inc(SessionTrace.Count.SURFACE_DESTROY);break;}BridgeLog.add("Perf · Surface "+event+" #"+generation);}
@@ -41,3 +43,4 @@ final class PlaybackDiagnostics {
     void syncDelay(long delay,boolean speaking){if(!trace.enabled())return;long now=SystemClock.elapsedRealtime();if(delay>50&&now-lastSyncLog>3000){lastSyncLog=now;BridgeLog.add("Perf · TTS sync "+delay+" ms · speaking="+speaking);}}
     void uiDelay(long delay){if(!trace.enabled())return;long now=SystemClock.elapsedRealtime();if(delay>100&&now-lastUiLog>3000){lastUiLog=now;BridgeLog.add("Perf · UI queue "+delay+" ms");}}
 }
+
