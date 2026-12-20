@@ -17,8 +17,6 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.name }}
       signed: ${{ steps.sign.outputs.signed }}
-    env:
-      DEPS: ${{ runner.temp }}/bilidub-deps
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -37,7 +35,9 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
           echo "name=$version" >> "$GITHUB_OUTPUT"
       - name: Fetch pinned dependencies
-        run: bash tools/fetch-build-deps.sh
+        run: |
+          echo "DEPS=$RUNNER_TEMP/bilidub-deps" >> "$GITHUB_ENV"
+          DEPS="$RUNNER_TEMP/bilidub-deps" bash tools/fetch-build-deps.sh
       - name: Build compact unsigned Base
         shell: bash
         run: |
