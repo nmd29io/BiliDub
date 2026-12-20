@@ -453,13 +453,20 @@ final class PlaybackSession implements AutoCloseable {
         option(m,"vo","gpu");option(m,"vid","auto");option(m,"gpu-context","android");option(m,"hwdec",videoDecoder());option(m,"msg-level","all=warn");
         option(m,"volume",Integer.toString(app.getSharedPreferences("bridge",android.content.Context.MODE_PRIVATE).getInt("originalVolume",100)));option(m,"audio-display","no");option(m,"ytdl","no");option(m,"load-scripts","no");option(m,"autoload-files","no");
         option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","5");
-        // MPV handles network buffering using its native defaults; no local relay or disk range cache.
-        option(m,"cache","auto");
+        // Restore 0.8.1 native buffering and HTTP range limits. No app relay or disk range store.
+        option(m,"cache","yes");option(m,"cache-secs","15");
         int bufferMB=preferences.getInt("mpvBufferMB",0);
-        if(bufferMB==32||bufferMB==64||bufferMB==128||bufferMB==256||bufferMB==512){option(m,"demuxer-max-bytes",Long.toString(bufferMB*786432L));option(m,"demuxer-max-back-bytes",Long.toString(bufferMB*262144L));}
+        if(bufferMB==32||bufferMB==64||bufferMB==128||bufferMB==256||bufferMB==512){
+            option(m,"demuxer-max-bytes",Long.toString(bufferMB*786432L));option(m,"demuxer-max-back-bytes",Long.toString(bufferMB*262144L));
+        }else{
+            option(m,"demuxer-max-bytes","32MiB");option(m,"demuxer-max-back-bytes","8MiB");bufferMB=40;
+        }
         option(m,"user-agent",BiliPlaySession.PLAYBACK_UA);option(m,"referrer",BiliPlaySession.REFERER);option(m,"cookies","no");
+        // The 0.8.1 configuration bounds both packaged curl and lavf backends.
+        option(m,"curl-max-request-size","1048576");
+        option(m,"stream-lavf-o","request_size=1048576,multiple_requests=1,short_seek_size=1048576");
         BridgeLog.add("MPV · nguồn chính 0.8.1 · mobile UA · Referer trang chủ");
-        BridgeLog.add("MPV · phát trực tiếp · cache auto");
+        BridgeLog.add("MPV · phát trực tiếp · cache MPV "+bufferMB+" MiB · 15 giây · yêu cầu Range 1 MiB");
         if(m.setOptionString("tls-verify","yes")<0||m.setOptionString("tls-ca-file",caFile().getAbsolutePath())<0)throw new IOException("Không cấu hình được TLS MPV");
         m.setPropertyBoolean("pause",true);
         attach();

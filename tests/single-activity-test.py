@@ -64,7 +64,10 @@ assert 'progressGroup.addView(status)' not in overlay and 'root.addView(status,n
 assert 'PictureControls.apply' in overlay and 'if(!presentation.showsVideo())' in session
 assert 'watchDetails' not in overlay and 'panel.addView(progressRow' in overlay
 assert 'mpv.command("loadfile",source.video,"replace")' in session and 'm.command("audio-add",selected.audio,"select")' in session
-assert 'option(m,"cache","auto")' in session and 'getInt("mpvBufferMB",0)' in session and 'option(m,"demuxer-max-bytes"' in session
+assert 'option(m,"cache","yes")' in session and 'option(m,"cache-secs","15")' in session and 'getInt("mpvBufferMB",0)' in session
+assert 'option(m,"demuxer-max-bytes","32MiB")' in session and 'option(m,"demuxer-max-back-bytes","8MiB")' in session
+assert 'option(m,"curl-max-request-size","1048576")' in session
+assert 'option(m,"stream-lavf-o","request_size=1048576,multiple_requests=1,short_seek_size=1048576")' in session
 assert not (java/'VideoRangeRelay.java').exists() and not (java/'VideoRangeStore.java').exists() and 'transport(' not in session
 assert 'smoothScrollTo(0,0)' not in (java/'HomePanel.java').read_text()
 assert 'GesturePolicy.dismissMini' in overlay and 'clearSamples' in (java/'DiskCache.java').read_text()
@@ -116,6 +119,6 @@ assert 'BiliLogin.UA' in source and 'BiliPlaySession.PLAYBACK_UA' in session
 assert 'return playExact(fetch,path,pgc,127,false)' in source and 'Math.min(64,granted)' in source
 assert 'startsWith("avc")' in source and 'prefer(x,old)' in source and 'audioTrack.optLong("bandwidth")' in source
 assert 'backupUrl' not in source and 'backup_url' not in source and 'videoUrls' not in streams and 'audioUrls' not in streams
-assert 'recoverStartup' not in session and 'qualityRecovery' not in session and 'stream-lavf-o' not in session
+assert 'recoverStartup' not in session and 'qualityRecovery' not in session
 assert 'restoringQuality=true;loadQuality(rollbackQuality)' in session
 print('PASS 0.8.1 primary-only selection, mobile headers, no CDN retry, manual quality rollback')

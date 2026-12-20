@@ -13,9 +13,9 @@ final class CacheOptions {
         Spinner translations=spinner(a,box,"Giới hạn cache bản dịch",textLimits,prefs.getInt("translationCacheMB",32));
         Spinner audio=spinner(a,box,"Giới hạn cache audio TTS",audioLimits,prefs.getInt("audioCacheMB",128));
         Spinner samples=spinner(a,box,"Giới hạn mẫu Piper",sampleLimits,prefs.getInt("piperSampleCacheMB",32));
-        Spinner videoCache=spinner(a,box,"Bộ đệm video MPV · từ video tiếp theo",videoLimits,prefs.getInt("mpvBufferMB",0),"Tự động");
+        Spinner videoCache=spinner(a,box,"Bộ đệm video MPV · từ video tiếp theo",videoLimits,prefs.getInt("mpvBufferMB",0),"Mặc định (40 MiB)");
         java.io.File ranges=new java.io.File(a.getCacheDir(),"video-ranges");
-        TextView video=new TextView(a);video.setText("Bộ đệm video/audio gốc trong RAM của MPV. Tự động là mặc định; không lưu range giữa phiên.");box.addView(video);
+        TextView video=new TextView(a);video.setText("Bộ đệm video/audio gốc trong RAM của MPV. Mặc định 0.8.1: 32 MiB trước + 8 MiB sau, đệm 15 giây; không lưu range giữa phiên.");box.addView(video);
         Runnable update=()->new Thread(()->{long[] stats=disk.stats();long explore=FeedCache.bytes(a),videoBytes=LegacyVideoCache.bytes(ranges);a.runOnUiThread(()->{if(!a.isDestroyed())status.setText("Bản dịch: "+stats[2]+" cue · "+size(stats[0])+" (dữ liệu)\nÂm thanh TTS: "+size(stats[1])+" · mẫu Piper: "+size(stats[3])+"\nKhám phá: "+size(explore)+"\nCache video cũ trên đĩa: "+size(videoBytes)+"\nNhật ký: "+size(BridgeLog.bytes()));});},"cache-stats").start();
         Button clearText=new Button(a),clearAudio=new Button(a);clearText.setText("Xóa cache bản dịch");clearAudio.setText("Xóa cache TTS");clearText.setAllCaps(false);clearAudio.setAllCaps(false);box.addView(clearText);box.addView(clearAudio);
         java.util.function.Consumer<Boolean> clear=isText->new AlertDialog.Builder(a).setTitle(isText?"Xóa cache bản dịch?":"Xóa cache âm thanh?").setMessage("Không xóa lịch sử, model hoặc cài đặt. Dữ liệu trong phiên phát hiện tại có thể vẫn còn.").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{if(isText)disk.clearTranslation();else disk.clearAudio();update.run();},"cache-clear").start()).show();
