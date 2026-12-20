@@ -1,9 +1,10 @@
 <resources>
   <style name="BiliTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-    <item name="android:colorAccent">#424242</item>
-    <item name="android:statusBarColor">#fafafa</item>
+    <item name="android:colorBackground">#f8fafb</item>
+    <item name="android:colorAccent">#146d63</item>
+    <item name="android:statusBarColor">#f8fafb</item>
     <item name="android:windowLightStatusBar">true</item>
-    <item name="android:navigationBarColor">#fafafa</item>
+    <item name="android:navigationBarColor">#f8fafb</item>
     <item name="android:windowLightNavigationBar">true</item>
   </style>
 </resources>

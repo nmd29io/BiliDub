@@ -27,6 +27,11 @@ final class FeedPanel {
     private final EditText search;
     private final Button more, refresh, submit;
     private final ListView list;
+    private BiliFeed.Mode previousMode=BiliFeed.Mode.RECOMMEND;
+    private java.util.function.Consumer<Boolean> headerVisibility=visible->{};
+    void headerChanges(java.util.function.Consumer<Boolean> cb){headerVisibility=cb;}
+    void openSearch(){if(mode!=BiliFeed.Mode.SEARCH){previousMode=mode;nav().edit().putString(cacheScope+"-previous",mode.name()).apply();select(BiliFeed.Mode.SEARCH);}search.requestFocus();search.post(()->((InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(search,InputMethodManager.SHOW_IMPLICIT));}
+    boolean back(){if(mode!=BiliFeed.Mode.SEARCH)return false;((InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);search.clearFocus();select(previousMode);return true;}
     void inset(int px){if(list.getPaddingBottom()!=px){list.setClipToPadding(false);list.setPadding(0,0,0,px);}}
     private final ArrayList<BiliFeed.Item> items=new ArrayList<>();
     private final HashSet<String> ids=new HashSet<>();
@@ -50,26 +55,28 @@ final class FeedPanel {
     private int dp(int v){return Math.round(a.getResources().getDisplayMetrics().density*v);}
     private Button button(String title,Runnable click){Button b=new Button(a);b.setAllCaps(false);b.setText(title);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(5),0,dp(5),0);b.setOnClickListener(v->click.run());return b;}
     private FeedPanel(Activity a,Consumer<String> open){
-        this.a=a;this.cacheScope=FeedCache.scope(a);this.cacheEpoch=FeedCache.epoch();this.titleProfile=profile();
-        view=new LinearLayout(a);LinearLayout root=view;root.setOrientation(1);root.setPadding(dp(12),0,dp(12),dp(4));
+        this.a=a;this.cacheScope=FeedCache.scope(a);try{BiliFeed.Mode m=BiliFeed.Mode.valueOf(nav().getString(cacheScope+"-previous","RECOMMEND"));if(m!=BiliFeed.Mode.SEARCH&&m!=BiliFeed.Mode.RELATED)previousMode=m;}catch(IllegalArgumentException ignored){}this.cacheEpoch=FeedCache.epoch();this.titleProfile=profile();
+        view=new LinearLayout(a);LinearLayout root=view;root.setOrientation(1);root.setPadding(dp(12),0,dp(12),dp(4));root.setBackgroundColor(UiStyle.bg(a));
         refresh=button("Làm mới",()->{if(mode==BiliFeed.Mode.SEARCH&&query.isEmpty())return;load(true);});
         HorizontalScrollView tabScroll=new HorizontalScrollView(a);tabScroll.setHorizontalScrollBarEnabled(false);tabScroll.setFillViewport(true);tabs=new LinearLayout(a);tabScroll.addView(tabs,new FrameLayout.LayoutParams(-2,-2));root.addView(tabScroll);
-        addTab("Đề xuất",BiliFeed.Mode.RECOMMEND);addTab("Theo dõi",BiliFeed.Mode.FOLLOWING);addTab("Thịnh hành",BiliFeed.Mode.POPULAR);addTab("Tìm kiếm",BiliFeed.Mode.SEARCH);
+        addTab("Đề xuất",BiliFeed.Mode.RECOMMEND);addTab("Theo dõi",BiliFeed.Mode.FOLLOWING);addTab("Thịnh hành",BiliFeed.Mode.POPULAR);
         LinearLayout searchRow=new LinearLayout(a);searchRow.setGravity(Gravity.CENTER_VERTICAL);
         search=new EditText(a);search.setSingleLine(true);search.setTextSize(15);search.setHint("Tìm video Bilibili");search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(100)});
-        searchRow.addView(search,new LinearLayout.LayoutParams(0,-2,1));submit=button("Tìm",this::search);searchRow.addView(submit);root.addView(searchRow);
+        Button backSearch=button("‹",()->back());backSearch.setContentDescription("Quay lại khám phá");searchRow.addView(backSearch,new LinearLayout.LayoutParams(dp(44),dp(44)));searchRow.addView(search,new LinearLayout.LayoutParams(0,-2,1));submit=button("Tìm",this::search);searchRow.addView(submit);root.addView(searchRow);
         search.setOnEditorActionListener((v,id,e)->{if(id==EditorInfo.IME_ACTION_SEARCH){search();return true;}return false;});
         LinearLayout titleBar=new LinearLayout(a);titleBar.setGravity(Gravity.CENTER_VERTICAL);
         translateTitles=new Switch(a);translateTitles.setText("Dịch tiêu đề");translateTitles.setTextSize(14);translateTitles.setChecked(TitleRepository.enabled(a));titleBar.addView(translateTitles,new LinearLayout.LayoutParams(-2,dp(44)));
-        titleStatus=new TextView(a);titleStatus.setTextSize(12);titleStatus.setPadding(dp(10),0,0,0);titleBar.addView(titleStatus,new LinearLayout.LayoutParams(0,-2,1));titleBar.addView(refresh);root.addView(titleBar);
+        titleStatus=new TextView(a);titleStatus.setTextSize(12);titleStatus.setPadding(dp(10),0,0,0);titleBar.addView(titleStatus,new LinearLayout.LayoutParams(0,-2,1));root.addView(titleBar);
         translateTitles.setOnCheckedChangeListener((v,checked)->{if(syncingPreference)return;TitleRepository.setEnabled(a,checked);});
         status=new TextView(a);status.setTextSize(13);status.setPadding(dp(5),dp(6),dp(5),dp(6));root.addView(status);
-        list=new ListView(a);list.setDividerHeight(dp(1));list.setAdapter(adapter);list.setOnItemClickListener((parent,view,pos,id)->{if(pos>=0&&pos<items.size()){String url=items.get(pos).url();remember();ui.post(()->{if(a.isFinishing()||a.isDestroyed())return;try{open.accept(url);}catch(RuntimeException|LinkageError err){BridgeLog.add("Mở từ Khám phá · "+err.getClass().getSimpleName());Toast.makeText(a,"Không mở được video · "+err.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}});}});
+        list=new ListView(a){float x,y;boolean top,tracking;@Override public boolean dispatchTouchEvent(MotionEvent e){int action=e.getActionMasked();if(action==MotionEvent.ACTION_DOWN){x=e.getX();y=e.getY();top=!canScrollVertically(-1);tracking=x>dp(24)&&x<getWidth()-dp(24);}else if(action==MotionEvent.ACTION_POINTER_DOWN||action==MotionEvent.ACTION_CANCEL)tracking=false;else if(action==MotionEvent.ACTION_UP&&tracking){tracking=false;float dx=e.getX()-x,dy=e.getY()-y;boolean horizontal=mode!=BiliFeed.Mode.SEARCH&&Math.abs(dx)>dp(70)&&Math.abs(dx)>Math.abs(dy)*1.6f;boolean refreshPull=top&&dy>dp(70)&&dy>Math.abs(dx)*1.6f;if(horizontal||refreshPull){MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();if(horizontal)swipeTab(dx);else if(!loading)load(true);return true;}if(Math.abs(dy)>dp(48)&&Math.abs(dy)>Math.abs(dx))headerVisibility.accept(dy>0||!canScrollVertically(-1));}return super.dispatchTouchEvent(e);}};list.setDividerHeight(dp(1));list.setAdapter(adapter);list.setOnItemClickListener((parent,view,pos,id)->{if(pos>=0&&pos<items.size()){String url=items.get(pos).url();remember();ui.post(()->{if(a.isFinishing()||a.isDestroyed())return;try{open.accept(url);}catch(RuntimeException|LinkageError err){BridgeLog.add("Mở từ Khám phá · "+err.getClass().getSimpleName());Toast.makeText(a,"Không mở được video · "+err.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}});}});
+        list.setOnItemLongClickListener((p,v,i,id)->{if(i<0||i>=items.size())return false;String url=items.get(i).url();new AlertDialog.Builder(a).setItems(new String[]{"Sao chép link","Chia sẻ"},(d,n)->{if(n==0){((ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Bilibili",url));Toast.makeText(a,"Đã sao chép link",Toast.LENGTH_SHORT).show();}else a.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,url),"Chia sẻ video"));}).show();return true;});
         root.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         more=button("Tải thêm",()->load(retryReset));list.addFooterView(more,null,false);
         titleEvents=AppEvents.observe(change->{if(change==AppEvents.Change.TITLES&&!closed&&!suspended&&validScope())refreshTitles();});
 
     }
+    private void swipeTab(float dx){BiliFeed.Mode[] modes={BiliFeed.Mode.RECOMMEND,BiliFeed.Mode.FOLLOWING,BiliFeed.Mode.POPULAR};for(int i=0;i<modes.length;i++)if(mode==modes[i]){int next=i+(dx<0?1:-1);if(next>=0&&next<modes.length)select(modes[next]);return;}}
     private void addTab(String label,BiliFeed.Mode target){Button b=button(label,()->select(target));b.setTag(target);tabs.addView(b,new LinearLayout.LayoutParams(-2,dp(48),1));}
     private android.content.SharedPreferences nav(){return a.getSharedPreferences("feed_nav",0);}
     private BiliFeed.Mode savedMode(){
@@ -91,7 +98,8 @@ final class FeedPanel {
         remember();selectSaved(target);
     }
     private void selectSaved(BiliFeed.Mode target){
-        mode=target;
+        mode=target;headerVisibility.accept(true);
+        ((View)tabs.getParent()).setVisibility(target==BiliFeed.Mode.SEARCH?View.GONE:View.VISIBLE);
         query=target==BiliFeed.Mode.SEARCH?nav().getString(cacheScope+"-search",""):"";
         if(target==BiliFeed.Mode.SEARCH)search.setText(query);
         ((View)search.getParent()).setVisibility(target==BiliFeed.Mode.SEARCH?View.VISIBLE:View.GONE);
@@ -209,7 +217,7 @@ final class FeedPanel {
             LinearLayout r;
             if(old==null){
                 r=new LinearLayout(a);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(8),0,dp(8));
-                ImageView cover=new ImageView(a);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackgroundColor(0x22777777);r.addView(cover,new LinearLayout.LayoutParams(dp(144),dp(81)));
+                ImageView cover=new ImageView(a);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(cover);r.addView(cover,new LinearLayout.LayoutParams(dp(144),dp(81)));
                 LinearLayout text=new LinearLayout(a);text.setOrientation(1);text.setPadding(dp(10),0,0,0);r.addView(text,new LinearLayout.LayoutParams(0,-2,1));
                 TextView title=new TextView(a);title.setTextSize(15);title.setMaxLines(3);title.setEllipsize(TextUtils.TruncateAt.END);text.addView(title);
                 TextView who=new TextView(a);who.setTextSize(12);who.setMaxLines(2);who.setAlpha(.75f);text.addView(who);

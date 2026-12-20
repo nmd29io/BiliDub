@@ -19,7 +19,7 @@ final class BrowsePanel {
     private final Activity a;
     private final HomePanel settings;
     private final Consumer<VideoOpenRequest> open;
-    private final TextView title;
+    private final TextView title; private final LinearLayout header; private final Button searchIcon;
     private final Button[] nav=new Button[3];
     private final String[] labels={"Khám phá","Lịch sử","Cài đặt"};
     private int page=EXPLORE;
@@ -31,25 +31,27 @@ final class BrowsePanel {
     BrowsePanel(Activity a,HomePanel settings,Consumer<VideoOpenRequest> open){
         this.a=a;this.settings=settings;this.open=open;
         view=new LinearLayout(a);view.setOrientation(1);
-        view.setBackgroundColor(theme(android.R.attr.colorBackground,0xfffafafa));
-        LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(4),dp(8),dp(4));
+        view.setBackgroundColor(UiStyle.bg(a));
+        header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(4),dp(8),dp(4));
         title=new TextView(a);title.setTextSize(23);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);
-        Button link=button("Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(-2,dp(48)));view.addView(header);
+        searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(feed!=null)feed.openSearch();});header.addView(searchIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));view.addView(header);
         content=new FrameLayout(a);view.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         View line=new View(a);line.setBackgroundColor(0x22777777);view.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         LinearLayout bar=new LinearLayout(a);bar.setPadding(dp(8),dp(4),dp(8),dp(4));
-        for(int i=0;i<nav.length;i++){final int target=i;nav[i]=button(labels[i],()->select(target));bar.addView(nav[i],new LinearLayout.LayoutParams(0,dp(48),1));}
+        for(int i=0;i<nav.length;i++){final int target=i;nav[i]=button(new String[]{"⌂\n","◷\n","⚙\n"}[i]+labels[i],()->select(target));bar.addView(nav[i],new LinearLayout.LayoutParams(0,dp(48),1));}
         view.addView(bar);style();
     }
+    private Button icon(int glyph,String label,Runnable action){Button b=new PlayerIconButton(a,glyph,label);b.setBackgroundColor(Color.TRANSPARENT);b.setOnClickListener(v->action.run());return b;}
     private int theme(int attr,int fallback){android.util.TypedValue t=new android.util.TypedValue();return a.getTheme().resolveAttribute(attr,t,true)?t.data:fallback;}
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private Button button(String text,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
     private void style(){
+        header.setVisibility(View.VISIBLE);searchIcon.setVisibility(page==EXPLORE?View.VISIBLE:View.GONE);
         title.setText(page==EXPLORE?"BiliDub":labels[page]);
         for(int i=0;i<nav.length;i++)NativeTabs.style(nav[i],i==page);
     }
     void select(int target){if(target<EXPLORE||target>SETTINGS||target==page)return;detach();page=target;style();if(active)attach();}
-    boolean back(){if(page==EXPLORE)return false;select(EXPLORE);return true;}
+    boolean back(){if(page==EXPLORE)return feed!=null&&feed.back();select(EXPLORE);return true;}
     void active(boolean visible){
         if(active==visible)return;active=visible;
         if(visible){attach();}
@@ -58,7 +60,7 @@ final class BrowsePanel {
     private void attach(){
         if(page==EXPLORE){
             if(feed!=null&&!feed.validScope()){content.removeView(feed.view);feed.close();feed=null;}
-            if(feed==null)feed=FeedPanel.embed(a,raw->open.accept(VideoOpenRequest.open(raw)));else feed.resume();feed.inset(bottomInset);
+            if(feed==null)feed=FeedPanel.embed(a,raw->open.accept(VideoOpenRequest.open(raw)));else feed.resume();feed.inset(bottomInset);feed.headerChanges(visible->{if(page==EXPLORE)header.setVisibility(visible?View.VISIBLE:View.GONE);});
             if(feed.view.getParent()!=content){content.removeAllViews();content.addView(feed.view,new FrameLayout.LayoutParams(-1,-1));}
         }else{
             if(page==HISTORY){if(history==null)history=new HistoryPanel(a,open);if(history.view.getParent()!=content){content.removeAllViews();content.addView(history.view,new FrameLayout.LayoutParams(-1,-1));}history.inset(bottomInset);history.active(true);}

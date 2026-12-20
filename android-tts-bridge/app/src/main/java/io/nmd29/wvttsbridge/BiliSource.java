@@ -343,6 +343,7 @@ final class BiliSource implements AutoCloseable {
         String title=season.optString("title","Bangumi")+" · "+e.optString("title","")+" "+e.optString("long_title","");
         title=TitleRef.normalize(title);
         JSONObject meta=emptyMeta(bvid,aid,cid,1,duration,title).put("ep",ep).put("cover",BiliFeed.cover(e.optString("cover",season.optString("cover",""))));
+        try{SeriesInfo.bangumi(meta,season);}catch(org.json.JSONException ignored){}
         return mediaPayload("/bangumi/play/ep"+ep,meta,media);
     }
     static HttpUrl api(String endpoint){return Objects.requireNonNull(HttpUrl.parse(API+endpoint));}
@@ -367,6 +368,7 @@ final class BiliSource implements AutoCloseable {
         if(result.optBoolean("is_drm")||result.optInt("is_drm",0)==1||result.optBoolean("is_preview")||result.optInt("is_preview",0)==1)throw new IOException("Luồng không khả dụng");
         JSONObject media=chooseMedia(result,qn);
         JSONObject meta=emptyMeta(bvid,aid,cid,v.part,duration,title).put("cover",BiliFeed.cover(info.optString("pic","")));
+        try{SeriesInfo.video(meta,info,pages,bvid);}catch(org.json.JSONException ignored){}
         return mediaPayload("/video/"+bvid+"/?p="+v.part,meta,media);
     }
     private static JSONObject emptyMeta(String bvid,String aid,String cid,int part,double duration,String title)throws Exception{

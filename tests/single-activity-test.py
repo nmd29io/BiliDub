@@ -141,3 +141,9 @@ print('PASS highest permitted Auto quality and process-owned Piper retention')
 
 assert 'advertised.contains(q)' in play and 'restricted.contains(q)' in play
 print('PASS native default buffering and actual response quality menu')
+
+feed=(java/'FeedPanel.java').read_text();browse=(java/'BrowsePanel.java').read_text()
+assert 'addTab("Tìm kiếm"' not in feed and 'PlayerIconButton.SEARCH' in browse
+assert 'SheetListView' in overlay and 'sheetDrag()' in overlay and 'media.series.current' in overlay
+assert 'setActions(Collections.emptyList())' in (java/'PictureControls.java').read_text()
+print('PASS dedicated search, draggable sheets and system-only PiP actions')

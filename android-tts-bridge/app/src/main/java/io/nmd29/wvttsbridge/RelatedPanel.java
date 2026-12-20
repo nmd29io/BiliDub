@@ -103,7 +103,7 @@ final class RelatedPanel {
         public View getView(int i,View old,ViewGroup parent){
             LinearLayout row;
             if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(8),0,dp(8));
-                ImageView thumb=new ImageView(a);thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);thumb.setBackgroundColor(0x22777777);row.addView(thumb,new LinearLayout.LayoutParams(dp(128),dp(72)));
+                ImageView thumb=new ImageView(a);thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(thumb);row.addView(thumb,new LinearLayout.LayoutParams(dp(128),dp(72)));
                 LinearLayout meta=new LinearLayout(a);meta.setOrientation(1);meta.setPadding(dp(10),0,0,0);row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
                 TextView title=new TextView(a);title.setTextSize(14);title.setMaxLines(3);title.setEllipsize(android.text.TextUtils.TruncateAt.END);meta.addView(title);
                 TextView detail=new TextView(a);detail.setTextSize(12);detail.setMaxLines(2);detail.setAlpha(.75f);meta.addView(detail);

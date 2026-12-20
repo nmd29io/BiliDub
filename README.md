@@ -1,4 +1,6 @@
-# BiliDub 0.12.26 (ARM64)
+# BiliDub 0.12.27 (ARM64)
+
+**0.12.27:** Native browse UI, dedicated search, swipe navigation, video metadata and series episodes, draggable transcript and series panels, and video-only system PiP. Keeps the 0.12.26 playback configuration.
 
 **0.12.26:** Uses the verified public Bilibili web API profile (HTTP/2-capable client, server-issued guest BUVID, WBI, full DASH format request and account permission caps), and the tested media User-Agent/Referer. Selects FFmpeg HTTP directly with bounded initial and subsequent Range requests; cache/demuxer defaults are untouched. The pinned ARM64 AAR already contains the relevant FFmpeg options (binary hash verified); no runtime replacement, relay, disk-range cache or automatic CDN fallback. Guest HTTP tests passed 7/7; actual Android playback and authenticated HD require device verification.
 
