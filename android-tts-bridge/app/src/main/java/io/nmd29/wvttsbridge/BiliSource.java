@@ -16,18 +16,21 @@ final class BiliSource implements AutoCloseable {
     private static final Pattern VIDEO=Pattern.compile("^/(?:[a-z]{2}(?:-[A-Za-z]{2})?/)?video/(BV[0-9A-Za-z]{10}|av[0-9]{1,20})/?$");
     private static final Pattern BANGUMI=Pattern.compile("^/(?:[a-z]{2}(?:-[A-Za-z]{2})?/)?bangumi/play/(ss|ep)([1-9][0-9]{0,19})/?$");
     private static final Pattern SUB_ID=Pattern.compile("/ai_subtitle/prod/([0-9]+)[a-fA-F0-9]{32}(?:\\.json)?$");
-    private final OkHttpClient client=new OkHttpClient.Builder().connectTimeout(12,TimeUnit.SECONDS)
-        .readTimeout(15,TimeUnit.SECONDS).callTimeout(25,TimeUnit.SECONDS)
-        .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
+    private final OkHttpClient client;
+    private final long deadline;
+    private static OkHttpClient client(boolean bounded){return new OkHttpClient.Builder().connectTimeout(bounded?2500:12000,TimeUnit.MILLISECONDS)
+        .readTimeout(bounded?2500:15000,TimeUnit.MILLISECONDS).callTimeout(bounded?5000:25000,TimeUnit.MILLISECONDS)
+        .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();}
     private volatile boolean closed;
     private volatile Call activeCall;
     private final android.content.Context accountContext;
     private final SessionTrace trace;
     private String cookie=null,wbiKey="";
     private BiliPlaySession playSession;
-    BiliSource(){accountContext=null;trace=SessionTrace.OFF;}
+    BiliSource(){accountContext=null;trace=SessionTrace.OFF;deadline=0;client=client(false);}
     BiliSource(android.content.Context c){this(c,SessionTrace.OFF);}
-    BiliSource(android.content.Context c,SessionTrace trace){accountContext=c.getApplicationContext();this.trace=trace;}
+    BiliSource(android.content.Context c,SessionTrace trace){this(c,trace,0);}
+    BiliSource(android.content.Context c,SessionTrace trace,long deadline){accountContext=c.getApplicationContext();this.trace=trace;this.deadline=deadline;client=client(deadline>0); }
     private String credential(){
         if(cookie==null){
             cookie="";
@@ -392,6 +395,7 @@ final class BiliSource implements AutoCloseable {
     }
     private Response execute(Request req)throws IOException{
         Call call=client.newCall(req);activeCall=call;
+        if(deadline>0){long remaining=deadline-android.os.SystemClock.elapsedRealtime();if(remaining<=0)throw new java.io.InterruptedIOException("API fallback quá hạn");call.timeout().timeout(remaining,TimeUnit.MILLISECONDS);}
         if(closed){call.cancel();throw new IOException("Đã hủy");}
         return call.execute();
     }

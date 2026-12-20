@@ -50,6 +50,7 @@ public final class MainActivity extends Activity {
         openPlayer(target);
     }
     private void openPlayer(Intent intent){
+        stopVoicePreview();
         if(player!=null)closePlayer(player);
         browse.active(false);browse.view.setVisibility(android.view.View.INVISIBLE);
         player=new PlayerOverlay(this,home,browse);
@@ -60,7 +61,7 @@ public final class MainActivity extends Activity {
     }
     void closePlayer(PlayerOverlay expected){
         if(player!=expected)return;
-        player=null;expected.onDestroy(false);browse.inset(0);
+        stopVoicePreview();player=null;expected.onDestroy(false);browse.inset(0);
         while(root.getChildCount()>1)root.removeViewAt(1);
         getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(android.os.Build.VERSION.SDK_INT>=30){
@@ -74,39 +75,22 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        PiperRuntime.warmSelected(this);
+        voicePreview=new TtsPreview(this);
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
         browse=new BrowsePanel(this,home,this::openLink);root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
         String retained=PlaybackService.retainedId();
         if(retained!=null)openPlayer(new Intent().putExtra("session",retained));
         if(state==null)receiveShare(getIntent());
     }
-    private AudioOutput androidPreview;
-    private boolean previewing;
-    private void preview(){
-        if(player!=null){player.previewFromSettings();return;}if(previewing)return;previewing=true;home.message("Đang tổng hợp giọng…");
-        PlaybackService.acquireUse();
-        try{startForegroundService(new Intent(this,PlaybackService.class));}
-        catch(Exception e){PlaybackService.releaseUse();previewing=false;home.message("Không mở được TTS");return;}
-        new Thread(()->{
-            try{
-                for(int i=0;i<60&&!PlaybackService.canAcceptShared();i++)Thread.sleep(100);
-                long start=android.os.SystemClock.elapsedRealtime(); byte[] data=PlaybackService.previewAndroid(); long elapsed=android.os.SystemClock.elapsedRealtime()-start;
-                runOnUiThread(()->{previewing=false;if(isDestroyed()||!resumed)return;
-                    try{if(androidPreview!=null)androidPreview.close();androidPreview=new AudioOutput(this);
-                        androidPreview.setVolume(TtsChoices.prefs(this).getInt("voiceVolume",100)/100f);
-                        androidPreview.play(data,30,1,ms->runOnUiThread(()->{if(!isDestroyed())home.message("TTS · tổng hợp "+elapsed+" ms · bắt đầu phát "+(elapsed+ms)+" ms");}));home.message("TTS · tổng hợp "+elapsed+" ms");}
-                    catch(Exception e){home.message("Lỗi phát thử");}
-                });
-            }catch(Exception e){runOnUiThread(()->{previewing=false;if(!isDestroyed())home.message("Lỗi TTS · "+e.getMessage());});}
-            finally{PlaybackService.releaseUse();}
-        },"android-preview").start();
-    }
+    private TtsPreview voicePreview;
+    void stopVoicePreview(){if(voicePreview!=null)voicePreview.cancel();}
+    void runVoicePreview(java.util.function.BiConsumer<String,Boolean> message){if(voicePreview!=null)voicePreview.start(message);}
+    private void preview(){if(player!=null){player.previewFromSettings();return;}runVoicePreview((message,done)->{home.message(message);if(done)BridgeLog.add(message);});}
     @Override public void onBackPressed(){if(player!=null)player.onBackPressed();else if(!browse.back())super.onBackPressed();}
-    @Override protected void onDestroy(){if(player!=null){player.onDestroy(!isFinishing());player=null;}browse.close();if(androidPreview!=null)androidPreview.close();super.onDestroy();}
+    @Override protected void onDestroy(){if(player!=null){player.onDestroy(!isFinishing());player=null;}browse.close();if(voicePreview!=null)voicePreview.close();super.onDestroy();}
     @Override protected void onStart(){super.onStart();started=true;if(player!=null)player.onStart();}
-    @Override protected void onResume(){super.onResume();resumed=true;PiperRuntime.warmSelected(this);home.refresh();if(player!=null)player.onResume();else browse.active(true);}
-    @Override protected void onPause(){resumed=false;if(player!=null)player.onPause();browse.active(false);if(androidPreview!=null){androidPreview.close();androidPreview=null;}super.onPause();}
+    @Override protected void onResume(){super.onResume();resumed=true;home.refresh();if(player!=null)player.onResume();else browse.active(true);}
+    @Override protected void onPause(){resumed=false;if(player!=null)player.onPause();browse.active(false);stopVoicePreview();super.onPause();}
     @Override protected void onStop(){started=false;if(player!=null)player.onStop();super.onStop();}
     @Override protected void onUserLeaveHint(){super.onUserLeaveHint();if(player!=null)player.onUserLeaveHint();}
     @Override public void onConfigurationChanged(android.content.res.Configuration cfg){super.onConfigurationChanged(cfg);if(player!=null)player.onConfigurationChanged(cfg);}

@@ -42,13 +42,11 @@ final class MediaOpenCoordinator implements AutoCloseable {
                     trace.resolved();
                     if(!scope.equals(BiliAccountStore.feedScope(host)))throw new java.io.IOException("Tài khoản đã thay đổi");
                     if(canceled)return;
-                    long until=SystemClock.elapsedRealtime()+6000;
-                    while(!PlaybackService.canAcceptShared()&&!canceled&&SystemClock.elapsedRealtime()<until)Thread.sleep(50);
-                    if(canceled)return;
+                    if(!PlaybackService.awaitReady(()->canceled,6000)){if(canceled)return;throw new java.io.IOException("Trình phát chưa sẵn sàng");}
                     // Wait for the old session's final history write before accepting replacement.
                     java.util.concurrent.CountDownLatch history=new java.util.concurrent.CountDownLatch(1);
                     HistoryRecorder.afterPending(history::countDown);
-                    while(!canceled&&!history.await(100,java.util.concurrent.TimeUnit.MILLISECONDS)){}
+                    if(!history.await(3,java.util.concurrent.TimeUnit.SECONDS)){if(canceled)return;throw new java.io.IOException("Chưa đóng được lịch sử phiên trước");}
                     if(canceled)return;
                     String accepted=PlaybackService.acceptShared(data,()->canceled,trace);
                     NativeMedia current=PlaybackService.currentMedia();
@@ -68,7 +66,7 @@ final class MediaOpenCoordinator implements AutoCloseable {
     void transfer(){transferred=true;release();}
     private void release(){if(held){held=false;PlaybackService.releaseUse();}if(openingLease){openingLease=false;RuntimeAccess.endOpen();}}
     @Override public void close(){
-        canceled=true;BiliSource source=resolver;if(source!=null)source.close();
+        canceled=true;PlaybackService.wakeOpenWaiters();BiliSource source=resolver;if(source!=null)source.close();
         if(!transferred){if(session!=null)PlaybackService.closeMedia(session);trace.finish("open-cancel");if(trace.enabled())BridgeLog.flushNow();}
         release();
     }

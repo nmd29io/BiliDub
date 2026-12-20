@@ -99,3 +99,13 @@ assert 'progressGroup.getParent()' not in overlay and 'controls.getParent()' not
 assert 'if(controlsVisible)bottom=Math.max(bottom,panel.getHeight()+dp(5))' in overlay
 assert 'startupRecovery.shouldRefreshVideo' in session and 'MPV · làm mới API' in session
 print('PASS fixed in-video controls, tabs directly below, bounded access-denied API refresh')
+
+# Preview is activity-owned, not a video-service client; fallback is callback-driven.
+assert "PlaybackService.previewAndroid" not in main and "PlaybackService.previewAndroid" not in overlay
+assert "new TtsPreview(this)" in main and "startForegroundService" not in main
+assert "pauseSampling();" in session and "refreshBudget" in session and "cancelRefreshTimeout()" in session
+assert "new BiliSource(app,trace,deadline)" in session and "awaitReady" in (java/"MediaOpenCoordinator.java").read_text()
+assert "media.videoId.url()" in session and "http-header-fields" in session
+assert "return raw;" in (java/"NativeMedia.java").read_text()
+assert "PlaybackService" not in (java/"TtsPreview.java").read_text()
+print("PASS independent TTS preview, bounded callback-driven fallback and stream headers")

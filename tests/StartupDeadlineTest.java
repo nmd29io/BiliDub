@@ -13,6 +13,9 @@ final class StartupDeadlineTest {
         check(StartupDeadline.expired(seekAt+5000,seekAt,StartupDeadline.SEEK_MS),"seek retry at 5s");
         check(!StartupDeadline.expired(now+17999,now,StartupDeadline.TOTAL_MS),"total before limit");
         check(StartupDeadline.expired(now+18000,now,StartupDeadline.TOTAL_MS),"global startup cap");
+        check(StartupDeadline.refreshBudget(now+1000,now)==5000,"fallback 5s total");
+        check(StartupDeadline.refreshBudget(now+16000,now)==2000,"fallback bounded by startup budget");
+        check(StartupDeadline.refreshBudget(now+18000,now)==0,"no fallback after deadline");
         System.out.println("PASS independent MPV phase deadlines");
     }
 }

@@ -35,13 +35,13 @@ final class PlayerOverlay {
         public void message(String text){Toast.makeText(host,text,Toast.LENGTH_SHORT).show();}
     };
     private void presentation(){if(session!=null)session.presentation(foreground,pipMode,pipRequest,pipDismissed);}
-    private void togglePlayback(){if(previewAudio!=null){previewAudio.close();previewAudio=null;}session.togglePlayback();}
+    private void togglePlayback(){host.stopVoicePreview();session.togglePlayback();}
     private void setPlaying(boolean value){session.setPlaying(value);}
     private void relativeSeek(int seconds){session.relativeSeek(seconds);}
     private void startHold(){session.startHold();}
     private void endHold(){if(session!=null)session.endHold();}
     private void seekAbsolute(double time){session.seekAbsolute(time);}
-    private void requestQuality(int quality){if(previewAudio!=null){previewAudio.close();previewAudio=null;}session.requestQuality(quality);}
+    private void requestQuality(int quality){host.stopVoicePreview();session.requestQuality(quality);}
     private void refreshQualityMenu(){session.refreshQualityMenu();}
     private void saveHistory(){if(session!=null)session.saveHistory();}
 
@@ -66,8 +66,7 @@ final class PlayerOverlay {
     private int lastActive=-2;
     private long lastRevision=-2;
     private boolean transcriptPending;private PlaybackSession.Frame latestFrame;
-    private AudioOutput previewAudio;
-    private boolean previewing; private String retryShown="";
+    private String retryShown="";
     private PlayerTitle playerTitle;
     private android.content.SharedPreferences preferences;
     private int insetTop,insetBottom,insetLeft,insetRight;
@@ -410,7 +409,7 @@ final class PlayerOverlay {
     }
     void onStart(){foreground=true;pipDismissed=false;presentation();}
     void onResume(){manualAudio=false;if(!host.isInPictureInPictureMode()){pipWasVisible=false;pipMode=false;pipRequest=false;}browseResumed=true;presentation();completeOpening();if(home!=null)home.refresh();if(browse!=null)browse.active(!pipMode&&mini&&!transcriptShown);applyOrientation();}
-    void onPause(){if(speedHint!=null)speedHint.setVisibility(View.GONE);browseResumed=false;if(browse!=null)browse.active(false);saveHistory();endHold();if(previewAudio!=null){previewAudio.close();previewAudio=null;}}
+    void onPause(){if(speedHint!=null)speedHint.setVisibility(View.GONE);browseResumed=false;if(browse!=null)browse.active(false);saveHistory();endHold();host.stopVoicePreview();}
     void onStop(){
         foreground=false;
         PowerManager power=(PowerManager)host.getSystemService(android.content.Context.POWER_SERVICE);
@@ -676,10 +675,10 @@ final class PlayerOverlay {
         if(!mini){Toast.makeText(host,message,done?Toast.LENGTH_LONG:Toast.LENGTH_SHORT).show();}
     }
     private void previewVoice(){
-        if(!playerInitialized||previewing||session.changingQuality())return;previewing=true;session.setPlaying(false);
-        previewMessage("Đang thử giọng đọc…",false);
-        new Thread(()->{try{long start=SystemClock.elapsedRealtime();byte[] data=PlaybackService.previewAndroid();long elapsed=SystemClock.elapsedRealtime()-start;ui.post(()->{previewing=false;if(closed||!foreground)return;if(videoPlaying){previewMessage("Video đang phát · hãy tạm dừng rồi thử TTS",true);return;}try{if(previewAudio!=null)previewAudio.close();previewAudio=new AudioOutput(host);previewAudio.setVolume(preferences.getInt("voiceVolume",100)/100f);previewAudio.play(data,30,1,ms->ui.post(()->{if(!closed)previewMessage("TTS · tổng hợp "+elapsed+" ms · bắt đầu phát "+(elapsed+ms)+" ms",true);}));previewMessage("TTS · tổng hợp "+elapsed+" ms",false);}catch(Exception e){previewMessage("Lỗi phát thử",true);}});}
-        catch(Exception e){ui.post(()->{previewing=false;if(!closed)previewMessage("Lỗi TTS · "+safe(e.getMessage()),true);});}},"mini-preview").start();
+        if(closed)return;
+        if(playerInitialized&&session.changingQuality()){previewMessage("Đang đổi chất lượng · thử lại sau",true);return;}
+        if(playerInitialized)session.setPlaying(false);
+        host.runVoicePreview(this::previewMessage);
     }
     void onBackPressed(){if(!playerInitialized){if(!mini)setMini(true);else if(!browse.back())returnHome();return;}if(immersive()){rotateScreen();return;}if(!mini){setMini(true);return;}if(browse!=null&&browse.back())return;returnHome();}
     private void returnHome(){if(!closing&&!closed)host.closePlayer(this);}
@@ -692,7 +691,7 @@ final class PlayerOverlay {
 
     private void renderFrame(PlaybackSession.Frame f){
         if(closed||!playerInitialized)return;
-        latestFrame=f;boolean was=videoPlaying;videoPlaying=f.running;
+        latestFrame=f;boolean was=videoPlaying;videoPlaying=f.running;if(!was&&videoPlaying)host.stopVoicePreview();
         if(pipMode||pipRequest){
             if(!f.caption.contentEquals(caption.getText()))caption.setText(f.caption);
             caption.setVisibility(showCaptions&&!f.caption.isEmpty()?View.VISIBLE:View.GONE);
@@ -723,7 +722,7 @@ final class PlayerOverlay {
     void onDestroy(boolean retain){
         if(closed)return;closing=true;closed=true;
         if(relatedPanel!=null)relatedPanel.close();if(playerTitle!=null)playerTitle.close();
-        if(previewAudio!=null)previewAudio.close();ui.removeCallbacksAndMessages(null);
+        host.stopVoicePreview();ui.removeCallbacksAndMessages(null);
         if(opening!=null){opening.close();opening=null;}PlaybackService.disconnect(session,observer,retain);
     }
 }

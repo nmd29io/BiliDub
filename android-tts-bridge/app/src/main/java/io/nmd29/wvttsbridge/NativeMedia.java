@@ -38,7 +38,7 @@ final class NativeMedia implements TitleRef {
         if(!"https".equalsIgnoreCase(u.getScheme())||!allowed||u.getUserInfo()!=null||
             u.getFragment()!=null||(u.getPort()!=-1&&u.getPort()!=443))
             throw new IllegalArgumentException("Unsupported Bilibili CDN");
-        return u.toASCIIString();
+        return raw; // Preserve the validated signed URL byte-for-byte.
     }
     boolean matches(double actual){return Double.isFinite(actual)&&actual>0&&Math.abs(actual-duration)<=3;}
 }

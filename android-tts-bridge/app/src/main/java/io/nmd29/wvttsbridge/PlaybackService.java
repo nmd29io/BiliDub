@@ -13,9 +13,8 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class PlaybackService extends Service {
-    private static final int MAX_AUDIO=8*1024*1024;
     static volatile String status="Sẵn sàng mở link";
-    private volatile boolean running,ready;
+    private volatile boolean running,ready,serviceReady;
     private volatile TextToSpeech engine;
     private PiperRuntime piper;
     private DiskCache disk;
@@ -23,6 +22,12 @@ public final class PlaybackService extends Service {
     private volatile Softsub softsub;
     private Playback playback;
     private static volatile PlaybackService activeService;
+    private static final Object SERVICE_READY=new Object();
+    static boolean awaitReady(java.util.function.BooleanSupplier canceled,long timeoutMs)throws InterruptedException{
+        long end=SystemClock.elapsedRealtime()+timeoutMs;
+        synchronized(SERVICE_READY){while(!canAcceptShared()&&!canceled.getAsBoolean()){long left=end-SystemClock.elapsedRealtime();if(left<=0)return false;SERVICE_READY.wait(left);}return !canceled.getAsBoolean()&&canAcceptShared();}
+    }
+    static void wakeOpenWaiters(){synchronized(SERVICE_READY){SERVICE_READY.notifyAll();}}
     private static final java.util.concurrent.atomic.AtomicInteger uses=new java.util.concurrent.atomic.AtomicInteger();
     static void acquireUse(){uses.incrementAndGet();}
     static void releaseUse(){
@@ -31,14 +36,6 @@ public final class PlaybackService extends Service {
     }
     private void stopIfIdle(){
         if(running&&uses.get()==0&&nativeMedia==null)stopSelf();
-    }
-    static byte[] previewAndroid()throws Exception{
-        PlaybackService service=activeService;
-        if(service==null||!service.running)throw new IOException("Android TTS chưa khởi tạo");
-        if(service.usingPiper())return service.piper.synthesize("Xin chào, đây là bản thử giọng đọc tiếng Việt.");
-        if(!service.ready)service.engineInit.await(8,TimeUnit.SECONDS);
-        if(!service.ready)throw new IOException("Android TTS chưa sẵn sàng");
-        return service.synthesize("Xin chào, đây là bản thử giọng đọc tiếng Việt.",service.preferences.getString("ttsVoice",""),"vi-VN");
     }
     static void refreshSettings(android.content.Context c)throws Exception{
         Settings cfg=Settings.load(c.getFilesDir());
@@ -195,11 +192,11 @@ public final class PlaybackService extends Service {
         nm.notify(1,builder.build());
     }
     static boolean canAcceptShared(){
-        PlaybackService s=activeService;return s!=null&&s.running&&s.playback!=null;
+        PlaybackService s=activeService;return s!=null&&s.running&&s.serviceReady&&s.playback!=null;
     }
     static String acceptShared(JSONObject body,java.util.function.BooleanSupplier canceled,SessionTrace trace)throws Exception{
         PlaybackService s=activeService;
-        if(s==null||!s.running||s.playback==null)throw new IOException("Trình phát chưa sẵn sàng");
+        if(s==null||!s.running||!s.serviceReady||s.playback==null)throw new IOException("Trình phát chưa sẵn sàng");
         return s.acceptMedia(body,false,canceled,trace).getString("id");
     }
     private JSONObject acceptMedia(JSONObject body,boolean launch,java.util.function.BooleanSupplier canceled,SessionTrace trace)throws Exception{synchronized(nativeLock){
@@ -398,6 +395,7 @@ public final class PlaybackService extends Service {
         initEngine();
         try{softsub=translator(Settings.load(getFilesDir()));}
         catch(Exception e){status="Lỗi settings.json";BridgeLog.add(status);}
+        serviceReady=true;wakeOpenWaiters();
     }
     private void initEngine(){
         int gen=++engineGeneration;ready=false;engineInit.countDown();engineInit=new CountDownLatch(1);
@@ -406,7 +404,7 @@ public final class PlaybackService extends Service {
         if(old!=null){old.stop();old.shutdown();}
         enginePackage=preferences.getString("ttsEngine","");
         if(PiperModels.ENGINE.equals(enginePackage)&&!PiperRuntime.available(this)){status="Piper Runtime chưa cài · mở Quản lý runtime";BridgeLog.add(status);engineInit.countDown();return;}
-        if(PiperModels.ENGINE.equals(enginePackage)){ready=true;engineInit.countDown();status="Piper Native · offline";BridgeLog.add(status);piper.warm();return;}
+        if(PiperModels.ENGINE.equals(enginePackage)){ready=true;engineInit.countDown();status="Piper Native · offline";BridgeLog.add(status);return;}
         // Piper is process-owned; an explicit engine switch releases it in TtsChoices.
         TextToSpeech.OnInitListener listener=result->mainHandler.post(()->{
             if(!running||gen!=engineGeneration||engine==null)return;
@@ -430,43 +428,18 @@ public final class PlaybackService extends Service {
         return START_NOT_STICKY;
     }
     private void complete(String id,boolean success){Pending p=pending;if(p!=null&&p.id.equals(id)){p.success=success;p.done.countDown();}}
-    private static byte[] readBody(InputStream in,int length)throws IOException{
-        byte[] a=new byte[length];int at=0;
-        while(at<length){int n=in.read(a,at,length-at);if(n<0)throw new EOFException();at+=n;}
-        return a;
-    }
-    private static boolean sameLanguage(Locale a,Locale b){
-        String x=a.getLanguage(),y=b.getLanguage();
-        return x.equals(y)||"vi".equals(x)&&"vie".equals(y)||"zh".equals(x)&&("zho".equals(y)||"cmn".equals(y));
-    }
-    private byte[] synthesize(String text,String id,String language)throws Exception{return synthesize(text,id,language,false,false,SessionTrace.OFF);}
     private synchronized byte[] synthesize(String text,String id,String language,boolean cache,boolean force,SessionTrace trace)throws Exception{
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();
         TextToSpeech t=engine;if(t==null||!running)throw new IOException("TTS not ready");
-        Locale locale=Locale.forLanguageTag(language.replace('_','-'));
-        if(locale.getLanguage().isEmpty()||t.setLanguage(locale)<0)throw new IllegalArgumentException("Engine không hỗ trợ "+language);
-        if(!id.isEmpty()&&!"default".equals(id)){
-            Set<Voice> available=t.getVoices();Voice selected=null;
-            if(available!=null)for(Voice v:available)if(id.equals(v.getName())&&sameLanguage(locale,v.getLocale())){selected=v;break;}
-            if(selected!=null&&t.setVoice(selected)!=TextToSpeech.SUCCESS)throw new IllegalArgumentException("Không chọn được giọng "+id);
-        }
-        t.setSpeechRate(1f);t.setPitch(1f);
-        String audioKey=null;
-        if(cache){
-            Voice actual=t.getVoice();String engineId=enginePackage.isEmpty()?t.getDefaultEngine():enginePackage;
-            String voiceId=actual==null?id:actual.getName();if(engineId!=null&&!engineId.isEmpty()&&voiceId!=null&&!voiceId.isEmpty()){
-                audioKey=CueContext.hash("android-wav-v1",engineId,voiceId,language,text);
-                if(!force&&t==engine){byte[] hit=disk.audio(audioKey);if(hit!=null){trace.inc(SessionTrace.Count.TTS_HIT);BridgeLog.add("Cache TTS · Android");return hit;}}
-            }
-        }
+        AndroidTtsFiles.configure(t,id,language);
+        String audioKey=cache?AndroidTtsFiles.cacheKey(t,enginePackage,id,language,text):null;
+        if(audioKey!=null&&!force&&t==engine){byte[] hit=disk.audio(audioKey);if(hit!=null){trace.inc(SessionTrace.Count.TTS_HIT);BridgeLog.add("Cache TTS · Android");return hit;}}
         File file=File.createTempFile("tts-",".wav",getCacheDir());Pending p=new Pending();pending=p;
         try{
             trace.inc(SessionTrace.Count.TTS_SYNTH);if(t.synthesizeToFile(text,new Bundle(),file,p.id)!=TextToSpeech.SUCCESS)throw new IOException("Engine refused synthesis");
             if(!p.done.await(20,TimeUnit.SECONDS)){t.stop();throw new IOException("Synthesis timeout");}
             if(!p.success||!running||t!=engine)throw new IOException("Engine synthesis failed · "+p.errorCode);
-            long length=file.length();if(length<44||length>MAX_AUDIO)throw new IOException("Invalid WAV size");
-            byte[] bytes;try(InputStream input=new FileInputStream(file)){bytes=readBody(input,(int)length);}
-            if(bytes[0]!='R'||bytes[1]!='I'||bytes[2]!='F'||bytes[3]!='F'||bytes[8]!='W'||bytes[9]!='A'||bytes[10]!='V'||bytes[11]!='E')throw new IOException("Engine did not return WAV");
+            byte[] bytes=AndroidTtsFiles.readWav(file);
             if(audioKey!=null&&!Thread.currentThread().isInterrupted()&&disk.audio(audioKey,bytes))trace.inc(SessionTrace.Count.TTS_WRITE);
             return bytes;
         }catch(InterruptedException e){t.stop();throw e;}finally{pending=null;file.delete();}
@@ -475,7 +448,7 @@ public final class PlaybackService extends Service {
     @Override public void onDestroy(){
         if(ownedSession!=null){ownedSession.serviceStopped();ownedSession=null;}
         holdBuffer(false);if(mediaSession!=null){mediaSession.setActive(false);mediaSession.release();mediaSession=null;}
-        running=ready=false;synchronized(nativeLock){cancelSubtitleJob();}engineGeneration++;mainHandler.removeCallbacks(applyTts);mainHandler.removeCallbacks(applySpeechRules);engineInit.countDown();if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);nativeMedia=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(softsub!=null)softsub.stop();status="Sẵn sàng mở link";
+        serviceReady=false;running=ready=false;wakeOpenWaiters();synchronized(nativeLock){cancelSubtitleJob();}engineGeneration++;mainHandler.removeCallbacks(applyTts);mainHandler.removeCallbacks(applySpeechRules);engineInit.countDown();if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);nativeMedia=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(softsub!=null)softsub.stop();status="Sẵn sàng mở link";
         Pending p=pending;if(p!=null)p.done.countDown();
         TextToSpeech t=engine;engine=null;if(t!=null){t.stop();t.shutdown();}
         // Keep Piper warm across preview/video service lifetimes.
