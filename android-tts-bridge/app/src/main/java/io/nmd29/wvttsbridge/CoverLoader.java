@@ -19,13 +19,9 @@ final class CoverLoader {
     static void bind(ImageView v,String raw,long epoch){
         String url=BiliFeed.cover(raw),key=epoch+":"+url;
         if(key.equals(v.getTag())&&v.getDrawable()!=null)return;
-        v.animate().cancel();v.setAlpha(1);v.setTag(key);v.setImageDrawable(null);
+        v.setTag(key);v.setImageDrawable(null);
         WeakReference<ImageView> ref=new WeakReference<>(v);
-        final boolean[] synchronous={true};
-        load(v.getContext(),url,epoch,bitmap->{ImageView img=ref.get();if(img!=null&&key.equals(img.getTag())&&bitmap!=null){
-            img.animate().cancel();img.setImageBitmap(bitmap);
-            if(!synchronous[0]&&img.isShown()&&NativeMotion.enabled()){img.setAlpha(0);img.animate().alpha(1).setDuration(120).start();}else img.setAlpha(1);
-        }});synchronous[0]=false;
+        load(v.getContext(),url,epoch,bitmap->{ImageView img=ref.get();if(img!=null&&key.equals(img.getTag())&&bitmap!=null)img.setImageBitmap(bitmap);});
     }
     /** Main-thread API: all callbacks are delivered on main, including cache hits. */
     static void load(Context context,String raw,long epoch,Consumer<Bitmap> result){

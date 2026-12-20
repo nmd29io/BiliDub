@@ -29,6 +29,7 @@ final class BiliWbi {
         switch(path){
             case "/x/player/playurl":
             case "/x/player/wbi/playurl": target="/x/player/wbi/playurl";break;
+            case "/x/player/wbi/v2":
             case "/x/web-interface/wbi/index/top/feed/rcmd":
             case "/x/web-interface/wbi/search/type": target=path;break;
             default:throw new IllegalArgumentException("WBI request");

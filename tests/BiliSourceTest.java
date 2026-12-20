@@ -29,6 +29,37 @@ class BiliSourceTest {
    urls.put("baseUrl","http://test.bilivideo.com/v.m4s?upsig=abc");
    ok(BiliSource.stream(urls).equals("https://test.bilivideo.com/v.m4s?upsig=abc"),"0.8.1 HTTPS upgrade");
    urls.put("baseUrl","https://evil.example/v.m4s");try{BiliSource.stream(urls);throw new AssertionError("invalid primary must not use backup");}catch(IllegalArgumentException expected){}
+   // Signed player info, using the selected video's own CID and no legacy call on a hit.
+   JSONObject metaWbi=new JSONObject().put("aid","123").put("bvid","BV1hLUhzVEgE").put("cid","456").put("part",1)
+     .put("duration",106).put("expected",106).put("title","Test").put("track","").put("method","none").put("verification","none").put("objectPath","");
+   JSONObject payload=new JSONObject().put("route","/video/BV1hLUhzVEgE/?p=1").put("metadata",metaWbi);
+   JSONObject nav=new JSONObject().put("data",new JSONObject().put("wbi_img",new JSONObject()
+     .put("img_url","https://i0.hdslb.com/bfs/wbi/0123456789abcdef0123456789abcdef.png")
+     .put("sub_url","https://i0.hdslb.com/bfs/wbi/fedcba9876543210fedcba9876543210.png")));
+   JSONObject track=new JSONObject().put("lan","ai-zh").put("type",1).put("subtitle_url","//aisubtitle.hdslb.com/test.json");
+   JSONObject catalog=new JSONObject().put("code",0).put("data",new JSONObject().put("subtitle",new JSONObject().put("subtitles",new JSONArray().put(track))));
+   JSONObject subtitle=new JSONObject().put("body",new JSONArray().put(new JSONObject().put("from",1).put("to",2).put("content","测试")));
+   JSONObject result=BiliSource.resolveSubtitles(payload,(u,max)->{
+      if(u.equals(BiliLogin.NAV))return nav;
+      if(u.encodedPath().equals("/x/player/wbi/v2")){
+         ok(u.queryParameter("bvid").equals("BV1hLUhzVEgE")&&u.queryParameter("cid").equals("456"),"correct WBI video/part");
+         ok(u.queryParameter("wts")!=null&&u.queryParameter("w_rid").matches("[0-9a-f]{32}"),"WBI signed");
+         return catalog;
+      }
+      ok(u.host().equals("aisubtitle.hdslb.com"),"no legacy API on successful WBI track");
+      return subtitle;
+   },x->{});
+   ok(result.getString("source").equals("zh")&&result.getJSONArray("cues").length()==1,"AI Chinese cue");
+   ok(result.getJSONObject("metadata").getString("method").equals("wbi"),"WBI provenance");
+   JSONObject legacy=BiliSource.resolveSubtitles(payload,(u,max)->{
+      if(u.equals(BiliLogin.NAV))return nav;
+      if(u.encodedPath().equals("/x/player/wbi/v2"))return new JSONObject().put("code",-400);
+      if(u.encodedPath().equals("/x/v2/dm/view")){
+         ok("123".equals(u.queryParameter("aid"))&&"456".equals(u.queryParameter("oid")),"legacy ids");return catalog;
+      }
+      return subtitle;
+   },x->{});
+   ok(legacy.getJSONObject("metadata").getString("method").equals("dm"),"legacy compatibility");
    if(args.length>0){
      Path dir=Paths.get(args[0]);String id="BV1hLUhzVEgE";
      BiliSource.Fetcher fetch=(u,max)->{

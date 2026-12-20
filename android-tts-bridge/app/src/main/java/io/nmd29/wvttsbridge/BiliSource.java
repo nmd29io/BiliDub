@@ -386,15 +386,39 @@ final class BiliSource implements AutoCloseable {
         String route=media.getString("route");JSONObject meta=new JSONObject(media.getJSONObject("metadata").toString());
         TrackInfo info=new TrackInfo(meta,route);
         progress.accept("Đang tải phụ đề nền");
-        JSONObject dm=data(fetch.get(api("v2/dm/view?type=1&aid="+info.aid+"&oid="+info.cid),2*1024*1024),"Danh sách phụ đề");
-        JSONObject subs=dm.optJSONObject("subtitle");JSONArray tracks=subs==null?null:subs.optJSONArray("subtitles");
-        Track t=null;
-        try{t=track(tracks==null?new JSONArray():tracks,info.aid,info.cid);}catch(NoTrack e){progress.accept("Không có phụ đề · phát nguyên bản");}
+        Track t=null;String method="wbi";Exception primaryError=null;
+        // The signed player-info endpoint returns the actual subtitle catalogue.
+        // Use this video's own bvid/cid, including ep_id for PGC.
+        try{
+            String key=BiliWbi.key(fetch.get(BiliLogin.NAV,1024*1024));
+            HttpUrl.Builder params=api("player/wbi/v2").newBuilder()
+                .addQueryParameter("bvid",info.bvid).addQueryParameter("cid",info.cid);
+            String ep=meta.optString("ep","");if(!ep.isEmpty())params.addQueryParameter("ep_id",ep);
+            HttpUrl signed=BiliWbi.sign(params.build(),key,System.currentTimeMillis()/1000);
+            JSONObject player=data(fetch.get(signed,2*1024*1024),"Phụ đề WBI");
+            JSONArray tracks=subtitleTracks(player);
+            progress.accept("Phụ đề WBI · "+tracks.length()+" track");
+            try{t=track(tracks,info.aid,info.cid);}catch(NoTrack ignored){}
+        }catch(Exception e){primaryError=e;progress.accept("Phụ đề WBI · lỗi "+e.getClass().getSimpleName());}
+        // Preserve the previous REST catalogue as compatibility for older responses.
+        if(t==null){
+            method="dm";
+            try{
+                JSONObject dm=data(fetch.get(api("v2/dm/view?type=1&aid="+info.aid+"&oid="+info.cid),2*1024*1024),"Danh sách phụ đề DM");
+                JSONArray tracks=subtitleTracks(dm);progress.accept("Phụ đề DM · "+tracks.length()+" track");
+                try{t=track(tracks,info.aid,info.cid);}catch(NoTrack ignored){}
+            }catch(Exception e){progress.accept("Phụ đề DM · lỗi "+e.getClass().getSimpleName());if(primaryError!=null){e.addSuppressed(primaryError);throw e;}}
+        }
         JSONArray lines=t==null?new JSONArray():cues(fetch.get(t.url,8*1024*1024).optJSONArray("body"),info.duration);
         if(lines.length()==0)t=null;
-        if(t!=null)meta.put("track",t.name).put("method","dm").put("verification",t.verification).put("objectPath",t.url.encodedPath());
+        if(t==null)progress.accept("Không có phụ đề vi/zh · phát nguyên bản");
+        if(t!=null)meta.put("track",t.name).put("method",method).put("verification",t.verification).put("objectPath",t.url.encodedPath());
         new TrackInfo(meta,route);
         return new JSONObject(media.toString()).put("source",t==null?"none":t.language).put("metadata",meta).put("cues",lines).put("subtitlePending",false);
+    }
+    private static JSONArray subtitleTracks(JSONObject data){
+        JSONObject sub=data.optJSONObject("subtitle");JSONArray tracks=sub==null?null:sub.optJSONArray("subtitles");
+        return tracks==null?new JSONArray():tracks;
     }
     private Response execute(Request req)throws IOException{
         Call call=client.newCall(req);activeCall=call;
