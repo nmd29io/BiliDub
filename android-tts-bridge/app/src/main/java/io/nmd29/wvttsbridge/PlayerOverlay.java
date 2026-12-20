@@ -50,10 +50,10 @@ final class PlayerOverlay {
     }
     private void openingQualityMenu(){
         int[] values={StreamQuality.AUTO,80,64,32,16};
-        String[] items={"Tự động · tốt nhất theo tài khoản","1080p","720p","480p","360p"};
+        String[] items={"Tự động · tốt nhất theo tài khoản","Yêu cầu 1080p","Yêu cầu 720p","Yêu cầu 480p","Yêu cầu 360p"};
         int pref=TtsChoices.prefs(host).getInt("videoQuality",StreamQuality.AUTO),checked=0;
         for(int i=0;i<values.length;i++)if(values[i]==pref)checked=i;
-        new android.app.AlertDialog.Builder(host).setTitle("Thử lại với chất lượng").setSingleChoiceItems(items,checked,(d,i)->{d.dismiss();retryWithQuality(values[i]);}).setNegativeButton("Đóng",null).show();
+        new android.app.AlertDialog.Builder(host).setTitle("Yêu cầu lại chất lượng (chưa có danh sách API)").setSingleChoiceItems(items,checked,(d,i)->{d.dismiss();retryWithQuality(values[i]);}).setNegativeButton("Đóng",null).show();
     }
     private void refreshQualityMenu(){if(session.failed())requestQuality(session.qualityPreference());else session.refreshQualityMenu();}
     private void saveHistory(){if(session!=null)session.saveHistory();}
@@ -450,8 +450,8 @@ final class PlayerOverlay {
     private void qualityMenu(){
         if(!session.failed()&&(session.changingQuality()||session.qualityRequest())){Toast.makeText(host,"Đang đổi chất lượng…",Toast.LENGTH_SHORT).show();return;}
         java.util.TreeMap<Integer,String> choices=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
-        for(int qn:new int[]{80,64,32,16})choices.put(qn,StreamQuality.label(qn,0)+" · yêu cầu");
         for(StreamQuality q:session.qualities())choices.put(q.qn,q.label()+(q.codec.isEmpty()?"":" · "+codecLabel(q)));
+        if(session.ready()&&!choices.containsKey(session.selected().qn))choices.put(session.selected().qn,session.selected().label()+" · đang phát");
         java.util.List<Integer> available=new java.util.ArrayList<>(choices.keySet());
         String[] items=new String[available.size()+1];
         items[0]="Tự động · tốt nhất theo tài khoản";

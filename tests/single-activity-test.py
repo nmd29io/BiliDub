@@ -64,8 +64,11 @@ assert 'progressGroup.addView(status)' not in overlay and 'root.addView(status,n
 assert 'PictureControls.apply' in overlay and 'if(!presentation.showsVideo())' in session
 assert 'watchDetails' not in overlay and 'panel.addView(progressRow' in overlay
 assert 'mpv.command("loadfile",source.video,"replace")' in session and 'm.command("audio-add",selected.audio,"select")' in session
-assert 'option(m,"cache","yes")' in session and 'option(m,"cache-secs","15")' in session and 'getInt("mpvBufferMB",0)' in session
-assert 'option(m,"demuxer-max-bytes","32MiB")' in session and 'option(m,"demuxer-max-back-bytes","8MiB")' in session
+assert all(('option(m,"'+key+'"') not in session for key in ('cache','cache-secs','demuxer-max-bytes','demuxer-max-back-bytes','cache-on-disk'))
+assert 'getInt("mpvBufferMB",0)' not in session
+assert 'Spinner videoCache=' not in (java/'CacheOptions.java').read_text()
+assert 'for(int qn:new int[]{80,64,32,16})' not in overlay
+assert 'qualities=StreamQuality.merge(qualities,fresh)' not in session and 'source.refreshMedia(media,StreamQuality.AUTO)' in session
 assert 'option(m,"curl-max-request-size","1048576")' in session
 assert 'option(m,"stream-lavf-o","request_size=1048576,multiple_requests=1,short_seek_size=1048576")' in session
 assert not (java/'VideoRangeRelay.java').exists() and not (java/'VideoRangeStore.java').exists() and 'transport(' not in session
@@ -132,3 +135,6 @@ assert 'PiperRetention.canTrim(PlaybackService.playbackInUse(),warming.get(),now
 assert 'PiperRuntime.trimMemory("trim "+level)' in app and 'PiperRuntime.releaseMemory()' not in app
 assert 'requested.equals(loaded)' in piper and 'Piper · giải phóng model · ' in piper
 print('PASS highest permitted Auto quality and process-owned Piper retention')
+
+assert 'advertised.contains(q)' in play and 'restricted.contains(q)' in play
+print('PASS native default buffering and actual response quality menu')

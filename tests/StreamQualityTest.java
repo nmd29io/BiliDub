@@ -12,6 +12,7 @@ class StreamQualityTest {
             .put(video(127,4320,"av01","invalid",3000).put("baseUrl","https://example.com/v"));
         JSONObject root=new JSONObject().put("quality",80).put("dash",new JSONObject().put("video",videos)
             .put("audio",new JSONArray().put(video(0,0,"mp4a","a-low",100)).put(video(0,0,"mp4a","a-high",200))));
+        check(BiliSource.quality(new JSONObject().put("height",1080))==0,"no invented quality from height");
         JSONObject parsed=BiliSource.chooseMedia(root);
         List<StreamQuality> all=StreamQuality.read(parsed);
         check(all.size()==4,"Actual only, invalid CDN excluded, codec dedup");

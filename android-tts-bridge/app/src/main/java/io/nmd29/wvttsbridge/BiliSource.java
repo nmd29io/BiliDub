@@ -190,8 +190,7 @@ final class BiliSource implements AutoCloseable {
         return NativeMedia.cdn(raw);
     }
     static int quality(JSONObject o){
-        int q=o.optInt("id",0);if(q>0&&q<=127)return q;
-        int h=o.optInt("height",0);return h>=2160?120:h>=1440?112:h>=1080?80:h>=720?64:h>=480?32:h>=360?16:0;
+        int q=o.optInt("id",0);return q>0&&q<=127?q:0;
     }
     static boolean prefer(JSONObject x,JSONObject y){
         boolean avc=x.optString("codecs").startsWith("avc"),old=y.optString("codecs").startsWith("avc");

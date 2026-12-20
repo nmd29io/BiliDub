@@ -56,6 +56,15 @@ class BiliPlaySessionTest {
             return streams(false);
         },logs::add);
         vip.get(VIDEO.newBuilder().setQueryParameter("qn",Integer.toString(StreamQuality.requestQn(StreamQuality.AUTO))).build(),4096);
+        BiliPlaySession filtered=new BiliPlaySession(COOKIE,(u,max,c,ref)->{
+            if(u.equals(BiliLogin.NAV))return nav(true);
+            JSONObject result=streams(false),d=result.getJSONObject("data");
+            d.put("accept_quality",new JSONArray().put(80).put(64).put(16));
+            d.put("support_formats",new JSONArray().put(new JSONObject().put("quality",64).put("need_vip",true)));
+            return result;
+        },logs::add);
+        JSONArray allowed=filtered.get(VIDEO,4096).getJSONObject("data").getJSONObject("dash").getJSONArray("video");
+        ok(allowed.length()==2&&allowed.getJSONObject(0).getInt("id")==80&&allowed.getJSONObject(1).getInt("id")==16,"intersect actual DASH, advertised formats and entitlement");
         BiliPlaySession bad=new BiliPlaySession(COOKIE,(u,max,c,ref)->{
             ok(u.equals(BiliLogin.NAV),"not silently downgraded on connection error");throw new IOException("fixture");
         },logs::add);

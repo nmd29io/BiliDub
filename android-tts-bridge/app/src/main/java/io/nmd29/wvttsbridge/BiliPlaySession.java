@@ -62,8 +62,7 @@ final class BiliPlaySession {
         }
         JSONObject d=result.optJSONObject(pgc?"result":"data");
         if(code==0&&d!=null){
-            if(!signedIn&&!pgc)limitGuest(d);
-            else if(!vip)limitVideo(d,80);
+            limitVideo(d,!signedIn&&!pgc?32:vip?127:80,signedIn,vip);
             JSONArray videos=d.optJSONObject("dash")==null?null:d.optJSONObject("dash").optJSONArray("video");
             java.util.TreeSet<Integer> qualities=new java.util.TreeSet<>();
             if(videos!=null)for(int i=0;i<videos.length();i++){
@@ -75,15 +74,28 @@ final class BiliPlaySession {
     }
     // Some guest DASH responses advertise inaccessible HD representations. Only
     // retain ordinary SD candidates, without rewriting any server-signed URL.
-    static void limitGuest(JSONObject d)throws Exception{limitVideo(d,32);}
-    private static void limitVideo(JSONObject d,int cap)throws Exception{
+    static void limitGuest(JSONObject d)throws Exception{limitVideo(d,32,false,false);}
+    private static boolean required(JSONObject f,String field){return f.optBoolean(field,false)||f.optInt(field,0)!=0;}
+    private static void limitVideo(JSONObject d,int cap,boolean signedIn,boolean vip)throws Exception{
         JSONObject dash=d.optJSONObject("dash");
         if(dash==null)return;
         JSONArray src=dash.optJSONArray("video");
         if(src==null)return;
+        // accept_quality is advertised availability, not authorization by itself.
+        // Intersect it with actual DASH video IDs and explicit rights flags if present.
+        java.util.Set<Integer> advertised=new java.util.HashSet<>(),restricted=new java.util.HashSet<>();
+        JSONArray accepted=d.optJSONArray("accept_quality"),formats=d.optJSONArray("support_formats");
+        if(accepted!=null)for(int i=0;i<accepted.length();i++){int q=accepted.optInt(i,0);if(q>0&&q<=127)advertised.add(q);}
+        if(formats!=null)for(int i=0;i<formats.length();i++){
+            JSONObject format=formats.optJSONObject(i);if(format==null)continue;
+            int q=format.optInt("quality",0);
+            if((!vip&&required(format,"need_vip"))||(!signedIn&&required(format,"need_login")))restricted.add(q);
+        }
         JSONArray dst=new JSONArray();
         for(int i=0;i<src.length();i++){
-            JSONObject v=src.optJSONObject(i);if(v!=null&&BiliSource.quality(v)>0&&BiliSource.quality(v)<=cap)dst.put(v);
+            JSONObject v=src.optJSONObject(i);if(v==null)continue;
+            int q=BiliSource.quality(v);
+            if(q>0&&q<=cap&&!restricted.contains(q)&&(advertised.isEmpty()||advertised.contains(q)))dst.put(v);
         }
         if(dst.length()==0)throw new IOException("Bilibili · không có luồng trong quyền chất lượng hiện tại");
         dash.put("video",dst);

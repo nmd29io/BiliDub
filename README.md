@@ -1,4 +1,6 @@
-# BiliDub 0.12.24 (ARM64)
+# BiliDub 0.12.25 (ARM64)
+
+**0.12.25:** Leaves all MPV cache/demuxer buffer options unset, removes the custom video-buffer preference, preserves the HTTP 1 MiB request limits and network timeout. Quality menu uses actual DASH IDs from the current response, intersected with advertised formats when present and explicit permission flags; no hardcoded options in the resolved menu, no stale merged variants. Explicit retry requests remain available if there is no resolved API list. Refresh requests the highest account-permitted quality without changing playback. Live CDN behavior remains unverified.
 
 **0.12.24:** Auto selects the highest granted primary quality within the verified account's limit; ordinary video guests request up to 480p, normal accounts 1080p, verified VIP up to API-supported maximum. Piper native model stays process-owned across videos; memory callbacks trim only when playback/handoff and recent synthesis are idle, and unload reasons are logged. Playback initialization prewarms only a selected cold model. MPV setup unchanged. Device playback and actual memory-pressure behavior still need review.
 
