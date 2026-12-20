@@ -25,6 +25,11 @@ final class HistoryPanel implements AutoCloseable {
     private final ArrayList<WatchEntry> all=new ArrayList<>(), visible=new ArrayList<>();
     private final Map<String,String> titles=new HashMap<>();
     private final Set<String> attempted=new HashSet<>();
+    private final Map<String,List<WatchEntry>> rowsByScope=new HashMap<>();
+    private final Map<String,Long> revisionByScope=new HashMap<>();
+    private final Map<String,Map<String,String>> titlesByScope=new HashMap<>();
+    private final Map<String,Set<String>> attemptedByScope=new HashMap<>();
+    private final Map<String,int[]> scrollByScope=new HashMap<>();
     private final BaseAdapter adapter;
     private TitleRepository.Job job;
     private AutoCloseable events;
@@ -84,7 +89,7 @@ final class HistoryPanel implements AutoCloseable {
         footer.setLayoutParams(new AbsListView.LayoutParams(-1,Math.max(1,px)));}}
     private void select(boolean local){
         if(localOnly==local)return;
-        localOnly=local;cancel();all.clear();titles.clear();attempted.clear();shownScope="";render();reload();
+        localOnly=local;cancel();reload();
     }
     private void options(View anchor){
         PopupMenu menu=new PopupMenu(host,anchor);
@@ -116,14 +121,38 @@ final class HistoryPanel implements AutoCloseable {
     }
     private void reload(){
         boolean logged=BiliAccountStore.exists(host);if(!logged)localOnly=false;
-        final boolean useLocal=localOnly;
+        String scope=localOnly?HistoryRepository.LOCAL:HistoryRepository.scope(host.getApplicationContext());
         tabs.setVisibility(logged?View.VISIBLE:View.GONE);
         NativeTabs.style(account,!localOnly);NativeTabs.style(device,localOnly);
         final int token=++readGeneration;
+        if(!scope.equals(shownScope)){
+            cancel();
+            if(!shownScope.isEmpty()){
+                titlesByScope.put(shownScope,new HashMap<>(titles));
+                attemptedByScope.put(shownScope,new HashSet<>(attempted));
+                scrollByScope.put(shownScope,new int[]{list.getFirstVisiblePosition(),
+                    list.getChildAt(0)==null?0:list.getChildAt(0).getTop()});
+            }
+            shownScope=scope;all.clear();titles.clear();attempted.clear();
+            titles.putAll(titlesByScope.getOrDefault(scope,Collections.emptyMap()));
+            attempted.addAll(attemptedByScope.getOrDefault(scope,Collections.emptySet()));
+            List<WatchEntry> cached=rowsByScope.get(scope);
+            if(cached!=null)all.addAll(cached);
+            render();
+            int[] scroll=scrollByScope.get(scope);
+            if(scroll!=null&&!visible.isEmpty())list.setSelectionFromTop(Math.min(scroll[0],visible.size()-1),scroll[1]);
+            translate();
+        }
+        long revision=HistoryRepository.prefs(host).getLong("revision",0);
+        if(rowsByScope.containsKey(scope)&&Objects.equals(revisionByScope.get(scope),revision))return;
         HistoryRecorder.afterPending(()->{
-            String scope=useLocal?HistoryRepository.LOCAL:HistoryRepository.scope(host.getApplicationContext());
             List<WatchEntry> next=HistoryRepository.entries(host.getApplicationContext(),scope);
-            host.runOnUiThread(()->{if(!active||closed||token!=readGeneration)return;if(!scope.equals(shownScope)){cancel();all.clear();titles.clear();attempted.clear();shownScope=scope;}applyRows(next);});
+            host.runOnUiThread(()->{
+                if(!active||closed||token!=readGeneration||!scope.equals(shownScope))return;
+                rowsByScope.put(scope,new ArrayList<>(next));
+                revisionByScope.put(scope,revision);
+                applyRows(next);
+            });
         });
     }
     private void applyRows(List<WatchEntry> next){
