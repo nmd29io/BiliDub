@@ -1,0 +1,99 @@
+package io.nmd29.wvttsbridge;
+import java.io.IOException;
+import java.util.*;
+import okhttp3.HttpUrl;
+import org.json.*;
+
+/** Public web JSON endpoints, only video entries with validated identifiers. */
+final class BiliFeed {
+    enum Mode {RECOMMEND, FOLLOWING, POPULAR, SEARCH, RELATED}
+    static final String RECOMMEND="/x/web-interface/wbi/index/top/feed/rcmd",POPULAR="/x/web-interface/popular",
+        SEARCH="/x/web-interface/wbi/search/type",RELATED="/x/web-interface/archive/related",FOLLOWING="/x/polymer/web-dynamic/v1/feed/all";
+    static boolean isEndpoint(HttpUrl u){return BiliCookie.api(u)&&Arrays.asList(RECOMMEND,POPULAR,SEARCH,RELATED,FOLLOWING).contains(u.encodedPath());}
+    static HttpUrl endpoint(Mode mode,String query,int page){
+        if(page<1||page>100)throw new IllegalArgumentException("Trang không hợp lệ");
+        String path=mode==Mode.FOLLOWING?FOLLOWING:mode==Mode.RECOMMEND?RECOMMEND:mode==Mode.POPULAR?POPULAR:mode==Mode.SEARCH?SEARCH:RELATED;
+        HttpUrl.Builder b=Objects.requireNonNull(HttpUrl.parse("https://api.bilibili.com"+path)).newBuilder();
+        switch(mode){
+            case RECOMMEND: b.addQueryParameter("ps","12").addQueryParameter("fresh_idx",""+page).addQueryParameter("fresh_idx_1h",""+page).addQueryParameter("brush",""+page).addQueryParameter("fresh_type","4").addQueryParameter("feed_version","V8").addQueryParameter("homepage_ver","1").addQueryParameter("web_location","1430650");break;
+            case FOLLOWING:
+                if(query==null||query.length()>512||!query.matches("[A-Za-z0-9_.,:+/=-]*")||(page>1&&query.isEmpty()))throw new IllegalArgumentException("Phân trang theo dõi không hợp lệ");
+                b.addQueryParameter("type","video").addQueryParameter("platform","web").addQueryParameter("features","itemOpusStyle,listOnlyfans,opusBigCover");
+                if(!query.isEmpty())b.addQueryParameter("offset",query);
+                break;
+            case POPULAR: b.addQueryParameter("ps","20").addQueryParameter("pn",""+page);break;
+            case SEARCH:
+                if(query==null||query.trim().isEmpty()||query.length()>100)throw new IllegalArgumentException("Nhập từ khóa (tối đa 100 ký tự)");
+                b.addQueryParameter("search_type","video").addQueryParameter("keyword",query.trim()).addQueryParameter("page",""+page);break;
+            case RELATED:
+                if(query==null||!query.matches("BV[0-9A-Za-z]{10}"))throw new IllegalArgumentException("Video liên quan chưa khả dụng");
+                b.addQueryParameter("bvid",query);break;
+        }
+        return b.build();
+    }
+    static final class Item implements TitleRef {
+        final String id,title,author,cover,duration;
+        Item(String id,String title,String author,String cover,String duration){this.id=id;this.title=title;this.author=author;this.cover=cover;this.duration=duration;}
+        public String titleId(){return id;}
+        public String originalTitle(){return title;}
+        String url(){return "https://www.bilibili.com/video/"+id+"/";}
+    }
+    static final class Page {
+        final List<Item> items;final boolean more;final String cursor;
+        Page(List<Item> items,boolean more){this(items,more,"");}
+        Page(List<Item> items,boolean more,String cursor){this.items=items;this.more=more;this.cursor=cursor;}
+    }
+    static String clean(String v){String s=v.replaceAll("<[^>]{0,200}>","").replace("&amp;","&").replace("&quot;","\"").replace("&#39;","'").replace("&lt;","<").replace("&gt;",">").trim();return s.substring(0,Math.min(250,s.length()));}
+    static String cover(String raw){
+        if(raw==null||raw.length()>2048)return "";
+        HttpUrl u=HttpUrl.parse(raw.startsWith("//")?"https:"+raw:raw);
+        if(u==null||(!u.host().equals("hdslb.com")&&!u.host().endsWith(".hdslb.com"))||!u.username().isEmpty()||!u.password().isEmpty()||u.port()!=(u.isHttps()?443:80))return "";
+        return u.newBuilder().scheme("https").port(443).fragment(null).build().toString();
+    }
+    static String duration(JSONObject obj){
+        Object raw=obj.opt("duration");
+        if(raw instanceof Number){long s=((Number)raw).longValue();if(s<0||s>1000000)return "";return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
+        String d=obj.optString("duration");return d.matches("[0-9]{1,4}:[0-9]{2}(:[0-9]{2})?")?d:"";
+    }
+    static Page parse(Mode mode,JSONObject root,int page)throws Exception{
+        int code=root.optInt("code",-999);
+        if(code!=0)throw new IOException("Bilibili API "+code+(code==-101?" · Kiểm tra đăng nhập":code==-412||code==-352?" · Truy cập bị giới hạn, thử lại sau":""));
+        JSONObject body=root.optJSONObject("data");JSONArray arr;
+        if(mode==Mode.RELATED)arr=root.optJSONArray("data");
+        else if(body==null)throw new IOException("Bilibili · Thiếu dữ liệu");
+        else arr=body.optJSONArray(mode==Mode.FOLLOWING?"items":mode==Mode.RECOMMEND?"item":mode==Mode.SEARCH?"result":"list");
+        if(arr==null)arr=new JSONArray();
+        List<Item> result=new ArrayList<>();Set<String> ids=new HashSet<>();
+        for(int i=0;i<arr.length()&&i<100;i++){
+            JSONObject o=arr.optJSONObject(i);if(o==null)continue;
+            if(mode==Mode.RECOMMEND&&!"av".equals(o.optString("goto")))continue;
+            if(mode==Mode.SEARCH&&!"video".equals(o.optString("type","video")))continue;
+            if(mode==Mode.FOLLOWING){
+                if(!"DYNAMIC_TYPE_AV".equals(o.optString("type")))continue;
+                JSONObject modules=o.optJSONObject("modules"),dynamic=modules==null?null:modules.optJSONObject("module_dynamic");
+                JSONObject major=dynamic==null?null:dynamic.optJSONObject("major"),archive=major==null?null:major.optJSONObject("archive");
+                if(archive==null)continue;
+                String id=archive.optString("bvid"),title=clean(archive.optString("title"));
+                if(!id.matches("BV[0-9A-Za-z]{10}")||title.isEmpty()||!ids.add(id))continue;
+                JSONObject author=modules.optJSONObject("module_author");String name=author==null?"":clean(author.optString("name"));
+                String duration=archive.optString("duration_text");
+                if(!duration.matches("[0-9]{1,4}:[0-9]{2}(:[0-9]{2})?"))duration="";
+                result.add(new Item(id,title,name,cover(archive.optString("cover")),duration));continue;
+            }
+            String id=o.optString("bvid");
+            if(!id.matches("BV[0-9A-Za-z]{10}"))continue;
+            String title=clean(o.optString("title"));if(title.isEmpty()||!ids.add(id))continue;
+            JSONObject owner=o.optJSONObject("owner");String author=clean(owner==null?o.optString("author"):owner.optString("name"));
+            result.add(new Item(id,title,author,cover(o.optString("pic")),duration(o)));
+        }
+        boolean more=mode!=Mode.RELATED&&page<100&&arr.length()>0;
+        if(mode==Mode.POPULAR&&body.optBoolean("no_more"))more=false;
+        if(mode==Mode.SEARCH&&body.has("numPages")&&page>=body.optInt("numPages"))more=false;
+        if(mode==Mode.FOLLOWING){
+            String next=body.optString("offset","");
+            boolean valid=next.length()<=512&&next.matches("[A-Za-z0-9_.,:+/=-]+");
+            return new Page(Collections.unmodifiableList(result),page<100&&body.optBoolean("has_more")&&valid,valid?next:"");
+        }
+        return new Page(Collections.unmodifiableList(result),more);
+    }
+}

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Fetch exactly the dependencies used in the verified compact Base build.
+set -euo pipefail
+: "${DEPS:?Set DEPS to a dependency directory}"
+mkdir -p "$DEPS"
+central=https://repo.maven.apache.org/maven2
+google=https://dl.google.com/dl/android/maven2
+get(){
+  local name="$1" url="$2" hash="$3"
+  local dst="$DEPS/$name"
+  if [[ -f "$dst" ]] && printf '%s  %s\n' "$hash" "$dst" | sha256sum -c --status; then return; fi
+  curl --fail --location --retry 3 --connect-timeout 20 "$url" -o "$dst.part"
+  printf '%s  %s\n' "$hash" "$dst.part" | sha256sum -c
+  mv "$dst.part" "$dst"
+}
+get ecj.jar "$central/org/eclipse/jdt/ecj/3.37.0/ecj-3.37.0.jar" cde026ff966b48b5e5f148b6f041ceff3cf4f85cf75155f4ec0f40e4ee14b545
+get okhttp.jar "$central/com/squareup/okhttp3/okhttp/3.14.9/okhttp-3.14.9.jar" 2570fab55515cbf881d7a4ceef49fc515490bc027057e666776a2832465aeca0
+get okio.jar "$central/com/squareup/okio/okio/1.17.2/okio-1.17.2.jar" f80ce42d2ffac47ad4c47e1d6f980d604d247ceb1a886705cf4581ab0c9fe2b8
+get kotlin23.jar "$central/org/jetbrains/kotlin/kotlin-stdlib/2.3.0/kotlin-stdlib-2.3.0.jar" 887587c91713250ad52fe14ad9166d042c33835049890e9437f355ffc5a195b1
+get coroutines.jar "$central/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.2/kotlinx-coroutines-core-jvm-1.10.2.jar" 5ca175b38df331fd64155b35cd8cae1251fa9ee369709b36d42e0a288ccce3fd
+get coroutines-android.jar "$central/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.10.2/kotlinx-coroutines-android-1.10.2.jar" e713f1f874244115a07571065cffa0f24f5e78300e9720fea16de3af1d75fd41
+get atomicfu.jar "$central/org/jetbrains/kotlinx/atomicfu-jvm/0.27.0/atomicfu-jvm-0.27.0.jar" 97cd462f8e8ab92571ab8805070e4450c52cb1ad63c224208f71a10943a01e46
+get r8-new.jar "$google/com/android/tools/r8/8.13.19/r8-8.13.19.jar" 7712edbae6a71f35937ffc1bd5f4c202919ef2a5e58d3c3544015a868a3cf457
+get mpv.aar "$central/io/github/abdallahmehiz/mpv-android-lib-android/0.2.1/mpv-android-lib-android-0.2.1.aar" 2d52aae094ae873e09441f9936b381a119e38c48b7a645c63cb9a049a20dab9a

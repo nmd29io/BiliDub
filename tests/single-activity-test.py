@@ -1,0 +1,82 @@
+"""Static architecture/packaging contract; not a device lifecycle test."""
+from pathlib import Path
+import sys, xml.etree.ElementTree as ET, zipfile
+root=Path(__file__).resolve().parent.parent
+app=root/'android-tts-bridge/app'
+java=app/'src/main/java/io/nmd29/wvttsbridge'
+main=(java/'MainActivity.java').read_text()
+overlay=(java/'PlayerOverlay.java').read_text()
+session=(java/'PlaybackSession.java').read_text()
+manifest=ET.parse(app/'src/main/AndroidManifest.xml')
+ns='{http://schemas.android.com/apk/res/android}'
+activities={a.get(ns+'name'):a for a in manifest.findall('./application/activity')}
+assert not any(x.endswith('NativeVideoActivity') for x in activities)
+a=activities['io.nmd29.wvttsbridge.MainActivity']
+assert a.get(ns+'launchMode')=='singleTask' and a.get(ns+'supportsPictureInPicture')=='true'
+assert main.count('new BrowsePanel(')==1 and 'new BrowsePanel(' not in overlay
+assert main.count('setContentView(')==1 and 'setContentView(' not in overlay
+assert 'shell.addView(browse.view)' not in overlay
+assert 'extends Activity' not in overlay and 'MPV mpv' in session and 'MPV mpv' not in overlay
+assert 'static final ScheduledThreadPoolExecutor SERIAL' in session
+assert 'HistoryRecorder.afterPending' in session and 'historyRecorder.enqueue' in session
+assert 'session.surfaceDestroyed(generation)' in overlay and 'detach()' in session
+assert 'framePending.compareAndSet(false,true)' in session
+assert 'browse.view.setLayoutParams' not in overlay and 'browse.view.setLayoutParams' not in main
+assert 'qualityWorker.execute' in session and 'beginStartupRefresh' in session
+assert 'getApplicationContext()' in session and 'MainActivity' not in session
+assert 'getPropertyDouble(' not in overlay and 'loadfile' not in overlay
+assert 'NativeVideoActivity' not in (java/'PlaybackService.java').read_text()
+assert 'NativeVideoActivity' not in (java/'MediaOpenCoordinator.java').read_text()
+assert "applicationId 'io.nmd29.bilidub'" in (app/'build.gradle').read_text()
+assert "versionName '0.12.9'" in (app/'build.gradle').read_text()
+if len(sys.argv)>1:
+    with zipfile.ZipFile(sys.argv[1]) as z:
+        assert z.testzip() is None
+        names=z.namelist()
+        assert not any(n.startswith('lib/') or n.endswith(('.so','.onnx','.tflite')) for n in names)
+        for n in ['classes.dex','AndroidManifest.xml','resources.arsc','assets/cacert.pem','okhttp3/internal/publicsuffix/publicsuffixes.gz','kotlin/kotlin.kotlin_builtins','META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory']:
+            assert n in names,n
+        for f in (app/'src/main/assets').iterdir():
+            assert z.read('assets/'+f.name)==f.read_bytes(),f.name
+print('PASS single player host, independent browse/overlay, serialized MPV owner and Base package contract')
+service=(java/'PlaybackService.java').read_text()
+assert 'new PlaybackSession(' in service and 'new PlaybackSession(' not in overlay
+assert 'session.observe(listener)' in service and 'session.unobserve(listener)' in service
+assert 'PlaybackService.retainedId()' in main and 'player.onDestroy(!isFinishing())' in main
+assert 'session.observes(observer)' in overlay
+assert any(s.get(ns+'name').endswith('.PlaybackService') and s.get(ns+'exported')=='false' for s in manifest.findall('./application/service'))
+print('PASS service ownership, observer handoff, retained-session wiring')
+assert 'progressGroup.addView(status)' not in overlay and 'root.addView(status,note)' in overlay
+assert 'PictureControls.apply' in overlay and 'if(!presentation.showsVideo())' in session
+assert 'watchDetails' not in overlay and 'panel.addView(progressRow' in overlay
+assert 'transport(source.video)' in session and 'transport(selected.audio)' in session
+assert 'getInt("videoCacheMB",0)' in session
+print('PASS PiP wiring, stable seek layout, optional range cache routing')
+assert 'request.action!=VideoOpenRequest.Action.OPEN' in main
+assert 'HistoryRepository.resumePosition' in (java/'MediaOpenCoordinator.java').read_text()
+assert 'new LoadingVideoFrame' in overlay and 'resumeAt=opening.position()' in overlay
+print('PASS automatic resume and loading gesture wiring')
+assert 'VideoSurfaceState<Surface>' in session and 'session.surfaceSize(generation,w,height)' in overlay
+assert 'videoProperty(m,"vid","auto")' in session and 'videoProperty(mpv,"vid","no")' in session
+assert 'VideoOutputHealth' in session and 'session.restoreVideo()' in overlay
+assert 'loadfile' not in session.split('private void restoreVideoOutput(',1)[1].split('private void checkVideoOutput(',1)[0]
+print('PASS generation-bound surface callbacks and independent video-output recovery')
+
+# Ordinary presentation changes never select/deselect media tracks or pause a playing session.
+detach=session.split('private void detach(){',1)[1].split('String videoDecoder()',1)[0]
+assert '\"vid\"' not in detach and '\"aid\"' not in detach and 'loadfile' not in detach and '\"pause\"' not in detach
+assert 'restoreVideoTrack||"no".equals(m.getPropertyString("vid"))' in session
+assert 'if(!mayPlay())pauseHiddenWorker()' in session and 'session.enableBackgroundAudio();' in overlay
+assert 'private volatile BackgroundPolicy.Presentation presentation' in session
+print('PASS surface-only background transition, guarded hidden pause and atomic PiP presentation')
+assert 'speedHint.setText("2×")' in overlay and 'speedHint.setTextSize(13)' in overlay
+assert 'emit(l->l.holdSpeed(true))' in session and 'emit(l->l.holdSpeed(false))' in session
+assert '2× · Nhấn giữ' not in session
+print('PASS compact speed badge independent of ordinary gesture hints')
+
+assert 'titleRow.addView(title' in overlay and 'panel.addView(titleRow' in overlay
+assert 'progressRow.addView(seek' in overlay and 'tr.topMargin=vh;' in overlay
+assert 'progressGroup.getParent()' not in overlay and 'controls.getParent()' not in overlay
+assert 'if(controlsVisible)bottom=Math.max(bottom,panel.getHeight()+dp(5))' in overlay
+assert 'startupRecovery.shouldRefreshVideo' in session and 'MPV · làm mới API' in session
+print('PASS fixed in-video controls, tabs directly below, bounded access-denied API refresh')

@@ -1,0 +1,38 @@
+package io.nmd29.wvttsbridge;
+
+import android.app.Activity;
+import java.util.Collections;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/** One title translation across all watch surfaces; never blocks player startup. */
+final class PlayerTitle implements AutoCloseable {
+    private final Activity host;
+    private final NativeMedia item;
+    private final AutoCloseable subscription;
+    private final Consumer<String> display;
+    private TitleRepository.Job job;
+    private boolean closed;
+    private String profile="";
+
+    PlayerTitle(Activity host,NativeMedia media,Consumer<String> display){
+        this.host=host;this.display=display;
+        item=media;subscription=AppEvents.observe(change->{if(change==AppEvents.Change.TITLES)refresh();else cancel();});
+    }
+    void refresh(){
+        if(closed)return;
+        cancel();String next=TitleRepository.profile(host);
+        if(!next.equals(profile)||!TitleRepository.enabled(host)){display.accept(item.title);profile=next;}
+        if(!TitleRepository.enabled(host)||!TitleRepository.needsTranslation(item.title))return;
+        TitleRepository.Job current=new TitleRepository.Job();job=current;
+        new Thread(()->current.run(host.getApplicationContext(),Collections.singletonList(item),new TitleRepository.Result(){
+            public void batch(Map<String,String> values){
+                String translated=values.get(item.id);
+                if(translated!=null)host.runOnUiThread(()->{if(!closed&&job==current&&TitleRepository.enabled(host))display.accept(translated);});
+            }
+            public void done(String error){host.runOnUiThread(()->{if(!closed&&job==current){job=null;if(!error.isEmpty())BridgeLog.add("Tiêu đề video · "+error);}});}
+        }),"player-title").start();
+    }
+    private void cancel(){if(job!=null){job.cancel();job=null;}}
+    @Override public void close(){closed=true;AppEvents.forget(subscription);cancel();}
+}

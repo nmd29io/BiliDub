@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Offline build: supply the previously used Android SDK 34, build tools and jars.
+# No credentials or model/runtime binaries are embedded.
+set -euo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+: "${DEPS:?Directory with ECJ/R8/OkHttp/Okio/Kotlin/coroutines/atomicfu/MPV AAR}"
+: "${ANDROID_JAR:?Path to SDK android-34/android.jar}"
+: "${BUILD_TOOLS:?Path to SDK build-tools containing aapt2, zipalign, core-lambda-stubs.jar}"
+: "${OUTPUT:?Absolute output path for unsigned APK}"
+BUILD="$(mktemp -d)"; trap 'rm -rf "$BUILD"' EXIT
+APP="$ROOT/android-tts-bridge/app"
+VERSION_CODE="$(awk '$1=="versionCode"{print $2; exit}' "$APP/build.gradle")"
+VERSION_NAME="$(awk '$1=="versionName"{gsub(/\047/,"",$2);print $2;exit}' "$APP/build.gradle")"
+[[ "$VERSION_CODE" =~ ^[0-9]+$ && "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+mkdir -p "$BUILD/classes" "$BUILD/dex"
+unzip -p "$DEPS/mpv.aar" classes.jar > "$BUILD/mpv.jar"
+python3 - "$BUILD" <<'PY'
+import zipfile,sys
+from pathlib import Path
+b=Path(sys.argv[1])
+# Same wrapper classes; omit the unrelated AndroidX UI helpers from the AAR.
+with zipfile.ZipFile(b/'mpv.jar') as original,zipfile.ZipFile(b/'mpv-slim.jar','w') as out:
+ for n in original.namelist():
+  if n.endswith('.class') and n.startswith('is/xyz/mpv/') and not n.split('/')[-1].startswith(('BaseMPVView','KeyMapping')):
+   out.writestr(n,original.read(n))
+PY
+sed 's/<manifest /<manifest package="io.nmd29.wvttsbridge" /' "$APP/src/main/AndroidManifest.xml" > "$BUILD/AndroidManifest.xml"
+"$BUILD_TOOLS/aapt2" compile --dir "$APP/src/main/res" -o "$BUILD/res.zip"
+"$BUILD_TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest "$BUILD/AndroidManifest.xml" --java "$BUILD" --min-sdk-version 26 --target-sdk-version 34 --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" --rename-manifest-package io.nmd29.bilidub -A "$APP/src/main/assets" -o "$BUILD/base.apk" "$BUILD/res.zip"
+JARS=("$BUILD/mpv-slim.jar" "$DEPS/okhttp.jar" "$DEPS/okio.jar" "$DEPS/kotlin23.jar" "$DEPS/coroutines.jar" "$DEPS/coroutines-android.jar" "$DEPS/atomicfu.jar")
+CP="$(IFS=:; echo "${JARS[*]}")"
+find "$APP/src/main/java" "$BUILD/io" -name '*.java' > "$BUILD/sources"
+java -jar "$DEPS/ecj.jar" -1.8 -proc:none -nowarn -bootclasspath "$ANDROID_JAR:$BUILD_TOOLS/core-lambda-stubs.jar" -cp "$CP" -d "$BUILD/classes" @"$BUILD/sources"
+(cd "$BUILD/classes" && zip -qr "$BUILD/app.jar" .)
+java -cp "$DEPS/r8-new.jar" com.android.tools.r8.R8 --release --min-api 26 --lib "$ANDROID_JAR" --pg-conf "$ROOT/tools/compact.pro" --output "$BUILD/dex" "$BUILD/app.jar" "${JARS[@]}"
+python3 - "$BUILD" "$DEPS" <<'PY'
+import zipfile, sys, shutil
+from pathlib import Path
+b,d=map(Path,sys.argv[1:])
+shutil.copy(b/'base.apk',b/'unaligned.apk')
+with zipfile.ZipFile(b/'unaligned.apk','a',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as out:
+ out.write(b/'dex/classes.dex','classes.dex')
+ with zipfile.ZipFile(d/'mpv.aar') as aar: out.writestr('assets/cacert.pem',aar.read('assets/cacert.pem'))
+ for prefix in ('kotlin','okhttp3','META-INF/services'):
+  for f in (b/'dex'/prefix).rglob('*'):
+   if f.is_file():out.write(f,f.relative_to(b/'dex').as_posix())
+PY
+"$BUILD_TOOLS/zipalign" -f 4 "$BUILD/unaligned.apk" "$OUTPUT"
+"$BUILD_TOOLS/zipalign" -c 4 "$OUTPUT"

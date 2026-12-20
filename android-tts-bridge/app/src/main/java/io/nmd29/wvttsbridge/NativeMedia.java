@@ -1,0 +1,42 @@
+package io.nmd29.wvttsbridge;
+
+import java.net.URI;
+import java.util.Locale;
+import org.json.JSONObject;
+
+/** Authenticated, short-lived handoff of public Bilibili streams; never a blob URL. */
+final class NativeMedia implements TitleRef {
+    final String id,route,title,video,audio,aid,cid,bvid,cover;
+    volatile String historyScope="";
+    final VideoId videoId;
+    volatile String displayTitle;
+    public String titleId(){return id;}
+    public String originalTitle(){return title;}
+    final java.util.List<StreamQuality> qualities;
+    volatile boolean hasSubtitles,subtitlePending;
+    volatile String subtitleError="";
+    String subtitleLabel(){return subtitlePending?"Đang tải phụ đề…":!subtitleError.isEmpty()?subtitleError:hasSubtitles?"":"Không có phụ đề";}
+    final double duration;
+    NativeMedia(String id,String route,JSONObject metadata,JSONObject stream)throws Exception {
+        TrackInfo info=new TrackInfo(metadata,route);
+        this.id=id;this.route=route;videoId=VideoId.fromRoute(route);title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);
+        cover=BiliFeed.cover(metadata.optString("cover",""));
+        video=cdn(stream.getString("video"));
+        String a=stream.optString("audio","");
+        audio=a.isEmpty()?"":cdn(a);
+        qualities=StreamQuality.read(stream);
+    }
+    static String cdn(String raw) throws Exception {
+        if(raw.length()>8192||raw.indexOf('\r')>=0||raw.indexOf('\n')>=0)throw new IllegalArgumentException("Invalid stream URL");
+        URI u=new URI(raw);
+        String host=u.getHost()==null?"":u.getHost().toLowerCase(Locale.ROOT);
+        boolean allowed=host.endsWith(".bilivideo.com")||host.endsWith(".bilivideo.cn")||
+            host.endsWith(".bilivideo.net")||host.endsWith(".hdslb.com")||
+            host.endsWith(".biliapi.net")||host.matches("upos-[a-z0-9-]+\\.akamaized\\.net");
+        if(!"https".equalsIgnoreCase(u.getScheme())||!allowed||u.getUserInfo()!=null||
+            u.getFragment()!=null||(u.getPort()!=-1&&u.getPort()!=443))
+            throw new IllegalArgumentException("Unsupported Bilibili CDN");
+        return u.toASCIIString();
+    }
+    boolean matches(double actual){return Double.isFinite(actual)&&actual>0&&Math.abs(actual-duration)<=3;}
+}

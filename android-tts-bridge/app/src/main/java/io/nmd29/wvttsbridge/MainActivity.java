@@ -1,0 +1,116 @@
+package io.nmd29.wvttsbridge;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Toast;
+
+public final class MainActivity extends Activity {
+    static final String ACTION_RETURN_HOME="io.nmd29.bilidub.RETURN_HOME";
+    private HomePanel home;
+    private BrowsePanel browse;
+    private android.widget.FrameLayout root;
+    private PlayerOverlay player;
+    private boolean started;
+    private boolean resumed;
+    private void receiveShare(Intent intent){
+        if(intent==null)return;
+        NativeMedia media=PlaybackService.currentMedia();
+        String session=intent.getStringExtra("session");
+        if(session!=null&&media!=null&&session.equals(media.id)){
+            if(player!=null&&player.matches(session))player.reveal(intent);
+            else openPlayer(intent);
+            return;
+        }
+        if(intent.getStringExtra("raw")!=null){openLink(intent.hasExtra("resumeAt")?VideoOpenRequest.resume(intent.getStringExtra("raw"),intent.getDoubleExtra("resumeAt",0)):VideoOpenRequest.open(intent.getStringExtra("raw")));return;}
+        if(ACTION_RETURN_HOME.equals(intent.getAction())){
+            setIntent(new Intent(this,MainActivity.class));if(intent.hasExtra("browsePage"))browse.select(intent.getIntExtra("browsePage",BrowsePanel.EXPLORE));if(resumed)browse.active(true);return;
+        }
+        CharSequence text=null;
+        if(Intent.ACTION_SEND.equals(intent.getAction())&&"text/plain".equals(intent.getType())){
+            text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        }else if(Intent.ACTION_VIEW.equals(intent.getAction())){
+            android.net.Uri uri=intent.getData();
+            if(uri==null||!"bilidub".equals(uri.getScheme())||!"video".equals(uri.getHost())
+                ||!uri.isHierarchical()||!(uri.getPath()==null||uri.getPath().isEmpty())
+                ||uri.getQueryParameters("url").size()!=1)return;
+            text=uri.getQueryParameter("url");
+        }else return;
+        setIntent(new Intent(this,MainActivity.class));
+        if(text!=null)openLink(intent.hasExtra("resumeAt")?VideoOpenRequest.resume(text.toString(),intent.getDoubleExtra("resumeAt",0)):VideoOpenRequest.open(text.toString()));
+    }
+    void openLink(VideoOpenRequest request){
+        try{BiliSource.shareUrl(request.raw);}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
+        if(player!=null&&player.matches(request)){player.reveal(request);return;}
+        Intent target=new Intent().putExtra("raw",request.raw);
+        if(request.action!=VideoOpenRequest.Action.OPEN)target.putExtra("resumeAt",request.at);
+        if(!MpvRuntime.usable(this)){
+            startActivity(target.setClass(this,RuntimeManagerActivity.class));return;
+        }
+        openPlayer(target);
+    }
+    private void openPlayer(Intent intent){
+        if(player!=null)closePlayer(player);
+        browse.active(false);browse.view.setVisibility(android.view.View.INVISIBLE);
+        player=new PlayerOverlay(this,home,browse);
+        player.open(intent,started,resumed);
+    }
+    void mountPlayer(android.view.View view){
+        if(view.getParent()!=root)root.addView(view,new android.widget.FrameLayout.LayoutParams(-1,-1));
+    }
+    void closePlayer(PlayerOverlay expected){
+        if(player!=expected)return;
+        player=null;expected.onDestroy(false);browse.inset(0);
+        while(root.getChildCount()>1)root.removeViewAt(1);
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(true);
+            android.view.WindowInsetsController c=getWindow().getInsetsController();if(c!=null)c.show(android.view.WindowInsets.Type.systemBars());
+        }else getWindow().getDecorView().setSystemUiVisibility(0);
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        browse.view.setVisibility(android.view.View.VISIBLE);browse.active(resumed);
+    }
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);receiveShare(intent);}
+
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        PiperRuntime.warmSelected(this);
+        home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
+        browse=new BrowsePanel(this,home,this::openLink);root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
+        String retained=PlaybackService.retainedId();
+        if(retained!=null)openPlayer(new Intent().putExtra("session",retained));
+        if(state==null)receiveShare(getIntent());
+    }
+    private AudioOutput androidPreview;
+    private boolean previewing;
+    private void preview(){
+        if(player!=null){player.previewFromSettings();return;}if(previewing)return;previewing=true;home.message("Đang tổng hợp giọng…");
+        PlaybackService.acquireUse();
+        try{startForegroundService(new Intent(this,PlaybackService.class));}
+        catch(Exception e){PlaybackService.releaseUse();previewing=false;home.message("Không mở được TTS");return;}
+        new Thread(()->{
+            try{
+                for(int i=0;i<60&&!PlaybackService.canAcceptShared();i++)Thread.sleep(100);
+                long start=android.os.SystemClock.elapsedRealtime(); byte[] data=PlaybackService.previewAndroid(); long elapsed=android.os.SystemClock.elapsedRealtime()-start;
+                runOnUiThread(()->{previewing=false;if(isDestroyed()||!resumed)return;
+                    try{if(androidPreview!=null)androidPreview.close();androidPreview=new AudioOutput(this);
+                        androidPreview.setVolume(TtsChoices.prefs(this).getInt("voiceVolume",100)/100f);
+                        androidPreview.play(data,30,1,ms->runOnUiThread(()->{if(!isDestroyed())home.message("TTS · tổng hợp "+elapsed+" ms · bắt đầu phát "+(elapsed+ms)+" ms");}));home.message("TTS · tổng hợp "+elapsed+" ms");}
+                    catch(Exception e){home.message("Lỗi phát thử");}
+                });
+            }catch(Exception e){runOnUiThread(()->{previewing=false;if(!isDestroyed())home.message("Lỗi TTS · "+e.getMessage());});}
+            finally{PlaybackService.releaseUse();}
+        },"android-preview").start();
+    }
+    @Override public void onBackPressed(){if(player!=null)player.onBackPressed();else if(!browse.back())super.onBackPressed();}
+    @Override protected void onDestroy(){if(player!=null){player.onDestroy(!isFinishing());player=null;}browse.close();if(androidPreview!=null)androidPreview.close();super.onDestroy();}
+    @Override protected void onStart(){super.onStart();started=true;if(player!=null)player.onStart();}
+    @Override protected void onResume(){super.onResume();resumed=true;PiperRuntime.warmSelected(this);home.refresh();if(player!=null)player.onResume();else browse.active(true);}
+    @Override protected void onPause(){resumed=false;if(player!=null)player.onPause();browse.active(false);if(androidPreview!=null){androidPreview.close();androidPreview=null;}super.onPause();}
+    @Override protected void onStop(){started=false;if(player!=null)player.onStop();super.onStop();}
+    @Override protected void onUserLeaveHint(){super.onUserLeaveHint();if(player!=null)player.onUserLeaveHint();}
+    @Override public void onConfigurationChanged(android.content.res.Configuration cfg){super.onConfigurationChanged(cfg);if(player!=null)player.onConfigurationChanged(cfg);}
+    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(player!=null)player.onWindowFocusChanged(focus);}
+    @Override public void onPictureInPictureModeChanged(boolean pip,android.content.res.Configuration cfg){super.onPictureInPictureModeChanged(pip,cfg);if(player!=null)player.onPictureInPictureModeChanged(pip,cfg);}
+    @Override public void startActivity(Intent intent){if(intent.getComponent()!=null&&getPackageName().equals(intent.getComponent().getPackageName()))intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);super.startActivity(intent);}
+}

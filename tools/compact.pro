@@ -1,0 +1,17 @@
+-dontobfuscate
+-dontoptimize
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keep class io.nmd29.wvttsbridge.** { *; }
+-keep class dev.ihorshevchuk.piper.** { *; }
+-keep class is.xyz.mpv.MPV { *; }
+-keep class is.xyz.mpv.MPV$* { *; }
+-keep class is.xyz.mpv.MPVNode* { *; }
+-keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
+-keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
+-dontwarn org.jetbrains.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn androidx.annotation.VisibleForTesting

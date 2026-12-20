@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' version '8.13.2' }
+android {
+    namespace 'io.nmd29.wvttsbridge'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.nmd29.bilidub'
+        minSdk 26
+        targetSdk 34
+        versionCode 68
+        versionName '0.12.9'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    // MPV native runtime is imported once and kept across base APK upgrades.
+    packaging { jniLibs { useLegacyPackaging = true; excludes += ["**/*.so"] } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:3.14.9'
+    implementation('io.github.abdallahmehiz:mpv-android-lib-android:0.2.1') {
+        exclude group: 'androidx.appcompat', module: 'appcompat'
+    }
+}

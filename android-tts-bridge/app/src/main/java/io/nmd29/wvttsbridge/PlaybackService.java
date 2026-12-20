@@ -1,0 +1,478 @@
+package io.nmd29.wvttsbridge;
+
+import android.app.*;
+import android.content.Intent;
+import android.os.*;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+public final class PlaybackService extends Service {
+    private static final int MAX_AUDIO=8*1024*1024;
+    static volatile String status="Sẵn sàng mở link";
+    private volatile boolean running,ready;
+    private volatile TextToSpeech engine;
+    private PiperRuntime piper;
+    private DiskCache disk;
+    private volatile Pending pending;
+    private volatile Softsub softsub;
+    private Playback playback;
+    private static volatile Playback activePlayback;
+    private static volatile PlaybackService activeService;
+    private static final java.util.concurrent.atomic.AtomicInteger uses=new java.util.concurrent.atomic.AtomicInteger();
+    static void acquireUse(){uses.incrementAndGet();}
+    static void releaseUse(){
+        uses.decrementAndGet();
+        PlaybackService s=activeService;if(s!=null)s.mainHandler.post(s::stopIfIdle);
+    }
+    private void stopIfIdle(){
+        if(running&&uses.get()==0&&nativeMedia==null)stopSelf();
+    }
+    static byte[] previewAndroid()throws Exception{
+        PlaybackService service=activeService;
+        if(service==null||!service.running)throw new IOException("Android TTS chưa khởi tạo");
+        if(service.usingPiper())return service.piper.synthesize("Xin chào, đây là bản thử giọng đọc tiếng Việt.");
+        if(!service.ready)service.engineInit.await(8,TimeUnit.SECONDS);
+        if(!service.ready)throw new IOException("Android TTS chưa sẵn sàng");
+        return service.synthesize("Xin chào, đây là bản thử giọng đọc tiếng Việt.",service.preferences.getString("ttsVoice",""),"vi-VN");
+    }
+    static void refreshSettings(android.content.Context c)throws Exception{
+        Settings cfg=Settings.load(c.getFilesDir());
+        AppEvents.publish(AppEvents.Change.TITLES);
+        PlaybackService s=activeService;if(s==null)return;
+        synchronized(s.nativeLock){synchronized(s.playback){
+            String language=s.playback.language();if(language!=null&&!"none".equals(language))cfg.language(language);
+            Softsub old=s.softsub;s.softsub=s.translator(cfg);
+            if(old!=null)old.stop();
+            BridgeLog.add("Áp dụng · "+cfg.translationLabel());
+            s.playback.refreshRenderer();
+        }}
+    }
+    static boolean retryCurrent(String id){
+        Playback p=nativePlayback(id);return p!=null&&p.retryCurrent();
+    }
+    static String subtitleStatus(){Playback p=activePlayback;return p==null?"Chưa nhận video":p.sourceStatus();}
+    private AudioOutput audioOutput;
+    private android.media.session.MediaSession mediaSession;
+    private int notificationState=android.media.session.PlaybackState.STATE_NONE;
+    private String notificationMedia="",notificationTitle="";
+    static void playerState(String id,int state,double seconds,double speed){
+        PlaybackService s=activeService;if(s==null)return;
+        s.mainHandler.post(()->{NativeMedia m=s.nativeMedia;if(m==null||!m.id.equals(id)||!s.running)return;
+            if(!id.equals(s.notificationMedia))s.refreshNotification(false);
+            if(s.mediaSession!=null)s.mediaSession.setPlaybackState(new android.media.session.PlaybackState.Builder()
+                .setActions(android.media.session.PlaybackState.ACTION_PLAY|android.media.session.PlaybackState.ACTION_PAUSE|android.media.session.PlaybackState.ACTION_PLAY_PAUSE|android.media.session.PlaybackState.ACTION_STOP)
+                .setState(state,(long)(seconds*1000),state==android.media.session.PlaybackState.STATE_PLAYING?(float)speed:0f,SystemClock.elapsedRealtime()).build());
+            s.holdBuffer(state==android.media.session.PlaybackState.STATE_BUFFERING);
+            if(s.notificationState!=state){s.notificationState=state;s.refreshNotification(false);}
+        });
+    }
+    private void holdBuffer(boolean value){
+        if(bufferLock==null)return;
+        if(value&&!bufferLock.isHeld())bufferLock.acquire(120000L);
+        else if(!value&&bufferLock.isHeld())bufferLock.release();
+    }
+    // Session ownership and observer handoff run on the Android main thread.
+    private PlaybackSession ownedSession;
+    static String retainedId(){
+        PlaybackService service=activeService;
+        NativeMedia m=currentMedia();
+        return service!=null&&m!=null&&service.ownedSession!=null&&service.ownedSession.belongsTo(m.id)?m.id:null;
+    }
+    static PlaybackSession connect(NativeMedia media,PlaybackSession.Listener listener,double at,long opened){
+        PlaybackService service=activeService;
+        if(service==null||media!=service.nativeMedia)return null;
+        PlaybackSession session=service.ownedSession;
+        if(session!=null&&session.belongsTo(media.id)){
+            session.observe(listener);return session;
+        }
+        if(session!=null)session.close();
+        session=new PlaybackSession(service,listener);
+        session.bind(media,service.playback,at,opened);
+        service.ownedSession=session;
+        return session;
+    }
+    static void disconnect(PlaybackSession session,PlaybackSession.Listener listener,boolean retain){
+        if(session==null||!session.observes(listener))return;
+        PlaybackService service=activeService;
+        if(retain&&service!=null&&service.ownedSession==session&&!session.failed()){
+            session.unobserve(listener);return;
+        }
+        if(service!=null&&service.ownedSession==session)service.ownedSession=null;
+        session.close();
+    }
+    private void mediaCommand(String action){
+        PlaybackSession session=ownedSession;if(session!=null)session.mediaCommand(action);
+    }
+    private PowerManager.WakeLock timelineLock,bufferLock;
+    private android.content.SharedPreferences preferences;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener volumeListener=(prefs,key)->{
+        if(SyncOptions.KEY.equals(key)&&playback!=null){playback.setSyncMode(SyncOptions.get(prefs));BridgeLog.add("Sync TTS · "+SyncOptions.label(prefs));}
+        if("voiceVolume".equals(key)&&audioOutput!=null)audioOutput.setVolume(prefs.getInt(key,100)/100f);
+        if("ttsEngine".equals(key)||"ttsVoice".equals(key)||"piperSpeaker".equals(key))scheduleTts();
+        if("skipMusicTts".equals(key)&&playback!=null){playback.setSkipMusic(prefs.getBoolean(key,true));BridgeLog.add("Bỏ đọc nhạc · "+(prefs.getBoolean(key,true)?"Bật":"Tắt"));}
+    };
+    private volatile CountDownLatch engineInit=new CountDownLatch(1);
+    private int engineGeneration;
+    private String enginePackage="";
+    private void scheduleTts(){mainHandler.removeCallbacks(applyTts);mainHandler.post(applyTts);}
+    private final Runnable applyTts=()->{if(!running)return;String selected=preferences.getString("ttsEngine","");if(!selected.equals(enginePackage))initEngine();if(usingPiper())piper.warm();if(playback!=null)playback.refreshRenderer(true);};
+    private boolean usingPiper(){return PiperModels.ENGINE.equals(preferences.getString("ttsEngine",""));}
+    private volatile NativeMedia nativeMedia;
+    private BiliSource subtitleJob;
+    private final Object nativeLock=new Object();
+    private final Handler mainHandler=new Handler(Looper.getMainLooper());
+    static NativeMedia currentMedia(){PlaybackService s=activeService;return s==null?null:s.nativeMedia;}
+    static Playback nativePlayback(String id){
+        PlaybackService s=activeService;NativeMedia m=s==null?null:s.nativeMedia;
+        return m!=null&&m.id.equals(id)?s.playback:null;
+    }
+    static void closeMedia(String id){
+        PlaybackService s=activeService;if(s!=null)s.closeNative(id);
+    }
+    private void closeNative(String id){synchronized(nativeLock){
+        if(nativeMedia==null||!nativeMedia.id.equals(id))return;
+        cancelSubtitleJob();nativeMedia=null;
+        mainHandler.post(()->{if(nativeMedia==null&&mediaSession!=null){holdBuffer(false);mediaSession.setActive(false);notificationMedia="";refreshNotification(false);}});
+        try{playback.source(new JSONObject().put("id",id).put("state","close"));}catch(Exception ignored){}
+        mainHandler.post(this::stopIfIdle);
+    }}
+    static boolean openCurrent(android.content.Context c){return openCurrent(c,0);}
+    static boolean openCurrent(android.content.Context c,double resumeAt){
+        NativeMedia m=currentMedia();if(m==null)return false;
+        Intent target=new Intent(c,MainActivity.class).putExtra("session",m.id).putExtra("resumeAt",resumeAt)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if(!(c instanceof android.app.Activity))target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        c.startActivity(target);
+        return true;
+    }
+    static boolean openCurrent(android.content.Context c,VideoOpenRequest request){
+        NativeMedia m=currentMedia();if(m==null)return false;
+        Intent target=new Intent(c,MainActivity.class).putExtra("session",m.id).putExtra("resumeAt",request.at).putExtra("seekCurrent",request.seekCurrent())
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if(!(c instanceof android.app.Activity))target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        c.startActivity(target);return true;
+    }
+    static void updateTitle(String session,String title){
+        PlaybackService s=activeService;if(s==null)return;
+        s.mainHandler.post(()->{NativeMedia m=s.nativeMedia;if(m==null||!m.id.equals(session)||!s.running||Objects.equals(m.displayTitle,title))return;
+            m.displayTitle=title;s.refreshNotification(false);
+        });
+    }
+    private void refreshNotification(boolean launch){
+        if(!running)return;
+        NativeMedia m=nativeMedia;
+        NotificationManager nm=getSystemService(NotificationManager.class);
+        Intent target=m==null?new Intent(this,MainActivity.class):
+            new Intent(this,MainActivity.class).putExtra("session",m.id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent open=PendingIntent.getActivity(this,0,target,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,PlaybackService.class).setAction("STOP"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder builder=new Notification.Builder(this,"bridge").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle(m==null?"BiliDub":m.displayTitle).setContentText(m==null?"Đang chuẩn bị trình phát":"Chạm để mở trình phát")
+            .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true);
+        if(m!=null&&mediaSession!=null){
+            if(!m.id.equals(notificationMedia)){
+                notificationMedia=m.id;notificationState=android.media.session.PlaybackState.STATE_BUFFERING;holdBuffer(true);
+                notificationTitle="";
+                mediaSession.setPlaybackState(new android.media.session.PlaybackState.Builder().setState(notificationState,0,0).build());mediaSession.setActive(true);
+            }
+            if(!Objects.equals(notificationTitle,m.displayTitle)){notificationTitle=m.displayTitle;mediaSession.setMetadata(new android.media.MediaMetadata.Builder().putString(android.media.MediaMetadata.METADATA_KEY_TITLE,m.displayTitle).putLong(android.media.MediaMetadata.METADATA_KEY_DURATION,(long)(m.duration*1000)).build());}
+            boolean playing=notificationState==android.media.session.PlaybackState.STATE_PLAYING||notificationState==android.media.session.PlaybackState.STATE_BUFFERING;
+            String action=playing?"PAUSE":"PLAY";
+            PendingIntent control=PendingIntent.getService(this,2,new Intent(this,PlaybackService.class).setAction(action).putExtra("session",m.id),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            builder.addAction(new Notification.Action.Builder(playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing?"Tạm dừng":"Phát",control).build())
+                .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Dừng",stop).build())
+                .setStyle(new Notification.MediaStyle().setMediaSession(mediaSession.getSessionToken()).setShowActionsInCompactView(0,1));
+        }else builder.addAction(new Notification.Action.Builder(null,"Dừng",stop).build());
+        nm.notify(1,builder.build());
+    }
+    static boolean canAcceptShared(){
+        PlaybackService s=activeService;return s!=null&&s.running&&s.playback!=null;
+    }
+    static String acceptShared(JSONObject body,java.util.function.BooleanSupplier canceled)throws Exception{
+        PlaybackService s=activeService;
+        if(s==null||!s.running||s.playback==null)throw new IOException("Trình phát chưa sẵn sàng");
+        return s.acceptMedia(body,false,canceled).getString("id");
+    }
+    private JSONObject acceptMedia(JSONObject body,boolean launch,java.util.function.BooleanSupplier canceled)throws Exception{synchronized(nativeLock){
+        if(canceled.getAsBoolean())throw new IOException("Đã hủy mở video");
+        String route=body.getString("route"),language=body.getString("source");
+        JSONObject metadata=body.getJSONObject("metadata"),stream=body.getJSONObject("media");
+        NativeMedia validated=new NativeMedia("",route,metadata,stream);
+        boolean pendingTrack=body.optBoolean("subtitlePending",false);
+        if(pendingTrack&&(!"none".equals(language)||validated.hasSubtitles))throw new IOException("Invalid pending track");
+        Settings config=pendingTrack?null:Settings.load(getFilesDir());if(config!=null&&!"none".equals(language))config.language(language);
+        JSONArray cues=body.getJSONArray("cues");
+        if(pendingTrack&&cues.length()!=0)throw new IOException("Invalid pending cues");
+        if(canceled.getAsBoolean())throw new IOException("Đã hủy mở video");
+        cancelSubtitleJob();
+        // Clear the previous session only after the media URL and identity have passed validation.
+        synchronized(playback){
+            String id=playback.source(new JSONObject().put("state","searching").put("route",route)).getString("id");
+            try{
+                if(config!=null&&(softsub==null||!config.same(softsub.settings))){
+                    Softsub old=softsub;softsub=translator(config);if(old!=null)old.stop();BridgeLog.add("Bộ dịch · "+config.translationLabel());
+                }
+                playback.load(id,language,cues,metadata);
+                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.historyScope=HistoryRepository.scope(this);nativeMedia.subtitlePending=pendingTrack;
+            }catch(Exception e){
+                nativeMedia=null;playback.source(new JSONObject().put("state","close").put("id",id));throw e;
+            }
+        }
+        BridgeLog.add("MPV · nguồn "+(validated.audio.isEmpty()?"MP4":"DASH video + audio"));
+        mainHandler.post(()->refreshNotification(launch));
+        if(pendingTrack)startSubtitleJob(nativeMedia,body);
+        return new JSONObject().put("id",nativeMedia.id).put("direct",false);
+    }}
+    // All ownership checks and writes are scoped to the exact native session.
+    private void cancelSubtitleJob(){
+        BiliSource job=subtitleJob;subtitleJob=null;if(job!=null)job.close();
+    }
+    private void startSubtitleJob(NativeMedia expected,JSONObject initial){
+        final BiliSource job=new BiliSource(this);subtitleJob=job;
+        new Thread(()->{
+            try{
+                JSONObject resolved=job.resolveSubtitles(initial,BridgeLog::add);
+                synchronized(nativeLock){
+                    if(!running||nativeMedia!=expected||subtitleJob!=job)return;
+                    JSONArray cues=resolved.getJSONArray("cues");String language=resolved.getString("source");
+                    if(cues.length()>0&&!"none".equals(language)){
+                        Settings config=Settings.load(getFilesDir());config.language(language);
+                        synchronized(playback){
+                            if(softsub==null||!config.same(softsub.settings)){
+                                Softsub old=softsub;softsub=translator(config);if(old!=null)old.stop();
+                            }
+                            playback.attachDeferred(expected.id,language,cues,resolved.getJSONObject("metadata"));
+                        }
+                        expected.hasSubtitles=true;
+                        BridgeLog.add("Phụ đề · đã gắn "+cues.length()+" cue vào MPV đang phát");
+                    }else BridgeLog.add("Phụ đề · không có track khả dụng");
+                    expected.subtitlePending=false;
+                }
+            }catch(Exception e){
+                synchronized(nativeLock){
+                    if(nativeMedia==expected&&subtitleJob==job){
+                        expected.subtitleError="Lỗi tải phụ đề · video vẫn phát";
+                        expected.subtitlePending=false;
+                        BridgeLog.add("Phụ đề · "+e.getClass().getSimpleName());
+                    }
+                }
+            }finally{
+                synchronized(nativeLock){if(subtitleJob==job)subtitleJob=null;}
+                job.close();
+            }
+        },"bili-subtitles").start();
+    }
+    private Softsub translator(Settings config){
+        String key="";if("custom".equals(config.provider))try{key=ApiSecret.read(this,config.customUrl);}catch(Exception e){BridgeLog.add("API key không đọc được · nhập lại trong Bộ dịch");}
+        return new Softsub(config,key);
+    }
+    private String translateCue(Softsub translator,String language,JSONArray items)throws Exception{return translateCue(translator,language,items,null);}
+    private String translateCue(Softsub translator,String language,JSONArray items,CueContext ctx)throws Exception{
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        Settings config=translator.settings;
+        long start=SystemClock.elapsedRealtime();
+        String text;
+        String label="zh".equals(language)&&config.translate?config.translationLabel():"Không dịch";
+        try{
+            String original=items.getString(0);
+            if(MusicCue.onlyNotes(original)||!"zh".equals(language)||!config.translate)text=original;
+            else if(ctx==null)text=translator.first(language,items);
+            else {
+                String legacy=DiskCache.scope(config,ctx.track);
+                String scope=DiskCache.cueScope(config,ctx.group);
+                boolean stable=ctx.keys.length>0&&!ctx.group.isEmpty();
+                String hit=ctx.force?null:ctx.existing!=null?ctx.existing:stable?disk.cue(scope,ctx.keys[0]):disk.translation(legacy,ctx.index);
+                if(hit!=null){BridgeLog.add("Cache dịch · cue "+(ctx.index+1));return hit;}
+                JSONArray batch=new JSONArray();int remaining=4000;
+                for(int i=0;i<Math.min(ctx.force?1:config.batch,items.length());i++){
+                    if(i>0&&(stable?disk.cue(scope,ctx.keys[i]):disk.translation(legacy,ctx.index+i))!=null)break;
+                    String row=items.getString(i).trim();remaining-=row.length()+6;
+                    if(remaining<0&&batch.length()>0)break;
+                    batch.put(row);
+                }
+                StringBuilder following=new StringBuilder();
+                for(int i=batch.length();i<Math.min(items.length(),batch.length()+4);i++)following.append(CueContext.bounded(items.getString(i),300)).append('\n');
+                following.append(ctx.following);
+                CueContext bounded=ctx.withFollowing(CueContext.bounded(following.toString(),1200));
+                JSONArray output=translator.batch(batch,bounded,ctx.force);
+                // A completed translation belongs to this immutable context even if playback was closed.
+                if(stable)disk.cues(scope,ctx.keys,output);else disk.translations(legacy,ctx.index,output);
+                text=output.getString(0);
+            }
+        }
+        catch(Exception e){BridgeLog.add(label+" · lỗi · "+(SystemClock.elapsedRealtime()-start)+" ms");throw new Playback.RenderFailure("Lỗi dịch · "+label+" · "+e.getMessage(),e);}
+        BridgeLog.add(label+" · "+(SystemClock.elapsedRealtime()-start)+" ms");
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        return text;
+    }
+    private byte[] render(String language,JSONArray items,java.util.function.Consumer<String> translated)throws Exception{return render(language,items,null,translated);}
+    private byte[] render(String language,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{
+        Softsub translator=softsub;
+        Settings config=translator.settings;
+        String text=translateCue(translator,language,items,ctx);
+        translated.accept(text);
+        long start;
+        boolean nativePiper=usingPiper();
+        String provider=nativePiper?"Piper Native":"Android TTS";
+        start=SystemClock.elapsedRealtime();
+        try{
+            byte[] audio;
+            if(nativePiper){
+                PiperModels.Model model=PiperModels.selected(this);int speaker=preferences.getInt("piperSpeaker",0);
+                String key=CueContext.hash("piper-pcm16-v1",model.id,String.valueOf(speaker),text);
+                audio=ctx!=null&&ctx.force?null:disk.audio(key);
+                if(audio==null){audio=piper.synthesize(model,text,speaker);if(!Thread.currentThread().isInterrupted())disk.audio(key,audio);}
+                else BridgeLog.add("Cache TTS · Piper");
+            }
+            else{if(!ready)engineInit.await(8,TimeUnit.SECONDS);
+            if(!ready)throw new IOException("Android TTS not ready");
+            audio=synthesize(text,preferences.getString("ttsVoice",""),config.language(language),true,ctx!=null&&ctx.force);}
+            BridgeLog.add(provider+" · "+(SystemClock.elapsedRealtime()-start)+" ms · "+audio.length+" byte");
+            return audio;
+        }catch(Exception e){
+            BridgeLog.add(provider+" · lỗi · "+(SystemClock.elapsedRealtime()-start)+" ms");
+            throw new Playback.RenderFailure("Lỗi TTS · "+provider+" · "+e.getMessage(),e);
+        }
+    }
+    private static final class Pending {
+        final String id=UUID.randomUUID().toString();
+        final CountDownLatch done=new CountDownLatch(1);
+        volatile boolean success;volatile int errorCode;
+    }
+    @Override public IBinder onBind(Intent intent){return null;}
+    @Override public void onCreate(){
+        super.onCreate();
+        BridgeLog.add("Khởi tạo trình phát");
+        preferences=getSharedPreferences("bridge",MODE_PRIVATE);
+        piper=PiperRuntime.get(this);disk=DiskCache.get(this);
+        audioOutput=new AudioOutput(this);audioOutput.setVolume(preferences.getInt("voiceVolume",100)/100f);
+        preferences.registerOnSharedPreferenceChangeListener(volumeListener);
+        playback=new Playback(new Playback.Renderer(){
+            public byte[] render(String source,JSONArray items,java.util.function.Consumer<String> translated)throws Exception{return PlaybackService.this.render(source,items,translated);}
+            public void translateOnly(String source,JSONArray items,java.util.function.Consumer<String> translated)throws Exception{translated.accept(translateCue(softsub,source,items));}
+            public byte[] renderContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{return PlaybackService.this.render(source,items,ctx,translated);}
+            public void translateContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{translated.accept(translateCue(softsub,source,items,ctx));}
+            public int batchSize(){Softsub s=softsub;return s==null?8:s.settings.batch;}
+            public Map<Integer,String> restore(String track,String source,String group,String[] keys){Softsub s=softsub;return s==null||!s.settings.translate||!"zh".equals(source)?Collections.emptyMap():disk.restoreCues(DiskCache.cueScope(s.settings,group),keys,DiskCache.scope(s.settings,track));}
+            public void cancel(){Softsub s=softsub;if(s!=null)s.cancelPending();}
+        },audioOutput,SystemClock::elapsedRealtime,(a,b,c,d,e)->{},BridgeLog::add);
+        playback.setSkipMusic(preferences.getBoolean("skipMusicTts",true));
+        playback.setSyncMode(SyncOptions.get(preferences));
+        PowerManager pm=getSystemService(PowerManager.class);
+        if(pm!=null){
+            timelineLock=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"wvt:timeline");
+            timelineLock.setReferenceCounted(false);
+            bufferLock=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"wvt:buffering");bufferLock.setReferenceCounted(false);
+            playback.onRunningChanged(run->{
+                if(run&&!timelineLock.isHeld())timelineLock.acquire();
+                else if(!run&&timelineLock.isHeld())timelineLock.release();
+            });
+        }
+        mediaSession=new android.media.session.MediaSession(this,"BiliDub");
+        mediaSession.setCallback(new android.media.session.MediaSession.Callback(){
+            @Override public void onPlay(){mediaCommand("PLAY");}
+            @Override public void onPause(){mediaCommand("PAUSE");}
+            @Override public void onStop(){mediaCommand("STOP");stopSelf();}
+        },mainHandler);
+        activePlayback=playback;activeService=this;
+        NotificationManager nm=getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("bridge","BiliDub",NotificationManager.IMPORTANCE_LOW));
+        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,PlaybackService.class).setAction("STOP"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n=new Notification.Builder(this,"bridge").setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("BiliDub").setContentText("Đang chuẩn bị trình phát").setContentIntent(open).addAction(new Notification.Action.Builder(null,"Dừng",stop).build()).setOngoing(true).build();
+        startForeground(1,n);
+        running=true;status="Đang khởi tạo TTS…";
+        initEngine();
+        try{softsub=translator(Settings.load(getFilesDir()));}
+        catch(Exception e){status="Lỗi settings.json";BridgeLog.add(status);}
+    }
+    private void initEngine(){
+        int gen=++engineGeneration;ready=false;engineInit.countDown();engineInit=new CountDownLatch(1);
+        TextToSpeech old=engine;engine=null;
+        Pending p=pending;if(p!=null)p.done.countDown();
+        if(old!=null){old.stop();old.shutdown();}
+        enginePackage=preferences.getString("ttsEngine","");
+        if(PiperModels.ENGINE.equals(enginePackage)&&!PiperRuntime.available(this)){status="Piper Runtime chưa cài · mở Quản lý runtime";BridgeLog.add(status);engineInit.countDown();return;}
+        if(PiperModels.ENGINE.equals(enginePackage)){ready=true;engineInit.countDown();status="Piper Native · offline";BridgeLog.add(status);piper.warm();return;}
+        // Piper is process-owned; an explicit engine switch releases it in TtsChoices.
+        TextToSpeech.OnInitListener listener=result->mainHandler.post(()->{
+            if(!running||gen!=engineGeneration||engine==null)return;
+            if(result!=TextToSpeech.SUCCESS){status="Android TTS lỗi";BridgeLog.add(status);engineInit.countDown();return;}
+            engine.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+                @Override public void onStart(String id){}
+                @Override public void onDone(String id){complete(id,true);}
+                @Override public void onError(String id){complete(id,false);}
+                @Override public void onError(String id,int code){Pending p=pending;if(p!=null&&p.id.equals(id))p.errorCode=code;complete(id,false);}
+                @Override public void onStop(String id,boolean interrupted){complete(id,false);}
+            });
+            ready=true;engineInit.countDown();status="Android TTS sẵn sàng";BridgeLog.add(status+" · "+(enginePackage.isEmpty()?"Hệ thống":enginePackage));
+        });
+        engine=enginePackage.isEmpty()?new TextToSpeech(getApplicationContext(),listener):new TextToSpeech(getApplicationContext(),listener,enginePackage);
+    }
+    @Override public int onStartCommand(Intent intent,int flags,int id){
+        if(intent!=null&&"STOP".equals(intent.getAction())){mediaCommand("STOP");stopSelf();}
+        else if(intent!=null&&("BACK10".equals(intent.getAction())||"FORWARD10".equals(intent.getAction())||"PLAY".equals(intent.getAction())||"PAUSE".equals(intent.getAction()))){
+            NativeMedia m=nativeMedia;if(m!=null&&m.id.equals(intent.getStringExtra("session")))mediaCommand(intent.getAction());
+        }else mainHandler.post(this::stopIfIdle);
+        return START_NOT_STICKY;
+    }
+    private void complete(String id,boolean success){Pending p=pending;if(p!=null&&p.id.equals(id)){p.success=success;p.done.countDown();}}
+    private static byte[] readBody(InputStream in,int length)throws IOException{
+        byte[] a=new byte[length];int at=0;
+        while(at<length){int n=in.read(a,at,length-at);if(n<0)throw new EOFException();at+=n;}
+        return a;
+    }
+    private static boolean sameLanguage(Locale a,Locale b){
+        String x=a.getLanguage(),y=b.getLanguage();
+        return x.equals(y)||"vi".equals(x)&&"vie".equals(y)||"zh".equals(x)&&("zho".equals(y)||"cmn".equals(y));
+    }
+    private byte[] synthesize(String text,String id,String language)throws Exception{return synthesize(text,id,language,false,false);}
+    private synchronized byte[] synthesize(String text,String id,String language,boolean cache,boolean force)throws Exception{
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        TextToSpeech t=engine;if(t==null||!running)throw new IOException("TTS not ready");
+        Locale locale=Locale.forLanguageTag(language.replace('_','-'));
+        if(locale.getLanguage().isEmpty()||t.setLanguage(locale)<0)throw new IllegalArgumentException("Engine không hỗ trợ "+language);
+        if(!id.isEmpty()&&!"default".equals(id)){
+            Set<Voice> available=t.getVoices();Voice selected=null;
+            if(available!=null)for(Voice v:available)if(id.equals(v.getName())&&sameLanguage(locale,v.getLocale())){selected=v;break;}
+            if(selected!=null&&t.setVoice(selected)!=TextToSpeech.SUCCESS)throw new IllegalArgumentException("Không chọn được giọng "+id);
+        }
+        t.setSpeechRate(1f);t.setPitch(1f);
+        String audioKey=null;
+        if(cache){
+            Voice actual=t.getVoice();String engineId=enginePackage.isEmpty()?t.getDefaultEngine():enginePackage;
+            String voiceId=actual==null?id:actual.getName();if(engineId!=null&&!engineId.isEmpty()&&voiceId!=null&&!voiceId.isEmpty()){
+                audioKey=CueContext.hash("android-wav-v1",engineId,voiceId,language,text);
+                if(!force&&t==engine){byte[] hit=disk.audio(audioKey);if(hit!=null){BridgeLog.add("Cache TTS · Android");return hit;}}
+            }
+        }
+        File file=File.createTempFile("tts-",".wav",getCacheDir());Pending p=new Pending();pending=p;
+        try{
+            if(t.synthesizeToFile(text,new Bundle(),file,p.id)!=TextToSpeech.SUCCESS)throw new IOException("Engine refused synthesis");
+            if(!p.done.await(20,TimeUnit.SECONDS)){t.stop();throw new IOException("Synthesis timeout");}
+            if(!p.success||!running||t!=engine)throw new IOException("Engine synthesis failed · "+p.errorCode);
+            long length=file.length();if(length<44||length>MAX_AUDIO)throw new IOException("Invalid WAV size");
+            byte[] bytes;try(InputStream input=new FileInputStream(file)){bytes=readBody(input,(int)length);}
+            if(bytes[0]!='R'||bytes[1]!='I'||bytes[2]!='F'||bytes[3]!='F'||bytes[8]!='W'||bytes[9]!='A'||bytes[10]!='V'||bytes[11]!='E')throw new IOException("Engine did not return WAV");
+            if(audioKey!=null&&!Thread.currentThread().isInterrupted())disk.audio(audioKey,bytes);
+            return bytes;
+        }catch(InterruptedException e){t.stop();throw e;}finally{pending=null;file.delete();}
+    }
+    @Override public void onTaskRemoved(Intent rootIntent){mediaCommand("STOP");stopSelf();super.onTaskRemoved(rootIntent);}
+    @Override public void onDestroy(){
+        if(ownedSession!=null){ownedSession.serviceStopped();ownedSession=null;}
+        holdBuffer(false);if(mediaSession!=null){mediaSession.setActive(false);mediaSession.release();mediaSession=null;}
+        running=ready=false;synchronized(nativeLock){cancelSubtitleJob();}engineGeneration++;mainHandler.removeCallbacks(applyTts);engineInit.countDown();if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);nativeMedia=null;activePlayback=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(softsub!=null)softsub.stop();status="Sẵn sàng mở link";
+        Pending p=pending;if(p!=null)p.done.countDown();
+        TextToSpeech t=engine;engine=null;if(t!=null){t.stop();t.shutdown();}
+        // Keep Piper warm across preview/video service lifetimes.
+        stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
+    }
+}

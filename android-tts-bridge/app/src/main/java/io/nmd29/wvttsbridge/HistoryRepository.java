@@ -1,0 +1,96 @@
+package io.nmd29.wvttsbridge;
+import android.content.*;
+import android.database.Cursor;
+import android.database.sqlite.*;
+import org.json.*;
+import java.util.*;
+
+/** Account partitioned SQLite history; legacy device-only rows stay in local scope. */
+final class HistoryRepository {
+    static final int LIMIT=500;
+    static final String LOCAL="local";
+    private static String suppressedSession="";
+    private static Store store;
+    private static final class Store extends SQLiteOpenHelper {
+        Store(Context c){super(c,"watch-history-v2.db",null,1);}
+        public void onCreate(SQLiteDatabase db){db.execSQL("CREATE TABLE watch (scope TEXT NOT NULL,url TEXT NOT NULL,at INTEGER NOT NULL,body TEXT NOT NULL, PRIMARY KEY(scope,url))");db.execSQL("CREATE INDEX watch_time ON watch(scope,at DESC)");db.execSQL("CREATE TABLE meta (k TEXT PRIMARY KEY)");db.execSQL("CREATE TABLE hidden (scope TEXT,url TEXT,at INTEGER,PRIMARY KEY(scope,url))");}
+        public void onUpgrade(SQLiteDatabase db,int a,int b){}
+    }
+    static SharedPreferences prefs(Context c){return c.getSharedPreferences("watchHistory",0);}
+    static boolean enabled(Context c){return prefs(c).getBoolean("enabled",true);}
+    static boolean syncEnabled(Context c){return prefs(c).getBoolean("syncBili",false);}
+    static void setSync(Context c,boolean value){prefs(c).edit().putBoolean("syncBili",value).apply();}
+    static synchronized void setEnabled(Context c,boolean enabled){if(enabled)suppressedSession="";prefs(c).edit().putBoolean("enabled",enabled).apply();}
+    static String scope(Context c){
+        if(!BiliAccountStore.exists(c))return LOCAL;
+        try{String uid=BiliHistoryApi.cookieValue(BiliAccountStore.read(c),"DedeUserID");if(uid.matches("[0-9]{1,20}"))return "uid:"+uid;}catch(Exception ignored){}
+        return BiliAccountStore.feedScope(c);
+    }
+    private static void changed(Context c){prefs(c).edit().putLong("revision",prefs(c).getLong("revision",0)+1).apply();}
+    private static SQLiteDatabase db(Context c){
+        if(store==null)store=new Store(c.getApplicationContext());
+        SQLiteDatabase db=store.getWritableDatabase();
+        try(Cursor cur=db.rawQuery("SELECT k FROM meta WHERE k='legacy'",null)){
+            if(!cur.moveToFirst()){
+                db.beginTransaction();try{
+                    JSONArray rows=new JSONArray(prefs(c).getString("items","[]"));
+                    for(int i=0;i<rows.length();i++){JSONObject j=rows.optJSONObject(i);if(j!=null){WatchEntry e=WatchEntry.parse(j);if(e.videoId!=null)upsert(db,LOCAL,e);}}
+                    db.execSQL("INSERT INTO meta VALUES ('legacy')");db.setTransactionSuccessful();
+                }catch(Exception e){BridgeLog.add("Lịch sử · chưa chuyển được dữ liệu cũ");}finally{db.endTransaction();}
+            }
+        }return db;
+    }
+    private static void upsert(SQLiteDatabase db,String scope,WatchEntry e)throws Exception{
+        ContentValues v=new ContentValues();v.put("scope",scope);v.put("url",e.url);v.put("at",e.at);v.put("body",e.json().toString());db.insertWithOnConflict("watch",null,v,SQLiteDatabase.CONFLICT_REPLACE);
+    }
+    private static void trim(SQLiteDatabase db,String scope){db.execSQL("DELETE FROM watch WHERE scope=? AND url NOT IN (SELECT url FROM watch WHERE scope=? ORDER BY at DESC LIMIT "+LIMIT+")",new Object[]{scope,scope});}
+    static synchronized List<WatchEntry> entries(Context c){return entries(c,scope(c));}
+    static synchronized List<WatchEntry> entries(Context c,String scope){
+        List<WatchEntry> out=new ArrayList<>();
+        try(Cursor cur=db(c).query("watch",new String[]{"body"},"scope=?",new String[]{scope},null,null,"at DESC",String.valueOf(LIMIT))){
+            while(cur.moveToNext())try{out.add(WatchEntry.parse(new JSONObject(cur.getString(0))));}catch(Exception ignored){}
+        }catch(Exception e){BridgeLog.add("Lịch sử · lỗi đọc");}return out;
+    }
+    static synchronized double resumePosition(Context context,NativeMedia media){
+        if(media==null||media.videoId==null||!enabled(context)||!media.historyScope.equals(scope(context)))return 0;
+        String url=media.videoId.url();
+        String alias=media.videoId.key.startsWith("BV")&&!media.aid.isEmpty()
+            ?"https://www.bilibili.com/video/av"+media.aid+"/?p="+media.videoId.part:url;
+        try(Cursor rows=db(context).query("watch",new String[]{"body"},"scope=? AND url IN (?,?)",
+                new String[]{media.historyScope,url,alias},null,null,"at DESC","1")){
+            if(rows.moveToFirst())return ResumePolicy.position(WatchEntry.parse(new JSONObject(rows.getString(0))),
+                media.videoId,media.aid,media.cid,media.duration);
+        }catch(Exception e){BridgeLog.add("Lịch sử · không đọc được mốc xem tiếp");}
+        return 0;
+    }
+    static synchronized WatchEntry save(Context c,NativeMedia media,double position){
+        if(media==null||media.videoId==null||!enabled(c)||!Double.isFinite(position)||media.id.equals(suppressedSession)||PlaybackService.currentMedia()!=media)return null;
+        String scope=scope(c);if(!scope.equals(media.historyScope))return null;
+        WatchEntry e=new WatchEntry(media.videoId.url(),media.title,media.duration,position,System.currentTimeMillis(),media.cover,media.aid,media.cid);
+        try{SQLiteDatabase db=db(c);upsert(db,scope,e);db.delete("hidden","scope=? AND url=?",new String[]{scope,e.url});trim(db,scope);changed(c);return e;}catch(Exception err){BridgeLog.add("Lịch sử · lỗi lưu");return null;}
+    }
+    static synchronized void merge(Context c,String scope,List<WatchEntry> rows){
+        if(!scope.equals(scope(c)))return;
+        SQLiteDatabase db=db(c);db.beginTransaction();try{
+            Map<String,WatchEntry> old=new HashMap<>();for(WatchEntry e:entries(c,scope))old.put(e.url,e);
+            for(WatchEntry e:rows){WatchEntry prev=old.get(e.url);if((prev==null||e.at>prev.at)&&!hidden(db,scope,e))upsert(db,scope,e);}
+            trim(db,scope);db.setTransactionSuccessful();
+        }catch(Exception e){throw new IllegalStateException("Không lưu được lịch sử",e);}finally{db.endTransaction();}changed(c);
+    }
+    private static boolean hidden(SQLiteDatabase db,String scope,WatchEntry e){
+        try(Cursor cur=db.rawQuery("SELECT max(at) FROM hidden WHERE scope=? AND (url=? OR url='*')",new String[]{scope,e.url})){return cur.moveToFirst()&&cur.getLong(0)>=e.at;}
+    }
+    static synchronized boolean isLatest(Context c,String scope,WatchEntry e){
+        try(Cursor cur=db(c).rawQuery("SELECT at FROM watch WHERE scope=? AND url=?",new String[]{scope,e.url})){return cur.moveToFirst()&&cur.getLong(0)==e.at;}
+    }
+    static synchronized void delete(Context c,WatchEntry entry,String scope){
+        NativeMedia current=PlaybackService.currentMedia();if(current!=null&&scope.equals(current.historyScope)&&current.videoId.equals(entry.videoId))suppressedSession=current.id;
+        db(c).execSQL("INSERT OR REPLACE INTO hidden VALUES (?,?,?)",new Object[]{scope,entry.url,System.currentTimeMillis()});db(c).delete("watch","scope=? AND url=?",new String[]{scope,entry.url});changed(c);
+    }
+    static synchronized void clear(Context c,String scope){
+        NativeMedia current=PlaybackService.currentMedia();if(current!=null&&scope.equals(current.historyScope))suppressedSession=current.id;
+        db(c).execSQL("INSERT OR REPLACE INTO hidden VALUES (?,?,?)",new Object[]{scope,"*",System.currentTimeMillis()});db(c).delete("watch","scope=?",new String[]{scope});changed(c);
+    }
+    static String stamp(double n){int s=(int)Math.max(0,n);return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
+    static String date(long at){return at<=0?"":new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm",new Locale("vi","VN")).format(new Date(at));}
+}

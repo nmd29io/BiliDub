@@ -1,0 +1,21 @@
+package io.nmd29.wvttsbridge;
+
+import android.os.Handler;
+import android.os.Looper;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
+/** Process-local observer; UI subscriptions are explicitly closed with their owner. */
+final class AppEvents {
+    enum Change { TITLES, FEED_CACHE }
+    private static final java.util.concurrent.atomic.AtomicLong revision=new java.util.concurrent.atomic.AtomicLong();
+    static long titleRevision(){return revision.get();}
+    private static final CopyOnWriteArrayList<Consumer<Change>> listeners=new CopyOnWriteArrayList<>();
+    static AutoCloseable observe(Consumer<Change> listener){listeners.add(listener);return ()->listeners.remove(listener);}
+    static void forget(AutoCloseable subscription){if(subscription!=null)try{subscription.close();}catch(Exception ignored){}}
+    static void publish(Change change){
+        if(change==Change.TITLES)revision.incrementAndGet();
+        Runnable dispatch=()->{for(Consumer<Change> listener:listeners)listener.accept(change);};
+        if(Looper.myLooper()==Looper.getMainLooper())dispatch.run();else new Handler(Looper.getMainLooper()).post(dispatch);
+    }
+}

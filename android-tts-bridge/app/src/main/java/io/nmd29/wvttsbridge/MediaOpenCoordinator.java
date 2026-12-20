@@ -1,0 +1,72 @@
+package io.nmd29.wvttsbridge;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.SystemClock;
+import org.json.JSONObject;
+
+/** Owns one cancellable API resolution and transfers its service session exactly once. */
+final class MediaOpenCoordinator implements AutoCloseable {
+    interface Listener { void available(String session); void failed(Exception error); }
+    private final Activity host;
+    private final Listener listener;
+    private volatile boolean canceled;
+    private volatile BiliSource resolver;
+    private volatile String session;
+    private volatile double position;
+    double position(){return position;}
+    private boolean held,transferred,openingLease;
+    final long started=SystemClock.elapsedRealtime();
+
+    MediaOpenCoordinator(Activity host,Listener listener){this.host=host;this.listener=listener;}
+    static void open(Activity from,String raw,double startAt){
+        Class<?> target=MpvRuntime.usable(from)?MainActivity.class:RuntimeManagerActivity.class;
+        Intent intent=new Intent(from,target).putExtra("raw",raw);
+        if(startAt>=0)intent.putExtra("resumeAt",startAt);
+        from.startActivity(intent);
+        from.overridePendingTransition(0,0);
+    }
+    void start(String raw,double requested){
+        try{
+            BiliSource.shareUrl(raw);if(!RuntimeAccess.beginOpen())throw new java.io.IOException("Đang thay đổi runtime · thử lại sau");openingLease=true;PlaybackService.acquireUse();held=true;
+            host.startForegroundService(new Intent(host,PlaybackService.class));
+            BiliSource source=new BiliSource(host);resolver=source;
+            new Thread(()->{
+                try{
+                    String scope=BiliAccountStore.feedScope(host);long generation=StreamCache.epoch();
+                    JSONObject data=StreamCache.get(scope,raw,System.currentTimeMillis());
+                    if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step));
+                        if(!canceled&&scope.equals(BiliAccountStore.feedScope(host)))StreamCache.put(scope,raw,data,System.currentTimeMillis(),generation);
+                    }else BridgeLog.add("Mở video · dùng stream cache");
+                    if(!scope.equals(BiliAccountStore.feedScope(host)))throw new java.io.IOException("Tài khoản đã thay đổi");
+                    if(canceled)return;
+                    long until=SystemClock.elapsedRealtime()+6000;
+                    while(!PlaybackService.canAcceptShared()&&!canceled&&SystemClock.elapsedRealtime()<until)Thread.sleep(50);
+                    if(canceled)return;
+                    // Wait for the old session's final history write before accepting replacement.
+                    java.util.concurrent.CountDownLatch history=new java.util.concurrent.CountDownLatch(1);
+                    HistoryRecorder.afterPending(history::countDown);
+                    while(!canceled&&!history.await(100,java.util.concurrent.TimeUnit.MILLISECONDS)){}
+                    if(canceled)return;
+                    String accepted=PlaybackService.acceptShared(data,()->canceled);
+                    NativeMedia current=PlaybackService.currentMedia();
+                    position=requested>=0?requested:current!=null&&accepted.equals(current.id)
+                        ?HistoryRepository.resumePosition(host.getApplicationContext(),current):0;
+                    session=accepted;
+                    if(canceled){PlaybackService.closeMedia(session);return;}
+                    BridgeLog.add("Mở video · API sẵn sàng sau "+(SystemClock.elapsedRealtime()-started)+" ms");
+                    host.runOnUiThread(()->{if(!canceled)listener.available(session);});
+                }catch(Exception e){host.runOnUiThread(()->{if(!canceled){release();listener.failed(e);}});}
+                finally{source.close();}
+            },"bili-open-media").start();
+        }catch(Exception e){release();listener.failed(e);}
+    }
+    String session(){return session;}
+    void transfer(){transferred=true;release();}
+    private void release(){if(held){held=false;PlaybackService.releaseUse();}if(openingLease){openingLease=false;RuntimeAccess.endOpen();}}
+    @Override public void close(){
+        canceled=true;BiliSource source=resolver;if(source!=null)source.close();
+        if(!transferred&&session!=null)PlaybackService.closeMedia(session);
+        release();
+    }
+}

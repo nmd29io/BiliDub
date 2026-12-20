@@ -1,0 +1,80 @@
+package io.nmd29.wvttsbridge;
+import android.app.Activity;
+import android.graphics.Typeface;
+import android.view.*;
+import android.widget.*;
+import android.content.SharedPreferences;
+
+/** Lightweight reusable platform-widget home content. */
+final class HomePanel {
+    final Activity a; final ScrollView view; final LinearLayout body;
+    final TextView feedback;
+    final TextView translator,engine,voice,syncMode,account,mpvRuntime;
+    final SeekBar ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
+    private final SharedPreferences prefs;
+    private final int accent;
+    private final Switch skipMusic,autoPip,backgroundAudio;
+    HomePanel(Activity a,Runnable preview,Runnable translateTest){
+        this.a=a;prefs=TtsChoices.prefs(a);
+        android.util.TypedValue v=new android.util.TypedValue();
+        a.getTheme().resolveAttribute(android.R.attr.colorAccent,v,true);accent=v.data;
+        view=new ScrollView(a);view.setFillViewport(true);
+        body=new LinearLayout(a);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(18),dp(16),dp(18));view.addView(body);
+        feedback=new TextView(a);feedback.setTextSize(13);feedback.setMaxLines(4);feedback.setVisibility(View.GONE);body.addView(feedback);
+        section("Tài khoản");
+        account=row("Tài khoản Bilibili",()->a.startActivity(new android.content.Intent(a,BiliAccountActivity.class)));
+        row("Lịch sử xem",()->HistoryOptions.show(a)).setText("Quản lý");
+        section("Dịch");
+        translator=row("Bộ dịch",()->TtsChoices.translation(a,this::refresh));
+        row("Context và phong cách",()->TranslationOptions.style(a,this::refresh)).setText("Cài đặt");
+        row("Thử dịch",translateTest).setText("Kiểm tra");
+        section("Giọng đọc");
+        engine=row("Bộ máy TTS",()->TtsChoices.engines(a,this::refresh));
+        voice=row("Giọng đọc",()->TtsChoices.voices(a,this::refresh));
+        row("Model Piper",()->TtsChoices.piperModels(a)).setText("PiperHub / NghiTTS");
+        row("Cài đặt TTS",()->{if(PiperModels.ENGINE.equals(prefs.getString("ttsEngine","")))TtsChoices.piperModels(a);else TtsChoices.androidSettings(a);}).setText("Quản lý");
+        row("Thử TTS",preview).setText("Nghe thử");
+        section("Nhận dạng và đồng bộ");
+        row("Model ASR",()->a.startActivity(new android.content.Intent(a,AsrModelsActivity.class))).setText("Quản lý");
+        syncMode=row("Đồng bộ giọng đọc",()->SyncOptions.show(a,this::refresh));
+        skipMusic=new Switch(a);skipMusic.setText("Không đọc TTS lời bài hát");skipMusic.setMinHeight(dp(48));skipMusic.setChecked(prefs.getBoolean("skipMusicTts",true));skipMusic.setOnCheckedChangeListener((b,c)->prefs.edit().putBoolean("skipMusicTts",c).apply());body.addView(skipMusic);divider();
+        section("Phát nền");
+        autoPip=toggle("Tự mở cửa sổ nổi khi rời ứng dụng",BackgroundPolicy.AUTO_PIP);
+        backgroundAudio=toggle("Tiếp tục nghe khi tắt màn hình",BackgroundPolicy.AUDIO);
+        section("Âm lượng");
+        videoLabel=new TextView(a);videoLabel.setTextSize(15);body.addView(videoLabel);
+        videoVolume=slider("originalVolume",videoLabel,"Âm lượng video");
+        ttsLabel=new TextView(a);ttsLabel.setTextSize(15);body.addView(ttsLabel);
+        ttsVolume=slider("voiceVolume",ttsLabel,"Âm lượng giọng đọc");
+        divider();
+        section("Dữ liệu và chẩn đoán");
+        mpvRuntime=row("Quản lý runtime",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class)));
+        row("Bộ nhớ cache",()->CacheOptions.show(a)).setText("Quản lý");
+        row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
+        refresh();
+    }
+    private int dp(int v){return Math.round(v*a.getResources().getDisplayMetrics().density);}
+    private Switch toggle(String label,String key){Switch b=new Switch(a);b.setText(label);b.setMinHeight(dp(48));b.setChecked(prefs.getBoolean(key,true));b.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean(key,c).apply());body.addView(b);return b;}
+    private void section(String name){TextView t=new TextView(a);t.setText(name);t.setTextSize(13);t.setTextColor(accent);t.setTypeface(null,Typeface.BOLD);t.setPadding(0,dp(16),0,dp(4));body.addView(t);}
+    private void divider(){View v=new View(a);v.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.topMargin=dp(5);p.bottomMargin=dp(5);body.addView(v,p);}
+    private TextView row(String label,Runnable call){
+        LinearLayout r=new LinearLayout(a);r.setGravity(Gravity.CENTER_VERTICAL);r.setMinimumHeight(dp(52));r.setPadding(0,dp(5),0,dp(5));
+        TextView l=new TextView(a);l.setText(label);l.setTextSize(16);r.addView(l,new LinearLayout.LayoutParams(0,-2,1));
+        TextView value=new TextView(a);value.setTextSize(14);value.setMaxLines(2);value.setGravity(Gravity.END);r.addView(value,new LinearLayout.LayoutParams(0,-2,1));
+        TextView chevron=new TextView(a);chevron.setText("  ›");chevron.setTextSize(23);r.addView(chevron);
+        android.util.TypedValue attr=new android.util.TypedValue();if(a.getTheme().resolveAttribute(android.R.attr.selectableItemBackground,attr,true))r.setBackgroundResource(attr.resourceId);
+        r.setOnClickListener(x->call.run());r.setFocusable(true);body.addView(r);divider();return value;
+    }
+    private SeekBar slider(String key,TextView label,String name){
+        SeekBar b=new SeekBar(a);b.setMax(100);b.setProgress(prefs.getInt(key,100));body.addView(b);
+        b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int progress,boolean user){label.setText(name+" · "+progress+"%");if(user)prefs.edit().putInt(key,progress).apply();}});
+        return b;
+    }
+    void message(String text){feedback.setText(text);feedback.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);if(feedback.isShown())view.post(()->view.smoothScrollTo(0,0));}
+    void refresh(){mpvRuntime.setText(MpvRuntime.available(a)?"Đã cài":"Chưa cài");autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));skipMusic.setChecked(prefs.getBoolean("skipMusicTts",true));try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
+        syncMode.setText(SyncOptions.label(prefs));engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
+        int origin=prefs.getInt("originalVolume",100),dub=prefs.getInt("voiceVolume",100);
+        videoVolume.setProgress(origin);videoLabel.setText("Âm lượng video · "+origin+"%");
+        ttsVolume.setProgress(dub);ttsLabel.setText("Âm lượng giọng đọc · "+dub+"%");
+    }
+}

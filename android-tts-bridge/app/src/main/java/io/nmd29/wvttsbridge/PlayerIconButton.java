@@ -1,0 +1,48 @@
+package io.nmd29.wvttsbridge;
+
+import android.content.Context;
+import android.graphics.*;
+import android.widget.Button;
+
+/** Lightweight, resolution-independent native Android icons without external dependencies. */
+final class PlayerIconButton extends Button {
+    static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11;
+    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int icon;private boolean crossed;
+    PlayerIconButton(Context c,int icon,String description){super(c);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
+    void icon(int value){if(icon!=value){icon=value;invalidate();}}
+    void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
+    private void line(Canvas c,float x,float y,float a,float b){c.drawLine(x,y,a,b,paint);}
+    private void path(Canvas c,float... points){Path p=new Path();p.moveTo(points[0],points[1]);for(int i=2;i<points.length;i+=2)p.lineTo(points[i],points[i+1]);c.drawPath(p,paint);}
+    @Override protected void onDraw(Canvas c){
+        super.onDraw(c);float size=Math.min(Math.min(getWidth(),getHeight())*.58f,24*getResources().getDisplayMetrics().density);
+        if(size<=0)return;
+        c.save();c.translate((getWidth()-size)/2,(getHeight()-size)/2);c.scale(size/24,size/24);
+        paint.setColor(getCurrentTextColor());paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(1.9f);paint.setStyle(Paint.Style.STROKE);
+        switch(icon){
+            case PLAY: paint.setStyle(Paint.Style.FILL);Path p=new Path();p.moveTo(8,4.5f);p.lineTo(20,12);p.lineTo(8,19.5f);p.close();c.drawPath(p,paint);break;
+            case PAUSE: paint.setStyle(Paint.Style.FILL);c.drawRoundRect(6,4.5f,10,19.5f,1,1,paint);c.drawRoundRect(14,4.5f,18,19.5f,1,1,paint);break;
+            case TRANSLATE:
+                line(c,3,5,14,5);line(c,8.5f,2.5f,8.5f,5);
+                path(c,12,5,11,8,8,11,4,13);path(c,5,7,7,10,11,13);
+                path(c,13,21,17.5f,11,22,21);line(c,15,17,20,17);break;
+            case CAPTIONS:
+                c.drawRoundRect(2.5f,5,21.5f,19,2,2,paint);path(c,9,9,6,9,6,15,9,15);path(c,17,9,14,9,14,15,17,15);break;
+            case VOLUME:
+                path(c,3,9,7,9,12,5,12,19,7,15,3,15,3,9);c.drawArc(9,7,19,17,-55,110,false,paint);c.drawArc(7,3,23,21,-53,106,false,paint);break;
+            case EXPAND:
+                path(c,3,9,3,3,9,3);path(c,15,3,21,3,21,9);path(c,21,15,21,21,15,21);path(c,9,21,3,21,3,15);break;
+            case COLLAPSE:
+                path(c,3,9,9,9,9,3);path(c,21,9,15,9,15,3);path(c,15,21,15,15,21,15);path(c,9,21,9,15,3,15);break;
+            case TRANSCRIPT:
+                c.drawRoundRect(4,2.5f,20,21.5f,2,2,paint);line(c,8,7,16,7);line(c,8,11,16,11);line(c,8,15,16,15);line(c,8,18,13,18);break;
+            case DOWN: path(c,5,9,12,16,19,9);break;
+            case SETTINGS:
+                c.drawCircle(12,12,7,paint);c.drawCircle(12,12,2.7f,paint);
+                for(int i=0;i<8;i++){double a=i*Math.PI/4;line(c,12+(float)(7*Math.cos(a)),12+(float)(7*Math.sin(a)),12+(float)(10*Math.cos(a)),12+(float)(10*Math.sin(a)));}break;
+            case CLOSE:line(c,6,6,18,18);line(c,18,6,6,18);break;
+        }
+        if(crossed){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.5f);line(c,3,3,21,21);}
+        c.restore();
+    }
+}

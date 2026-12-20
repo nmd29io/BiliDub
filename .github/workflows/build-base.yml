@@ -1,0 +1,120 @@
+name: BiliDub Base
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bilidub-base-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.name }}
+      signed: ${{ steps.sign.outputs.signed }}
+    env:
+      DEPS: ${{ runner.temp }}/bilidub-deps
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install SDK
+        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Resolve project version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(awk '$1=="versionName"{gsub(/\047/,"",$2); print $2; exit}' android-tts-bridge/app/build.gradle)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+      - name: Fetch pinned dependencies
+        run: bash tools/fetch-build-deps.sh
+      - name: Build compact unsigned Base
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar" \
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0" \
+          OUTPUT="$PWD/dist/BiliDub-${{ steps.version.outputs.name }}-Base-unsigned.apk" \
+          bash tools/build-compact-base.sh
+      - name: Verify Base packaging
+        run: python3 tests/single-activity-test.py "dist/BiliDub-${{ steps.version.outputs.name }}-Base-unsigned.apk"
+      - name: Sign with existing release identity
+        id: sign
+        env:
+          KEYSTORE_B64: ${{ secrets.BILIDUB_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BILIDUB_KEYSTORE_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASSWORD" ]]; then
+            bootstrap="bootstrap/BiliDub-$VERSION-Base.apk"
+            if [[ ! -f "$bootstrap" ]]; then
+              echo "::warning::Missing signing secrets. Unsigned build only; no release will be published."
+              echo 'signed=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            python3 tools/verify-bootstrap-apk.py "dist/BiliDub-$VERSION-Base-unsigned.apk" "$bootstrap"
+            cp "$bootstrap" "dist/BiliDub-$VERSION-Base.apk"
+          else
+            umask 077
+            key="$(mktemp "$RUNNER_TEMP/bilidub-XXXXXX.p12")"
+            trap 'rm -f "$key"' EXIT
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
+            "$signer" sign --ks "$key" --ks-pass env:KEYSTORE_PASSWORD --out "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-Base-unsigned.apk"
+          fi
+          actual=$("$signer" verify --print-certs "dist/BiliDub-$VERSION-Base.apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}')
+          test "$actual" = 52cb034ef48766060fc7847bfd5148f5b8fb56821af99bb907518c47b4d74c89
+          "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 "dist/BiliDub-$VERSION-Base.apk"
+          python3 tests/single-activity-test.py "dist/BiliDub-$VERSION-Base.apk"
+          rm "dist/BiliDub-$VERSION-Base-unsigned.apk"
+          (cd dist && sha256sum "BiliDub-$VERSION-Base.apk" > SHA256SUMS.txt)
+          echo 'signed=true' >> "$GITHUB_OUTPUT"
+      - name: Export source
+        run: git archive --format=zip --output="dist/BiliDub-${{ steps.version.outputs.name }}-source.zip" HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BiliDub-${{ steps.version.outputs.name }}-Base
+          path: |
+            dist/*.apk
+            dist/*-source.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+  release:
+    needs: build
+    if: needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BiliDub-${{ needs.build.outputs.version }}-Base
+          path: dist
+      - name: Publish signed Base release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release $tag already exists; increase version to publish a new build."
+            exit 0
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BiliDub $VERSION" --notes "Signed compact Android Base. MPV, Piper and models remain separate." "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-source.zip" dist/SHA256SUMS.txt
