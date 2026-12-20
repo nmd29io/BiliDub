@@ -1,6 +1,6 @@
 # BiliDub architecture
 
-Current implementation at v0.12.39. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+Current implementation at v0.12.40. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
 
 ## Entry and lifecycle
 
@@ -30,7 +30,7 @@ Activity recreation can reconnect to the service-owned live session; process-dea
 ## Video and subtitles
 
 - The media path is short-link/metadata → verified account or guest BUVID → authorized playurl (WBI/PGC) → primary validated video/audio URLs. Select actual response qualities, prefer AVC for a quality and highest audio bitrate. Auto observes account permissions. MPV uses direct FFmpeg HTTP, 1 MiB request settings and native-default cache/demuxer buffering; no loopback relay, disk range store, CDN probing or automatic video CDN alternatives. Manual quality switching may roll back.
-- Subtitles run on a cancellable worker after media handoff. Cache hit first; otherwise signed `/x/player/wbi/v2` → legacy `/x/player/v2` → existing JSON `/x/v2/dm/view`. Preserve bvid/aid/cid/part and episode identity; rank viable vi/zh tracks. Accept `body` or `data.body`, validate timeline and attach cues without restarting MPV.
+- Subtitles run on a cancellable worker after media handoff. Cache hit first; otherwise signed `/x/player/wbi/v2` → legacy `/x/player/v2` → existing JSON `/x/v2/dm/view`. Preserve bvid/aid/cid/part and episode identity; rank viable vi/zh tracks. Accept `body` or `data.body`, normalize each cue (discard invalid or wholly outside the video, clamp the end to metadata duration, sort; reject empty tracks) and attach cues without restarting MPV.
 - Subtitle-only bounds: six unique CDN URLs, 45 s network deadline, up to three HTTPS requests per redirect chain. Never forward account cookies beyond exact HTTPS API origin. Failed/login-restricted tracks are not cached; original video still plays. No verified protobuf decoder, ASR or OCR fallback.
 - Signed URLs and session cookies are not diagnostics. The source catalogue may change; fixture tests alone cannot prove live connectivity.
 

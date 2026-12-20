@@ -54,19 +54,27 @@ final class BiliSubtitle {
         return found;
     }
     static JSONArray cues(JSONArray body,double duration)throws Exception{
+        return cues(body,duration,x->{});
+    }
+    static JSONArray cues(JSONArray body,double duration,Consumer<String> log)throws Exception{
         List<JSONArray> list=new ArrayList<>();
         if(body==null||body.length()>50000)throw new Status("body phụ đề thiếu/quá lớn");
+        if(!Double.isFinite(duration)||duration<=0)throw new Status("thời lượng video không hợp lệ");
+        int dropped=0,clamped=0,outside=0;
         for(int i=0;i<body.length();i++){
-            JSONObject cue=body.optJSONObject(i);if(cue==null)continue;
+            JSONObject cue=body.optJSONObject(i);if(cue==null){dropped++;continue;}
             double a=cue.optDouble("from",Double.NaN),b=cue.optDouble("to",Double.NaN);
-            String text=cue.optString("content").replaceAll("<[^>]*>","").replaceAll("\\s+"," ").trim();
-            if(!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||text.isEmpty())continue;
-            if(b>duration+2||text.length()>3995)throw new Status("timeline/nội dung không hợp lệ");
+            Object content=cue.opt("content");if(!(content instanceof String)){dropped++;continue;}
+            String text=((String)content).replaceAll("<[^>]*>","").replaceAll("\\s+"," ").trim();
+            if(!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||text.isEmpty()||text.length()>3995){dropped++;continue;}
+            if(a>=duration){dropped++;outside++;continue;}
+            if(b>duration){b=duration;clamped++;}
             JSONArray item=new JSONArray().put(a).put(b).put(text);
             String kind=cue.optString("type","").toLowerCase(Locale.ROOT);
             if(MusicCue.isMusic(text)||cue.optBoolean("music",false)||"music".equals(kind)||"lyrics".equals(kind)||"singing".equals(kind))item.put(true);
             list.add(item);
         }
+        log.accept("Phụ đề cue · "+body.length()+" gốc · "+list.size()+" hợp lệ · "+dropped+" bỏ ("+outside+" ngoài video) · "+clamped+" clamp");
         if(list.isEmpty())throw new Status("track rỗng");
         list.sort(Comparator.comparingDouble(a->a.optDouble(0)));
         JSONArray result=new JSONArray();for(JSONArray cue:list)result.put(cue);
@@ -139,7 +147,7 @@ final class BiliSubtitle {
                         JSONObject json=fetch.get(t.url,MAX_BODY);
                         JSONArray body=json.optJSONArray("body");
                         if(body==null&&json.optJSONObject("data")!=null)body=json.getJSONObject("data").optJSONArray("body");
-                        JSONArray lines=cues(body,info.duration);
+                        JSONArray lines=cues(body,info.duration,log);
                         meta.put("track",t.name).put("method",method).put("verification",t.verification).put("objectPath",t.url.encodedPath());
                         JSONObject result=result(media,meta,t.language,lines);
                         log.accept("Phụ đề CDN · "+t.language+" · "+lines.length()+" cue · "+ms(dl)+" ms");

@@ -23,7 +23,55 @@ final class SubtitleResolverTest {
     static void fails(JSONObject initial,BiliSubtitle.Fetcher f,String label)throws Exception{
         try{BiliSubtitle.resolve(initial,f,x->{});throw new AssertionError(label);}catch(BiliSubtitle.Status expected){}
     }
+    static JSONObject cue(double from,double to,String text)throws Exception{
+        return new JSONObject().put("from",from).put("to",to).put("content",text);
+    }
+    static void timelineRegression()throws Exception{
+        // BV1fhU4z2EsA P1: metadata 10133s, 3173 entries; final three timestamps
+        // are from the observed CDN response. Other entries use synthetic text/timing.
+        JSONArray body=new JSONArray();
+        for(int i=0;i<3170;i++)body.put(cue(i*3.19,i*3.19+1,"fixture "+i));
+        body.put(cue(10133.83,10135.79,"tail1")).put(cue(10135.79,10137.89,"tail2")).put(cue(10137.89,10141.92,"tail3"));
+        JSONObject initial=media(1,"44539972385");
+        initial.put("route","/video/BV1fhU4z2EsA/?p=1");
+        initial.getJSONObject("metadata").put("bvid","BV1fhU4z2EsA").put("aid","117803101323396").put("duration",10133).put("expected",10133);
+        List<String> logs=new ArrayList<>();
+        JSONObject resolved=BiliSubtitle.resolve(initial,(u,max)->{
+            if(u.encodedPath().endsWith("/nav"))return nav();
+            if(u.encodedPath().equals("/x/player/wbi/v2")){
+                ok("44539972385".equals(u.queryParameter("cid")),"BV1fhU4z2EsA CID");
+                return catalogue(false,track("ai-zh","//aisubtitle.hdslb.com/timeline.json"));
+            }
+            if(u.encodedPath().equals("/timeline.json"))return new JSONObject().put("body",body);
+            throw new AssertionError("unexpected fallback after valid track");
+        },logs::add);
+        JSONArray retained=resolved.getJSONArray("cues");
+        ok(retained.length()==3170&&retained.getJSONArray(0).getString(2).equals("fixture 0")&&retained.getJSONArray(3169).getString(2).equals("fixture 3169"),"retain 3170 of 3173");
+        ok(logs.toString().contains("3173 gốc · 3170 hợp lệ · 3 bỏ (3 ngoài video) · 0 clamp"),"tail counts");
+        JSONArray mixed=new JSONArray().put(cue(9,14,"<b>tail</b>").put("music",true))
+            .put(cue(1,2,"valid")).put(cue(10,11,"outside")).put(cue(-1,1,"negative"))
+            .put(cue(2,2,"zero")).put(cue(2,1,"reversed")).put(cue(2,3,"   "))
+            .put(cue(2,3,"x".repeat(3996))).put(new JSONObject().put("from","wrong").put("to",3).put("content","invalid"))
+            .put(new JSONObject().put("from",2).put("to",3).put("content",JSONObject.NULL))
+            .put(new JSONObject().put("from",2).put("to",3).put("content",123)).put("not an object");
+        logs.clear();JSONArray clean=BiliSubtitle.cues(mixed,10,logs::add);
+        ok(clean.length()==2&&clean.getJSONArray(0).getDouble(0)==1&&clean.getJSONArray(0).getDouble(1)==2&&clean.getJSONArray(0).getString(2).equals("valid"),"sort and retain ordinary cue");
+        ok(clean.getJSONArray(1).getDouble(0)==9&&clean.getJSONArray(1).getDouble(1)==10&&clean.getJSONArray(1).getString(2).equals("tail")&&clean.getJSONArray(1).getBoolean(3),"clamp and preserve music");
+        ok(logs.toString().contains("12 gốc · 2 hợp lệ · 10 bỏ (1 ngoài video) · 1 clamp"),"mixed counts");
+        logs.clear();
+        try{BiliSubtitle.cues(new JSONArray().put(cue(10,11,"outside")),10,logs::add);throw new AssertionError("all invalid accepted");}
+        catch(BiliSubtitle.Status expected){ok("track rỗng".equals(expected.label)&&logs.toString().contains("0 hợp lệ"),"all invalid logged and rejected");}
+        try{BiliSubtitle.cues(null,10);throw new AssertionError("missing body accepted");}catch(BiliSubtitle.Status expected){}
+        try{BiliSubtitle.cues(body,Double.NaN);throw new AssertionError("invalid duration accepted");}catch(BiliSubtitle.Status expected){}
+        File dir=Files.createTempDirectory("subs-timeline").toFile();
+        SubtitleCache cache=new SubtitleCache(dir);
+        ok(cache.write(resolved,"guest",32,cache.epoch()),"normalized track cache write");
+        ok(cache.read(initial,"guest",32).getJSONArray("cues").length()==3170,"normalized track cache read");
+        cache.clear();
+        System.out.println("PASS BV1fhU4z2EsA timeline regression: 3170/3173, clamp, invalid cues, cache");
+    }
     public static void main(String[] args)throws Exception{
+        timelineRegression();
         JSONObject initial=media(2,"456");List<String> logs=new ArrayList<>();
         JSONObject result=BiliSubtitle.resolve(initial,(u,max)->{
             if(u.encodedPath().endsWith("/nav"))return nav();
