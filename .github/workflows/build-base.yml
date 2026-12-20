@@ -34,8 +34,10 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PlaybackControllerTest
       - name: Test TTS literal filters and replacements
         run: |
-          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/SpeechTextRules.java tests/SpeechTextRulesTest.java
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/{SpeechTextRules,TextRuleConfig,WordSelection}.java tests/SpeechTextRulesTest.java tests/TextRuleConfigTest.java tests/WordSelectionTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SpeechTextRulesTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.TextRuleConfigTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.WordSelectionTest
       - name: Test opt-in playback diagnostics
         run: |
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/SessionTrace.java tests/SessionTraceTest.java
@@ -80,7 +82,7 @@ jobs:
       - name: Test adaptive dubbing scheduler and playback lifecycle
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{AdaptiveDubScheduler,SpeechSync,Playback,CueContext,TrackInfo,MusicCue,SessionTrace,SpeechTextRules,SeekFeedback}.java tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java tests/SpeechTextRulesTest.java tests/SeekFeedbackTest.java tests/TextRulePlaybackTest.java
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{AdaptiveDubScheduler,SpeechSync,Playback,CueContext,TrackInfo,MusicCue,SessionTrace,SpeechTextRules,SeekFeedback,TextRuleConfig}.java tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java tests/SpeechTextRulesTest.java tests/SeekFeedbackTest.java tests/TextRulePlaybackTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.SpeechSyncTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.AdaptivePlaybackTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.SeekFeedbackTest

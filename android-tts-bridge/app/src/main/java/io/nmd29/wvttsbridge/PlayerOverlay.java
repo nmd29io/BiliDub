@@ -102,7 +102,7 @@ final class PlayerOverlay {
     // Only the MPV worker reads/writes these session.speed() values.
     private final SeekFeedback seekFeedback=new SeekFeedback();
     private boolean seekHintActive;
-    private android.view.ActionMode transcriptSelection;
+    private TranscriptWordPopup transcriptSelection;
     private final Runnable clearGesture=this::hideGesture;
     private void hideGesture(){
         ui.removeCallbacks(clearGesture);
@@ -486,7 +486,7 @@ final class PlayerOverlay {
     }
     void onStart(){foreground=true;pipDismissed=false;presentation();}
     void onResume(){manualAudio=false;if(!host.isInPictureInPictureMode()){pipWasVisible=false;pipMode=false;pipRequest=false;}browseResumed=true;presentation();completeOpening();if(home!=null)home.refresh();if(browse!=null)browse.active(!pipMode&&mini&&!transcriptShown);applyOrientation();}
-    void onPause(){if(transcriptSelection!=null)transcriptSelection.finish();if(seekHintActive)hideGesture();cancelMiniMotion();if(speedHint!=null)speedHint.setVisibility(View.GONE);browseResumed=false;if(browse!=null)browse.active(false);saveHistory();endHold();host.stopVoicePreview();}
+    void onPause(){if(transcriptSelection!=null)transcriptSelection.dismiss();if(seekHintActive)hideGesture();cancelMiniMotion();if(speedHint!=null)speedHint.setVisibility(View.GONE);browseResumed=false;if(browse!=null)browse.active(false);saveHistory();endHold();host.stopVoicePreview();}
     void onStop(){
         foreground=false;
         PowerManager power=(PowerManager)host.getSystemService(android.content.Context.POWER_SERVICE);
@@ -688,26 +688,40 @@ final class PlayerOverlay {
         }
     }
     private void configureTranscriptSelection(TextView text){
-        text.setTextIsSelectable(true);
-        text.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){
-            public boolean onCreateActionMode(android.view.ActionMode mode,Menu menu){
-                transcriptSelection=mode;sheet.setSelectionActive(true);
-                menu.add(0,41001,0,"Thay thế");menu.add(0,41002,1,"Bỏ đọc");menu.add(0,41003,2,"Lọc cảm thán");return true;
-            }
-            public boolean onPrepareActionMode(android.view.ActionMode mode,Menu menu){return false;}
-            public boolean onActionItemClicked(android.view.ActionMode mode,MenuItem item){
-                int action=item.getItemId()-41001;if(action<0||action>2)return false;
-                int a=text.getSelectionStart(),b=text.getSelectionEnd();if(a<0||b<0||a==b)return false;
-                String selected=text.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();
-                mode.finish();SpeechTextOptions.addSelection(host,selected,action,home::refresh);return true;
-            }
-            public void onDestroyActionMode(android.view.ActionMode mode){
-                if(transcriptSelection==mode){transcriptSelection=null;sheet.setSelectionActive(false);lastRevision=-2;lastActive=-2;ui.post(()->{if(!closed)updateTranscript();});}
+        text.setTextIsSelectable(false);
+        text.setClickable(true);
+        final int slop=ViewConfiguration.get(host).getScaledTouchSlop();
+        text.setOnClickListener(v->openWordPopup(text,0));
+        text.setOnTouchListener(new View.OnTouchListener(){
+            float x,y;boolean tap;
+            public boolean onTouch(View v,MotionEvent event){
+                switch(event.getActionMasked()){
+                    case MotionEvent.ACTION_DOWN:x=event.getX();y=event.getY();tap=true;return true;
+                    case MotionEvent.ACTION_MOVE:if(Math.abs(event.getX()-x)>slop||Math.abs(event.getY()-y)>slop)tap=false;return true;
+                    case MotionEvent.ACTION_POINTER_DOWN:case MotionEvent.ACTION_CANCEL:tap=false;return true;
+                    case MotionEvent.ACTION_UP:
+                        if(tap&&Math.abs(event.getX()-x)<=slop&&Math.abs(event.getY()-y)<=slop)
+                            openWordPopup(text,text.getOffsetForPosition(event.getX(),event.getY()));
+                        tap=false;return true;
+                    default:return true;
+                }
             }
         });
     }
+    private void openWordPopup(TextView text,int offset){
+        if(closed||sheetMode!=SheetMode.TRANSCRIPT||!text.isAttachedToWindow())return;
+        if(transcriptSelection!=null){transcriptSelection.dismiss();return;}
+        WordSelection selected=WordSelection.at(text.getText().toString(),offset);if(selected==null)return;
+        sheet.setSelectionActive(true);
+        transcriptSelection=new TranscriptWordPopup(host,text,selected,home::refresh,()->{
+            transcriptSelection=null;sheet.setSelectionActive(false);lastRevision=-2;lastActive=-2;
+            ui.post(()->{if(!closed)updateTranscript();});
+        });
+        try{transcriptSelection.show();}
+        catch(WindowManager.BadTokenException ex){transcriptSelection.dismiss();transcriptSelection=null;sheet.setSelectionActive(false);text.setText(selected.text);}
+    }
     private void closeSheet(){
-        if(transcriptSelection!=null)transcriptSelection.finish();
+        if(transcriptSelection!=null)transcriptSelection.dismiss();
         sheetMode=SheetMode.NONE;sheet.hide();relatedPanel.view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);search.clearFocus();
         ((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
         if(immersive()&&!mini)transcriptShown=false;
@@ -721,6 +735,7 @@ final class PlayerOverlay {
     }
     private void refreshEpisodes(){episodeRows.clear();episodeRows.addAll(media.series.episodes);if(!ascending)Collections.reverse(episodeRows);seriesOrder.setText(ascending?"Thứ tự ↑":"Thứ tự ↓");episodeList.setAdapter(new BaseAdapter(){public int getCount(){return episodeRows.size();}public Object getItem(int i){return episodeRows.get(i);}public long getItemId(int i){return i;}public View getView(int i,View old,android.view.ViewGroup parent){LinearLayout row;if(old==null){row=new LinearLayout(host);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(8),dp(4),dp(8));ImageView image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);row.addView(image,new LinearLayout.LayoutParams(dp(112),dp(63)));TextView text=new TextView(host);text.setTextSize(14);text.setPadding(dp(10),0,0,0);text.setMaxLines(3);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));}else row=(LinearLayout)old;SeriesInfo.Episode e=episodeRows.get(i);boolean current=e.route.equals(media.route)||(!media.cid.isEmpty()&&media.cid.equals(e.cid));TextView label=(TextView)row.getChildAt(1);label.setText((current?"▶ ":"")+e.title+(e.seconds>0?"\\n"+stamp(e.seconds):""));label.setTextColor(current?UiStyle.accent(host):(UiStyle.dark(host)?0xffe4e9ea:0xff273138));row.setBackgroundColor(current?UiStyle.surface(host):Color.TRANSPARENT);CoverLoader.bind((ImageView)row.getChildAt(0),e.cover,FeedCache.epoch());return row;}});int current=media.series.current(media.route,media.cid);if(current>=0)episodeList.setSelection(ascending?current:episodeRows.size()-1-current);}
     private void openSeries(){
+        if(transcriptSelection!=null)transcriptSelection.dismiss();
         if(mini||media.series.episodes.isEmpty())return;transcriptShown=true;sheetMode=SheetMode.SERIES;
         relatedPanel.view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);sheet.show(media.series.title+" · "+media.series.episodes.size()+" tập",seriesBody);refreshEpisodes();layoutMode();
     }
@@ -844,7 +859,7 @@ final class PlayerOverlay {
         if(playerInitialized)session.setPlaying(false);
         host.runVoicePreview(this::previewMessage);
     }
-    void onBackPressed(){if(!playerInitialized){if(!mini)setMini(true);else if(!browse.back())returnHome();return;}if(!mini&&sheetMode!=SheetMode.NONE){closeSheet();return;}if(immersive()){rotateScreen();return;}if(!mini){setMini(true);return;}if(browse!=null&&browse.back())return;returnHome();}
+    void onBackPressed(){if(transcriptSelection!=null){transcriptSelection.dismiss();return;}if(!playerInitialized){if(!mini)setMini(true);else if(!browse.back())returnHome();return;}if(!mini&&sheetMode!=SheetMode.NONE){closeSheet();return;}if(immersive()){rotateScreen();return;}if(!mini){setMini(true);return;}if(browse!=null&&browse.back())return;returnHome();}
     private void returnHome(){if(!closing&&!closed)host.closePlayer(this);}
     void previewFromSettings(){previewVoice();}
     private static String safe(String s){
@@ -883,7 +898,7 @@ final class PlayerOverlay {
         updateTranscript();
     }
     void onDestroy(boolean retain){
-        if(transcriptSelection!=null)transcriptSelection.finish();
+        if(transcriptSelection!=null)transcriptSelection.dismiss();
         if(closed)return;closing=true;closed=true;cancelMiniMotion();
         if(relatedPanel!=null)relatedPanel.close();if(playerTitle!=null)playerTitle.close();
         host.stopVoicePreview();ui.removeCallbacksAndMessages(null);

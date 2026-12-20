@@ -88,7 +88,7 @@ final class Playback {
         manualRetryCue=at;manualRetryStatus="Đang thử lại cue "+(at+1);
         log.accept(manualRetryStatus);tick();return true;
     }
-    private SpeechTextRules textRules=SpeechTextRules.create(false,"",false,"");
+    private SpeechTextRules textRules=SpeechTextRules.create(false,"","");
     synchronized void setSkipMusic(boolean enabled){if(skipMusic!=enabled)setTextRules(textRules,enabled);}
     private String spoken(int cue,SpeechTextRules rules,boolean skip){
         if(skip&&music[cue])return "";

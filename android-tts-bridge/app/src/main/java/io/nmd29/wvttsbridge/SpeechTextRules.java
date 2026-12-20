@@ -25,14 +25,10 @@ final class SpeechTextRules {
         }
         return Pattern.compile(regex.append(")(?!["+EDGE+"])").toString(),FLAGS);
     }
-    static SpeechTextRules create(boolean filtering,String terms,boolean replacing,String raw){
-        return create(filtering,terms,replacing,raw,"");
-    }
-    static SpeechTextRules create(boolean filtering,String terms,boolean replacing,String raw,String omissions){
-        if(terms.length()>2000||raw.length()>8000||omissions.length()>2000)throw new IllegalArgumentException("Danh sách quá dài");
+    static SpeechTextRules create(boolean replacing,String raw,String omissions){
+        if(raw.length()>8000||omissions.length()>12000)throw new IllegalArgumentException("Danh sách quá dài");
         Set<String> skip=new LinkedHashSet<>();
-        for(String token:(filtering?terms:"").split("[,;\\n]")){String word=norm(token);if(!word.isEmpty()){if(word.length()>100)throw new IllegalArgumentException("Từ lọc quá dài");skip.add(word);}}
-        for(String token:omissions.split("[,;\\n]")){String word=norm(token);if(!word.isEmpty()){if(word.length()>150)throw new IllegalArgumentException("Từ bỏ đọc quá dài");skip.add(word);}}
+        for(String token:omissions.split("\\r?\\n")){String word=norm(token);if(!word.isEmpty()){if(word.length()>150)throw new IllegalArgumentException("Từ bỏ đọc quá dài");skip.add(word);}}
         Map<String,String> map=new LinkedHashMap<>();Set<String> seen=new HashSet<>();int row=0;
         for(String line:raw.split("\\r?\\n",-1)){
             row++;if(line.trim().isEmpty())continue;int pos=line.indexOf("=>");
@@ -40,9 +36,10 @@ final class SpeechTextRules {
             String key=norm(line.substring(0,pos)),value=norm(line.substring(pos+2));
             if(key.isEmpty()||key.length()>150||value.length()>250)throw new IllegalArgumentException("Dòng "+row+": cụm từ không hợp lệ");
             if(!seen.add(key.toLowerCase(Locale.ROOT)))throw new IllegalArgumentException("Dòng "+row+": trùng từ gốc");
-            if(value.isEmpty()){if(replacing)skip.add(key);}else map.put(key,value);
+            if(value.isEmpty())throw new IllegalArgumentException("Dòng "+row+": nhập từ thay thế hoặc thêm vào Bỏ đọc");
+            map.put(key,value);
         }
-        if(skip.size()>100||map.size()>100)throw new IllegalArgumentException("Tối đa 100 từ lọc và 100 quy tắc thay thế");
+        if(skip.size()>300||map.size()>100)throw new IllegalArgumentException("Tối đa 300 cụm bỏ đọc và 100 quy tắc thay thế");
         List<String> keys=ordered(map.keySet());List<String> vals=new ArrayList<>();for(String key:keys)vals.add(map.get(key));
         return new SpeechTextRules(compile(ordered(skip)),replacing?compile(keys):null,vals);
     }

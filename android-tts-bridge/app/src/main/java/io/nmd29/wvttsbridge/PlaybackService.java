@@ -109,7 +109,7 @@ public final class PlaybackService extends Service {
     }
     private PowerManager.WakeLock timelineLock,bufferLock;
     private android.content.SharedPreferences preferences;
-    private volatile SpeechTextRules speechRules=SpeechTextRules.create(false,"",false,"");
+    private volatile SpeechTextRules speechRules=SpeechTextRules.create(false,"","");
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener volumeListener=(prefs,key)->{
         if("voiceVolume".equals(key)&&audioOutput!=null)audioOutput.setVolume(prefs.getInt(key,100)/100f);
         if("ttsEngine".equals(key)||"ttsVoice".equals(key)||"piperSpeaker".equals(key))scheduleTts();

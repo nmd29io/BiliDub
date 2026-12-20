@@ -12,3 +12,6 @@
 
 - Keep raw translations immutable. Display replacement and speech-only omissions are separate; compare the effective spoken text when applying rules, invalidate only affected cue audio, and never reset the active scheduler voice. Let in-flight translation finish and discard stale synthesized output if its spoken text changed. Preserve disk keys based on final spoken text.
 - Shared player sheet must cover its bottom corners; freeze transcript updates while native selection is active. Seek feedback is side-specific and coalesces successful relative seeks.
+
+- Transcript selection uses a single clickable TextView, UTF-16 word boundaries, one span and PopupWindow. Never allocate a View per word; freeze list revision/follow while selecting and resume on dismissal. Preserve timestamp seek and parent scroll interception.
+- Merge legacy interjection filter and omissions once; migrate empty replacements to omissions. Keep disabled legacy rules recoverable without activating them. One newline-delimited omission list, no duplicate controls. Test migrations and exact/reverse rule editing.

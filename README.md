@@ -523,3 +523,6 @@ One narration voice, measured WAV durations, 10-ready-cue lookahead, 500 ms targ
 
 ### v0.12.37 — Text rules and player polish
 Shared transcript/series sheet has square bottom corners and opaque list backgrounds. Relative seek feedback uses side placement and accumulation. Native transcript selection adds replacement, omit and interjection rules. Non-empty replacements apply to display and speech; empty legacy replacements and omissions are speech-only. Raw translation cache is unchanged; invalidate only affected buffered audio. No scheduler, MPV buffer or RAM budget changes.
+
+### v0.12.38 — Tap to select transcript words
+Tap a word and expand/shrink each end using native popup controls, then replace, omit or copy. Existing matching rules can be edited/deleted. Follow pauses only while selecting. Unified omissions include active legacy interjections and empty replacement rules; inactive legacy terms can be recovered in settings. No scheduler, buffer or provider changes.
