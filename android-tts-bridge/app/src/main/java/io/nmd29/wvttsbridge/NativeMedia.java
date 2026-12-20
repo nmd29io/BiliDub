@@ -40,5 +40,6 @@ final class NativeMedia implements TitleRef {
             throw new IllegalArgumentException("Unsupported Bilibili CDN");
         return raw; // Preserve the validated signed URL byte-for-byte.
     }
+    static String cdnHost(String url){try{return new URI(url).getHost();}catch(Exception e){return "CDN";}}
     boolean matches(double actual){return Double.isFinite(actual)&&actual>0&&Math.abs(actual-duration)<=3;}
 }

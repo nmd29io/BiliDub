@@ -28,6 +28,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bilidub-tests"
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/StartupDeadline.java tests/StartupDeadlineTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.StartupDeadlineTest
+      - name: Test playback intent
+        run: |
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/PlaybackController.java tests/PlaybackControllerTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PlaybackControllerTest
       - name: Test TTS literal filters and replacements
         run: |
           javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/SpeechTextRules.java tests/SpeechTextRulesTest.java

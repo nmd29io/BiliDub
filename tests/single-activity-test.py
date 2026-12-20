@@ -69,8 +69,8 @@ assert not (java/'VideoRangeRelay.java').exists() and not (java/'VideoRangeStore
 assert 'smoothScrollTo(0,0)' not in (java/'HomePanel.java').read_text()
 assert 'GesturePolicy.dismissMini' in overlay and 'clearSamples' in (java/'DiskCache.java').read_text()
 assert 'beginStartupRefresh' not in session and 'mp4Startup' not in session
-assert 'MAX_ATTEMPTS=1' in (java/'StreamRecovery.java').read_text()
-print('PASS PiP wiring, stable seek layout, direct MPV and native cache with one API-provided backup')
+assert not (java/'StreamRecovery.java').exists() and not (java/'StartupSources.java').exists() and not (java/'BiliCdnProbe.java').exists()
+print('PASS PiP wiring, stable seek layout, direct MPV and native cache without CDN fallback')
 assert 'request.action!=VideoOpenRequest.Action.OPEN' in main
 assert 'HistoryRepository.resumePosition' in (java/'MediaOpenCoordinator.java').read_text()
 assert 'new LoadingVideoFrame' in overlay and 'resumeAt=opening.position()' in overlay
@@ -105,15 +105,17 @@ assert "PlaybackService.previewAndroid" not in main and "PlaybackService.preview
 assert "new TtsPreview(this)" in main and "startForegroundService" not in main
 assert "pauseSampling();" in session and "refreshBudget" not in session
 assert "new BiliSource(app,trace,deadline)" not in session and "awaitReady" in (java/"MediaOpenCoordinator.java").read_text()
-assert "media.videoId.url()" in session and "http-header-fields" in session
+assert 'option(m,"referrer",BiliPlaySession.REFERER)' in session and "http-header-fields" not in session
 assert "return raw;" in (java/"NativeMedia.java").read_text()
 assert "PlaybackService" not in (java/"TtsPreview.java").read_text()
-print("PASS independent TTS preview, single backup without API refresh and stream headers")
+print("PASS independent TTS preview, no CDN fallback and stream headers")
 
-source=(java/'BiliSource.java').read_text();play=(java/'BiliPlaySession.java').read_text();probe=(java/'BiliCdnProbe.java').read_text()
-assert 'player/wbi/playurl?bvid=' in source and 'setQueryParameter("platform","pc")' in play
-assert 'BiliPlaySession.WEB_UA' in source and 'BiliPlaySession.WEB_UA' in session and 'BiliPlaySession.WEB_UA' in probe
-assert 'raw="https://"+raw.substring(7)' not in source
-assert 'request_size=10485760' in session and 'bytes=0-1048575' in probe
-assert 'peekBody(2048)' in probe and 'reason(' in probe
-print('PASS consistent web request profile, intact HTTPS URLs and bounded diagnostic ranges')
+source=(java/'BiliSource.java').read_text();play=(java/'BiliPlaySession.java').read_text();streams=(java/'StreamQuality.java').read_text()
+assert 'player/wbi/playurl?bvid=' in source and 'setQueryParameter("platform","pc")' not in play
+assert 'BiliLogin.UA' in source and 'BiliPlaySession.PLAYBACK_UA' in session
+assert 'return playExact(fetch,path,pgc,127,false)' in source and 'Math.min(64,granted)' in source
+assert 'startsWith("avc")' in source and 'prefer(x,old)' in source and 'audioTrack.optLong("bandwidth")' in source
+assert 'backupUrl' not in source and 'backup_url' not in source and 'videoUrls' not in streams and 'audioUrls' not in streams
+assert 'recoverStartup' not in session and 'qualityRecovery' not in session and 'stream-lavf-o' not in session
+assert 'restoringQuality=true;loadQuality(rollbackQuality)' in session
+print('PASS 0.8.1 primary-only selection, mobile headers, no CDN retry, manual quality rollback')

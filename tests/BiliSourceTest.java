@@ -24,8 +24,11 @@ class BiliSourceTest {
    for(String bad:new String[]{"https://b23.tv.evil.test/a","https://www.bilibili.com.evil.test/video/BV1hLUhzVEgE","https://evil@b23.tv/Abc123","https://127.0.0.1/video/BV1hLUhzVEgE","https://b23.tv:444/a"})rejected(bad);
    try{BiliSource.video(BiliSource.shareUrl("https://www.bilibili.com/video/BV1hLUhzVEgE/?p=0"));throw new AssertionError();}catch(java.io.IOException expected){}
    String signed="https://test.bilivideo.com/v.m4s?e=a%2Bb%3D&upsig=abc&n=2,3";
-   JSONObject urls=new JSONObject().put("baseUrl","http://test.bilivideo.com/v.m4s?upsig=abc").put("backupUrl",new JSONArray().put(signed));
-   ok(BiliSource.streamUrls(urls).equals(java.util.Collections.singletonList(signed)),"do not upgrade or alter signed URLs");
+   JSONObject urls=new JSONObject().put("baseUrl",signed).put("backupUrl",new JSONArray().put("https://backup.bilivideo.com/v.m4s"));
+   ok(BiliSource.stream(urls).equals(signed),"preserve primary signature and ignore backup");
+   urls.put("baseUrl","http://test.bilivideo.com/v.m4s?upsig=abc");
+   ok(BiliSource.stream(urls).equals("https://test.bilivideo.com/v.m4s?upsig=abc"),"0.8.1 HTTPS upgrade");
+   urls.put("baseUrl","https://evil.example/v.m4s");try{BiliSource.stream(urls);throw new AssertionError("invalid primary must not use backup");}catch(IllegalArgumentException expected){}
    if(args.length>0){
      Path dir=Paths.get(args[0]);String id="BV1hLUhzVEgE";
      BiliSource.Fetcher fetch=(u,max)->{

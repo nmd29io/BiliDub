@@ -107,7 +107,7 @@ final class PlaybackSession implements AutoCloseable {
         if(closed)return;saveHistory();closing=true;closed=true;listener.clear();
         if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(prefsListener);
         BiliSource b=qualityRefresh;if(b!=null)b.close();qualityWorker.shutdownNow();transcriptWorker.shutdownNow();
-        pauseSampling();if(cdnProbe!=null)cdnProbe.close();ui.removeCallbacksAndMessages(null);
+        pauseSampling();ui.removeCallbacksAndMessages(null);
         if(id!=null)HistoryRecorder.afterPending(()->{try{PlaybackService.closeMedia(id);}finally{trace.closePart(false);if(trace.enabled())BridgeLog.flushNow();}});else trace.closePart(false);
         worker.execute(()->{try{try{abandonFocus();detach();}catch(Throwable ignored){}finally{MPV m=mpv;mpv=null;if(m!=null){try{m.removeLogObserver(mpvLogs);m.removeObserver(mpvEvents);}finally{m.close();trace.inc(SessionTrace.Count.MPV_CLOSE);}}}}finally{trace.closePart(true);if(trace.enabled())BridgeLog.flushNow();}});
     }
@@ -228,16 +228,11 @@ final class PlaybackSession implements AutoCloseable {
     private final ExecutorService qualityWorker=Executors.newSingleThreadExecutor(r->new Thread(r,"bilidub-stream-io"));
     private final ExecutorService transcriptWorker=Executors.newSingleThreadExecutor(r->new Thread(r,"bilidub-transcript"));
     private volatile BiliSource qualityRefresh;
-    private final StreamRecovery qualityRecovery=new StreamRecovery();
     private Playback playback;
     private ScheduledFuture<?> sampler;
-    private boolean audioAdded,started,verified,wasSeeking,recoveringPlayback;
-    private boolean recoverPlay;private double recoverRate=1;
-    private volatile BiliCdnProbe cdnProbe;
-    private boolean probed403;
-    private final StreamRecovery startupRecovery=new StreamRecovery();
+    private boolean audioAdded,started,verified,wasSeeking;
     private final PlaybackController playbackController=new PlaybackController();
-    private boolean resumeSeekIssued;private long stableSince;
+    private boolean resumeSeekIssued;
 
     private volatile int lastMpvHttp;
     private volatile boolean lastMpvTls;
@@ -305,7 +300,7 @@ final class PlaybackSession implements AutoCloseable {
         });
     }
     void setPlaying(boolean value){
-        submit(()->{if(!value){playbackController.setIntent(false);recoverPlay=false;restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);return;}if(mpv==null||!ready)return;
+        submit(()->{if(!value){playbackController.setIntent(false);restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);return;}if(mpv==null||!ready)return;
             boolean next=value&&mayPlay()&&requestFocus();
             if(next&&Boolean.TRUE.equals(mpv.getPropertyBoolean("eof-reached")))seekCommand(mpv,"0","absolute");
             playbackController.setIntent(next);mpv.setPropertyBoolean("pause",!next);
@@ -341,12 +336,12 @@ final class PlaybackSession implements AutoCloseable {
     }
     void seekAbsolute(double t){submit(()->{if(ready&&mpv!=null)seekCommand(mpv,Double.toString(Math.max(0,Math.min(media.duration,t))),"absolute+exact");});}
     private void pauseIfHidden(){submit(()->{if(!mayPlay())pauseHiddenWorker();});}
-    private void pauseHiddenWorker(){playbackController.setIntent(false);recoverPlay=false;restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);abandonFocus();}
+    private void pauseHiddenWorker(){playbackController.setIntent(false);restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);abandonFocus();}
     private boolean requestFocus(){
         if(focused)return true;if(audioManager==null)return true;
         if(focusRequest==null)focusRequest=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
-            .setWillPauseWhenDucked(true).setOnAudioFocusChangeListener(change->{if(change<0)submit(()->{focused=false;playbackController.setIntent(false);recoverPlay=false;restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);});},ui).build();
+            .setWillPauseWhenDucked(true).setOnAudioFocusChangeListener(change->{if(change<0)submit(()->{focused=false;playbackController.setIntent(false);restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);});},ui).build();
         focused=audioManager.requestAudioFocus(focusRequest)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
         return focused;
     }
@@ -382,12 +377,12 @@ final class PlaybackSession implements AutoCloseable {
         switchAt=Math.max(0,Math.min(switchAt,Math.max(0,media.duration-.2)));
         restorePlay=!Boolean.TRUE.equals(m.getPropertyBoolean("pause"))&&!Boolean.TRUE.equals(m.getPropertyBoolean("eof-reached"));
         switchRate=holdActive?restoreSpeed:speed;clearHold();rollbackQuality=selected;requestedPreference=pref;
-        trace.inc(SessionTrace.Count.QUALITY);restoringQuality=false;changingQuality=true;ready=false;qualityRecovery.reset();
+        trace.inc(SessionTrace.Count.QUALITY);restoringQuality=false;changingQuality=true;ready=false;
         loadQuality(next);
     }
     private void loadQuality(StreamQuality next){
         loadingQuality=next;switchStarted=SystemClock.elapsedRealtime();switchSeekIssued=false;resetLoadState();
-        BridgeLog.add("Chất lượng · mở "+next.label()+" · "+next.codec+" · "+StartupSources.host(next.video));
+        BridgeLog.add("Chất lượng · mở "+next.label()+" · "+next.codec+" · "+NativeMedia.cdnHost(next.video));
         try{
             mpv.setPropertyBoolean("pause",true);
             pausedQualityClock();
@@ -402,22 +397,22 @@ final class PlaybackSession implements AutoCloseable {
     }
     private void sampleQuality(MPV m)throws Exception{
         pausedQualityClock();
-        if(mpvEndError||(!audioAdded&&accessDenied())){qualityFailed(false);return;}
+        if(mpvEndError||(!audioAdded&&accessDenied())){qualityFailed();return;}
         long now=SystemClock.elapsedRealtime();
         Double duration=m.getPropertyDouble("duration"),t=m.getPropertyDouble("time-pos");
         if(!mpvFileLoaded||!loadingQuality.video.equals(m.getPropertyString("path"))||duration==null||!media.matches(duration)){
-            if(StartupDeadline.expired(now,switchStarted,StartupDeadline.VIDEO_MS)){lastMpvIssue="Timeout video";qualityFailed(false);}return;
+            if(StartupDeadline.expired(now,switchStarted,StartupDeadline.VIDEO_MS)){lastMpvIssue="Timeout video";qualityFailed();}return;
         }
         if(!audioAdded){
             audioAdded=true;mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";switchStarted=now;
-            if(!loadingQuality.audio.isEmpty()){trace.inc(SessionTrace.Count.AUDIO_ADD);if(m.command("audio-add",loadingQuality.audio,"select")<0){qualityFailed(true);return;}}
+            if(!loadingQuality.audio.isEmpty()){trace.inc(SessionTrace.Count.AUDIO_ADD);if(m.command("audio-add",loadingQuality.audio,"select")<0){qualityFailed();return;}}
             return;
         }
         String aid=m.getPropertyString("aid");
         if(aid==null||!aid.matches("[0-9]+")||(!switchSeekIssued&&t==null)){
             if(mpvAudioError||accessDenied()||StartupDeadline.expired(now,switchStarted,StartupDeadline.AUDIO_MS)){
                 if(!mpvAudioError&&!accessDenied())lastMpvIssue="Timeout audio/timeline";
-                qualityFailed(!loadingQuality.audio.isEmpty());
+                qualityFailed();
             }return;
         }
         if(!switchSeekIssued){
@@ -425,33 +420,20 @@ final class PlaybackSession implements AutoCloseable {
             switchSeekIssued=true;switchStarted=now;return;
         }
         if(Boolean.TRUE.equals(m.getPropertyBoolean("seeking"))||t==null||Math.abs(t-switchAt)>.75){
-            if(StartupDeadline.expired(now,switchStarted,StartupDeadline.SEEK_MS)){lastMpvIssue="Timeout seek";qualityFailed(false);}return;
+            if(StartupDeadline.expired(now,switchStarted,StartupDeadline.SEEK_MS)){lastMpvIssue="Timeout seek";qualityFailed();}return;
         }
         selected=loadingQuality;position=t;wasSeeking=false;speed=switchRate;m.setPropertyDouble("speed",switchRate);
         playbackController.setIntent(restorePlay&&mayPlay());m.setPropertyBoolean("pause",!restorePlay||!mayPlay()||!requestFocus());
         changingQuality=false;ready=true;
-        if(!restoringQuality){startupRecovery.reset();qualityPreference=requestedPreference;preferences.edit().putInt("videoQuality",qualityPreference).apply();}
+        if(!restoringQuality){qualityPreference=requestedPreference;preferences.edit().putInt("videoQuality",qualityPreference).apply();}
         boolean recovered=restoringQuality;restoringQuality=false;
         BridgeLog.add("Chất lượng · "+selected.label()+(recovered?" · khôi phục":""));
         emit(l->l.ready(selected.label(),recovered));
     }
-    private void qualityFailed(){qualityFailed(false);}
-    private void qualityFailed(boolean audioFailure){
+    private void qualityFailed(){
         if(restoringQuality||rollbackQuality==null){changingQuality=false;fail("MPV · không mở được chất lượng video");return;}
         if(closed||closing)return;
         BridgeLog.add("Chất lượng · "+loadingQuality.label()+" lỗi · "+(lastMpvHttp>0?"HTTP "+lastMpvHttp:lastMpvIssue.isEmpty()?"không sẵn sàng":lastMpvIssue));
-        if(qualityRecovery.record(loadingQuality,audioFailure,SystemClock.elapsedRealtime())){trace.inc(SessionTrace.Count.FALLBACK);
-            if(audioFailure&&!mpvEndError&&mpvFileLoaded){
-                StreamQuality audio=qualityRecovery.sameVideoAudio(loadingQuality);
-                if(audio!=null){
-                    removeFailedAudio(loadingQuality.audio);loadingQuality=audio;audioAdded=false;
-                    mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";switchStarted=SystemClock.elapsedRealtime();switchSeekIssued=false;
-                    BridgeLog.add("MPV · đổi riêng audio · "+audio.audioLabel());return;
-                }
-            }
-            StreamQuality alternate=qualityRecovery.next(loadingQuality,Collections.singletonList(loadingQuality),false);
-            if(alternate!=null&&!closed&&!closing){loadQuality(alternate);return;}
-        }
         restoringQuality=true;loadQuality(rollbackQuality);
     }
     private void applyVideoVolume(){if(mpv==null||preferences==null)return;int v=preferences.getInt("originalVolume",100);if(preferences.getBoolean("duckVideo",false)&&playback.speechActive())v=Math.round(v*.35f);if(v!=appliedVolume){mpv.setPropertyDouble("volume",v);appliedVolume=v;}}
@@ -475,76 +457,32 @@ final class PlaybackSession implements AutoCloseable {
         option(m,"cache","auto");
         int bufferMB=preferences.getInt("mpvBufferMB",0);
         if(bufferMB==32||bufferMB==64||bufferMB==128||bufferMB==256||bufferMB==512){option(m,"demuxer-max-bytes",Long.toString(bufferMB*786432L));option(m,"demuxer-max-back-bytes",Long.toString(bufferMB*262144L));}
-        option(m,"user-agent",BiliPlaySession.WEB_UA);option(m,"referrer",streamReferer());option(m,"http-header-fields","Origin: "+BiliPlaySession.ORIGIN);option(m,"cookies","no");
-        option(m,"stream-lavf-o","request_size=10485760,short_seek_size=10485760,multiple_requests=1");
-        BridgeLog.add("MPV · header Bilibili web PC · Referer video · Origin · không cookie CDN");
+        option(m,"user-agent",BiliPlaySession.PLAYBACK_UA);option(m,"referrer",BiliPlaySession.REFERER);option(m,"cookies","no");
+        BridgeLog.add("MPV · nguồn chính 0.8.1 · mobile UA · Referer trang chủ");
         BridgeLog.add("MPV · phát trực tiếp · cache auto");
         if(m.setOptionString("tls-verify","yes")<0||m.setOptionString("tls-ca-file",caFile().getAbsolutePath())<0)throw new IOException("Không cấu hình được TLS MPV");
         m.setPropertyBoolean("pause",true);
         attach();
-        if(!loadStartup(selected)&&!recoverStartup(false))fail("MPV · không mở được nguồn");
+        if(!loadStartup(selected))fail("MPV · không mở được nguồn");
     }
-    private String streamReferer(){return media.videoId==null?"https://www.bilibili.com/":media.videoId.url();}
     private boolean hasAudio(MPV m){String aid=m.getPropertyString("aid");return aid!=null&&aid.matches("[0-9]+");}
     private boolean startupExpired(){return startupBegan>=0&&StartupDeadline.expired(SystemClock.elapsedRealtime(),startupBegan,StartupDeadline.TOTAL_MS);}
-    private StreamQuality findStartup(StreamQuality q){
-        return startupRecovery.next(q,qualities,false);
-    }
     private void resetLoadState(){audioAdded=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";mpvEndError=false;mpvFileLoaded=false;mpvAudioError=false;mpvStartSeen=false;mpvEntry=null;}
     private boolean loadStartup(StreamQuality source){
         if(closed||closing||startupExpired())return false;
         if(startupBegan<0)startupBegan=SystemClock.elapsedRealtime();
         selected=source;
-        verified=false;started=false;ready=false;resumeSeekIssued=false;stableSince=0;resetLoadState();
+        verified=false;started=false;ready=false;resumeSeekIssued=false;resetLoadState();
         mpv.setPropertyBoolean("pause",true);
         loadStarted=SystemClock.elapsedRealtime();
         trace.inc(SessionTrace.Count.VIDEO_LOAD);if(mpv.command("loadfile",source.video,"replace")<0)return false;
-        BridgeLog.add("MPV · đang mở nguồn "+source.label()+" · audio "+source.audioLabel()+" · "+StartupSources.host(source.video));
+        BridgeLog.add("MPV · đang mở nguồn "+source.label()+" · audio "+source.audioLabel()+" · "+NativeMedia.cdnHost(source.video));
         int cap=qualityPreference==StreamQuality.AUTO?apiQuality:qualityPreference;
         boolean reduced=source.qn<cap&&source.qn>0;
-        emit(l->l.loading(source.label(),reduced?"Đang mở "+source.label()+" · chất lượng khả dụng":startupRecovery.attempts()==0?"Đang mở video…":"Đang thử CDN khác…"));
+        emit(l->l.loading(source.label(),reduced?"Đang mở "+source.label()+" · chất lượng khả dụng":"Đang mở video…"));
         return true;
     }
     private boolean accessDenied(){int h=lastMpvHttp;return h==401||h==403||h==404||h==410;}
-    /** Only remove the failed external audio track; never touch the video or unknown tracks. */
-    private void removeFailedAudio(String url){
-        if(url.isEmpty())return;
-        try{
-            Integer count=mpv.getPropertyInt("track-list/count");
-            if(count==null)return;
-            for(int i=Math.min(64,count)-1;i>=0;i--){
-                String path="track-list/"+i+"/";
-                if("audio".equals(mpv.getPropertyString(path+"type"))&&url.equals(mpv.getPropertyString(path+"external-filename"))){
-                    String aid=mpv.getPropertyString(path+"id");if(aid!=null&&aid.matches("[0-9]+"))mpv.command("audio-remove",aid);
-                }
-            }
-        }catch(Throwable ignored){}
-    }
-    private boolean recoverStartup(boolean audioFailure){
-        if(startupBegan<0)startupBegan=SystemClock.elapsedRealtime();
-        if(startupExpired())return false;
-        StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);
-        if(trace.enabled()&&!audioFailure&&lastMpvHttp==403&&!probed403){probed403=true;cdnProbe=new BiliCdnProbe(selected.video,streamReferer());cdnProbe.start();}
-        while(!closed&&!closing&&!startupExpired()&&startupRecovery.record(selected,audioFailure,SystemClock.elapsedRealtime())){
-            trace.inc(SessionTrace.Count.FALLBACK);emit(l->l.loading(selected.label(),"Đang thử nguồn dự phòng…"));
-            BridgeLog.add("MPV · thử lại "+startupRecovery.attempts()+"/"+StreamRecovery.MAX_ATTEMPTS+" · "+(audioFailure?"audio":"video")+(lastMpvHttp>0?" · HTTP "+lastMpvHttp:lastMpvIssue.isEmpty()?"":" · "+lastMpvIssue));
-            if(audioFailure&&!mpvEndError&&mpvFileLoaded&&verified){
-                StreamQuality alternative=startupRecovery.sameVideoAudio(selected);
-                if(alternative!=null){
-                    removeFailedAudio(selected.audio);selected=alternative;audioAdded=false;resumeSeekIssued=false;mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";
-                    loadStarted=SystemClock.elapsedRealtime();
-                    BridgeLog.add("MPV · đổi riêng audio · "+selected.audioLabel());return true;
-                }
-            }
-            StreamQuality next=findStartup(selected);
-            if(startupRecovery.expired(SystemClock.elapsedRealtime()))return false;
-            if(next==null)return false;
-            if(loadStartup(next))return true;
-            // A synchronous loadfile error applies to that new video URL, not the old audio.
-            audioFailure=false;
-        }
-        return false;
-    }
     static final class TranscriptItem {
         final int index;final Playback.Row row;
         TranscriptItem(int index,Playback.Row row){this.index=index;this.row=row;}
@@ -575,23 +513,14 @@ final class PlaybackSession implements AutoCloseable {
             attach();MPV m=mpv;
             if(changingQuality){sampleQuality(m);return;}
             if(started&&(mpvEndError||(!selected.audio.isEmpty()&&!hasAudio(m)&&mpvAudioError))){
-                boolean audioFailure=!mpvEndError;
-                PlaybackController.Snapshot snapshot=playbackController.snapshot(position,speed,media.duration,holdActive,restoreSpeed);
-                resumeAt=snapshot.position;recoverRate=snapshot.rate;recoverPlay=snapshot.play;recoveringPlayback=true;clearHold();
-                started=false;ready=false;resumeSeekIssued=false;
-                m.setPropertyBoolean("pause",true);
-                playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",resumeAt).put("rate",recoverRate)
-                    .put("native",true).put("playing",false).put("intentPlaying",recoverPlay).put("visible",presentation.showsVideo()));
-                if(!recoverStartup(audioFailure))fail("MPV · phát video/audio lỗi");
-                return;
+                fail("MPV · phát video/audio lỗi");return;
             }
-            // The episode budget gates new retries; allow the in-flight phase its own deadline.
             if(!verified){
                 Double duration=m.getPropertyDouble("duration");
-                if(mpvEndError||accessDenied()){if(!recoverStartup(false))fail("MPV · không mở được nguồn video");return;}
+                if(mpvEndError||accessDenied()){fail("MPV · không mở được nguồn video");return;}
                 if(!mpvFileLoaded||duration==null||duration<=0||!selected.video.equals(m.getPropertyString("path"))){
                     if(StartupDeadline.expired(SystemClock.elapsedRealtime(),loadStarted,StartupDeadline.VIDEO_MS)){
-                        lastMpvIssue="Timeout video";if(!recoverStartup(false))fail("MPV · video quá hạn, hết nguồn dự phòng");
+                        lastMpvIssue="Timeout video";fail("MPV · video quá hạn");
                     }
                     return;
                 }
@@ -603,23 +532,23 @@ final class PlaybackSession implements AutoCloseable {
             if(!audioAdded){
                 if(!selected.audio.isEmpty()){
                     mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";
-                    BridgeLog.add("MPV · mở audio "+selected.audioLabel()+" · "+StartupSources.host(selected.audio));
+                    BridgeLog.add("MPV · mở audio "+selected.audioLabel()+" · "+NativeMedia.cdnHost(selected.audio));
                     loadStarted=SystemClock.elapsedRealtime();
                     trace.inc(SessionTrace.Count.AUDIO_ADD);int result=m.command("audio-add",selected.audio,"select");
-                    if(result<0){if(!recoverStartup(true))fail("MPV · không mở được DASH audio");return;}
+                    if(result<0){fail("MPV · không mở được DASH audio");return;}
                 }
                 audioAdded=true;
                 if(selected.audio.isEmpty())loadStarted=SystemClock.elapsedRealtime();
             }
             if(!started){
-                if(mpvEndError){if(!recoverStartup(false))fail("MPV · lỗi luồng video");return;}
+                if(mpvEndError){fail("MPV · lỗi luồng video");return;}
                 // Never start narration until mpv has a verified timeline and an audio track.
                 String aid=m.getPropertyString("aid");
                 if(aid==null||!aid.matches("[0-9]+")){
                     boolean timeout=StartupDeadline.expired(SystemClock.elapsedRealtime(),loadStarted,StartupDeadline.AUDIO_MS);
                     if(mpvAudioError||accessDenied()||timeout){
                         if(timeout&&!mpvAudioError&&!accessDenied())lastMpvIssue="Timeout audio";
-                        if(!recoverStartup(!selected.audio.isEmpty()))fail("MPV · audio không sẵn sàng, hết nguồn dự phòng");
+                        fail("MPV · audio không sẵn sàng");
                     }
                     return;
                 }
@@ -627,27 +556,26 @@ final class PlaybackSession implements AutoCloseable {
                     Double at=m.getPropertyDouble("time-pos");
                     if(!resumeSeekIssued&&(at==null||Math.abs(at-resumeAt)>.75)){
                         loadStarted=SystemClock.elapsedRealtime();
-                        if(seekCommand(m,Double.toString(resumeAt),"absolute+exact")<0){lastMpvIssue="Lỗi seek";if(!recoverStartup(false))fail("MPV · không khôi phục được vị trí");return;}
+                        if(seekCommand(m,Double.toString(resumeAt),"absolute+exact")<0){lastMpvIssue="Lỗi seek";fail("MPV · không khôi phục được vị trí");return;}
                         resumeSeekIssued=true;
                         BridgeLog.add("MPV · khôi phục vị trí");return;
                     }
                     if(Boolean.TRUE.equals(m.getPropertyBoolean("seeking"))||at==null||Math.abs(at-resumeAt)>.75){
                         if(StartupDeadline.expired(SystemClock.elapsedRealtime(),loadStarted,StartupDeadline.SEEK_MS)){
-                            lastMpvIssue="Timeout seek";if(!recoverStartup(false))fail("MPV · không khôi phục được vị trí");
+                            lastMpvIssue="Timeout seek";fail("MPV · không khôi phục được vị trí");
                         }
                         return;
                     }
                 }
                 started=true;ready=true;everReady=true;startupBegan=-1;
                 Double t=m.getPropertyDouble("time-pos");double target=resumeAt>0?resumeAt:(t==null?0:t);position=target;if(historyRecorder!=null)historyRecorder.enqueue(app,target,SystemClock.elapsedRealtime(),true);resumeAt=0;resumeSeekIssued=false;
-                double rate=recoveringPlayback?recoverRate:1;
-                if(recoveringPlayback)m.setPropertyDouble("speed",rate);
+                double rate=1;
                 playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",target).put("rate",rate)
                     .put("native",true).put("playing",false).put("intentPlaying",false).put("visible",presentation.showsVideo()));
-                boolean intended=recoveringPlayback?recoverPlay:playbackController.intent();
+                boolean intended=playbackController.intent();
                 playbackController.setIntent(intended&&mayPlay());
                 m.setPropertyBoolean("pause",!mayPlay()||!intended||!requestFocus());
-                recoveringPlayback=false;stableSince=SystemClock.elapsedRealtime();
+                
                 trace.ready();BridgeLog.add("MPV · video + audio sẵn sàng");
                 emit(l->l.ready(selected.label(),false));
                 if(openStarted>0){BridgeLog.add("Mở video · MPV sẵn sàng sau "+(SystemClock.elapsedRealtime()-openStarted)+" ms");openStarted=0;}
@@ -657,7 +585,6 @@ final class PlaybackSession implements AutoCloseable {
                 seeking=m.getPropertyBoolean("seeking"),ended=m.getPropertyBoolean("eof-reached");
             if(real==null||r==null||paused==null){return;}
             playbackController.setIntent(!paused&&!Boolean.TRUE.equals(ended));
-            if(stableSince!=0&&SystemClock.elapsedRealtime()-stableSince>=30000){startupRecovery.reset();stableSince=0;}
             boolean run=mayPlay()&&!paused&&!Boolean.TRUE.equals(buffering)&&!Boolean.TRUE.equals(seeking)&&!Boolean.TRUE.equals(ended);
             boolean seekNow=Boolean.TRUE.equals(seeking);long now=SystemClock.elapsedRealtime();
             boolean jumped=PlaybackTiming.jumped(position,real,lastClockAt==0?-1:now-lastClockAt,speed,r,running,seekNow,wasSeeking);
@@ -686,7 +613,7 @@ final class PlaybackSession implements AutoCloseable {
         return s.replaceAll("https?://\\S+","[URL]").substring(0,Math.min(160,s.replaceAll("https?://\\S+","[URL]").length()));
     }
     private void fail(String reason){
-        if(failed||closed)return;saveHistory();failed=true;ready=false;pauseSampling();BridgeLog.add(reason);if(selected!=null)BridgeLog.add("MPV · chẩn đoán cuối · host "+StartupSources.host(selected.video)+" · HTTP "+lastMpvHttp+" · TLS "+lastMpvTls+" · file "+mpvFileLoaded+" · timeline "+verified+" · audio "+audioAdded+" · "+lastMpvIssue);trace.failed();BridgeLog.flushNow();
+        if(failed||closed)return;if(lastMpvHttp>0||mpvEndError||mpvAudioError||!everReady)StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);saveHistory();failed=true;ready=false;pauseSampling();BridgeLog.add(reason);if(selected!=null)BridgeLog.add("MPV · chẩn đoán cuối · host "+NativeMedia.cdnHost(selected.video)+" · HTTP "+lastMpvHttp+" · TLS "+lastMpvTls+" · file "+mpvFileLoaded+" · timeline "+verified+" · audio "+audioAdded+" · "+lastMpvIssue);trace.failed();BridgeLog.flushNow();
         try{if(mpv!=null)mpv.setPropertyBoolean("pause",true);}catch(Throwable ignored){}
         HistoryRecorder.afterPending(()->PlaybackService.closeMedia(id));
         emit(l->l.failed(reason));

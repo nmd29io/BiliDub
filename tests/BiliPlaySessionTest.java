@@ -21,9 +21,9 @@ class BiliPlaySessionTest {
             if(u.equals(BiliLogin.NAV)){navs[0]++;return nav(true);}
             plays[0]++;ok(u.encodedPath().equals("/x/player/wbi/playurl"),"signed endpoint");
             ok(u.queryParameter("w_rid").matches("[a-f0-9]{32}"),"signature");
-            ok(u.queryParameter("qn").equals("127")&&u.queryParameter("platform").equals("pc"),"request HD");
-            ok(ref.equals("https://www.bilibili.com/video/BV1jVC4zhESw/"),"video referer");
-            ok("json".equals(u.queryParameter("otype"))&&"".equals(u.queryParameter("type")),"web API shape");
+            ok(u.queryParameter("qn").equals("127")&&u.queryParameter("platform")==null,"request HD");
+            ok(ref.equals(BiliPlaySession.REFERER),"homepage referer");
+            ok(u.queryParameter("otype")==null&&u.queryParameter("type")==null,"old request shape");
             return streams(false);
         },logs::add);
         ok(valid.get(VIDEO,4096).getJSONObject("data").getJSONObject("dash").getJSONArray("video").length()==4,"HD retained");
@@ -44,7 +44,7 @@ class BiliPlaySessionTest {
         try{bad.get(VIDEO,4096);throw new AssertionError("expected error");}catch(IOException expected){}
         BiliPlaySession pgc=new BiliPlaySession(COOKIE,(u,max,c,ref)->{
             ok(c.equals(COOKIE),"PGC authenticated");if(u.equals(BiliLogin.NAV))return nav(true);
-            ok(u.encodedPath().equals("/pgc/player/web/playurl")&&ref.endsWith("/ep123"),"PGC path and referer");
+            ok(u.encodedPath().equals("/pgc/player/web/playurl")&&ref.equals(BiliPlaySession.REFERER),"PGC path and referer");
             return streams(true);
         },logs::add);
         pgc.get(HttpUrl.parse("https://api.bilibili.com/pgc/player/web/playurl?ep_id=123&qn=80"),4096);

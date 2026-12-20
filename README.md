@@ -1,4 +1,6 @@
 # BiliDub 0.5.0 (ARM64)
+
+**0.12.21:** Restores the 0.8.1 source-selection policy (one primary URL per selected representation, AVC preferred, highest audio bitrate, automatic 720p capped by granted quality, mobile playback headers). No CDN probing, alternate-codec/bitrate retries or automatic playurl refresh on media failure. Manual quality selection may restore the previous selected quality after a failed switch. Keeps WBI account validation, TLS, native MPV cache settings, background subtitles, history, TTS and diagnostic summaries.
 BiliDub is a standalone Bilibili video player with native MPV, subtitle translation and text-to-speech narration, derived from Voice Bridge 0.2.19.
 
 ## Use

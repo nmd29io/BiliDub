@@ -70,9 +70,8 @@ final class BiliSource implements AutoCloseable {
     private Response request(HttpUrl url,String auth,String referer)throws IOException{
         if(closed)throw new IOException("Đã hủy");
         if(!BiliCookie.api(url))auth="";
-        Request.Builder req=new Request.Builder().url(url).header("User-Agent",BiliPlaySession.WEB_UA)
+        Request.Builder req=new Request.Builder().url(url).header("User-Agent",BiliLogin.UA)
             .header("Referer",referer).header("Accept",shortHost(url)?"text/html":"application/json");
-        if(!shortHost(url))req.header("Origin",BiliPlaySession.ORIGIN);
         if(!auth.isEmpty())req.header("Cookie",auth);
         trace.inc(url.encodedPath().endsWith("/playurl")?SessionTrace.Count.PLAYURL:SessionTrace.Count.OTHER_HTTP);
         return execute(req.build());
@@ -184,68 +183,51 @@ final class BiliSource implements AutoCloseable {
         JSONArray result=new JSONArray();for(JSONArray cue:list)result.put(cue);
         return result;
     }
-    static List<String> streamUrls(JSONObject o)throws Exception{
-        LinkedHashSet<String> urls=new LinkedHashSet<>();
+    /** 0.8.1: exactly one primary URL from a representation, never a CDN backup. */
+    static String stream(JSONObject o)throws Exception{
         String raw=o.optString("baseUrl",o.optString("base_url",o.optString("url")));
-        addStream(urls,raw);
-        for(String key:new String[]{"backupUrl","backup_url"}){
-            JSONArray backups=o.optJSONArray(key);
-            if(backups!=null)for(int i=0;i<Math.min(8,backups.length())&&urls.size()<4;i++)addStream(urls,backups.optString(i));
-        }
-        if(urls.isEmpty())throw new IOException("Không có CDN hợp lệ");
-        return new ArrayList<>(urls);
+        if(raw.startsWith("http://"))raw="https://"+raw.substring(7);
+        return NativeMedia.cdn(raw);
     }
-    private static void addStream(Set<String> urls,String raw){
-        // HTTPS candidates only. Never change scheme, host, path or signed query.
-        try{urls.add(NativeMedia.cdn(raw));}catch(Exception ignored){}
-    }
-    static String stream(JSONObject o)throws Exception{return streamUrls(o).get(0);}
     static int quality(JSONObject o){
         int q=o.optInt("id",0);if(q>0&&q<=127)return q;
         int h=o.optInt("height",0);return h>=2160?120:h>=1440?112:h>=1080?80:h>=720?64:h>=480?32:h>=360?16:0;
     }
+    static boolean prefer(JSONObject x,JSONObject y){
+        boolean avc=x.optString("codecs").startsWith("avc"),old=y.optString("codecs").startsWith("avc");
+        return avc!=old?avc:x.optLong("bandwidth")<y.optLong("bandwidth");
+    }
     static JSONObject chooseMedia(JSONObject d)throws Exception{
         JSONObject dash=d.optJSONObject("dash");
         if(dash!=null){
-            JSONArray videos=dash.optJSONArray("video"), audios=dash.optJSONArray("audio");
-            TreeMap<Integer,List<JSONObject>> choices=new TreeMap<>();int firstQuality=0;
-            List<JSONObject> audioTracks=new ArrayList<>();
-            if(videos!=null)for(int i=0;i<videos.length();i++){JSONObject x=videos.optJSONObject(i);if(x==null)continue;
-                try{stream(x);}catch(Exception e){continue;}
-                int q=quality(x);if(q<=0)continue;if(firstQuality==0)firstQuality=q;choices.computeIfAbsent(q,k->new ArrayList<>()).add(x);}
-            if(audios!=null)for(int i=0;i<audios.length();i++){JSONObject x=audios.optJSONObject(i);if(x==null)continue;
-                try{stream(x);}catch(Exception e){continue;}
-                audioTracks.add(x);}
-            if(choices.isEmpty()||audioTracks.isEmpty())throw new IOException("DASH thiếu video/audio khả dụng");
-            // First valid API audio representation is the initial source; keep primary/backup order.
-            LinkedHashMap<String,Long> audioRates=new LinkedHashMap<>();
-            for(JSONObject a:audioTracks)for(String u:streamUrls(a))audioRates.putIfAbsent(u,a.optLong("bandwidth"));
-            List<String> audioUrls=new ArrayList<>(audioRates.keySet());String audio=audioUrls.get(0);
-            JSONObject rates=new JSONObject();for(Map.Entry<String,Long> a:audioRates.entrySet())rates.put(a.getKey(),a.getValue());
+            JSONArray videos=dash.optJSONArray("video"),audios=dash.optJSONArray("audio");
+            TreeMap<Integer,JSONObject> choices=new TreeMap<>();JSONObject audioTrack=null;
+            if(videos!=null)for(int i=0;i<videos.length();i++){
+                JSONObject x=videos.optJSONObject(i);if(x==null)continue;
+                try{stream(x);}catch(Exception ex){continue;}
+                int q=quality(x);if(q<=0)continue;JSONObject old=choices.get(q);
+                if(old==null||prefer(x,old))choices.put(q,x);
+            }
+            if(audios!=null)for(int i=0;i<audios.length();i++){
+                JSONObject x=audios.optJSONObject(i);if(x==null)continue;
+                try{stream(x);}catch(Exception ex){continue;}
+                if(audioTrack==null||x.optLong("bandwidth")>audioTrack.optLong("bandwidth"))audioTrack=x;
+            }
+            if(choices.isEmpty()||audioTrack==null)throw new IOException("DASH thiếu video/audio khả dụng");
+            String audio=stream(audioTrack);long rate=audioTrack.optLong("bandwidth");
             JSONArray variants=new JSONArray();JSONObject chosen=null;
-            int granted=d.optInt("quality",firstQuality);if(granted<=0)granted=firstQuality;
-            Integer q=choices.floorKey(granted);if(q==null)q=choices.firstKey();
-            for(Map.Entry<Integer,List<JSONObject>> entry:choices.descendingMap().entrySet()){
-                JSONObject rendition=videoVariant(entry.getKey(),entry.getValue(),audio,audioUrls).put("audioRates",rates);
+            int granted=d.optInt("quality",64);int cap=granted>0?Math.min(64,granted):64;
+            Integer q=choices.floorKey(cap);if(q==null)q=choices.firstKey();
+            for(Map.Entry<Integer,JSONObject> entry:choices.descendingMap().entrySet()){
+                JSONObject v=entry.getValue();JSONObject rendition=new JSONObject().put("qn",entry.getKey()).put("height",v.optInt("height")).put("codec",v.optString("codecs"))
+                    .put("video",stream(v)).put("audio",audio).put("audioBandwidth",rate);
                 variants.put(rendition);if(entry.getKey().equals(q))chosen=rendition;
             }
             return new JSONObject(chosen.toString()).put("variants",variants);
         }
         JSONArray durl=d.optJSONArray("durl");
-        if(durl!=null&&durl.length()==1)return new JSONObject().put("video",stream(durl.getJSONObject(0))).put("audio","").put("videoUrls",new JSONArray(streamUrls(durl.getJSONObject(0)))).put("qn",d.optInt("quality",0));
+        if(durl!=null&&durl.length()==1)return new JSONObject().put("video",stream(durl.getJSONObject(0))).put("audio","").put("qn",d.optInt("quality",0));
         throw new IOException("Không có DASH hoặc MP4 nguyên video");
-    }
-    // One menu entry per quality, but preserve the server-returned codecs and CDN backups.
-    static JSONObject videoVariant(int q,List<JSONObject> entries,String audio,List<String> audioUrls)throws Exception{
-        // Do not rank codecs: use the first valid API representation and its backup URLs.
-        JSONObject primary=entries.get(0);LinkedHashMap<String,String> sources=new LinkedHashMap<>();
-        for(JSONObject v:entries){if(sources.size()>=4)break;for(String u:streamUrls(v)){
-            sources.putIfAbsent(u,v.optString("codecs"));if(sources.size()>=4)break;
-        }}
-        JSONObject codecMap=new JSONObject();for(Map.Entry<String,String> e:sources.entrySet())codecMap.put(e.getKey(),e.getValue());
-        return new JSONObject().put("qn",q).put("height",primary.optInt("height")).put("codec",primary.optString("codecs"))
-            .put("video",sources.keySet().iterator().next()).put("audio",audio)
-            .put("videoUrls",new JSONArray(sources.keySet())).put("videoCodecs",codecMap).put("audioUrls",new JSONArray(audioUrls));
     }
     static String qualityParams(int q,boolean mp4){
         if(q<1||q>127)throw new IllegalArgumentException("Chất lượng không hợp lệ");
@@ -256,26 +238,16 @@ final class BiliSource implements AutoCloseable {
         return pgc?pgcResult(fetch.get(pgcApi(params),4*1024*1024),"Luồng Bangumi"):data(fetch.get(api(params),4*1024*1024),"Luồng video");
     }
     private static JSONObject playData(Fetcher fetch,String path,boolean pgc)throws Exception{
-        return playExact(fetch,path,pgc,80,false);
+        return playExact(fetch,path,pgc,127,false);
     }
-    JSONObject refreshMedia(NativeMedia media)throws Exception{return refreshMedia(media,false,127);}
-    JSONObject refreshMedia(NativeMedia media,boolean mp4Fallback)throws Exception{return refreshMedia(media,mp4Fallback,80);}
-    JSONObject refreshMedia(NativeMedia media,boolean mp4Fallback,int qn)throws Exception{
+    /** User-requested quality menu refresh, never called after a playback failure. */
+    JSONObject refreshMedia(NativeMedia media)throws Exception{
         boolean pgc=media.route.startsWith("/bangumi/");
         String path=pgc?"player/web/playurl?ep_id="+media.route.substring("/bangumi/play/ep".length())+"&avid="+media.aid+"&cid="+media.cid:"player/wbi/playurl?bvid="+media.bvid+"&cid="+media.cid;
-        JSONObject d;
-        if(mp4Fallback){
-            // Ask the ordinary authorized playurl API for a modest single-file stream.
-            // Never rewrite signed CDN URLs or bypass account/region/preview restrictions.
-            d=playExact(this::json,path,pgc,32,true);
-        }else d=playExact(this::json,path,pgc,qn,false);
+        JSONObject d=playExact(this::json,path,pgc,127,false);
         if(d.optBoolean("is_drm")||d.optInt("is_drm",0)==1||d.optBoolean("is_preview")||d.optInt("is_preview",0)==1)throw new IOException("Luồng không khả dụng");
         double actual=d.optDouble("timelength",media.duration*1000)/1000;
         if(!media.matches(actual))throw new IOException("Luồng không khớp thời lượng");
-        if(mp4Fallback){
-            JSONArray parts=d.optJSONArray("durl");if(parts==null||parts.length()!=1)throw new IOException("MP4 nguyên video không khả dụng");
-            return chooseMedia(new JSONObject().put("durl",parts).put("quality",d.optInt("quality",32)));
-        }
         return chooseMedia(d);
     }
     JSONObject resolve(String share,Consumer<String> progress)throws Exception{

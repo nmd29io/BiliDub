@@ -15,14 +15,12 @@ class StreamQualityTest {
         JSONObject parsed=BiliSource.chooseMedia(root);
         List<StreamQuality> all=StreamQuality.read(parsed);
         check(all.size()==4,"Actual only, invalid CDN excluded, codec dedup");
+        check(!parsed.toString().contains("backup.bilivideo.com"),"No CDN alternatives serialized");
         StreamQuality hd=StreamQuality.select(all,80),auto=StreamQuality.select(all,StreamQuality.AUTO,parsed.getInt("qn"));
-        check(hd.video.endsWith("/hevc")&&hd.audio.endsWith("/a-low"),"First API video and audio; no codec/bitrate ranking");
-        check(hd.videoUrls.get(1).equals("https://backup.bilivideo.com/hevc")&&hd.videoUrls.get(2).endsWith("/1080"),"API primary then backup then next representation");
-        check(hd.audioUrls.size()==2&&hd.audioUrls.get(1).endsWith("/a-high"),"Other bitrate retained");
-        check(auto.qn==80&&auto.label().equals("1080p"),"Auto uses granted API quality");
+        check(hd.video.endsWith("/1080")&&hd.audio.endsWith("/a-high"),"AVC and highest audio bitrate as in 0.8.1");
+        check(auto.qn==64&&auto.label().equals("720p"),"Auto uses 720p when granted");
         JSONObject sd=BiliSource.chooseMedia(root.put("quality",32));
         check(StreamQuality.select(StreamQuality.read(sd),StreamQuality.AUTO,sd.getInt("qn")).qn==32,"API grant beats higher DASH candidates");
-        check(StreamQuality.lower(all,auto).qn==64&&StreamQuality.lower(all,all.get(3))==null,"Fallback");
         check(StreamQuality.select(all,116).qn==80,"Unavailable preference falls back");
         check(StreamQuality.read(new JSONObject().put("video","https://v.bilivideo.com/one.mp4").put("qn",64)).size()==1,"Legacy MP4");
         try{StreamQuality.read(new JSONObject().put("video","https://v.bilivideo.com/a").put("variants",new JSONArray().put(new JSONObject().put("video","https://evil.example/a"))));throw new AssertionError("foreign CDN");}catch(IllegalArgumentException expected){}
@@ -30,6 +28,6 @@ class StreamQualityTest {
         check(GesturePolicy.dragMode(1,-30,90,100,false)==6,"portrait down minimize");
         check(GesturePolicy.dragMode(30,1,10,100,false)==1,"portrait seek");
         check(GesturePolicy.dragMode(1,30,10,100,true)==2&&GesturePolicy.dragMode(1,30,90,100,true)==3,"landscape brightness+volume");
-        System.out.println("PASS available DASH qualities, API ordering, legacy stream, safe fallback and fullscreen gesture gate");
+        System.out.println("PASS available DASH qualities, 0.8.1 primary selection, legacy stream, quality cap and fullscreen gesture gate");
     }
 }

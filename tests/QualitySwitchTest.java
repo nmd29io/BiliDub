@@ -18,13 +18,9 @@ class QualitySwitchTest {
             .put("audio",new JSONArray().put(new JSONObject().put("baseUrl","https://a.bilivideo.com/audio").put("bandwidth",200))));
         List<StreamQuality> all=StreamQuality.read(BiliSource.chooseMedia(media));
         StreamQuality hd=StreamQuality.exact(all,80),sd=StreamQuality.exact(all,32);
-        check(all.size()==2&&hd.videoUrls.size()==4&&hd.video.endsWith("/avc"),"one entry per quality and 4 candidate URLs");
-        check(hd.videoUrls.get(1).equals("https://backup.bilivideo.com/avc")&&hd.videoUrls.get(2).endsWith("/hevc"),"API backup then alternative codec retained");
+        check(all.size()==2&&hd.video.endsWith("/avc"),"one primary representation per quality");
         check(StreamQuality.exact(all,64)==null,"no synthetic HD");
         check(StreamQuality.merge(Collections.singletonList(sd),Collections.singletonList(hd)).size()==2,"fresh exact result preserves other menu choices");
-        StreamQuality actual=StartupSources.choose(hd,all,false,Collections.singleton(hd.video),Collections.emptySet());
-        check(actual!=null&&actual.qn==80&&!actual.video.equals(hd.video),"same-quality alternate only after failed primary");
-        check(StartupSources.choose(sd,all,false,new HashSet<>(sd.videoUrls),Collections.emptySet())==null,"exhausted requested quality");
-        System.out.println("PASS exact HD request, multi-codec alternatives, requested-quality isolation, merged menu");
+        System.out.println("PASS exact HD request, AVC primary, requested-quality isolation, merged menu");
     }
 }
