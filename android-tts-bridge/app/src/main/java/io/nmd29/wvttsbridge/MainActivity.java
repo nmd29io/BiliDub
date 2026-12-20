@@ -13,6 +13,13 @@ public final class MainActivity extends Activity {
     private PlayerOverlay player;
     private boolean started;
     private boolean resumed;
+    private final java.util.ArrayList<android.app.AlertDialog> uiDialogs=new java.util.ArrayList<>();
+    boolean canShowUiDialog(){return resumed&&!isFinishing()&&!isInPictureInPictureMode()&&(player==null||player.allowsDialogs());}
+    void trackUiDialog(android.app.AlertDialog dialog){uiDialogs.removeIf(d->!d.isShowing());uiDialogs.add(dialog);}
+    void dismissUiDialogs(){
+        java.util.ArrayList<android.app.AlertDialog> pending=new java.util.ArrayList<>(uiDialogs);uiDialogs.clear();
+        for(android.app.AlertDialog d:pending)if(d.isShowing())d.dismiss();
+    }
     private void receiveShare(Intent intent){
         if(intent==null)return;
         NativeMedia media=PlaybackService.currentMedia();
@@ -61,7 +68,7 @@ public final class MainActivity extends Activity {
     }
     void closePlayer(PlayerOverlay expected){
         if(player!=expected)return;
-        stopVoicePreview();player=null;expected.onDestroy(false);browse.inset(0);
+        dismissUiDialogs();stopVoicePreview();player=null;expected.onDestroy(false);browse.inset(0);
         while(root.getChildCount()>1)root.removeViewAt(1);
         getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(android.os.Build.VERSION.SDK_INT>=30){
@@ -91,15 +98,15 @@ public final class MainActivity extends Activity {
     private void lifecycleTrace(String event){
         if(TtsChoices.prefs(this).getBoolean(SessionTrace.PREF,false))BridgeLog.add("Perf · Activity #"+Integer.toHexString(System.identityHashCode(this))+" · "+event+" pip="+isInPictureInPictureMode());
     }
-    @Override protected void onDestroy(){lifecycleTrace("destroy config="+isChangingConfigurations()+" finishing="+isFinishing());if(player!=null){player.onDestroy(!isFinishing()||player.retainOnAudioExit());player=null;}browse.close();if(voicePreview!=null)voicePreview.close();super.onDestroy();}
+    @Override protected void onDestroy(){lifecycleTrace("destroy config="+isChangingConfigurations()+" finishing="+isFinishing());dismissUiDialogs();if(player!=null){player.onDestroy(!isFinishing()||player.retainOnAudioExit());player=null;}browse.close();if(voicePreview!=null)voicePreview.close();super.onDestroy();}
     @Override protected void onStart(){super.onStart();started=true;if(player!=null)player.onStart();}
     @Override protected void onResume(){super.onResume();resumed=true;home.refresh();if(player!=null)player.onResume();else browse.active(true);}
-    @Override protected void onPause(){resumed=false;if(player!=null)player.onPause();browse.active(false);stopVoicePreview();super.onPause();}
+    @Override protected void onPause(){resumed=false;dismissUiDialogs();if(player!=null)player.onPause();browse.active(false);stopVoicePreview();super.onPause();}
     @Override protected void onStop(){started=false;if(player!=null)player.onStop();super.onStop();}
     @Override protected void onUserLeaveHint(){super.onUserLeaveHint();if(player!=null)player.onUserLeaveHint();}
     @Override public void onConfigurationChanged(android.content.res.Configuration cfg){super.onConfigurationChanged(cfg);if(player!=null)player.onConfigurationChanged(cfg);}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(player!=null)player.onWindowFocusChanged(focus);}
-    @Override public void onPictureInPictureModeChanged(boolean pip,android.content.res.Configuration cfg){super.onPictureInPictureModeChanged(pip,cfg);lifecycleTrace("PiP callback "+pip);if(player!=null)player.onPictureInPictureModeChanged(pip,cfg);}
+    @Override public void onPictureInPictureModeChanged(boolean pip,android.content.res.Configuration cfg){super.onPictureInPictureModeChanged(pip,cfg);if(pip)dismissUiDialogs();lifecycleTrace("PiP callback "+pip);if(player!=null)player.onPictureInPictureModeChanged(pip,cfg);}
     @Override public void startActivity(Intent intent){if(player!=null)player.suspendAutoPip();if(intent.getComponent()!=null&&getPackageName().equals(intent.getComponent().getPackageName()))intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);super.startActivity(intent);}
 }
 

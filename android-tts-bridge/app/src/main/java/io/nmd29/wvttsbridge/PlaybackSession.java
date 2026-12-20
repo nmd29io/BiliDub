@@ -127,6 +127,7 @@ final class PlaybackSession implements AutoCloseable {
     private long attachedGeneration=-1,nextVideoCheck;
     private int attachedWidth,attachedHeight;
     private boolean restoreVideoTrack;
+    private String suspendedVideoTrack; // worker-owned exact DASH video track
     long surfaceCreated(Surface value){
         long generation=surfaces.created(value);diagnostics.surface("created",generation);scheduleSurface();return generation;
     }
@@ -169,9 +170,21 @@ final class PlaybackSession implements AutoCloseable {
                 if(surfaces.snapshot().generation!=target.generation||!s.isValid()){detach();return;}
                 // Geometry before GPU reconfiguration avoids another resize/reinit.
                 updateSurfaceSize(m,target);
-                videoProperty(m,"force-window","yes");videoProperty(m,"vo","gpu");
-                // Restore selection only if MPV actually disabled the video track.
-                if(restoreVideoTrack||"no".equals(m.getPropertyString("vid")))restoreVideoTrack=!videoProperty(m,"vid","auto");
+                if(suspendedVideoTrack!=null){
+                    // The audio was left running with the video track deselected.
+                    // The existing GPU driver creates a fresh video chain on track selection,
+                    // avoiding UPDATE_VO's global relative seek.
+                    String track=suspendedVideoTrack;
+                    boolean restored=videoProperty(m,"vid",track);
+                    if(!restored)restored=videoProperty(m,"vid","auto");
+                    restoreVideoTrack=!restored;
+                    if(restored){suspendedVideoTrack=null;videoProperty(m,"force-window","yes");}
+                    if(trace.enabled())BridgeLog.add("Perf · DASH video track resume "+restored);
+                }else{
+                    videoProperty(m,"force-window","yes");videoProperty(m,"vo","gpu");
+                    // Restore selection only if MPV actually disabled the video track.
+                    if(restoreVideoTrack||"no".equals(m.getPropertyString("vid")))restoreVideoTrack=!videoProperty(m,"vid","auto");
+                }
                 outputTransition();
                 diagnostics.surface("attached",attachedGeneration);
             }else updateSurfaceSize(m,target);
@@ -187,9 +200,11 @@ final class PlaybackSession implements AutoCloseable {
         if(m==null||attachedSurface==null)return;
         long generation=attachedGeneration,began=trace.enabled()?SystemClock.elapsedRealtime():0;
         try{
-            // Lifecycle transition changes output only. Switching tracks here can
-            // reconfigure the demux/decoder and disturb the continuing audio clock.
-            videoProperty(m,"vo","null");videoProperty(m,"force-window","no");
+            // On independently demuxed DASH audio, deselect only video before releasing
+            // the window. Switching --vo with video selected queues a global seek in MPV.
+            if(!suspendIndependentVideo(m)){
+                videoProperty(m,"vo","null");videoProperty(m,"force-window","no");
+            }
         }finally{
             try{m.detachSurface();}finally{
                 attachedSurface=null;attachedGeneration=-1;attachedWidth=attachedHeight=0;
@@ -197,6 +212,17 @@ final class PlaybackSession implements AutoCloseable {
                 if(trace.enabled())diagnostics.surfaceTransition(SystemClock.elapsedRealtime()-began);
             }
         }
+    }
+    private boolean suspendIndependentVideo(MPV m){
+        if(closed||closing||!ready||changingQuality||!audioAdded||selected==null||selected.audio.isEmpty()||!hasAudio(m))return false;
+        String track=m.getPropertyString("vid");
+        if(suspendedVideoTrack!=null&&"no".equals(track))return true;
+        if(track==null||!track.matches("[0-9]+"))return false;
+        // No forced blank VO: MPV destroys the existing output when video is deselected.
+        if(!videoProperty(m,"force-window","no")||!videoProperty(m,"vid","no"))return false;
+        suspendedVideoTrack=track;
+        if(trace.enabled())BridgeLog.add("Perf · DASH video track suspended; audio unchanged");
+        return true;
     }
     String videoDecoder(){return decoderPreference(preferences.getString("videoHwdec","auto-safe"));}
     private static String decoderPreference(String value){return "mediacodec-copy".equals(value)||"no".equals(value)?value:"auto-safe";}
@@ -218,6 +244,7 @@ final class PlaybackSession implements AutoCloseable {
         try{
             // Explicit recovery only: rebuild the video decoder, not the audio track/file.
             if(hasAudio(mpv))restoreVideoTrack=videoProperty(mpv,"vid","no")||restoreVideoTrack;
+            suspendedVideoTrack=null;
             detach();attach();
         }catch(RuntimeException e){BridgeLog.add("Perf · video recovery "+e.getClass().getSimpleName());}
     }
@@ -427,6 +454,10 @@ final class PlaybackSession implements AutoCloseable {
         try{
             mpv.setPropertyBoolean("pause",true);
             pausedQualityClock();
+            if(suspendedVideoTrack!=null){
+                suspendedVideoTrack=null;restoreVideoTrack=false;
+                if(!videoProperty(mpv,"vo","null")||!videoProperty(mpv,"vid","auto")){qualityFailed();return;}
+            }
             trace.inc(SessionTrace.Count.VIDEO_LOAD);if(mpv.command("loadfile",next.video,"replace")<0){qualityFailed();return;}
             emit(l->l.loading(next.label(),"Đang đổi "+next.label()+"…"));
         }catch(Exception e){qualityFailed();}

@@ -89,13 +89,13 @@ assert 'VideoOutputHealth' in session and 'session.restoreVideo()' in overlay
 assert 'loadfile' not in session.split('private void restoreVideoOutput(',1)[1].split('private void checkVideoOutput(',1)[0]
 print('PASS generation-bound surface callbacks and independent video-output recovery')
 
-# Ordinary presentation changes never select/deselect media tracks or pause a playing session.
-detach=session.split('private void detach(){',1)[1].split('String videoDecoder()',1)[0]
+# True DASH Surface loss may suspend video only; no audio selection, load or pause.
+detach=session.split('private void detach(){',1)[1].split('private boolean suspendIndependentVideo(',1)[0]
 assert '\"vid\"' not in detach and '\"aid\"' not in detach and 'loadfile' not in detach and '\"pause\"' not in detach
 assert 'restoreVideoTrack||"no".equals(m.getPropertyString("vid"))' in session
 assert 'if(!mayPlay())pauseHiddenWorker()' in session and 'session.enableBackgroundAudio();' in overlay
 assert 'private volatile BackgroundPolicy.Presentation presentation' in session
-print('PASS surface-only background transition, guarded hidden pause and atomic PiP presentation')
+print('PASS independent background transition, guarded hidden pause and atomic PiP presentation')
 assert 'speedHint.setText("2×")' in overlay and 'speedHint.setTextSize(13)' in overlay
 assert 'emit(l->l.holdSpeed(true))' in session and 'emit(l->l.holdSpeed(false))' in session
 assert '2× · Nhấn giữ' not in session
@@ -193,3 +193,20 @@ assert 'PictureControls.AUDIO_ONLY.equals(action)' in session and 'observer.audi
 assert 'refreshPipActions();return;' in overlay and 'if(!target.hasGeometry())' in session
 assert (root/'android-tts-bridge/app/src/main/res/drawable/ic_pip_audio.xml').exists()
 print('PASS native headphone action, retained audio-only session and geometry-first reattachment')
+
+# Independent DASH audio is not globally sought when the real Surface disappears.
+suspend=session.split('private boolean suspendIndependentVideo(',1)[1].split('String videoDecoder()',1)[0]
+assert 'selected.audio.isEmpty()' in suspend and '!hasAudio(m)' in suspend and 'changingQuality' in suspend
+assert suspend.index('videoProperty(m,"force-window","no")') < suspend.index('videoProperty(m,"vid","no")')
+assert 'if(!suspendIndependentVideo(m))' in detach
+resume=session.split('if(suspendedVideoTrack!=null){',1)[1].split('}else{',1)[0]
+assert 'videoProperty(m,"vid",track)' in resume and 'videoProperty(m,"vo"' not in resume
+assert all(x not in suspend+resume for x in ('"aid"','"pause"','loadfile','seekCommand('))
+assert 'host.dismissUiDialogs();' in overlay.split('private void hidePipChrome(){',1)[1].split('private boolean pipAvailable()',1)[0]
+assert 'onPause(){resumed=false;dismissUiDialogs();' in main and 'if(pip)dismissUiDialogs();' in main
+assert 'new android.app.AlertDialog.Builder(host)' not in overlay
+managed=(java/'PlayerDialogs.java').read_text()
+assert 'host.canShowUiDialog()' in managed and 'host.trackUiDialog(dialog)' in managed
+for name in ('TtsChoices.java','TranslationOptions.java','SpeechTextOptions.java'):
+    assert 'new AlertDialog.Builder(a)' not in (java/name).read_text()
+print('PASS independent DASH video suspension, managed dialog dismissal and late popup guard')

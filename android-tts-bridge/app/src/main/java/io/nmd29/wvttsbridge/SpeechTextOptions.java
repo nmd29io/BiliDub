@@ -37,8 +37,8 @@ final class SpeechTextOptions {
             restore.setOnClickListener(v->{omit.setText(TextRuleConfig.merge(omit.getText().toString(),inactive));restored[0]=true;restore.setEnabled(false);});
         }
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Xử lý văn bản").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();
-        dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        AlertDialog dialog=new PlayerDialogs.Builder(a).setTitle("Xử lý văn bản").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();
+        if(!PlayerDialogs.show(a,dialog))return;dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String r=rules.getText().toString(),o=omit.getText().toString();
             try{SpeechTextRules.create(replace.isChecked(),r,o);}
             catch(IllegalArgumentException ex){Toast.makeText(a,ex.getMessage(),Toast.LENGTH_LONG).show();return;}
@@ -62,3 +62,4 @@ final class SpeechTextOptions {
         changed.run();Toast.makeText(a,remove?"Đã xóa quy tắc":"Đã lưu quy tắc",Toast.LENGTH_SHORT).show();return true;
     }
 }
+

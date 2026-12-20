@@ -28,25 +28,25 @@ final class TtsChoices {
             keys.add(pkg);labels.add(r.loadLabel(pm).toString());
         }
         int selected=keys.indexOf(prefs(a).getString("ttsEngine",""));
-        new AlertDialog.Builder(a).setTitle("Bộ máy TTS").setSingleChoiceItems(labels.toArray(new String[0]),selected,(d,i)->{
+        new PlayerDialogs.Builder(a).setTitle("Bộ máy TTS").setSingleChoiceItems(labels.toArray(new String[0]),selected,(d,i)->{
             if(!keys.get(i).equals(prefs(a).getString("ttsEngine","")))prefs(a).edit().putString("ttsEngine",keys.get(i)).remove("ttsVoice").apply();
             changed.run();d.dismiss();
             if(PiperModels.ENGINE.equals(keys.get(i)))piperModels(a);else PiperRuntime.releaseMemory();
         }).setNeutralButton("Piper Runtime",(d,i)->a.startActivity(RuntimeManagerActivity.piperIntent(a))).setNegativeButton("Hủy",null).show();
     }
     static void installPiper(Activity a){
-        new AlertDialog.Builder(a).setTitle("Cài Piper riêng").setMessage("Tải APK chính thức, xác nhận cài đặt Android, chọn model trong Piper rồi quay lại chọn bộ máy TTS. BiliDub không cần bản Full.").setPositiveButton("Mở trang tải",(d,i)->{try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/piper-tts-apps/piper-app-android/releases/tag/latest")));}catch(Exception e){Toast.makeText(a,"Không mở được trang tải Piper",Toast.LENGTH_LONG).show();}}).setNegativeButton("Hủy",null).show();
+        new PlayerDialogs.Builder(a).setTitle("Cài Piper riêng").setMessage("Tải APK chính thức, xác nhận cài đặt Android, chọn model trong Piper rồi quay lại chọn bộ máy TTS. BiliDub không cần bản Full.").setPositiveButton("Mở trang tải",(d,i)->{try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/piper-tts-apps/piper-app-android/releases/tag/latest")));}catch(Exception e){Toast.makeText(a,"Không mở được trang tải Piper",Toast.LENGTH_LONG).show();}}).setNegativeButton("Hủy",null).show();
     }
     static void piperModels(Activity a){a.startActivity(new Intent(a,PiperModelsActivity.class));}
     static void voices(Activity a,Runnable changed){
         String pkg=prefs(a).getString("ttsEngine","");
         if(PiperModels.ENGINE.equals(pkg)){piperModels(a);return;}
         Handler main=new Handler(Looper.getMainLooper());TextToSpeech[] probe={null};boolean[] done={false};
-        AlertDialog wait=new AlertDialog.Builder(a).setMessage("Đang đọc danh sách giọng…").setNegativeButton("Hủy",null).create();
+        AlertDialog wait=new PlayerDialogs.Builder(a).setMessage("Đang đọc danh sách giọng…").setNegativeButton("Hủy",null).create();
         Runnable release=()->{done[0]=true;if(probe[0]!=null){probe[0].shutdown();probe[0]=null;}};
         wait.setOnCancelListener(d->release.run());
         wait.setOnDismissListener(d->{if(!done[0])release.run();});
-        wait.show();
+        if(!PlayerDialogs.show(a,wait)){release.run();return;}
         TextToSpeech.OnInitListener listener=status->main.post(()->{
             if(done[0])return;
             List<String> keys=new ArrayList<>(),labels=new ArrayList<>();keys.add("");labels.add("Mặc định theo ngôn ngữ");
@@ -60,7 +60,7 @@ final class TtsChoices {
             }catch(RuntimeException ignored){}
             release.run();wait.dismiss();
             if(a.isFinishing()||a.isDestroyed())return;
-            int at=keys.indexOf(prefs(a).getString("ttsVoice",""));AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle("Giọng đọc");
+            int at=keys.indexOf(prefs(a).getString("ttsVoice",""));AlertDialog.Builder b=new PlayerDialogs.Builder(a).setTitle("Giọng đọc");
             if(keys.size()==1)b.setMessage(status==TextToSpeech.SUCCESS?"Engine không công bố giọng Việt/Trung riêng. Chọn model trong ứng dụng TTS.":"Không đọc được danh sách giọng. Kiểm tra engine.");
             // AlertDialog cannot display both a message and list reliably: use the default action when no voices exist.
             if(keys.size()==1)b.setPositiveButton("Dùng mặc định",(d,i)->{prefs(a).edit().remove("ttsVoice").apply();changed.run();});
@@ -72,7 +72,7 @@ final class TtsChoices {
         main.postDelayed(()->{if(!done[0]){release.run();wait.dismiss();if(!a.isDestroyed())Toast.makeText(a,"Engine chưa sẵn sàng",Toast.LENGTH_SHORT).show();}},10000);
     }
     static void translation(Activity a,Runnable changed){
-        try{Settings c=Settings.load(a.getFilesDir());new AlertDialog.Builder(a).setTitle("Bộ dịch").setSingleChoiceItems(Settings.TRANSLATORS,c.selection(),(d,i)->{
+        try{Settings c=Settings.load(a.getFilesDir());new PlayerDialogs.Builder(a).setTitle("Bộ dịch").setSingleChoiceItems(Settings.TRANSLATORS,c.selection(),(d,i)->{
             if(i==4){d.dismiss();TranslationOptions.custom(a,changed);return;}
             try{Settings.select(a.getFilesDir(),i);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
             catch(Exception e){Toast.makeText(a,"Không lưu được bộ dịch",Toast.LENGTH_SHORT).show();}
@@ -81,7 +81,7 @@ final class TtsChoices {
     static void stvDns(Activity a,Runnable changed){
         try{
             Settings c=Settings.load(a.getFilesDir());
-            new AlertDialog.Builder(a).setTitle("DNS Sáng Tác Việt")
+            new PlayerDialogs.Builder(a).setTitle("DNS Sáng Tác Việt")
                 .setSingleChoiceItems(new String[]{"DNS hệ thống","Cloudflare DNS qua HTTPS (chỉ STV)"},c.stvDoh?1:0,(d,i)->{
                     try{Settings.setStvDoh(a.getFilesDir(),i==1);PlaybackService.refreshSettings(a);changed.run();d.dismiss();Toast.makeText(a,i==1?"Đã bật Cloudflare DNS riêng STV":"Đã dùng DNS hệ thống",Toast.LENGTH_SHORT).show();}
                     catch(Exception e){Toast.makeText(a,"Lỗi lưu DNS STV",Toast.LENGTH_SHORT).show();}
@@ -92,8 +92,9 @@ final class TtsChoices {
     static void log(Activity a){
         TextView t=new TextView(a);t.setText(BridgeLog.snapshot());t.setTextIsSelectable(true);t.setTextSize(12);
         ScrollView s=new ScrollView(a);s.setPadding(16,12,16,0);s.addView(t);
-        new AlertDialog.Builder(a).setTitle("Nhật ký BiliDub · lưu trên thiết bị").setView(s).setPositiveButton("Sao chép",(d,i)->{
+        new PlayerDialogs.Builder(a).setTitle("Nhật ký BiliDub · lưu trên thiết bị").setView(s).setPositiveButton("Sao chép",(d,i)->{
             ((android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("BiliDub",BridgeLog.snapshot()));
         }).setNeutralButton("Xóa",(d,i)->BridgeLog.clear()).setNegativeButton("Đóng",null).show();
     }
 }
+

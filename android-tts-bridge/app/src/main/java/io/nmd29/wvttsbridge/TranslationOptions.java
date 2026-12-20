@@ -20,7 +20,7 @@ final class TranslationOptions {
             CheckBox clear=new CheckBox(a);clear.setText("Xóa key đã lưu / API không cần key");box.addView(clear);
             EditText batch=field(a,box,"Số câu mỗi batch",String.valueOf("custom".equals(s.provider)?s.batch:8),"1–32",InputType.TYPE_CLASS_NUMBER);
             TextView hint=new TextView(a);hint.setText("API chat/completions tương thích OpenAI. HTTPS hoặc HTTP localhost. Phụ đề và context được gửi đến endpoint đã chọn.");box.addView(hint);
-            AlertDialog d=new AlertDialog.Builder(a).setTitle("API tùy chỉnh").setView(scroll(a,box)).setPositiveButton("Lưu và dùng",null).setNeutralButton("Lưu và thử",null).setNegativeButton("Hủy",null).create();d.show();
+            AlertDialog d=new PlayerDialogs.Builder(a).setTitle("API tùy chỉnh").setView(scroll(a,box)).setPositiveButton("Lưu và dùng",null).setNeutralButton("Lưu và thử",null).setNegativeButton("Hủy",null).create();if(!PlayerDialogs.show(a,d))return;
             java.util.function.Consumer<Boolean> save=test->{
                 try{
                     String n=name.getText().toString().trim(),u=url.getText().toString().trim(),m=model.getText().toString().trim();
@@ -31,7 +31,7 @@ final class TranslationOptions {
                     if(clear.isChecked()||!k.isEmpty()||!endpoint.equals(oldEndpoint))ApiSecret.save(a,u,clear.isChecked()?"":k);
                     Settings.configureCustom(a.getFilesDir(),n,u,m,count);
                     PlaybackService.refreshSettings(a);changed.run();d.dismiss();
-                    if(test)TranslationTest.run(a,message->{if(!a.isDestroyed())new AlertDialog.Builder(a).setTitle("Kết quả thử dịch").setMessage(message).setPositiveButton("Đóng",null).show();});
+                    if(test)TranslationTest.run(a,message->{if(!a.isDestroyed())new PlayerDialogs.Builder(a).setTitle("Kết quả thử dịch").setMessage(message).setPositiveButton("Đóng",null).show();});
                 }catch(Exception e){hint.setText("Lỗi cấu hình · "+e.getMessage());}
             };
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->save.accept(false));
@@ -46,10 +46,11 @@ final class TranslationOptions {
             EditText glossary=field(a,box,"Từ điển tên / thuật ngữ",s.glossary,"Ví dụ: 主角 = tên nhân vật",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);glossary.setMinLines(2);
             CheckBox ctx=new CheckBox(a);ctx.setText("Context: tiêu đề, lời trước/sau, bản dịch trước");ctx.setChecked(s.context);box.addView(ctx);
             TextView hint=new TextView(a);hint.setText("Áp dụng Index và API tùy chỉnh. Sáng Tác Việt không hỗ trợ prompt/context.");box.addView(hint);
-            AlertDialog d=new AlertDialog.Builder(a).setTitle("Context và phong cách dịch").setView(scroll(a,box)).setPositiveButton("Lưu",null).setNegativeButton("Hủy",null).create();d.show();d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            AlertDialog d=new PlayerDialogs.Builder(a).setTitle("Context và phong cách dịch").setView(scroll(a,box)).setPositiveButton("Lưu",null).setNegativeButton("Hủy",null).create();if(!PlayerDialogs.show(a,d))return;d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                 try{Settings.configureStyle(a.getFilesDir(),Settings.STYLE_KEYS[spinner.getSelectedItemPosition()],prompt.getText().toString(),glossary.getText().toString(),ctx.isChecked());PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
                 catch(Exception e){hint.setText("Lỗi · "+e.getMessage());}
             });
         }catch(Exception e){Toast.makeText(a,"Không mở được phong cách dịch",Toast.LENGTH_SHORT).show();}
     }
 }
+
