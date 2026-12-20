@@ -284,7 +284,8 @@ final class PlaybackSession implements AutoCloseable {
         if(level<=20&&(m.contains("failed to open")||m.contains("error opening")||m.contains("no audio")||m.contains("could not open")))mpvAudioError=true;
         if(!issue.isEmpty()&&!issue.equals(lastMpvIssue)){lastMpvIssue=issue;BridgeLog.add("MPV · "+issue);}
     };
-    private long seq,loadStarted,openStarted;
+    private long seq,loadStarted,openStarted,startupBegan=-1;
+    private boolean everReady;
     private volatile double position;
     private volatile double speed=1;
     private final PlaybackStatePublisher statePublisher=new PlaybackStatePublisher();
@@ -472,7 +473,7 @@ final class PlaybackSession implements AutoCloseable {
         MPV m=new MPV(app,config.getPath(),cache.getPath());mpv=m;m.addLogObserver(mpvLogs);m.addObserver(mpvEvents);
         option(m,"vo","gpu");option(m,"vid","auto");option(m,"gpu-context","android");option(m,"hwdec",videoDecoder());option(m,"msg-level","all=warn");
         option(m,"volume",Integer.toString(app.getSharedPreferences("bridge",android.content.Context.MODE_PRIVATE).getInt("originalVolume",100)));option(m,"audio-display","no");option(m,"ytdl","no");option(m,"load-scripts","no");option(m,"autoload-files","no");
-        option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","8");option(m,"cache","yes");option(m,"cache-secs","15");
+        option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","5");option(m,"cache","yes");option(m,"cache-secs","15");
         option(m,"demuxer-max-bytes","32MiB");option(m,"demuxer-max-back-bytes","8MiB");
         option(m,"user-agent",BiliLogin.UA);option(m,"referrer",streamReferer());
         // Browser cross-origin media requests carry the site origin. Keep native HTTP ranges.
@@ -485,8 +486,9 @@ final class PlaybackSession implements AutoCloseable {
     private String streamReferer(){return "https://www.bilibili.com/";}
     private boolean hasAudio(MPV m){String aid=m.getPropertyString("aid");return aid!=null&&aid.matches("[0-9]+");}
     private volatile boolean refreshingStartup;
+    private boolean startupExpired(){return startupBegan>=0&&StartupDeadline.expired(SystemClock.elapsedRealtime(),startupBegan,StartupDeadline.TOTAL_MS);}
     private boolean beginStartupRefresh(){
-        if(closed||closing||startupRecovery.expired(SystemClock.elapsedRealtime()))return false;
+        if(closed||closing||startupExpired()||startupRecovery.expired(SystemClock.elapsedRealtime()))return false;
         final boolean mp4;
         if(!refreshedStartup){refreshedStartup=true;mp4=false;}
         else if(!mp4Startup){mp4Startup=true;mp4=true;}
@@ -508,7 +510,7 @@ final class PlaybackSession implements AutoCloseable {
             BridgeLog.add("Perf · stream refresh "+(SystemClock.elapsedRealtime()-begin)+" ms");
             submit(()->{
                 refreshingStartup=false;if(failed||closed)return;
-                if(startupRecovery.expired(SystemClock.elapsedRealtime())){fail("MPV · hết thời gian thử nguồn dự phòng");return;}
+                if(startupExpired()||startupRecovery.expired(SystemClock.elapsedRealtime())){fail("MPV · hết thời gian thử nguồn dự phòng");return;}
                 StreamQuality hit=fresh.isEmpty()?null:startupRecovery.next(StreamQuality.select(fresh,pref,requested),fresh,true);
                 if(hit!=null){qualities=StreamQuality.merge(qualities,fresh);if(loadStartup(hit))return;if(recoverStartup(false))return;}
                 else if(beginStartupRefresh())return;
@@ -526,7 +528,8 @@ final class PlaybackSession implements AutoCloseable {
         return next==null?startupRecovery.next(q,qualities,true):next;
     }
     private boolean loadStartup(StreamQuality source){
-        if(closed||closing)return false;
+        if(closed||closing||startupExpired())return false;
+        if(startupBegan<0)startupBegan=SystemClock.elapsedRealtime();
         selected=source;
         verified=false;audioAdded=false;started=false;ready=false;resumeSeekIssued=false;stableSince=0;lastMpvIssue="";lastMpvHttp=0;lastMpvTls=false;mpvEndError=false;mpvFileLoaded=false;mpvAudioError=false;mpvStartSeen=false;mpvEntry=null;
         mpv.setPropertyBoolean("pause",true);
@@ -554,6 +557,8 @@ final class PlaybackSession implements AutoCloseable {
         }catch(Throwable ignored){}
     }
     private boolean recoverStartup(boolean audioFailure){
+        if(startupBegan<0)startupBegan=SystemClock.elapsedRealtime();
+        if(startupExpired())return false;
         StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);
         // Retry the exact signed source once with Android HTTP if direct MPV is refused.
         // No URL rewriting, credentials or disk video cache; CDN authorization still applies.
@@ -564,7 +569,7 @@ final class PlaybackSession implements AutoCloseable {
                 if(loadStartup(selected))return true;
             }catch(IOException|SecurityException e){BridgeLog.add("MPV · HTTP Android không khả dụng");}
         }
-        while(!closed&&!closing&&startupRecovery.record(selected,audioFailure,SystemClock.elapsedRealtime())){
+        while(!closed&&!closing&&!startupExpired()&&startupRecovery.record(selected,audioFailure,SystemClock.elapsedRealtime())){
             emit(l->l.loading(selected.label(),"Đang thử nguồn dự phòng…"));
             BridgeLog.add("MPV · thử lại "+startupRecovery.attempts()+"/"+StreamRecovery.MAX_ATTEMPTS+" · "+(audioFailure?"audio":"video")+(lastMpvHttp>0?" · HTTP "+lastMpvHttp:lastMpvIssue.isEmpty()?"":" · "+lastMpvIssue));
             if(audioFailure&&!mpvEndError&&mpvFileLoaded&&verified){
@@ -609,6 +614,7 @@ final class PlaybackSession implements AutoCloseable {
         long tickStart=SystemClock.elapsedRealtime() ;
         if(closing||closed||failed)return;
         try{
+            if(!started&&startupExpired()){fail("MPV · quá hạn mở nguồn (18 giây)");return;}
             if(refreshingStartup){if(startupRecovery.expired(SystemClock.elapsedRealtime()))fail("MPV · quá hạn làm mới nguồn");return;}
             if(PlaybackService.nativePlayback(id)!=playback){emit(Listener::closeRequested);return;}
             if(mpv==null){if(!mayPlay())return;Surface s=surfaces.snapshot().surface;if(s==null||!s.isValid())return;init();if(failed||closed||closing||refreshingStartup)return;}
@@ -678,8 +684,8 @@ final class PlaybackSession implements AutoCloseable {
                         return;
                     }
                 }
-                started=true;ready=true;
-                double target=resumeAt>0?resumeAt:(t==null?0:t);resumeAt=0;resumeSeekIssued=false;
+                started=true;ready=true;everReady=true;startupBegan=-1;
+                double target=resumeAt>0?resumeAt:(t==null?0:t);position=target;if(historyRecorder!=null)historyRecorder.enqueue(app,target,SystemClock.elapsedRealtime(),true);resumeAt=0;resumeSeekIssued=false;
                 double rate=recoveringPlayback?recoverRate:1;
                 if(recoveringPlayback)m.setPropertyDouble("speed",rate);
                 playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",target).put("rate",rate)
@@ -714,7 +720,6 @@ final class PlaybackSession implements AutoCloseable {
             int mediaState=Boolean.TRUE.equals(ended)?android.media.session.PlaybackState.STATE_STOPPED:paused?android.media.session.PlaybackState.STATE_PAUSED:run?android.media.session.PlaybackState.STATE_PLAYING:android.media.session.PlaybackState.STATE_BUFFERING;
             if(statePublisher.shouldPublish(mediaState,real,r,jumped,SystemClock.elapsedRealtime()))PlaybackService.playerState(id,mediaState,real,r);
             if(changingQuality)return;
-            if(historyRecorder!=null)historyRecorder.enqueue(app,position,SystemClock.elapsedRealtime(),false);
             running=run;if(!presentation.showsVideo())return;
             Playback.Row row=playback.currentRow(id);
             final String text=row==null?"":MusicCue.display(row.original,row.text,row.music)+(row.failed?" · Lỗi dịch/TTS":"");
@@ -727,11 +732,11 @@ final class PlaybackSession implements AutoCloseable {
         return s.replaceAll("https?://\\S+","[URL]").substring(0,Math.min(160,s.replaceAll("https?://\\S+","[URL]").length()));
     }
     private void fail(String reason){
-        if(failed||closed)return;saveHistory();failed=true;ready=false;BridgeLog.add(reason);
+        if(failed||closed)return;saveHistory();failed=true;ready=false;BiliSource pending=startupRefresh;if(pending!=null)pending.close();BridgeLog.add(reason);if(selected!=null)BridgeLog.add("MPV · chẩn đoán cuối · host "+StartupSources.host(selected.video)+" · HTTP "+lastMpvHttp+" · TLS "+lastMpvTls+" · file "+mpvFileLoaded+" · timeline "+verified+" · audio "+audioAdded+" · "+lastMpvIssue);BridgeLog.flushNow();
         try{if(mpv!=null)mpv.setPropertyBoolean("pause",true);}catch(Throwable ignored){}
         HistoryRecorder.afterPending(()->PlaybackService.closeMedia(id));
         emit(l->l.failed(reason));
     }
-    void saveHistory(){if(ready&&historyRecorder!=null)historyRecorder.enqueue(app,position,SystemClock.elapsedRealtime(),true);}
+    void saveHistory(){if(everReady&&historyRecorder!=null)historyRecorder.enqueue(app,position,SystemClock.elapsedRealtime(),true);}
 
 }

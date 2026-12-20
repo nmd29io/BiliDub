@@ -17,7 +17,7 @@ final class HistoryOptions {
         save.setOnCheckedChangeListener((v,on)->HistoryRepository.setEnabled(host,on));
         sync.setOnCheckedChangeListener((v,on)->HistoryRepository.setSync(host,on));
         TextView note=new TextView(host);
-        note.setText("Lịch sử thiết bị được giữ riêng. Khi tắt lưu, ứng dụng ngừng gửi tiến độ mới.");
+        note.setText("Lưu khi mở, đóng hoặc đổi video, cả khi đăng nhập. Lịch sử đồng bộ Bilibili vẫn tách riêng. Khi tắt lưu, ứng dụng ngừng gửi tiến độ mới.");
         box.addView(note);
         new AlertDialog.Builder(host).setTitle("Lịch sử xem").setView(box).setPositiveButton("Đóng",null).show();
     }

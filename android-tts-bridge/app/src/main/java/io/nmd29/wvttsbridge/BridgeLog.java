@@ -1,21 +1,51 @@
 package io.nmd29.wvttsbridge;
 
+import android.content.Context;
+import android.util.AtomicFile;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.*;
 
+/** Bounded local diagnostics, redacted before storage. Coalesce routine writes off the UI thread. */
 final class BridgeLog {
-    private static final int LIMIT=80;
+    private static final int LIMIT=500;
     private static final ArrayDeque<String> rows=new ArrayDeque<>();
-    private static final SimpleDateFormat format=new SimpleDateFormat("HH:mm:ss",Locale.ROOT);
+    private static final SimpleDateFormat format=new SimpleDateFormat("MM-dd HH:mm:ss.SSS",Locale.ROOT);
+    private static final ScheduledExecutorService IO=Executors.newSingleThreadScheduledExecutor(r->new Thread(r,"bilidub-log"));
+    private static AtomicFile file;private static boolean scheduled,dirty;
+    static synchronized void init(Context context){
+        if(file!=null)return;
+        file=new AtomicFile(new File(context.getFilesDir(),"bridge-log-v1.txt"));
+        try(BufferedReader r=new BufferedReader(new InputStreamReader(file.openRead(),StandardCharsets.UTF_8))){
+            String line;while((line=r.readLine())!=null)append(line);
+        }catch(IOException ignored){}
+    }
+    private static void append(String value){if(rows.size()==LIMIT)rows.removeFirst();rows.addLast(value);}
+    static String redact(String message){
+        String value=message.replaceAll("[\\r\\n]+"," ").replaceAll("(?i)https?://\\S+","[URL]")
+            .replaceAll("(?i)\\b(?:cookie|authorization)\\s*[:=].*","[credential]")
+            .replaceAll("(?i)\\b(?:SESSDATA|bili_jct|DedeUserID|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|sign)\\s*[:=]\\s*[^\\s;,]+","[credential]")
+            .replaceAll("(?i)\\bbearer\\s+\\S+","[credential]")
+            .replaceAll("(?i)\\b[a-f0-9]{64}\\b","[token]");
+        return value.length()>240?value.substring(0,240):value;
+    }
     static synchronized void add(String message){
         if(message==null)return;
-        String value=message.replaceAll("[\\r\\n]+"," ").replaceAll("(?i)https?://\\S+","[URL]").replaceAll("(?i)\\b[a-f0-9]{64}\\b","[token]");
-        if(value.length()>200)value=value.substring(0,200);
-        if(rows.size()==LIMIT)rows.removeFirst();
-        rows.addLast(format.format(new Date())+"  "+value);
+        append(format.format(new Date())+"  "+redact(message));dirty=true;
+        if(file!=null&&!scheduled){scheduled=true;IO.schedule(BridgeLog::backgroundFlush,200,TimeUnit.MILLISECONDS);}
+    }
+    private static synchronized void backgroundFlush(){scheduled=false;flushNow();}
+    static synchronized void flushNow(){
+        if(file==null||!dirty)return;
+        FileOutputStream out=null;
+        try{out=file.startWrite();out.write(snapshot().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);dirty=false;}
+        catch(IOException e){if(out!=null)file.failWrite(out);}
     }
     static synchronized String snapshot(){return String.join("\n",rows);}
-    static synchronized void clear(){rows.clear();}
+    static synchronized long bytes(){return file==null?0:file.getBaseFile().length();}
+    static synchronized void clear(){rows.clear();dirty=true;flushNow();}
 }

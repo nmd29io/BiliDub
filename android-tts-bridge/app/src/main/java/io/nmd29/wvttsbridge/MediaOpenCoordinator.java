@@ -54,9 +54,10 @@ final class MediaOpenCoordinator implements AutoCloseable {
                         ?HistoryRepository.resumePosition(host.getApplicationContext(),current):0;
                     session=accepted;
                     if(canceled){PlaybackService.closeMedia(session);return;}
+                    if(current!=null&&accepted.equals(current.id))HistoryRepository.opened(host.getApplicationContext(),current,position);
                     BridgeLog.add("Mở video · API sẵn sàng sau "+(SystemClock.elapsedRealtime()-started)+" ms");
                     host.runOnUiThread(()->{if(!canceled)listener.available(session);});
-                }catch(Exception e){host.runOnUiThread(()->{if(!canceled){release();listener.failed(e);}});}
+                }catch(Exception e){if(!canceled){BridgeLog.add("Mở video · lỗi API · "+e.getClass().getSimpleName());BridgeLog.flushNow();}host.runOnUiThread(()->{if(!canceled){release();listener.failed(e);}});}
                 finally{source.close();}
             },"bili-open-media").start();
         }catch(Exception e){release();listener.failed(e);}

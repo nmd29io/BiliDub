@@ -92,7 +92,7 @@ final class TtsChoices {
     static void log(Activity a){
         TextView t=new TextView(a);t.setText(BridgeLog.snapshot());t.setTextIsSelectable(true);t.setTextSize(12);
         ScrollView s=new ScrollView(a);s.setPadding(16,12,16,0);s.addView(t);
-        new AlertDialog.Builder(a).setTitle("Nhật ký BiliDub").setView(s).setPositiveButton("Sao chép",(d,i)->{
+        new AlertDialog.Builder(a).setTitle("Nhật ký BiliDub · lưu trên thiết bị").setView(s).setPositiveButton("Sao chép",(d,i)->{
             ((android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("BiliDub",BridgeLog.snapshot()));
         }).setNeutralButton("Xóa",(d,i)->BridgeLog.clear()).setNegativeButton("Đóng",null).show();
     }

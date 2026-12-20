@@ -41,7 +41,7 @@ final class HistoryRepository {
         }return db;
     }
     private static void upsert(SQLiteDatabase db,String scope,WatchEntry e)throws Exception{
-        ContentValues v=new ContentValues();v.put("scope",scope);v.put("url",e.url);v.put("at",e.at);v.put("body",e.json().toString());db.insertWithOnConflict("watch",null,v,SQLiteDatabase.CONFLICT_REPLACE);
+        ContentValues v=new ContentValues();v.put("scope",scope);v.put("url",e.url);v.put("at",e.at);v.put("body",e.json().toString());if(db.insertWithOnConflict("watch",null,v,SQLiteDatabase.CONFLICT_REPLACE)<0)throw new IllegalStateException("Không ghi được lịch sử");
     }
     private static void trim(SQLiteDatabase db,String scope){db.execSQL("DELETE FROM watch WHERE scope=? AND url NOT IN (SELECT url FROM watch WHERE scope=? ORDER BY at DESC LIMIT "+LIMIT+")",new Object[]{scope,scope});}
     static synchronized List<WatchEntry> entries(Context c){return entries(c,scope(c));}
@@ -63,11 +63,28 @@ final class HistoryRepository {
         }catch(Exception e){BridgeLog.add("Lịch sử · không đọc được mốc xem tiếp");}
         return 0;
     }
+    private static boolean contains(SQLiteDatabase db,String scope,String url){
+        try(Cursor row=db.query("watch",new String[]{"url"},"scope=? AND url=?",new String[]{scope,url},null,null,null,"1")){return row.moveToFirst();}
+    }
+    private static void writeScope(SQLiteDatabase db,String scope,WatchEntry e,boolean opening)throws Exception{
+        if(opening&&contains(db,scope,e.url))return;
+        upsert(db,scope,e);db.delete("hidden","scope=? AND url=?",new String[]{scope,e.url});trim(db,scope);
+    }
+    /** Save metadata before MPV opens, without overwriting an existing resume position. */
+    static synchronized void opened(Context c,NativeMedia media,double position){
+        if(media==null||media.videoId==null||!enabled(c)||PlaybackService.currentMedia()!=media)return;
+        String scope=scope(c);if(!scope.equals(media.historyScope))return;
+        WatchEntry entry=new WatchEntry(media.videoId.url(),media.title,media.duration,position,System.currentTimeMillis(),media.cover,media.aid,media.cid);
+        try{SQLiteDatabase db=db(c);db.beginTransaction();try{
+            writeScope(db,LOCAL,entry,true);if(!LOCAL.equals(scope))writeScope(db,scope,entry,true);db.setTransactionSuccessful();
+        }finally{db.endTransaction();}changed(c);BridgeLog.add("Lịch sử · đã lưu video vào thiết bị");}
+        catch(Exception err){BridgeLog.add("Lịch sử · lỗi lưu khi mở · "+err.getClass().getSimpleName());}
+    }
     static synchronized WatchEntry save(Context c,NativeMedia media,double position){
-        if(media==null||media.videoId==null||!enabled(c)||!Double.isFinite(position)||media.id.equals(suppressedSession)||PlaybackService.currentMedia()!=media)return null;
+        if(media==null||media.videoId==null||!enabled(c)||!Double.isFinite(position)||media.id.equals(suppressedSession))return null;
         String scope=scope(c);if(!scope.equals(media.historyScope))return null;
         WatchEntry e=new WatchEntry(media.videoId.url(),media.title,media.duration,position,System.currentTimeMillis(),media.cover,media.aid,media.cid);
-        try{SQLiteDatabase db=db(c);upsert(db,scope,e);db.delete("hidden","scope=? AND url=?",new String[]{scope,e.url});trim(db,scope);changed(c);return e;}catch(Exception err){BridgeLog.add("Lịch sử · lỗi lưu");return null;}
+        try{SQLiteDatabase db=db(c);db.beginTransaction();try{writeScope(db,LOCAL,e,false);if(!LOCAL.equals(scope))writeScope(db,scope,e,false);db.setTransactionSuccessful();}finally{db.endTransaction();}changed(c);return e;}catch(Exception err){BridgeLog.add("Lịch sử · lỗi lưu tiến độ · "+err.getClass().getSimpleName());return null;}
     }
     static synchronized void merge(Context c,String scope,List<WatchEntry> rows){
         if(!scope.equals(scope(c)))return;
@@ -84,11 +101,11 @@ final class HistoryRepository {
         try(Cursor cur=db(c).rawQuery("SELECT at FROM watch WHERE scope=? AND url=?",new String[]{scope,e.url})){return cur.moveToFirst()&&cur.getLong(0)==e.at;}
     }
     static synchronized void delete(Context c,WatchEntry entry,String scope){
-        NativeMedia current=PlaybackService.currentMedia();if(current!=null&&scope.equals(current.historyScope)&&current.videoId.equals(entry.videoId))suppressedSession=current.id;
+        NativeMedia current=PlaybackService.currentMedia();if(current!=null&&(LOCAL.equals(scope)||scope.equals(current.historyScope))&&current.videoId.equals(entry.videoId))suppressedSession=current.id;
         db(c).execSQL("INSERT OR REPLACE INTO hidden VALUES (?,?,?)",new Object[]{scope,entry.url,System.currentTimeMillis()});db(c).delete("watch","scope=? AND url=?",new String[]{scope,entry.url});changed(c);
     }
     static synchronized void clear(Context c,String scope){
-        NativeMedia current=PlaybackService.currentMedia();if(current!=null&&scope.equals(current.historyScope))suppressedSession=current.id;
+        NativeMedia current=PlaybackService.currentMedia();if(current!=null&&(LOCAL.equals(scope)||scope.equals(current.historyScope)))suppressedSession=current.id;
         db(c).execSQL("INSERT OR REPLACE INTO hidden VALUES (?,?,?)",new Object[]{scope,"*",System.currentTimeMillis()});db(c).delete("watch","scope=?",new String[]{scope});changed(c);
     }
     static String stamp(double n){int s=(int)Math.max(0,n);return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}

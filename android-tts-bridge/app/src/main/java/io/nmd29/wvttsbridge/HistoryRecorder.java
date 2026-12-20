@@ -1,23 +1,19 @@
 package io.nmd29.wvttsbridge;
 import android.content.Context;
 
-/** One recorder per play session. Avoid repeated writes while paused and stale session saves. */
+/** Event-driven history. The IO queue serializes opening/closing with history UI operations. */
 final class HistoryRecorder {
     private static final java.util.concurrent.ExecutorService IO=java.util.concurrent.Executors.newSingleThreadExecutor(r->new Thread(r,"bilidub-history"));
-    private long lastQueued;
-    synchronized void enqueue(Context c,double position,long now,boolean force){
-        if(!force&&now-lastQueued<15000)return;
-        lastQueued=now;Context app=c.getApplicationContext();
-        IO.execute(()->checkpoint(app,position,now,force));
-    }
-    static void afterPending(Runnable task){IO.execute(task);}
     private double saved=Double.NaN;
-    private long last;
     private final NativeMedia media;
     HistoryRecorder(NativeMedia media){this.media=media;}
-    void checkpoint(Context c,double position,long now,boolean force){
-        if(!Double.isFinite(position)||(!force&&now-last<15000))return;
+    void enqueue(Context c,double position,long now,boolean force){
+        if(!force||PlaybackService.currentMedia()!=media||!Double.isFinite(position))return;
+        Context app=c.getApplicationContext();IO.execute(()->checkpoint(app,position));
+    }
+    static void afterPending(Runnable task){IO.execute(task);}
+    private void checkpoint(Context c,double position){
         if(Double.isFinite(saved)&&Math.abs(position-saved)<.5)return;
-        WatchEntry entry=HistoryRepository.save(c,media,position);last=now;if(entry!=null){saved=position;HistorySync.report(c,media,entry);}
+        WatchEntry entry=HistoryRepository.save(c,media,position);if(entry!=null){saved=position;HistorySync.report(c,media,entry);}
     }
 }
