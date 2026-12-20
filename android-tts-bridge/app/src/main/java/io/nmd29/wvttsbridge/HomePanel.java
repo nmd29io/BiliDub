@@ -52,7 +52,7 @@ final class HomePanel {
         mpvRuntime=row("Quản lý runtime",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class)));
         row("Bộ nhớ cache",()->CacheOptions.show(a)).setText("Quản lý");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
-        deepDiagnostics=new Switch(a);deepDiagnostics.setText("Chẩn đoán sâu · từ video tiếp theo");deepDiagnostics.setMinHeight(dp(48));deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));deepDiagnostics.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(SessionTrace.PREF,on).apply());body.addView(deepDiagnostics);
+        deepDiagnostics=new Switch(a);deepDiagnostics.setText("Chẩn đoán sâu · từ video tiếp theo");deepDiagnostics.setMinHeight(dp(48));deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));deepDiagnostics.setOnCheckedChangeListener((button,on)->prefs.edit().putBoolean(SessionTrace.PREF,on).apply());body.addView(deepDiagnostics);
         refresh();
     }
     private int dp(int v){return Math.round(v*a.getResources().getDisplayMetrics().density);}
