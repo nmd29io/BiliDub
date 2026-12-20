@@ -1,0 +1,94 @@
+name: Android native MPV bounded Range smoke
+on:
+  push:
+    branches: ['test/mpv-native-range-01226']
+    paths: ['.github/workflows/native-range-wire.yml']
+permissions:
+  contents: read
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Prepare native test and media
+        run: |
+          curl -fsSL --max-time 90 https://repo.maven.apache.org/maven2/io/github/abdallahmehiz/mpv-android-lib-android/0.2.1/mpv-android-lib-android-0.2.1.aar -o mpv.aar
+          echo '2d52aae094ae873e09441f9936b381a119e38c48b7a645c63cb9a049a20dab9a  mpv.aar' | sha256sum -c
+          unzip -q mpv.aar 'jni/x86_64/*' -d aar
+          libs="$PWD/aar/jni/x86_64"
+          cat > smoke.c <<'C'
+          #include <stdio.h>
+          #include <unistd.h>
+          #include <dlfcn.h>
+          typedef struct {int event_id; int error; unsigned long long reply_userdata; void *data;} Event;
+          int main(void) {
+            void *lib=dlopen("libmpv.so",RTLD_NOW|RTLD_GLOBAL);
+            if(!lib){fprintf(stderr,"dlopen: %s\n",dlerror());return 1;}
+            void *(*create)(void)=dlsym(lib,"mpv_create");
+            int (*option)(void*,const char*,const char*)=dlsym(lib,"mpv_set_option_string");
+            int (*init)(void*)=dlsym(lib,"mpv_initialize");
+            int (*cmd)(void*,const char**)=dlsym(lib,"mpv_command");
+            Event *(*wait)(void*,double)=dlsym(lib,"mpv_wait_event");
+            void (*destroy)(void*)=dlsym(lib,"mpv_terminate_destroy");
+            void *m=create(); if(!m)return 2;
+            const char *keys[]={"vo","ao","hwdec","config","ytdl","network-timeout","curl-enabled","stream-lavf-o","http-header-fields"};
+            const char *vals[]={"null","null","no","no","no","5","no","initial_request_size=1048576,request_size=1048576,multiple_requests=1,short_seek_size=1048576,reconnect=0","Accept-Encoding: identity"};
+            for(int i=0;i<9;i++){int r=option(m,keys[i],vals[i]);printf("OPTION %s=%d\n",keys[i],r);if(r<0)return 3;}
+            if(init(m)<0)return 4;
+            const char *load[]={"loadfile","http://127.0.0.1:8765/movie.mp4","replace",NULL};
+            if(cmd(m,load)<0)return 5;
+            int loaded=0;
+            for(int i=0;i<60;i++){Event *e=wait(m,0.5);if(e->event_id==8){loaded=1;break;}if(e->event_id==7||e->event_id==1)break;}
+            printf("FILE_LOADED %d\n",loaded);if(!loaded)return 6;
+            const char *seek[]={"seek","8","absolute+exact",NULL};int r=cmd(m,seek);printf("SEEK %d\n",r);
+            sleep(3);destroy(m);return r<0?7:0;
+          }
+          C
+          ndk=$(find "$ANDROID_HOME/ndk" -path '*/bin/x86_64-linux-android24-clang' | head -1)
+          test -n "$ndk"
+          "$ndk" smoke.c -ldl -o smoke
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 15 -c:v libx264 -preset ultrafast -crf 13 -movflags +faststart -y movie.mp4
+          ls -lh movie.mp4
+          cat > server.py <<'PY'
+          import http.server,re
+          data=open('movie.mp4','rb').read()
+          class H(http.server.BaseHTTPRequestHandler):
+              protocol_version='HTTP/1.1'
+              def log_message(self,*a):pass
+              def do_GET(self):
+                  v=self.headers.get('Range'); print('WIRE',v,flush=True)
+                  m=re.fullmatch(r'bytes=(\d+)-(\d+)',v or '')
+                  if not m or int(m[2])-int(m[1])+1>1048576:
+                      self.send_response(403);self.send_header('Content-Length','0');self.end_headers();return
+                  a=int(m[1]);b=min(int(m[2]),len(data)-1)
+                  if a>b:self.send_response(416);self.send_header('Content-Length','0');self.end_headers();return
+                  self.send_response(206);self.send_header('Content-Type','video/mp4');self.send_header('Accept-Ranges','bytes');self.send_header('Content-Range',f'bytes {a}-{b}/{len(data)}');self.send_header('Content-Length',str(b-a+1));self.end_headers()
+                  try:self.wfile.write(data[a:b+1])
+                  except (BrokenPipeError,ConnectionResetError):pass
+          http.server.ThreadingHTTPServer(('127.0.0.1',8765),H).serve_forever()
+          PY
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run exact native build on Android x86_64
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: |
+            python -u server.py > wire.log 2>&1 &
+            adb reverse tcp:8765 tcp:8765
+            adb shell mkdir -p /data/local/tmp/mpv-smoke
+            adb push aar/jni/x86_64/. /data/local/tmp/mpv-smoke/
+            adb push smoke /data/local/tmp/mpv-smoke/smoke
+            adb shell chmod 755 /data/local/tmp/mpv-smoke/smoke
+            set +e; adb shell 'cd /data/local/tmp/mpv-smoke && LD_LIBRARY_PATH=. ./smoke'; result=$?; set -e
+            cat wire.log
+            test "$result" -eq 0
+            grep -E 'WIRE bytes=[0-9]+-[0-9]+$' wire.log
+            ! grep -E 'WIRE (None|bytes=[0-9]+-)$' wire.log
