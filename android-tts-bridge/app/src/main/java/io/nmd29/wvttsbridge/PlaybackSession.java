@@ -61,13 +61,13 @@ final class PlaybackSession implements AutoCloseable {
     PlaybackSession(Context context,Listener observer){app=context.getApplicationContext();listener=new java.lang.ref.WeakReference<>(observer);}
     private void emit(Consumer<Listener> event){ui.post(()->{Listener l=listener.get();if(l!=null&&!closed)event.accept(l);});}
     private void postFrame(){if(!framePending.compareAndSet(false,true))return;long queued=trace.enabled()?SystemClock.elapsedRealtime():0;
-        ui.post(()->{framePending.set(false);Listener l=listener.get();Frame frame=latestFrame;if(l!=null&&!closed&&!changingQuality&&frame!=null){if(trace.enabled())diagnostics.uiDelay(SystemClock.elapsedRealtime()-queued);l.frame(frame);}});
+        ui.post(()->{framePending.set(false);Listener l=listener.get();Frame frame=latestFrame;if(l!=null&&!closed&&!failed&&!changingQuality&&frame!=null){if(trace.enabled())diagnostics.uiDelay(SystemClock.elapsedRealtime()-queued);l.frame(frame);}});
     }
     void bind(NativeMedia m,Playback p,double at,long opened){
         media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=at;openStarted=opened;historyRecorder=new HistoryRecorder(m);
         preferences=TtsChoices.prefs(app);backgroundAllowed=preferences.getBoolean(BackgroundPolicy.AUDIO,true);
         audioManager=(AudioManager)app.getSystemService(Context.AUDIO_SERVICE);
-        qualities=m.qualities;apiQuality=m.apiQuality;qualityPreference=preferences.getInt("videoQuality",StreamQuality.AUTO);selected=StreamQuality.select(qualities,qualityPreference,apiQuality);
+        qualities=m.qualities;apiQuality=m.apiQuality;qualityPreference=preferences.getInt("videoQuality",StreamQuality.AUTO);selected=StreamQuality.select(qualities,StreamQuality.AUTO,apiQuality);
         preferences.registerOnSharedPreferenceChangeListener(prefsListener);
     }
     synchronized void start(){if(!closed&&!failed&&sampler==null)sampler=worker.scheduleWithFixedDelay(this::sample,0,250,TimeUnit.MILLISECONDS);}
@@ -352,7 +352,7 @@ final class PlaybackSession implements AutoCloseable {
         try{qualityWorker.execute(()->{
             try(BiliSource source=new BiliSource(app,trace)){
                 qualityRefresh=source;if(closed||closing)return;
-                java.util.List<StreamQuality> fresh=StreamQuality.read(source.refreshMedia(media));
+                java.util.List<StreamQuality> fresh=StreamQuality.read(source.refreshMedia(media,qualityPreference));
                 submit(()->{qualityRequest=false;qualities=StreamQuality.merge(qualities,fresh);emit(Listener::qualityList);});
             }catch(Exception e){qualityRequest=false;emit(l->l.message("Không làm mới được danh sách chất lượng"));}finally{qualityRefresh=null;}
         });}catch(RejectedExecutionException e){qualityRequest=false;}
@@ -360,15 +360,24 @@ final class PlaybackSession implements AutoCloseable {
     void requestQuality(int pref){submit(()->requestQualityWorker(pref));}
     private void requestQualityWorker(int pref){
         if(!ready||changingQuality||qualityRequest){emit(l->l.message("Trình phát chưa sẵn sàng"));return;}
-        StreamQuality candidate=StreamQuality.select(qualities,pref,apiQuality);
-        if(pref!=StreamQuality.AUTO&&candidate.qn!=pref){emit(l->l.message("Chất lượng chưa khả dụng"));return;}
-        if(candidate.qn==selected.qn){qualityPreference=pref;preferences.edit().putInt("videoQuality",pref).apply();emit(l->l.ready(selected.label(),false));return;}
-        prepareQuality(candidate,pref);
-    }
-    private void prepareQuality(StreamQuality candidate,int pref){
-        if(closed||closing||qualityRequest||changingQuality||!ready)return;
-        // The selected representation goes directly to MPV; even manual quality changes do not probe CDN.
-        beginQuality(candidate,pref);
+        if(pref==qualityPreference&&selected.qn==StreamQuality.requestQn(pref))return;
+        qualityRequest=true;emit(l->l.gesture("Đang lấy nguồn theo chất lượng…",1800));
+        try{qualityWorker.execute(()->{
+            try(BiliSource source=new BiliSource(app,trace)){
+                qualityRefresh=source;if(closed||closing)return;
+                JSONObject response=source.refreshMedia(media,pref);
+                List<StreamQuality> fresh=StreamQuality.read(response);
+                StreamQuality candidate=StreamQuality.exact(fresh,response.optInt("qn",0));
+                if(candidate==null)throw new IOException("Không có nguồn được cấp");
+                submit(()->{
+                    qualityRequest=false;if(!ready||closing||closed)return;
+                    qualities=StreamQuality.merge(qualities,fresh);
+                    if(pref!=StreamQuality.AUTO&&candidate.qn!=pref){emit(l->l.message("Bilibili chỉ cấp "+candidate.label()));return;}
+                    if(candidate.qn==selected.qn){qualityPreference=pref;preferences.edit().putInt("videoQuality",pref).apply();emit(l->l.ready(selected.label(),false));return;}
+                    beginQuality(candidate,pref);
+                });
+            }catch(Exception e){qualityRequest=false;emit(l->l.message("Không lấy được nguồn chất lượng đã chọn"));}finally{qualityRefresh=null;}
+        });}catch(RejectedExecutionException e){qualityRequest=false;}
     }
     private void beginQuality(StreamQuality next,int pref){
         if(closed||!ready||mpv==null||changingQuality)return;

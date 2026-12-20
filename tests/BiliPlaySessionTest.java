@@ -21,7 +21,7 @@ class BiliPlaySessionTest {
             if(u.equals(BiliLogin.NAV)){navs[0]++;return nav(true);}
             plays[0]++;ok(u.encodedPath().equals("/x/player/wbi/playurl"),"signed endpoint");
             ok(u.queryParameter("w_rid").matches("[a-f0-9]{32}"),"signature");
-            ok(u.queryParameter("qn").equals("127")&&u.queryParameter("platform")==null,"request HD");
+            ok(u.queryParameter("qn").equals("80")&&u.queryParameter("fourk").equals("0")&&u.queryParameter("platform")==null,"request HD");
             ok(ref.equals(BiliPlaySession.REFERER),"homepage referer");
             ok(u.queryParameter("otype")==null&&u.queryParameter("type")==null,"old request shape");
             return streams(false);
@@ -37,6 +37,18 @@ class BiliPlaySessionTest {
             },logs::add);
             JSONArray videos=guest.get(VIDEO,4096).getJSONObject("data").getJSONObject("dash").getJSONArray("video");
             ok(videos.length()==2&&videos.getJSONObject(0).getInt("id")==32,"no inaccessible guest HD");
+        }
+        for(int requested:new int[]{16,32,64,80,116}){
+            for(boolean login:new boolean[]{false,true}){
+                int expected=Math.min(requested,login?80:32);
+                BiliPlaySession exact=new BiliPlaySession(login?COOKIE:"",(u,max,c,ref)->{
+                    if(u.equals(BiliLogin.NAV))return nav(login);
+                    ok(u.queryParameter("qn").equals(Integer.toString(expected)),"requested quality capped only by account");
+                    ok(u.queryParameter("fourk").equals("0"),"no 4K flag");
+                    return streams(false);
+                },logs::add);
+                exact.get(VIDEO.newBuilder().setQueryParameter("qn",Integer.toString(requested)).build(),4096);
+            }
         }
         BiliPlaySession bad=new BiliPlaySession(COOKIE,(u,max,c,ref)->{
             ok(u.equals(BiliLogin.NAV),"not silently downgraded on connection error");throw new IOException("fixture");

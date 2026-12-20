@@ -1,4 +1,6 @@
-# BiliDub 0.12.22 (ARM64)
+# BiliDub 0.12.23 (ARM64)
+
+**0.12.23:** Request the selected Bilibili quality directly (Auto requests 720p, guest/non-VIP caps, VIP only when verified), scope in-memory stream descriptors by requested quality, request a fresh API stream on manual quality changes, and allow explicit quality reselection/reopen after playback failure. Preserves the 0.12.22 MPV configuration and does not add CDN retries. Live CDN playback remains a device test.
 
 **0.12.22:** Restores the 0.8.1 MPV native buffer (cache enabled, 15 seconds, 32 MiB forward + 8 MiB backward by default) and 1 MiB HTTP request limits for curl/lavf. The user may still override the native RAM buffer size. Retains bounded startup/5-second network timeout, TLS and direct primary URLs. No media relay, disk range caching or CDN fallback. Runtime support and live CDN playback must be checked on device.
 

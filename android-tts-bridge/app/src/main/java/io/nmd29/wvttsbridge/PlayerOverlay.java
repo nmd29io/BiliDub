@@ -27,7 +27,7 @@ final class PlayerOverlay {
         public void frame(PlaybackSession.Frame f){renderFrame(f);}
         public void loading(String quality,String message){if(closed)return;videoPlaying=false;openingSpinner.setVisibility(View.VISIBLE);showControls(true);seek.setEnabled(false);play.setEnabled(false);qualityLabel.setText(quality);status.setVisibility(mini||pipMode||pipRequest?View.GONE:View.VISIBLE);status.setText(message);}
         public void ready(String quality,boolean recovered){if(closed)return;qualityLabel.setText(quality);qualityLabel.setContentDescription("Chất lượng video · "+quality);openingSpinner.setVisibility(View.GONE);showControls(controlsVisible);seek.setEnabled(true);play.setEnabled(true);if(recovered)message("Không đổi được HD, đã khôi phục nguồn trước");}
-        public void failed(String reason){if(closed||status==null)return;if(!foreground&&!pipMode){returnHome();return;}if(mini)setMini(false);openingSpinner.setVisibility(View.GONE);showControls(true);status.setVisibility(View.VISIBLE);status.setText(reason+" · Chạm để mở lại");status.setOnClickListener(v->host.openLink(VideoOpenRequest.resume("https://www.bilibili.com"+media.route,session.position())));play.setEnabled(false);seek.setEnabled(false);}
+        public void failed(String reason){if(closed||status==null)return;if(!foreground&&!pipMode){returnHome();return;}if(mini)setMini(false);openingSpinner.setVisibility(View.GONE);showControls(true);status.setVisibility(View.VISIBLE);status.setText(reason+" · Chạm để chọn lại chất lượng");status.setOnClickListener(v->qualityMenu());play.setEnabled(false);seek.setEnabled(false);}
         public void closeRequested(){returnHome();}
         public void gesture(String text,int duration){if(text.isEmpty()){ui.removeCallbacks(clearGesture);if(gestureHint!=null)gestureHint.setVisibility(View.GONE);}else showGesture(text,duration);}
         public void holdSpeed(boolean active){if(speedHint!=null)speedHint.setVisibility(active&&!closed&&foreground&&browseResumed&&!mini&&!pipMode&&!pipRequest?View.VISIBLE:View.GONE);}
@@ -41,8 +41,21 @@ final class PlayerOverlay {
     private void startHold(){session.startHold();}
     private void endHold(){if(session!=null)session.endHold();}
     private void seekAbsolute(double time){session.seekAbsolute(time);}
-    private void requestQuality(int quality){host.stopVoicePreview();session.requestQuality(quality);}
-    private void refreshQualityMenu(){session.refreshQualityMenu();}
+    private void requestQuality(int quality){host.stopVoicePreview();if(session.failed())retryWithQuality(quality);else session.requestQuality(quality);}
+    private void retryWithQuality(int quality){
+        TtsChoices.prefs(host).edit().putInt("videoQuality",quality).apply();
+        if(session==null){host.openLink(automaticResume?VideoOpenRequest.open(raw):VideoOpenRequest.resume(raw,resumeAt));return;}
+        double at=session.position();
+        host.openLink(VideoOpenRequest.resume("https://www.bilibili.com"+media.route,at>0?at:resumeAt));
+    }
+    private void openingQualityMenu(){
+        int[] values={StreamQuality.AUTO,80,64,32,16};
+        String[] items={"Tự động · tối đa 720p","1080p","720p","480p","360p"};
+        int pref=TtsChoices.prefs(host).getInt("videoQuality",StreamQuality.AUTO),checked=0;
+        for(int i=0;i<values.length;i++)if(values[i]==pref)checked=i;
+        new android.app.AlertDialog.Builder(host).setTitle("Thử lại với chất lượng").setSingleChoiceItems(items,checked,(d,i)->{d.dismiss();retryWithQuality(values[i]);}).setNegativeButton("Đóng",null).show();
+    }
+    private void refreshQualityMenu(){if(session.failed())requestQuality(session.qualityPreference());else session.refreshQualityMenu();
     private void saveHistory(){if(session!=null)session.saveHistory();}
 
     PlayerOverlay(MainActivity host, HomePanel home, BrowsePanel browse){this.host=host;this.home=home;this.browse=browse;}
@@ -145,14 +158,14 @@ final class PlayerOverlay {
         openingStatus.setPadding(dp(10),dp(8),dp(46),dp(8));
         openingStatus.setOnClickListener(v->{
             if(mini)setMini(false);
-            else if(openingFailed)host.openLink(automaticResume?VideoOpenRequest.open(raw):VideoOpenRequest.resume(raw,resumeAt));
+            else if(openingFailed)openingQualityMenu();
         });
         openingClose.setTextColor(mini?openingStatus.getCurrentTextColor():Color.WHITE);
         videoRoot.setLayoutParams(video);openingStatus.setLayoutParams(info);openingClose.setLayoutParams(close);
     }
     private void openingError(Exception error){
         if(closed||closing||host.isFinishing())return;
-        openingFailed=true;layoutOpening();openingSpinner.setVisibility(View.GONE);openingStatus.setText("Không mở được video · "+safe(error.getMessage())+" · Chạm để thử lại");
+        openingFailed=true;layoutOpening();openingSpinner.setVisibility(View.GONE);openingStatus.setText("Không mở được video · "+safe(error.getMessage())+" · Chạm để chọn lại chất lượng");
         BridgeLog.add(openingStatus.getText().toString());
 
     }
@@ -435,19 +448,22 @@ final class PlayerOverlay {
         }).setNegativeButton("Đóng",null).show();
     }
     private void qualityMenu(){
-        if(session.changingQuality()||session.qualityRequest()){Toast.makeText(host,"Đang đổi chất lượng…",Toast.LENGTH_SHORT).show();return;}
-        java.util.List<StreamQuality> available=session.qualities();
+        if(!session.failed()&&(session.changingQuality()||session.qualityRequest())){Toast.makeText(host,"Đang đổi chất lượng…",Toast.LENGTH_SHORT).show();return;}
+        java.util.TreeMap<Integer,String> choices=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
+        for(int qn:new int[]{80,64,32,16})choices.put(qn,StreamQuality.label(qn,0)+" · yêu cầu");
+        for(StreamQuality q:session.qualities())choices.put(q.qn,q.label()+(q.codec.isEmpty()?"":" · "+codecLabel(q)));
+        java.util.List<Integer> available=new java.util.ArrayList<>(choices.keySet());
         String[] items=new String[available.size()+1];
-        items[0]="Tự động · "+session.selected().label();
+        items[0]="Tự động · tối đa 720p";
         int checked=session.qualityPreference()==StreamQuality.AUTO?0:-1;
         for(int i=0;i<available.size();i++){
-            StreamQuality q=available.get(i);items[i+1]=q.label()+(q.codec.isEmpty()?"":" · "+codecLabel(q));
-            if(session.qualityPreference()!=StreamQuality.AUTO&&session.selected().qn==q.qn)checked=i+1;
+            int qn=available.get(i);items[i+1]=choices.get(qn);
+            if(session.qualityPreference()!=StreamQuality.AUTO&&session.selected().qn==qn)checked=i+1;
         }
         ui.removeCallbacks(autoHide);
         new android.app.AlertDialog.Builder(host).setTitle("Chất lượng video").setSingleChoiceItems(items,checked,(d,i)->{
-            d.dismiss();int pref=i==0?StreamQuality.AUTO:available.get(i-1).qn;requestQuality(pref);
-        }).setNeutralButton("Làm mới danh sách",(d,i)->refreshQualityMenu()).setNegativeButton("Đóng",null).setOnDismissListener(d->showControls(true)).show();
+            d.dismiss();int pref=i==0?StreamQuality.AUTO:available.get(i-1);requestQuality(pref);
+        }).setNeutralButton(session.failed()?"Thử lại":"Làm mới danh sách",(d,i)->refreshQualityMenu()).setNegativeButton("Đóng",null).setOnDismissListener(d->showControls(true)).show();
     }
     private String codecLabel(StreamQuality q){
         String c=q.codec;return c.startsWith("avc")?"H.264":c.startsWith("hev")||c.startsWith("hvc")?"HEVC":c.startsWith("av01")?"AV1":c;

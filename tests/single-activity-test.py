@@ -116,7 +116,10 @@ print("PASS independent TTS preview, no CDN fallback and stream headers")
 source=(java/'BiliSource.java').read_text();play=(java/'BiliPlaySession.java').read_text();streams=(java/'StreamQuality.java').read_text()
 assert 'player/wbi/playurl?bvid=' in source and 'setQueryParameter("platform","pc")' not in play
 assert 'BiliLogin.UA' in source and 'BiliPlaySession.PLAYBACK_UA' in session
-assert 'return playExact(fetch,path,pgc,127,false)' in source and 'Math.min(64,granted)' in source
+assert 'return playExact(fetch,path,pgc,qn,false)' in source and 'Math.min(requested,granted)' in source
+assert 'source.refreshMedia(media,pref)' in session and 'if(session.failed())retryWithQuality(quality)' in overlay
+assert 'qualityScope=scope+":qn="+StreamQuality.requestQn(preference)' in (java/'MediaOpenCoordinator.java').read_text()
+assert 'Math.min(requested,!signedIn&&!pgc?32:vip?127:80)' in play
 assert 'startsWith("avc")' in source and 'prefer(x,old)' in source and 'audioTrack.optLong("bandwidth")' in source
 assert 'backupUrl' not in source and 'backup_url' not in source and 'videoUrls' not in streams and 'audioUrls' not in streams
 assert 'recoverStartup' not in session and 'qualityRecovery' not in session

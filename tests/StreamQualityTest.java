@@ -19,6 +19,9 @@ class StreamQualityTest {
         StreamQuality hd=StreamQuality.select(all,80),auto=StreamQuality.select(all,StreamQuality.AUTO,parsed.getInt("qn"));
         check(hd.video.endsWith("/1080")&&hd.audio.endsWith("/a-high"),"AVC and highest audio bitrate as in 0.8.1");
         check(auto.qn==64&&auto.label().equals("720p"),"Auto uses 720p when granted");
+        check(StreamQuality.requestQn(StreamQuality.AUTO)==64&&StreamQuality.requestQn(80)==80&&StreamQuality.requestQn(32)==32,"request selected rather than 8K");
+        check(BiliSource.chooseMedia(root,32).getInt("qn")==32,"explicit 480p caps response");
+        check(BiliSource.chooseMedia(root,80).getInt("qn")==80,"explicit 1080p");
         JSONObject sd=BiliSource.chooseMedia(root.put("quality",32));
         check(StreamQuality.select(StreamQuality.read(sd),StreamQuality.AUTO,sd.getInt("qn")).qn==32,"API grant beats higher DASH candidates");
         check(StreamQuality.select(all,116).qn==80,"Unavailable preference falls back");

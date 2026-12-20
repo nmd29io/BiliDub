@@ -14,7 +14,7 @@ final class BiliPlaySession {
     private final Consumer<String> log;
     private final String saved;
     private String cookie="", key="";
-    private boolean checked, signedIn;
+    private boolean checked, signedIn, vip;
     BiliPlaySession(String saved,Transport transport,Consumer<String> log){
         this.saved=saved;this.transport=transport;this.log=log;
     }
@@ -29,7 +29,7 @@ final class BiliPlaySession {
         }
         if(!saved.isEmpty()){
             BiliLogin.Account account=BiliLogin.account(nav);
-            signedIn=account.valid;
+            signedIn=account.valid;vip=signedIn&&account.vip;
             if(signedIn)cookie=saved;
             log.accept(signedIn?"Bilibili · phiên hợp lệ · "+(account.vip?"VIP":"tài khoản thường"):"Bilibili · phiên hết hạn · đăng nhập lại để xem HD");
         }else log.accept("Bilibili · chưa đăng nhập · phát khách");
@@ -47,7 +47,9 @@ final class BiliPlaySession {
         check();
         boolean pgc=input.encodedPath().startsWith("/pgc/");
         HttpUrl.Builder b=input.newBuilder();
-        if(!signedIn&&!pgc)b.setQueryParameter("qn","32").setQueryParameter("fourk","0");
+        int requested=StreamQuality.requestQn(input.queryParameter("qn")==null?64:Integer.parseInt(input.queryParameter("qn")));
+        int qn=Math.min(requested,!signedIn&&!pgc?32:vip?127:80);
+        b.setQueryParameter("qn",Integer.toString(qn)).setQueryParameter("fourk",qn>=120?"1":"0");
         HttpUrl url=b.build();String ref=REFERER;
         if(!pgc&&!key.isEmpty())url=BiliWbi.sign(url,key,System.currentTimeMillis()/1000);
         else if(!pgc)throw new IOException("Bilibili · thiếu khóa WBI");
@@ -61,6 +63,7 @@ final class BiliPlaySession {
         JSONObject d=result.optJSONObject(pgc?"result":"data");
         if(code==0&&d!=null){
             if(!signedIn&&!pgc)limitGuest(d);
+            else if(!vip)limitVideo(d,80);
             JSONArray videos=d.optJSONObject("dash")==null?null:d.optJSONObject("dash").optJSONArray("video");
             java.util.TreeSet<Integer> qualities=new java.util.TreeSet<>();
             if(videos!=null)for(int i=0;i<videos.length();i++){
@@ -72,16 +75,17 @@ final class BiliPlaySession {
     }
     // Some guest DASH responses advertise inaccessible HD representations. Only
     // retain ordinary SD candidates, without rewriting any server-signed URL.
-    static void limitGuest(JSONObject d)throws Exception{
+    static void limitGuest(JSONObject d)throws Exception{limitVideo(d,32);}
+    private static void limitVideo(JSONObject d,int cap)throws Exception{
         JSONObject dash=d.optJSONObject("dash");
         if(dash==null)return;
         JSONArray src=dash.optJSONArray("video");
         if(src==null)return;
         JSONArray dst=new JSONArray();
         for(int i=0;i<src.length();i++){
-            JSONObject v=src.optJSONObject(i);if(v!=null&&BiliSource.quality(v)>0&&BiliSource.quality(v)<=32)dst.put(v);
+            JSONObject v=src.optJSONObject(i);if(v!=null&&BiliSource.quality(v)>0&&BiliSource.quality(v)<=cap)dst.put(v);
         }
-        if(dst.length()==0)throw new IOException("Bilibili · không có luồng SD cho khách · đăng nhập để xem HD");
+        if(dst.length()==0)throw new IOException("Bilibili · không có luồng trong quyền chất lượng hiện tại");
         dash.put("video",dst);
     }
 }

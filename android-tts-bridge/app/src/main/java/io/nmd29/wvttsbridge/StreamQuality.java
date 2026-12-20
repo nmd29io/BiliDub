@@ -5,6 +5,7 @@ import org.json.*;
 /** Only URLs that the source actually returned are eligible. */
 final class StreamQuality {
     static final int AUTO=-1;
+    static int requestQn(int preference){return preference>0&&preference<=127?preference:64;}
     final int qn,height;final String video,audio,codec;
     final long audioBandwidth;
     StreamQuality(JSONObject x)throws Exception{
@@ -17,6 +18,9 @@ final class StreamQuality {
     }
     String audioLabel(){return audio.isEmpty()?"MP4":audioBandwidth>0?Math.round(audioBandwidth/1000.0)+" kbps":"DASH";}
     String label(){
+        return label(qn,height);
+    }
+    static String label(int qn,int height){
         switch(qn){case 127:return "8K";case 126:return "Dolby Vision";case 125:return "HDR";case 120:return "4K";case 116:return "1080p60";case 112:return "1080p+";case 80:return "1080p";case 74:return "720p60";case 64:return "720p";case 32:return "480p";case 16:return "360p";case 6:return "240p";default:return height>0?height+"p":"Gốc";}
     }
     static List<StreamQuality> read(JSONObject stream)throws Exception{

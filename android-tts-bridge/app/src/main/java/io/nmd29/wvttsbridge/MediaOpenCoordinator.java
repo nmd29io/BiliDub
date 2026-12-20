@@ -31,13 +31,15 @@ final class MediaOpenCoordinator implements AutoCloseable {
         try{
             BiliSource.shareUrl(raw);if(!RuntimeAccess.beginOpen())throw new java.io.IOException("Đang thay đổi runtime · thử lại sau");openingLease=true;PlaybackService.acquireUse();held=true;
             host.startForegroundService(new Intent(host,PlaybackService.class));
+            final int preference=TtsChoices.prefs(host).getInt("videoQuality",StreamQuality.AUTO);
             BiliSource source=new BiliSource(host,trace);resolver=source;
             new Thread(()->{
                 try{
                     String scope=BiliAccountStore.feedScope(host);long generation=StreamCache.epoch();
-                    JSONObject data=StreamCache.get(scope,raw,System.currentTimeMillis());
-                    if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step));
-                        if(!canceled&&scope.equals(BiliAccountStore.feedScope(host))){StreamCache.put(scope,raw,data,System.currentTimeMillis(),generation);trace.inc(SessionTrace.Count.STREAM_WRITE);}
+                    String qualityScope=scope+":qn="+StreamQuality.requestQn(preference);
+                    JSONObject data=StreamCache.get(qualityScope,raw,System.currentTimeMillis());
+                    if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step),preference);
+                        if(!canceled&&scope.equals(BiliAccountStore.feedScope(host))){StreamCache.put(qualityScope,raw,data,System.currentTimeMillis(),generation);trace.inc(SessionTrace.Count.STREAM_WRITE);}
                     }else{trace.inc(SessionTrace.Count.STREAM_HIT);BridgeLog.add("Mở video · dùng stream cache");}
                     trace.resolved();
                     if(!scope.equals(BiliAccountStore.feedScope(host)))throw new java.io.IOException("Tài khoản đã thay đổi");
