@@ -100,7 +100,7 @@ assert 'emit(l->l.holdSpeed(true))' in session and 'emit(l->l.holdSpeed(false))'
 assert '2× · Nhấn giữ' not in session
 print('PASS compact speed badge independent of ordinary gesture hints')
 
-assert 'titleRow.addView(title' in overlay and 'panel.addView(titleRow' in overlay
+assert 'titleRow' not in overlay and 'detailTitle.setText(media.displayTitle)' in overlay
 assert 'progressRow.addView(seek' in overlay and 'tr.topMargin=vh;' in overlay
 assert 'progressGroup.getParent()' not in overlay and 'controls.getParent()' not in overlay
 assert 'if(controlsVisible)bottom=Math.max(bottom,panel.getHeight()+dp(5))' in overlay
@@ -144,6 +144,10 @@ print('PASS native default buffering and actual response quality menu')
 
 feed=(java/'FeedPanel.java').read_text();browse=(java/'BrowsePanel.java').read_text()
 assert 'addTab("Tìm kiếm"' not in feed and 'PlayerIconButton.SEARCH' in browse
-assert 'SheetListView' in overlay and 'sheetDrag()' in overlay and 'media.series.current' in overlay
+sheet=(java/'PlayerSheet.java').read_text();related=(java/'RelatedPanel.java').read_text()
+assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'sheet.newList()' in overlay and 'media.series.current' in overlay
+assert 'list.addHeaderView(about,null,false)' in related and 'i-list.getHeaderViewsCount()' in related
+assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
+assert 'METADATA_KEY_ART' in service and 'ACTION_SEEK_TO' in service and 'onSeekTo(long position)' in service and 'CoverLoader.load(this,m.cover' in service
 assert 'setActions(Collections.emptyList())' in (java/'PictureControls.java').read_text()
 print('PASS dedicated search, draggable sheets and system-only PiP actions')

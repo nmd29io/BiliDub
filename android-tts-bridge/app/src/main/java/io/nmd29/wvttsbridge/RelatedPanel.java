@@ -28,15 +28,15 @@ final class RelatedPanel {
     private volatile boolean closed;
     private int generation;
     private final Adapter adapter=new Adapter();
-    RelatedPanel(Activity a,String bvid,Consumer<String> open){
+    RelatedPanel(Activity a,String bvid,View about,Consumer<String> open){
         this.a=a;this.bvid=bvid;this.open=open;scope=FeedCache.scope(a);cacheEpoch=FeedCache.epoch();cacheKey=FeedCache.key(scope,BiliFeed.Mode.RELATED,bvid);
         view=new LinearLayout(a);view.setOrientation(1);
         LinearLayout bar=new LinearLayout(a);bar.setGravity(Gravity.CENTER_VERTICAL);
         status=new TextView(a);status.setTextSize(13);bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         retry=new Button(a);retry.setAllCaps(false);retry.setText("Làm mới");retry.setTextSize(13);retry.setOnClickListener(v->{load(true);});bar.addView(retry,new LinearLayout.LayoutParams(-2,dp(44)));
-        list=new ListView(a);list.setDividerHeight(dp(1));list.addFooterView(bar,null,false);list.setAdapter(adapter);view.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+        list=new ListView(a);list.setDividerHeight(dp(1));list.addHeaderView(about,null,false);list.addFooterView(bar,null,false);list.setAdapter(adapter);view.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         events=AppEvents.observe(change->{if(closed)return;if(change==AppEvents.Change.TITLES)refreshTitlePreference();else{invalidateScope();if(view.isShown())show();}});
-        list.setOnItemClickListener((p,v,i,id)->{if(!closed&&i>=0&&i<items.size())open.accept(items.get(i).url());});
+        list.setOnItemClickListener((p,v,i,id)->{int index=i-list.getHeaderViewsCount();if(!closed&&index>=0&&index<items.size())open.accept(items.get(index).url());});
     }
     int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private boolean validScope(){return cacheEpoch==FeedCache.epoch()&&scope.equals(FeedCache.scope(a));}

@@ -1,4 +1,6 @@
-# BiliDub 0.12.27 (ARM64)
+# BiliDub 0.12.28 (ARM64)
+
+**0.12.28:** Compact About with one recycled scroll list, transport-only video controls, a shared lower-video sheet for episodes and transcript, and improved Android MediaSession cover, author, seek and session activity. MPV/runtime remain unchanged.
 
 **0.12.27:** Native browse UI, dedicated search, swipe navigation, video metadata and series episodes, draggable transcript and series panels, and video-only system PiP. Keeps the 0.12.26 playback configuration.
 

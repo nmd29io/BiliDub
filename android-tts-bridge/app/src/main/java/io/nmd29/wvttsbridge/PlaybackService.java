@@ -57,12 +57,14 @@ public final class PlaybackService extends Service {
     private android.media.session.MediaSession mediaSession;
     private int notificationState=android.media.session.PlaybackState.STATE_NONE;
     private String notificationMedia="",notificationTitle="";
+    private android.graphics.Bitmap notificationArt;private int artworkGeneration;
+    private static final long MEDIA_ACTIONS=android.media.session.PlaybackState.ACTION_PLAY|android.media.session.PlaybackState.ACTION_PAUSE|android.media.session.PlaybackState.ACTION_PLAY_PAUSE|android.media.session.PlaybackState.ACTION_STOP|android.media.session.PlaybackState.ACTION_SEEK_TO;
     static void playerState(String id,int state,double seconds,double speed){
         PlaybackService s=activeService;if(s==null)return;
         s.mainHandler.post(()->{NativeMedia m=s.nativeMedia;if(m==null||!m.id.equals(id)||!s.running)return;
             if(!id.equals(s.notificationMedia))s.refreshNotification(false);
             if(s.mediaSession!=null)s.mediaSession.setPlaybackState(new android.media.session.PlaybackState.Builder()
-                .setActions(android.media.session.PlaybackState.ACTION_PLAY|android.media.session.PlaybackState.ACTION_PAUSE|android.media.session.PlaybackState.ACTION_PLAY_PAUSE|android.media.session.PlaybackState.ACTION_STOP)
+                .setActions(MEDIA_ACTIONS)
                 .setState(state,(long)(seconds*1000),state==android.media.session.PlaybackState.STATE_PLAYING?(float)speed:0f,SystemClock.elapsedRealtime()).build());
             s.holdBuffer(state==android.media.session.PlaybackState.STATE_BUFFERING);
             if(s.notificationState!=state){s.notificationState=state;s.refreshNotification(false);}
@@ -138,7 +140,7 @@ public final class PlaybackService extends Service {
     private void closeNative(String id){synchronized(nativeLock){
         if(nativeMedia==null||!nativeMedia.id.equals(id))return;
         cancelSubtitleJob();nativeMedia=null;
-        mainHandler.post(()->{if(nativeMedia==null&&mediaSession!=null){holdBuffer(false);mediaSession.setActive(false);notificationMedia="";refreshNotification(false);}});
+        mainHandler.post(()->{if(nativeMedia==null&&mediaSession!=null){holdBuffer(false);mediaSession.setActive(false);notificationMedia="";notificationTitle="";notificationArt=null;artworkGeneration++;mediaSession.setMetadata(null);refreshNotification(false);}});
         try{playback.source(new JSONObject().put("id",id).put("state","close"));}catch(Exception ignored){}
         mainHandler.post(this::stopIfIdle);
     }}
@@ -164,6 +166,33 @@ public final class PlaybackService extends Service {
             m.displayTitle=title;s.refreshNotification(false);
         });
     }
+    private void publishMetadata(NativeMedia m){
+        if(mediaSession==null)return;
+        android.media.MediaMetadata.Builder metadata=new android.media.MediaMetadata.Builder()
+            .putString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID,m.id)
+            .putString(android.media.MediaMetadata.METADATA_KEY_TITLE,m.displayTitle)
+            .putString(android.media.MediaMetadata.METADATA_KEY_DISPLAY_TITLE,m.displayTitle)
+            .putString(android.media.MediaMetadata.METADATA_KEY_ARTIST,m.author)
+            .putString(android.media.MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,m.author)
+            .putLong(android.media.MediaMetadata.METADATA_KEY_DURATION,(long)(m.duration*1000));
+        if(notificationArt!=null)metadata.putBitmap(android.media.MediaMetadata.METADATA_KEY_ART,notificationArt)
+            .putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART,notificationArt)
+            .putBitmap(android.media.MediaMetadata.METADATA_KEY_DISPLAY_ICON,notificationArt);
+        mediaSession.setMetadata(metadata.build());notificationTitle=m.displayTitle;
+    }
+    private void loadNotificationArt(NativeMedia m){
+        final int generation=++artworkGeneration;
+        // Post to avoid nested refresh on an immediate RAM-cache hit.
+        mainHandler.post(()->{
+            if(!running||nativeMedia!=m||artworkGeneration!=generation)return;
+            CoverLoader.load(this,m.cover,FeedCache.epoch(),bitmap->{
+                if(!running||nativeMedia!=m||artworkGeneration!=generation||mediaSession==null||bitmap==null)return;
+                int max=Math.max(bitmap.getWidth(),bitmap.getHeight());
+                notificationArt=max<=256?bitmap:android.graphics.Bitmap.createScaledBitmap(bitmap,Math.max(1,bitmap.getWidth()*256/max),Math.max(1,bitmap.getHeight()*256/max),true);
+                publishMetadata(m);refreshNotification(false);
+            });
+        });
+    }
     private void refreshNotification(boolean launch){
         if(!running)return;
         NativeMedia m=nativeMedia;
@@ -174,15 +203,17 @@ public final class PlaybackService extends Service {
         PendingIntent open=PendingIntent.getActivity(this,0,target,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,PlaybackService.class).setAction("STOP"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder builder=new Notification.Builder(this,"bridge").setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(m==null?"BiliDub":m.displayTitle).setContentText(m==null?"Đang chuẩn bị trình phát":"Chạm để mở trình phát")
+            .setContentTitle(m==null?"BiliDub":m.displayTitle).setContentText(m==null?"Đang chuẩn bị trình phát":m.author.isEmpty()?"BiliDub":m.author)
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true);
         if(m!=null&&mediaSession!=null){
             if(!m.id.equals(notificationMedia)){
                 notificationMedia=m.id;notificationState=android.media.session.PlaybackState.STATE_BUFFERING;holdBuffer(true);
-                notificationTitle="";
-                mediaSession.setPlaybackState(new android.media.session.PlaybackState.Builder().setState(notificationState,0,0).build());mediaSession.setActive(true);
+                notificationTitle="";notificationArt=null;
+                mediaSession.setSessionActivity(open);
+                mediaSession.setPlaybackState(new android.media.session.PlaybackState.Builder().setActions(MEDIA_ACTIONS).setState(notificationState,0,0).build());mediaSession.setActive(true);publishMetadata(m);loadNotificationArt(m);
             }
-            if(!Objects.equals(notificationTitle,m.displayTitle)){notificationTitle=m.displayTitle;mediaSession.setMetadata(new android.media.MediaMetadata.Builder().putString(android.media.MediaMetadata.METADATA_KEY_TITLE,m.displayTitle).putLong(android.media.MediaMetadata.METADATA_KEY_DURATION,(long)(m.duration*1000)).build());}
+            if(!Objects.equals(notificationTitle,m.displayTitle))publishMetadata(m);
+            if(notificationArt!=null)builder.setLargeIcon(notificationArt);
             boolean playing=notificationState==android.media.session.PlaybackState.STATE_PLAYING||notificationState==android.media.session.PlaybackState.STATE_BUFFERING;
             String action=playing?"PAUSE":"PLAY";
             PendingIntent control=PendingIntent.getService(this,2,new Intent(this,PlaybackService.class).setAction(action).putExtra("session",m.id),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
@@ -387,6 +418,7 @@ public final class PlaybackService extends Service {
             @Override public void onPlay(){mediaCommand("PLAY");}
             @Override public void onPause(){mediaCommand("PAUSE");}
             @Override public void onStop(){mediaCommand("STOP");stopSelf();}
+            @Override public void onSeekTo(long position){PlaybackSession session=ownedSession;NativeMedia m=nativeMedia;if(session!=null&&m!=null&&session.belongsTo(m.id))session.seekAbsolute(position/1000.0);}
         },mainHandler);
         activeService=this;
         NotificationManager nm=getSystemService(NotificationManager.class);
@@ -451,7 +483,7 @@ public final class PlaybackService extends Service {
     @Override public void onTaskRemoved(Intent rootIntent){mediaCommand("STOP");stopSelf();super.onTaskRemoved(rootIntent);}
     @Override public void onDestroy(){
         if(ownedSession!=null){ownedSession.serviceStopped();ownedSession=null;}
-        holdBuffer(false);if(mediaSession!=null){mediaSession.setActive(false);mediaSession.release();mediaSession=null;}
+        holdBuffer(false);artworkGeneration++;notificationArt=null;if(mediaSession!=null){mediaSession.setActive(false);mediaSession.release();mediaSession=null;}
         serviceReady=false;running=ready=false;wakeOpenWaiters();synchronized(nativeLock){cancelSubtitleJob();}engineGeneration++;mainHandler.removeCallbacks(applyTts);mainHandler.removeCallbacks(applySpeechRules);engineInit.countDown();if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);nativeMedia=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(softsub!=null)softsub.stop();status="Sẵn sàng mở link";
         Pending p=pending;if(p!=null)p.done.countDown();
         TextToSpeech t=engine;engine=null;if(t!=null){t.stop();t.shutdown();}

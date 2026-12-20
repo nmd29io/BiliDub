@@ -6,8 +6,8 @@ android {
         applicationId 'io.nmd29.bilidub'
         minSdk 26
         targetSdk 34
-        versionCode 86
-        versionName '0.12.27'
+        versionCode 87
+        versionName '0.12.28'
         ndk { abiFilters 'arm64-v8a' }
     }
     // MPV native runtime is imported once and kept across base APK upgrades.

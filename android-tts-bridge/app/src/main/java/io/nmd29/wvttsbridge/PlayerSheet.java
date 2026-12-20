@@ -1,0 +1,58 @@
+package io.nmd29.wvttsbridge;
+
+import android.content.Context;
+import android.view.*;
+import android.widget.*;
+
+/** One lower-video sheet, with its own content and gesture lifecycle. */
+final class PlayerSheet extends LinearLayout {
+    private final TextView title;
+    private final FrameLayout body;
+    private final Runnable dismiss;
+    private View content;
+    PlayerSheet(Context c,Runnable dismiss){
+        super(c);this.dismiss=dismiss;setOrientation(VERTICAL);
+        setBackground(UiStyle.rounded(c,UiStyle.bg(c),12));setClipToOutline(true);
+        setClickable(true);setFocusable(true);
+        LinearLayout header=new LinearLayout(c);header.setOrientation(VERTICAL);header.setGravity(Gravity.CENTER_HORIZONTAL);
+        View handle=new View(c);handle.setBackground(UiStyle.rounded(c,0xff78838b,3));
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(36),dp(4));hp.topMargin=dp(9);hp.bottomMargin=dp(5);header.addView(handle,hp);
+        title=new TextView(c);title.setTextSize(16);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setMaxLines(2);title.setPadding(dp(12),dp(5),dp(12),dp(8));header.addView(title,new LinearLayout.LayoutParams(-1,-2));
+        header.setContentDescription("Kéo xuống hoặc chạm để đóng");header.setOnClickListener(v->dismiss.run());
+        header.setOnTouchListener(new OnTouchListener(){float down;public boolean onTouch(View v,MotionEvent e){
+            switch(e.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:down=e.getRawY();return true;
+                case MotionEvent.ACTION_MOVE:drag(e.getRawY()-down);return true;
+                case MotionEvent.ACTION_UP:float dy=e.getRawY()-down;release(dy);if(Math.abs(dy)<dp(8))v.performClick();return true;
+                case MotionEvent.ACTION_CANCEL:case MotionEvent.ACTION_POINTER_DOWN:reset();return true;
+                default:return true;
+            }
+        }});
+        addView(header);
+        body=new FrameLayout(c);addView(body,new LinearLayout.LayoutParams(-1,0,1));setVisibility(GONE);
+    }
+    private int dp(int n){return UiStyle.dp(getContext(),n);}
+    void show(String heading,View view){
+        reset();title.setText(heading);
+        if(content!=view){body.removeAllViews();body.addView(view,new FrameLayout.LayoutParams(-1,-1));content=view;}
+        setVisibility(VISIBLE);bringToFront();
+    }
+    void hide(){reset();setVisibility(GONE);}
+    private void drag(float y){animate().cancel();setTranslationY(Math.max(0,Math.min(getHeight(),y)));}
+    private void reset(){animate().cancel();setTranslationY(0);}
+    private void release(float y){if(y>dp(56)){reset();dismiss.run();}else animate().translationY(0).setDuration(140).start();}
+    ListView newList(){return new ListView(getContext()){
+        float x,y;boolean eligible,pulling;
+        @Override public boolean dispatchTouchEvent(MotionEvent e){
+            int a=e.getActionMasked();
+            if(a==MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();eligible=!canScrollVertically(-1);pulling=false;}
+            else if(a==MotionEvent.ACTION_POINTER_DOWN){eligible=false;if(pulling){pulling=false;reset();return true;}}
+            else if(a==MotionEvent.ACTION_MOVE&&eligible){float dy=e.getRawY()-y,dx=e.getRawX()-x;
+                if(!pulling&&dy>dp(18)&&dy>Math.abs(dx)*1.5f){pulling=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();}
+                if(pulling){drag(dy);return true;}
+                if(Math.abs(dx)>dp(18)||dy< -dp(18))eligible=false;
+            }else if((a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)&&pulling){pulling=false;eligible=false;if(a==MotionEvent.ACTION_UP)release(e.getRawY()-y);else reset();return true;}
+            return super.dispatchTouchEvent(e);
+        }
+    };}
+}
