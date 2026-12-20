@@ -33,8 +33,7 @@ jobs:
             void *m=create(); if(!m)return 2;
             const char *keys[]={"vo","ao","hwdec","config","ytdl","network-timeout","curl-enabled","stream-lavf-o","http-header-fields"};
             const char *vals[]={"null","null","no","no","no","5","no","initial_request_size=1048576,request_size=1048576,multiple_requests=1,short_seek_size=1048576,reconnect=0","Accept-Encoding: identity"};
-            for(int i=0;i<9;i++){int r=option(m,keys[i],vals[i]);printf("OPTION %s=%d\n",keys[i],r);if(r<0)return 3;}
-            if(init(m)<0)return 4;
+            for(int i=0;i<9;i++){if(i==5 && init(m)<0)return 4;int r=option(m,keys[i],vals[i]);printf("OPTION %s=%d\n",keys[i],r);if(r<0)return 3;}
             const char *load[]={"loadfile","http://127.0.0.1:8765/movie.mp4","replace",NULL};
             if(cmd(m,load)<0)return 5;
             int loaded=0;
@@ -87,8 +86,7 @@ jobs:
             adb push aar/jni/x86_64/. /data/local/tmp/mpv-smoke/
             adb push smoke /data/local/tmp/mpv-smoke/smoke
             adb shell chmod 755 /data/local/tmp/mpv-smoke/smoke
-            set +e; adb shell 'cd /data/local/tmp/mpv-smoke && LD_LIBRARY_PATH=. ./smoke'; result=$?; set -e
+            adb shell 'cd /data/local/tmp/mpv-smoke && LD_LIBRARY_PATH=. ./smoke'
             cat wire.log
-            test "$result" -eq 0
             grep -E 'WIRE bytes=[0-9]+-[0-9]+$' wire.log
             ! grep -E 'WIRE (None|bytes=[0-9]+-)$' wire.log
