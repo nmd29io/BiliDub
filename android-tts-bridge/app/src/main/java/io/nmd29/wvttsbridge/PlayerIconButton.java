@@ -6,7 +6,7 @@ import android.widget.Button;
 
 /** Lightweight, resolution-independent native Android icons without external dependencies. */
 final class PlayerIconButton extends Button {
-    static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16;
+    static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private int icon;private boolean crossed;
     PlayerIconButton(Context c,int icon,String description){super(c);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
@@ -48,6 +48,7 @@ final class PlayerIconButton extends Button {
                 path(c,11,16,19,8,22,11,14,19,10,20,11,16);break;
             case LAYOUT:
                 c.drawRoundRect(3,4,21,20,2,2,paint);line(c,3,10,21,10);line(c,12,10,12,20);break;
+            case FOLLOW:c.drawCircle(12,12,6,paint);c.drawCircle(12,12,2,paint);line(c,12,2,12,5);line(c,12,19,12,22);line(c,2,12,5,12);line(c,19,12,22,12);break;
             case CLOSE:line(c,6,6,18,18);line(c,18,6,6,18);break;
         }
         if(crossed){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.5f);line(c,3,3,21,21);}

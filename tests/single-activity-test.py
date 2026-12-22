@@ -241,7 +241,7 @@ recorder=(java/'HistoryRecorder.java').read_text();sync=(java/'HistorySync.java'
 assert 'dp(36)' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
 assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(active+' in tabs
 assert 'PlayerIconButton.TRANSCRIPT' in tabs and 'hasSeries?seriesBody:null' in overlay
-assert 'contentTabs.body.addView(sheet' in overlay and 'contentTabs.barVisible(inline)' in overlay
+assert 'contentTabs.body.addView(sheet' in overlay and 'contentTabs.barVisible(inline||fullscreenPanel)' in overlay
 assert 'seriesActive)CoverLoader.bind' in overlay and 'previewOnly' in related
 assert 'historyRecorder.observe(app,position,now,run' in session
 assert 'cadence.due(' in recorder and 'HistoryRepository.syncEnabled' in sync and 'HistoryRepository.isLatest' in sync
@@ -257,8 +257,8 @@ assert 'panel.addView(seek,new LinearLayout.LayoutParams(-1,dp(36)))' in overlay
 assert 'progressRow.addView(play,' in overlay and 'root.addView(play,' not in overlay
 doubleTap=overlay.split('public boolean onDoubleTap(MotionEvent e)')[1].split('public boolean onDoubleTapEvent')[0]
 assert 'relativeSeek(side)' in doubleTap and 'togglePlayback()' in doubleTap and 'session.ready()' in doubleTap
-assert 'showAtLocation(anchor.getRootView(),Gravity.CENTER,0,0)' in popup and 'showAsDropDown(' not in popup
-assert 'frame.height()-dp(24)' in popup and 'ScrollView' in popup and 'anchor.removeOnAttachStateChangeListener' in popup
+assert 'showAtLocation(anchor.getRootView(),Gravity.TOP|Gravity.LEFT,x,y)' in popup and 'showAsDropDown(' not in popup
+assert 'frame.width()-dp(16)' in popup and 'anchor.removeOnAttachStateChangeListener' in popup and 'window.setOutsideTouchable(false)' in popup
 assert 'duration.setText(e.seconds>0?stamp(e.seconds):"")' in overlay
 assert 'TitleRepository.Job' in seriesTitles and '!active||!list.isShown()' in seriesTitles
 assert 'seriesTitles.active(seriesActive)' in overlay and 'seriesTitles.close()' in overlay
@@ -278,3 +278,15 @@ audio_output=(java/'AudioOutput.java').read_text()
 assert 'v.adaptive&&v.started&&duration<=0' in audio_output
 assert 'new PlayerDialogs.Builder(host)' in (java/'FollowControl.java').read_text()
 print('PASS completed narration guard and managed follow confirmation')
+
+# 111: presentation-only fullscreen and selection tools.
+assert 'int desired=inline?1:0' in overlay and 'thinProgress' in overlay
+assert 'fullscreenPanelTouch()' in overlay and 'transcript.setTranslationY(offset)' in overlay
+assert 'lockHold();mode[0]=10' in overlay and 'if(!holdLocked||action==MotionEvent.ACTION_CANCEL)endHold()' in overlay
+assert 'ViewConfiguration.getLongPressTimeout()' in overlay and 'markAt(text,at)' in overlay
+assert 'player.wordTouch(e)' in main and 'selection.moveLeft(offset)' in popup and 'editMarked' in popup
+assert 'PlayerIconButton.FOLLOW' in overlay and 'Switch followBox' not in overlay
+community=(java/'CommunityPanel.java').read_text()
+assert 'community-comment-v1' in community and 'translationAllowed.getAsBoolean()' in community
+assert 'commentsPanel.active(page==1)' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
+print('PASS fullscreen panel, hold lock, anchored rule toolbar, visible comment translation wiring')

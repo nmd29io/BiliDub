@@ -11,7 +11,7 @@ import java.util.function.IntConsumer;
 final class PlayerContentTabs extends LinearLayout {
     final FrameLayout body;
     private final SwipePager pager;
-    private final LinearLayout bar;
+    private final LinearLayout bar;private View handle;
     private final FrameLayout rail;
     private final View indicator;
     private final TextView[] labels;
@@ -52,6 +52,8 @@ final class PlayerContentTabs extends LinearLayout {
         update();
     }
     private int dp(int n){return UiStyle.dp(getContext(),n);}
+    void fullscreenHandle(Runnable dismiss,View.OnTouchListener touch){TextView grip=new TextView(getContext());grip.setText("━━━━");grip.setTextSize(13);grip.setGravity(Gravity.CENTER);grip.setContentDescription("Vuốt để ẩn panel");grip.setOnClickListener(v->dismiss.run());grip.setOnTouchListener(touch);handle=grip;addView(grip,0,new LayoutParams(-1,dp(28)));grip.setVisibility(GONE);}
+    void fullscreenHandleVisible(boolean visible){if(handle!=null)handle.setVisibility(visible?VISIBLE:GONE);}
     void sheetOpen(boolean open){pager.setImportantForAccessibility(open?IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS:IMPORTANT_FOR_ACCESSIBILITY_AUTO);}
     void barVisible(boolean show){int visibility=show?VISIBLE:GONE;if(bar.getVisibility()!=visibility){cancel();bar.setVisibility(visibility);}}
     private void begin(int index){target=index;offset=0;pages[target].setVisibility(VISIBLE);pages[target].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);move(0);}

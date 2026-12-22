@@ -31,8 +31,9 @@ final class Playback {
     static final class Row {
         final double start;
         final String original,text;
+        final java.util.List<SpeechTextRules.Mark> marks;
         final boolean failed,music;
-        Row(double start,String original,String text,boolean failed,boolean music){this.start=start;this.original=original;this.text=text;this.failed=failed;this.music=music;}
+        Row(double start,String original,String text,boolean failed,boolean music,java.util.List<SpeechTextRules.Mark> marks){this.start=start;this.original=original;this.text=text;this.failed=failed;this.music=music;this.marks=marks;}
     }
     private final Captions captions;
     private final java.util.function.Consumer<String> log;
@@ -141,8 +142,8 @@ final class Playback {
     }
     synchronized Row row(String session,int at){
         if(id==null||!id.equals(session)||lines==null||at<0||at>=lines.length)return null;
-        String shown=textRules.display(translated[at]==null?lines[at]:translated[at]);
-        return new Row(starts[at],lines[at],translated[at]==null&&shown.equals(lines[at])?null:shown,failed[at],music[at]);
+        SpeechTextRules.Display display=textRules.marked(translated[at]==null?lines[at]:translated[at]);String shown=display.text;
+        return new Row(starts[at],lines[at],translated[at]==null&&shown.equals(lines[at])?null:shown,failed[at],music[at],display.marks);
     }
     private boolean controllable(String session){
         return id!=null&&id.equals(session)&&lines!=null&&prepareAllowed;
@@ -186,6 +187,7 @@ final class Playback {
     synchronized int rowCount(String session){return id!=null&&id.equals(session)&&lines!=null?lines.length:0;}
     synchronized int activeRow(String session){return id!=null&&id.equals(session)?captionRow:-1;}
     synchronized long transcriptRevision(String session){return id!=null&&id.equals(session)?revision:-1;}
+    synchronized boolean canTranslateComments(){return !busy&&(lines==null||!playing||index>=lines.length||audio.containsKey(index));}
     synchronized boolean speechActive(){return playing&&activeCue>=0&&output.hasCue(activeCue);}
     private int activeCue=-1;
     private double userRate=1,videoFactor=1,speechRate=1,remaining;

@@ -48,6 +48,16 @@ final class SpeechTextOptions {
     }
     static Map<String,String> matches(Activity a,String key){SharedPreferences p=TtsChoices.prefs(a);migrate(p);return TextRuleConfig.matching(p.getString(RULES,""),key);}
     static boolean omitted(Activity a,String key){SharedPreferences p=TtsChoices.prefs(a);migrate(p);return TextRuleConfig.omitted(p.getString(OMIT,""),key);}
+    static boolean editMarked(Activity a,String key,String value,boolean omission,boolean remove,SpeechTextRules.Mark mark,Runnable changed){
+        if(mark==null||mark.omission==omission||remove)return save(a,key,value,omission,remove,changed);
+        SharedPreferences p=TtsChoices.prefs(a);migrate(p);
+        String rules=p.getString(RULES,""),omit=p.getString(OMIT,"");
+        if(omission){rules=TextRuleConfig.replacement(rules,key,null);omit=TextRuleConfig.omit(omit,key,true);}
+        else{value=SpeechTextRules.norm(value);if(value.isEmpty())return false;omit=TextRuleConfig.omit(omit,key,false);rules=TextRuleConfig.replacement(rules,key,value);}
+        boolean replace=p.getBoolean(REPLACE,true)||!omission;
+        try{SpeechTextRules.create(replace,rules,omit);}catch(IllegalArgumentException e){Toast.makeText(a,e.getMessage(),Toast.LENGTH_LONG).show();return false;}
+        p.edit().putBoolean(REPLACE,replace).putString(RULES,rules).putString(OMIT,omit).apply();changed.run();return true;
+    }
     static boolean save(Activity a,String key,String value,boolean omission,boolean remove,Runnable changed){
         SharedPreferences p=TtsChoices.prefs(a);migrate(p);key=SpeechTextRules.norm(key);value=value==null?null:SpeechTextRules.norm(value);
         if(key.isEmpty()||key.length()>150||key.contains("=>")||(!omission&&!remove&&(value==null||value.isEmpty()))){

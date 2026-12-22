@@ -1,6 +1,6 @@
 # BiliDub architecture
 
-Current implementation at v0.12.42. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+Current implementation at v0.12.43. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
 
 ## Entry and lifecycle
 
@@ -28,6 +28,8 @@ Explore / history / share / paste / browser intent
 MainActivity handles all four PiP layout configuration changes directly; unexpected Activity recreation can reconnect to the service-owned live session and initializes chrome from its actual PiP/ready/position state; process-death playback restoration is not implemented. Explicit close/task removal ends the session except the intentional PiP audio-only handoff. Surface detach preserves the independent DASH audio track. When the selected external audio is ready, disable forced window and suspend only the video track; reselect its exact ID after attaching the new Surface with the previous GPU driver, avoiding a VO-option-triggered global seek. Other streams retain the fallback output-only path. Do not seek/reopen media merely to animate a view. PiP on Android 12+ uses early auto-enter parameters and video bounds; resize after entry. Surface retirement invalidates the generation immediately and queues exact-generation detach without an Activity-thread wait; true native window teardown is asynchronous. PiP suppresses source-hint updates during transition and refreshes after normal layout; presentation, Surface resize and MPV VIDEO_RECONFIG reset watchdog observation. PlaybackTiming preserves the last stable clock while seeking, identifies explicit seek completion or actual discontinuity, and keeps TTS audio/cue during ordinary interruptions. The existing MediaSession remains shared with native PiP; native RemoteActions expose audio-only, play/pause and seek (limited by system slot count). Explicit PiP audio-only finishes the Activity while retaining the session; notification/launcher reattach. Regular PiP dismissal still closes playback. Tracked native dialogs dismiss before PiP and on pause; late settings results cannot open in PiP. New Surface attachment waits for valid first geometry before GPU reconfiguration.
 
 Narration resume/rate changes must not restart a completed MediaPlayer. Portrait fullscreen is an explicit presentation flag. Community comments use the retained swipe pager beside information and Series; uploader opens a managed sheet.
+
+Fullscreen title opens the retained content panel; handle drag translates only the panel until settlement. Comments translate only committed visible rows with an isolated provider/profile-scoped cache key and a narration-readiness gate. Transcript rows carry immutable rule span metadata; one anchored toolbar and two draggable selection handles edit original rule identity. Recognized interjection omission entries expand repetition/elongation, ordinary terms remain literal.
 
 ## Video and subtitles
 

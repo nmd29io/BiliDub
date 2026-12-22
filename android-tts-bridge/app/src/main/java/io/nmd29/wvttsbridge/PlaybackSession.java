@@ -277,7 +277,8 @@ final class PlaybackSession implements AutoCloseable {
     private final ExecutorService qualityWorker=Executors.newSingleThreadExecutor(r->new Thread(r,"bilidub-stream-io"));
     private final ExecutorService transcriptWorker=Executors.newSingleThreadExecutor(r->new Thread(r,"bilidub-transcript"));
     private volatile BiliSource qualityRefresh;
-    private Playback playback;
+    private volatile Playback playback;
+    boolean canTranslateComments(){Playback p=playback;return p==null||p.canTranslateComments();}
     private ScheduledFuture<?> sampler;
     private boolean audioAdded,started,verified;
     private final PlaybackController playbackController=new PlaybackController();

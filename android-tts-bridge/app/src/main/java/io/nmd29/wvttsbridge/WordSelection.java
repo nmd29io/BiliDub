@@ -18,6 +18,9 @@ final class WordSelection {
         }
     }
     static WordSelection at(String text,int offset){WordSelection s=new WordSelection(text,Math.max(0,Math.min(text.length(),offset)));return s.words.isEmpty()?null:s;}
+    void range(int start,int end){for(int i=0;i<words.size();i++){if(words.get(i)[0]<=start&&words.get(i)[1]>start)left=i;if(words.get(i)[0]<end&&words.get(i)[1]>=end)right=i;}if(right<left)right=left;}
+    void moveLeft(int offset){WordSelection s=at(text,offset);if(s!=null)left=Math.min(right,s.left);}
+    void moveRight(int offset){WordSelection s=at(text,offset);if(s!=null)right=Math.max(left,s.right);}
     int start(){return words.get(left)[0];}
     int end(){return words.get(right)[1];}
     String phrase(){return text.substring(start(),end());}
