@@ -2,6 +2,12 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.44
+- Transcript is a retained swipe tab next to information/comments/series, with one compact search and actions row.
+- Compact inline transport, bottom-edge progress with retained touch area, short-tap transcript seek; long-press and highlighted-rule editing retained.
+- Confirm follow when relation lookup is unavailable; report safe API/HTTP failure stage and retain server-acknowledged mutation on readback failure.
+- [Release report](docs/releases/v0.12.44.md).
+
 ## v0.12.43
 - Inline seek at the video bottom; fullscreen title opens retained tabs with finger-tracked dismissal; hold 2× lock.
 - Visible comment translation, original toggle, compact anchored long-press rule editor, persistent rule highlights and repeat-aware interjection omissions.

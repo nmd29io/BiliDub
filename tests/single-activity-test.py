@@ -146,7 +146,7 @@ print('PASS native default buffering and actual response quality menu')
 feed=(java/'FeedPanel.java').read_text();browse=(java/'BrowsePanel.java').read_text()
 assert 'addTab("Tìm kiếm"' not in feed and 'PlayerIconButton.SEARCH' in browse
 sheet=(java/'PlayerSheet.java').read_text();related=(java/'RelatedPanel.java').read_text()
-assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'sheet.newList()' in overlay and 'media.series.current' in overlay
+assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'linesList=new ListView(host)' in overlay and 'media.series.current' in overlay
 assert 'list.addHeaderView(about,null,false)' in related and 'i-list.getHeaderViewsCount()' in related
 assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
 assert 'METADATA_KEY_ART' in service and 'ACTION_SEEK_TO' in service and 'onSeekTo(long position)' in service and 'CoverLoader.load(this,m.cover' in service
@@ -218,7 +218,7 @@ assert 'bindings.get(img)!=token' in covers and 'bindAttempt(ref,url,key,epoch,t
 assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
 assert 'Spinner audio=' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
 assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
-assert 'sheet.setHeadingAction(()->' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
+assert 'rules.setOnClickListener' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
 assert 'setHeadingAction(null)' in overlay and 'animate().translationY(0).setDuration(220)' in sheet
 assert 'boolean follow=!s.canScrollVertically(1)' in choices and 'dialog.setOnDismissListener(d->ui.removeCallbacks(refresh))' in choices
 print('PASS review 105 cover fallback/recycle guards, cache UI, interactive gestures, sheet and log follow')
@@ -240,7 +240,7 @@ tabs=(java/'PlayerContentTabs.java').read_text()
 recorder=(java/'HistoryRecorder.java').read_text();sync=(java/'HistorySync.java').read_text();historyApi=(java/'BiliHistoryApi.java').read_text()
 assert 'dp(36)' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
 assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(active+' in tabs
-assert 'PlayerIconButton.TRANSCRIPT' in tabs and 'hasSeries?seriesBody:null' in overlay
+assert 'new View[]{info,comments,transcript}' in tabs and 'hasSeries?seriesBody:null' in overlay
 assert 'contentTabs.body.addView(sheet' in overlay and 'contentTabs.barVisible(inline||fullscreenPanel)' in overlay
 assert 'seriesActive)CoverLoader.bind' in overlay and 'previewOnly' in related
 assert 'historyRecorder.observe(app,position,now,run' in session
@@ -290,3 +290,21 @@ community=(java/'CommunityPanel.java').read_text()
 assert 'community-comment-v1' in community and 'translationAllowed.getAsBoolean()' in community
 assert 'commentsPanel.active(page==1)' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
 print('PASS fullscreen panel, hold lock, anchored rule toolbar, visible comment translation wiring')
+
+# 112: compact inline transport, transcript short taps and explicit unknown-follow action.
+assert 'height=dp(inline?20:36)' in overlay and 'c.translate(0,dp(7))' in overlay
+assert 'layoutTransport(!mini&&!immersive());updateCaptionPosition()' in overlay
+assert 'else text.performClick()' in overlay and 'text.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);})' in overlay
+follow_control=(java/'FollowControl.java').read_text()
+assert 'if(state==-1)' in follow_control and 'setNeutralButton("Kiểm tra lại"' in follow_control
+assert 'confirmed=follow?2:0' in follow_control and 'BiliCommunity.followError(ex)' in follow_control
+print('PASS bottom aligned inline rail, short tap seek, confirmed follow and bounded diagnostics')
+
+# 112: transcript is a retained peer tab, not a nested sheet.
+assert 'new View[]{info,comments,transcript,series}' in tabs and 'TRANSCRIPT=2,SERIES=3' in tabs
+assert 'SheetMode.TRANSCRIPT' not in overlay and 'sheet.show("Bản chép lời"' not in overlay
+assert 'contentTabs.selectPage(PlayerContentTabs.TRANSCRIPT)' in overlay
+assert 'contentPage==PlayerContentTabs.TRANSCRIPT' in overlay and 'seriesActive=page==PlayerContentTabs.SERIES' in overlay
+assert 'if(!transcriptActive()||linesAdapter==null' in overlay and 'if(!transcriptActive()||!query.equals(transcriptQuery())' in overlay
+assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in overlay and 'hideTranscriptInput()' in overlay
+print('PASS transcript retained peer tab, active-only work, preserved controls and one fullscreen handle')

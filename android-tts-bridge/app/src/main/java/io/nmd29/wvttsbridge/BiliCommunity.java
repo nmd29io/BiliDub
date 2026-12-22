@@ -19,14 +19,26 @@ final class BiliCommunity {
             .addQueryParameter("platform","web").addQueryParameter("web_location","1550101").build();
     }
     static HttpUrl relation(String mid){return api("/x/relation").addQueryParameter("fid",mid(mid)).build();}
-    static HttpUrl modify(){return api("/x/relation/modify").build();}
+    static HttpUrl modify(){return api("/x/relation/modify")
+        .addQueryParameter("statistics","{\"appId\":100,\"platform\":5}")
+        .addQueryParameter("x-bili-device-req-json","{\"platform\":\"web\",\"device\":\"pc\",\"spmid\":\"333.1387\"}").build();}
     static int relationState(JSONObject root,String mid)throws Exception{
         JSONObject d=data(root,"Theo dõi");
         if(!mid(mid).equals(d.optString("mid",mid)))throw new IOException("Kênh không khớp");
-        return d.optInt("attribute",-1);
+        int state=d.optInt("attribute",-1);if(state!=0&&state!=1&&state!=2&&state!=6&&state!=128)throw new IOException("Thiếu trạng thái theo dõi");return state;
     }
     static boolean followed(int state){return state==2||state==6;}
     static boolean canModify(int state){return state==0||followed(state);}
+    /** Log only bounded internal categories; never remote message text or credentials. */
+    static String followError(Exception ex){
+        String message=ex.getMessage();if(message!=null){
+            java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:API|HTTP) -?[0-9]{1,5}$").matcher(message);
+            if(m.find())return m.group();
+            if(message.contains("thiếu CSRF")||message.startsWith("Đăng nhập"))return "Cần đăng nhập lại";
+            if(message.startsWith("Phiên"))return "Phiên đã thay đổi";
+        }
+        return ex.getClass().getSimpleName();
+    }
     static HttpUrl comments(String aid,int page,String cursor,boolean loggedIn,boolean newest)throws Exception{
         if(page<1||page>100||cursor==null||cursor.length()>4096)throw new IllegalArgumentException("Trang bình luận không hợp lệ");
         HttpUrl.Builder b=api(loggedIn?"/x/v2/reply":"/x/v2/reply/main").addQueryParameter("oid",mid(aid)).addQueryParameter("type","1");

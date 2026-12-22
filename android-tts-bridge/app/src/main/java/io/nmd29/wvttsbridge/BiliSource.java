@@ -173,7 +173,7 @@ final class BiliSource implements AutoCloseable {
     int followStatus(String mid)throws Exception{
         if(credential().isEmpty())throw new IOException("Đăng nhập Bilibili để theo dõi");
         if(mid.equals(BiliCookie.value(credential(),"DedeUserID")))return -2;
-        return BiliCommunity.relationState(rawJson(BiliCommunity.relation(mid),1024*1024),mid);
+        return BiliCommunity.relationState(rawJson(BiliCommunity.relation(mid),1024*1024,credential(),"https://space.bilibili.com/"+BiliCommunity.mid(mid)+"/dynamic"),mid);
     }
     void followChannel(String mid,boolean follow,String expectedScope)throws Exception{
         if(accountContext==null||!expectedScope.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên đã thay đổi");
@@ -183,10 +183,12 @@ final class BiliSource implements AutoCloseable {
         HttpUrl url=BiliCommunity.modify();
         if(!BiliCookie.api(url))throw new IOException("API không hợp lệ");
         FormBody body=new FormBody.Builder().add("fid",BiliCommunity.mid(mid)).add("act",follow?"1":"2")
-            .add("re_src","11").add("gaia_source","web_main").add("spmid","333.1387").add("csrf",csrf).build();
+            .add("re_src","11").add("gaia_source","web_main").add("spmid","333.1387")
+            .add("extend_content",new JSONObject().put("entity","user").put("entity_id",new java.math.BigInteger(mid)).put("fp",WEB_UA).toString())
+            .add("csrf",csrf).build();
         Request req=new Request.Builder().url(url).post(body).header("Cookie",deviceCookie(auth))
             .header("User-Agent",WEB_UA).header("Origin","https://space.bilibili.com")
-            .header("Referer","https://space.bilibili.com/"+mid+"/").build();
+            .header("Referer","https://space.bilibili.com/"+mid+"/dynamic").build();
         if(!expectedScope.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên đã thay đổi");
         try(Response r=execute(req)){
             if(!r.isSuccessful())throw new IOException("Theo dõi · HTTP "+r.code());

@@ -35,7 +35,11 @@ final class BiliCommunityTest {
         ok(BiliCommunity.followed(2)&&BiliCommunity.followed(6)&&!BiliCommunity.canModify(128)&&BiliCommunity.canModify(0),"relation states");
         ok(BiliCommunity.relationState(body(new JSONObject().put("mid",123).put("attribute",2)),"123")==2,"relation identity");
         try{BiliCommunity.relationState(body(new JSONObject().put("mid",999).put("attribute",2)),"123");throw new AssertionError("wrong relation");}catch(java.io.IOException expected){}
-        ok(BiliCookie.api(BiliCommunity.modify()),"mutation exact HTTPS API");
+        ok(BiliCookie.api(BiliCommunity.modify())&&BiliCommunity.modify().queryParameter("statistics")!=null,"mutation exact HTTPS API and web parameters");
+        try{BiliCommunity.relationState(body(new JSONObject().put("mid",123)),"123");throw new AssertionError("missing relation");}catch(java.io.IOException expected){}
+        ok(!BiliCommunity.canModify(1)&&!BiliCommunity.canModify(128),"private/blocked relation not guessed");
+        ok(BiliCommunity.followError(new java.io.IOException("Theo dõi · API -101")).equals("API -101"),"safe status");
+        ok(BiliCommunity.followError(new java.io.IOException("secret cookie")).equals("IOException"),"never leak arbitrary error");
         ok("token".equals(BiliCookie.value("SESSDATA=abc; bili_jct=token","bili_jct")),"CSRF extraction");
         System.out.println("PASS community URL, channel identity, signed pagination, comments and relation fixtures");
     }

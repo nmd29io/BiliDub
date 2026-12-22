@@ -2,13 +2,13 @@ package io.nmd29.wvttsbridge;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.graphics.Color;
 import android.view.*;
 import android.widget.*;
 import java.util.function.IntConsumer;
 
 /** Portrait controls below the video: persistent pages, with presentation-only swipe previews. */
 final class PlayerContentTabs extends LinearLayout {
+    static final int INFO=0,COMMENTS=1,TRANSCRIPT=2,SERIES=3;
     final FrameLayout body;
     private final SwipePager pager;
     private final LinearLayout bar;private View handle;
@@ -22,22 +22,20 @@ final class PlayerContentTabs extends LinearLayout {
     private float offset;
     private ValueAnimator motion;
 
-    PlayerContentTabs(Context c,View info,View comments,View series,String seriesLabel,Runnable transcript,Runnable beforeSelect,IntConsumer selected){
+    PlayerContentTabs(Context c,View info,View comments,View transcript,View series,String seriesLabel,Runnable beforeSelect,IntConsumer selected){
         super(c);setOrientation(VERTICAL);this.beforeSelect=beforeSelect;this.selected=selected;
-        pages=series==null?new View[]{info,comments}:new View[]{info,comments,series};
+        pages=series==null?new View[]{info,comments,transcript}:new View[]{info,comments,transcript,series};
         bar=new LinearLayout(c);bar.setGravity(Gravity.CENTER_VERTICAL);addView(bar,new LayoutParams(-1,dp(36)));
         rail=new FrameLayout(c);bar.addView(rail,new LayoutParams(0,-1,1));
         LinearLayout buttons=new LinearLayout(c);rail.addView(buttons,new FrameLayout.LayoutParams(-1,-1));
         labels=new TextView[pages.length];
         for(int i=0;i<labels.length;i++){
             final int index=i;TextView label=new TextView(c);labels[i]=label;
-            label.setText(i==0?"Thông tin":i==1?"Bình luận":seriesLabel);label.setTextSize(14);label.setGravity(Gravity.CENTER);
-            label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setOnClickListener(v->{beforeSelect.run();select(index);});
+            label.setText(i==INFO?"Thông tin":i==COMMENTS?"Bình luận":i==TRANSCRIPT?"Chép lời":seriesLabel);label.setTextSize(pages.length==4?13:14);label.setGravity(Gravity.CENTER);
+            label.setSingleLine(true);label.setContentDescription(i==TRANSCRIPT?"Bản chép lời":label.getText());label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setOnClickListener(v->{beforeSelect.run();select(index);});
             buttons.addView(label,new LayoutParams(0,-1,1));
         }
         indicator=new View(c);indicator.setBackgroundColor(UiStyle.accent(c));rail.addView(indicator,new FrameLayout.LayoutParams(1,dp(2),Gravity.BOTTOM|Gravity.LEFT));
-        PlayerIconButton words=new PlayerIconButton(c,PlayerIconButton.TRANSCRIPT,"Bản chép lời");words.setTextColor(UiStyle.accent(c));words.setBackgroundColor(Color.TRANSPARENT);words.setPadding(0,0,0,0);words.setOnClickListener(v->transcript.run());
-        bar.addView(words,new LayoutParams(dp(44),-1));
         body=new FrameLayout(c);addView(body,new LayoutParams(-1,0,1));
         pager=new SwipePager(c,new SwipePager.Host(){
             public boolean canStart(int direction,float x,float y){int next=active+direction;if(next<0||next>=pages.length)return false;begin(next);return true;}
@@ -57,6 +55,7 @@ final class PlayerContentTabs extends LinearLayout {
     void sheetOpen(boolean open){pager.setImportantForAccessibility(open?IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS:IMPORTANT_FOR_ACCESSIBILITY_AUTO);}
     void barVisible(boolean show){int visibility=show?VISIBLE:GONE;if(bar.getVisibility()!=visibility){cancel();bar.setVisibility(visibility);}}
     private void begin(int index){target=index;offset=0;pages[target].setVisibility(VISIBLE);pages[target].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);move(0);}
+    void selectPage(int index){cancel();if(index>=0&&index<pages.length)complete(index);}
     private void select(int index){
         cancel();if(index==active)return;
         begin(index);finish(true);
