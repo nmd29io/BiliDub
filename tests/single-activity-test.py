@@ -265,3 +265,16 @@ assert 'seriesTitles.active(seriesActive)' in overlay and 'seriesTitles.close()'
 assert 'pull(true)' in history and 'pull(false)' in history and 'scope=? AND at<?' in historyRepo
 assert 'stored+"/"+rows.size()' in sync and 'if(LOCAL.equals(scope)' in historyRepo
 print('PASS review 108 full-width seek, center double tap, constrained popup, series and history restore wiring')
+
+# Integration 110: retain native lifecycle and review tabs.
+assert 'portraitFullscreen||host.getResources()' in overlay
+assert 'void enterFullscreen(boolean portrait)' in overlay and 'void exitFullscreen()' in overlay
+assert '"Bình luận"' in tabs and 'commentsPanel.show()' in overlay
+assert 'SheetMode.CHANNEL' in overlay and 'media.ownerMid' in overlay
+assert 'commentsPanel.close()' in overlay and 'channelPanel.close()' in overlay and 'channelFollow.close()' in overlay
+assert 'staleFollowing(updated)' in feed and 'FeedCache.markFollowingChanged' in source
+print('PASS portrait fullscreen, lazy community tabs and scoped follow refresh')
+audio_output=(java/'AudioOutput.java').read_text()
+assert 'v.adaptive&&v.started&&duration<=0' in audio_output
+assert 'new PlayerDialogs.Builder(host)' in (java/'FollowControl.java').read_text()
+print('PASS completed narration guard and managed follow confirmation')

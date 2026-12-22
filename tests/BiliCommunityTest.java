@@ -1,0 +1,42 @@
+package io.nmd29.wvttsbridge;
+
+import org.json.*;
+import okhttp3.HttpUrl;
+
+final class BiliCommunityTest {
+    static void ok(boolean value,String label){if(!value)throw new AssertionError(label);}
+    static JSONObject body(JSONObject d)throws Exception{return new JSONObject().put("code",0).put("data",d);}
+    static JSONObject reply(String id,String aid,String text)throws Exception{
+        return new JSONObject().put("rpid",id).put("oid",aid).put("member",new JSONObject().put("uname","UP"))
+            .put("content",new JSONObject().put("message",text)).put("like",3).put("rcount",2);
+    }
+    public static void main(String[] args)throws Exception{
+        HttpUrl ch=BiliCommunity.channel("123",2);
+        ok(BiliCookie.api(ch)&&"123".equals(ch.queryParameter("mid"))&&"2".equals(ch.queryParameter("pn")),"channel url");
+        ok(BiliWbi.sign(ch,"ea1db124af3c7062474693fa704f4ff8",1700000000).queryParameter("w_rid").matches("[a-f0-9]{32}"),"channel WBI");
+        try{BiliCommunity.channel("123&mid=9",1);throw new AssertionError("invalid channel");}catch(IllegalArgumentException expected){}
+        JSONArray vids=new JSONArray().put(new JSONObject().put("bvid","BV1hLUhzVEgE").put("title","video").put("mid",123).put("length","1:20"))
+            .put(new JSONObject().put("bvid","BV1Qu4m1g7SL").put("title","wrong owner").put("mid",999));
+        BiliFeed.Page uploads=BiliCommunity.channelPage(body(new JSONObject().put("list",new JSONObject().put("vlist",vids)).put("page",new JSONObject().put("count",40))),1,"123");
+        ok(uploads.items.size()==1&&uploads.more&&uploads.items.get(0).duration.equals("1:20"),"channel identity and pagination");
+        String offset="{\"type\":1,\"data\":\"xy&z\"}";
+        HttpUrl guest=BiliCommunity.comments("456",2,offset,false,false);
+        ok(guest.encodedPath().equals("/x/v2/reply/main")&&new JSONObject(guest.queryParameter("pagination_str")).getString("offset").equals(offset),"opaque offset");
+        HttpUrl loggedIn=BiliCommunity.comments("456",3,"",true,true);
+        ok(loggedIn.encodedPath().equals("/x/v2/reply")&&"3".equals(loggedIn.queryParameter("pn"))&&"0".equals(loggedIn.queryParameter("sort")),"logged-in page and latest");
+        JSONObject good=reply("987","456","你好");
+        JSONArray replies=new JSONArray().put(good).put(reply("888","999","wrong aid")).put(reply("986","456","second"));
+        JSONObject data=new JSONObject().put("replies",replies).put("top_replies",new JSONArray().put(good))
+            .put("cursor",new JSONObject().put("is_end",false).put("pagination_reply",new JSONObject().put("next_offset",offset)));
+        BiliCommunity.Comments comments=BiliCommunity.commentPage(body(data),"456",1,"",false);
+        ok(comments.rows.size()==2&&comments.more&&offset.equals(comments.cursor)&&comments.rows.get(0).likes==3,"dedupe pinned, aid, cursor");
+        ok(!BiliCommunity.commentPage(body(data),"456",2,offset,false).more,"nonadvancing cursor");
+        ok(BiliCommunity.commentPage(body(new JSONObject().put("replies",JSONObject.NULL)),"456",1,"",false).rows.isEmpty(),"empty comments");
+        ok(BiliCommunity.followed(2)&&BiliCommunity.followed(6)&&!BiliCommunity.canModify(128)&&BiliCommunity.canModify(0),"relation states");
+        ok(BiliCommunity.relationState(body(new JSONObject().put("mid",123).put("attribute",2)),"123")==2,"relation identity");
+        try{BiliCommunity.relationState(body(new JSONObject().put("mid",999).put("attribute",2)),"123");throw new AssertionError("wrong relation");}catch(java.io.IOException expected){}
+        ok(BiliCookie.api(BiliCommunity.modify()),"mutation exact HTTPS API");
+        ok("token".equals(BiliCookie.value("SESSDATA=abc; bili_jct=token","bili_jct")),"CSRF extraction");
+        System.out.println("PASS community URL, channel identity, signed pagination, comments and relation fixtures");
+    }
+}

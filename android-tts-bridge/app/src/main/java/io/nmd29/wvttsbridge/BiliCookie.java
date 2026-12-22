@@ -45,6 +45,7 @@ final class BiliCookie {
         for(String item:header.split(";")){int eq=item.indexOf('=');if(eq>=0)put(out,item.substring(0,eq).trim(),item.substring(eq+1).trim());}
         return out;
     }
+    static String value(String header,String name){String value=parse(header).get(name);return value==null?"":value;}
     static boolean hasDevice(String header){Map<String,String> v=parse(header);return v.containsKey("buvid3")&&v.containsKey("buvid4");}
     static String guest(String b3,String b4,long now){
         Map<String,String> v=new HashMap<>();put(v,"buvid3",b3);put(v,"buvid4",b4);put(v,"b_nut",Long.toString(now));

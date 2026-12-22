@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.42
+- Integrate review 108 and main 109: portrait fullscreen, uploader, follow/unfollow and lazy comments in retained swipe tabs.
+- Prevent redundant narration restart at audio completion; retain event-aware MPV clock, PiP/audio retention, history and series improvements; release code 110.
+- [Integration report](docs/releases/v0.12.42.md).
+
 ## v0.12.41 (review candidate)
 - Native auto-enter PiP, generation-bound Surface retirement and MPV event-aware seek classification; keep narration through output transitions.
 - Review 2: avoid UI-thread Surface retire wait, redundant PiP parameter/layout updates and video recovery during transition; versionCode 101.

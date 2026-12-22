@@ -34,8 +34,8 @@ java -jar "$DEPS/ecj.jar" -1.8 -proc:none -nowarn -bootclasspath "$ANDROID_JAR:$
 if [[ -n "${BILI_TEST_JSON_JAR:-}" ]]; then
   TEST_CP="$BILI_TEST_JSON_JAR:$BUILD/classes:$CP:$ANDROID_JAR"
   mkdir -p "$BUILD/testclasses"
-  javac -cp "$TEST_CP" -d "$BUILD/testclasses" "$ROOT/tests/BiliPlaySessionTest.java" "$ROOT/tests/BiliAccountTest.java" "$ROOT/tests/BiliSourceTest.java" "$ROOT/tests/SeriesInfoTest.java"
-  for test in BiliPlaySessionTest BiliAccountTest BiliSourceTest SeriesInfoTest; do
+  javac -cp "$TEST_CP" -d "$BUILD/testclasses" "$ROOT/tests/BiliPlaySessionTest.java" "$ROOT/tests/BiliAccountTest.java" "$ROOT/tests/BiliSourceTest.java" "$ROOT/tests/SeriesInfoTest.java" "$ROOT/tests/BiliCommunityTest.java"
+  for test in BiliPlaySessionTest BiliAccountTest BiliSourceTest SeriesInfoTest BiliCommunityTest; do
     java -cp "$BUILD/testclasses:$TEST_CP" "io.nmd29.wvttsbridge.$test"
   done
 fi

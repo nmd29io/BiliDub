@@ -11,6 +11,7 @@ import org.json.*;
 /** Resolves public Bilibili links into the same validated payload as /open. */
 final class BiliSource implements AutoCloseable {
     private static final String API="https://api.bilibili.com/x/";
+    private static final String WEB_UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     
     private static final Pattern LINK=Pattern.compile("https?://[^\\s<>\\u3000【】（）\\[\\]\"，。；、]+",Pattern.CASE_INSENSITIVE);
     private static final Pattern VIDEO=Pattern.compile("^/(?:[a-z]{2}(?:-[A-Za-z]{2})?/)?video/(BV[0-9A-Za-z]{10}|av[0-9]{1,20})/?$");
@@ -92,9 +93,12 @@ final class BiliSource implements AutoCloseable {
     private Response request(HttpUrl url,String auth,String referer)throws IOException{
         if(closed)throw new IOException("Đã hủy");
         if(!BiliCookie.api(url))auth="";
-        Request.Builder req=new Request.Builder().url(url).header("User-Agent",BiliCookie.api(url)?BiliPlaySession.API_UA:BiliLogin.UA)
+        boolean space=BiliCookie.api(url)&&"/x/space/wbi/arc/search".equals(url.encodedPath());
+        boolean community=space||BiliCookie.api(url)&&(url.encodedPath().equals("/x/relation")||url.encodedPath().startsWith("/x/v2/reply"));
+        Request.Builder req=new Request.Builder().url(url).header("User-Agent",community?WEB_UA:BiliCookie.api(url)?BiliPlaySession.API_UA:BiliLogin.UA)
             .header("Referer",referer).header("Accept",BiliCookie.api(url)?"*/*":shortHost(url)?"text/html":"application/json");
-        if(BiliCookie.api(url))req.header("env","prod").header("app-key","android64").header("x-bili-aurora-zone","sh001");
+        if(space){req.header("Origin","https://space.bilibili.com");req.header("Referer","https://space.bilibili.com/"+BiliCommunity.mid(url.queryParameter("mid"))+"/");}
+        else if(BiliCookie.api(url)&&!community)req.header("env","prod").header("app-key","android64").header("x-bili-aurora-zone","sh001");
         if(!auth.isEmpty())req.header("Cookie",auth);
         trace.inc(url.encodedPath().endsWith("/playurl")?SessionTrace.Count.PLAYURL:SessionTrace.Count.OTHER_HTTP);
         return execute(req.build());
@@ -156,6 +160,40 @@ final class BiliSource implements AutoCloseable {
             url=BiliWbi.sign(url,wbiKey,System.currentTimeMillis()/1000);
         }
         return BiliFeed.parse(mode,rawJson(url,2*1024*1024),page);
+    }
+    BiliFeed.Page channelVideos(String mid,int page)throws Exception{
+        HttpUrl url=BiliCommunity.channel(mid,page);
+        if(wbiKey.isEmpty())wbiKey=BiliWbi.key(rawJson(BiliLogin.NAV,1024*1024));
+        return BiliCommunity.channelPage(rawJson(BiliWbi.sign(url,wbiKey,System.currentTimeMillis()/1000),2*1024*1024),page,mid);
+    }
+    BiliCommunity.Comments comments(String aid,int page,String cursor,boolean newest)throws Exception{
+        boolean loggedIn=!credential().isEmpty();
+        return BiliCommunity.commentPage(rawJson(BiliCommunity.comments(aid,page,cursor,loggedIn,newest),2*1024*1024),aid,page,cursor,loggedIn);
+    }
+    int followStatus(String mid)throws Exception{
+        if(credential().isEmpty())throw new IOException("Đăng nhập Bilibili để theo dõi");
+        if(mid.equals(BiliCookie.value(credential(),"DedeUserID")))return -2;
+        return BiliCommunity.relationState(rawJson(BiliCommunity.relation(mid),1024*1024),mid);
+    }
+    void followChannel(String mid,boolean follow,String expectedScope)throws Exception{
+        if(accountContext==null||!expectedScope.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên đã thay đổi");
+        String auth=credential(),csrf=BiliCookie.value(auth,"bili_jct");
+        if(auth.isEmpty()||csrf.isEmpty())throw new IOException("Cần đăng nhập lại Bilibili (thiếu CSRF)");
+        if(mid.equals(BiliCookie.value(auth,"DedeUserID")))throw new IOException("Đây là kênh của bạn");
+        HttpUrl url=BiliCommunity.modify();
+        if(!BiliCookie.api(url))throw new IOException("API không hợp lệ");
+        FormBody body=new FormBody.Builder().add("fid",BiliCommunity.mid(mid)).add("act",follow?"1":"2")
+            .add("re_src","11").add("gaia_source","web_main").add("spmid","333.1387").add("csrf",csrf).build();
+        Request req=new Request.Builder().url(url).post(body).header("Cookie",deviceCookie(auth))
+            .header("User-Agent",WEB_UA).header("Origin","https://space.bilibili.com")
+            .header("Referer","https://space.bilibili.com/"+mid+"/").build();
+        if(!expectedScope.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên đã thay đổi");
+        try(Response r=execute(req)){
+            if(!r.isSuccessful())throw new IOException("Theo dõi · HTTP "+r.code());
+            ResponseBody b=r.body();if(b==null||b.contentLength()>1024*1024||b.source().request(1024*1024+1L))throw new IOException("Phản hồi theo dõi không hợp lệ");
+            JSONObject result=new JSONObject(b.string());if(result.optInt("code",-1)!=0)throw new IOException("Theo dõi · API "+result.optInt("code",-1));
+            FeedCache.markFollowingChanged(accountContext,expectedScope);
+        }
     }
     interface Fetcher {JSONObject get(HttpUrl url,int max)throws Exception;}
     static String id(Object raw)throws IOException{
@@ -337,6 +375,9 @@ final class BiliSource implements AutoCloseable {
         if(result.optBoolean("is_drm")||result.optInt("is_drm",0)==1||result.optBoolean("is_preview")||result.optInt("is_preview",0)==1)throw new IOException("Luồng không khả dụng");
         JSONObject media=chooseMedia(result,qn);
         JSONObject meta=emptyMeta(bvid,aid,cid,v.part,duration,title).put("cover",BiliFeed.cover(info.optString("pic","")));
+        JSONObject dim=page.optJSONObject("dimension");if(dim==null)dim=info.optJSONObject("dimension");
+        if(dim!=null){int w=dim.optInt("width"),h=dim.optInt("height");if(w>0&&h>0)meta.put("portraitVideo",h>w);}
+        JSONObject owner=info.optJSONObject("owner");if(owner!=null){String mid=owner.optString("mid");if(mid.matches("[1-9][0-9]{0,19}"))meta.put("ownerMid",mid);}
         try{SeriesInfo.video(meta,info,pages,bvid);}catch(org.json.JSONException ignored){}
         return mediaPayload("/video/"+bvid+"/?p="+v.part,meta,media);
     }

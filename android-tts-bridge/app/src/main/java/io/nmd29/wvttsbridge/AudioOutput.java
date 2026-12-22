@@ -24,7 +24,7 @@ final class AudioOutput implements Playback.Output {
     public void onCompletion(Runnable listener){completion=listener;}
     private static final class Voice {
         final int cue,token,epoch; final MediaPlayer player;
-        boolean prepared,wantPlay=true,adaptive;
+        boolean prepared,wantPlay=true,adaptive,started;
         long natural,deadline;double rate;Runnable expiry;
         Voice(int cue,int token,int epoch,MediaPlayer player){this.cue=cue;this.token=token;this.epoch=epoch;this.player=player;}
     }
@@ -85,10 +85,13 @@ final class AudioOutput implements Playback.Output {
         if(!v.adaptive&&left<=0){release(v);return;}
         try{
             double duration=(v.player.getDuration()-v.player.getCurrentPosition())/1000.0;
+            // A resume/rate update may race the queued completion callback. Never
+            // call start on an already completed narration player (which rewinds it).
+            if(v.adaptive&&v.started&&duration<=0){release(v);return;}
             float speed=(float)(v.adaptive?v.rate:Math.min(Math.max(1.5,v.rate),Math.max(v.rate,duration/Math.max(.05,left))));
             try{v.player.setPlaybackParams(new PlaybackParams().allowDefaults().setSpeed(speed).setPitch(1f));}
             catch(IllegalArgumentException|IllegalStateException e){BridgeLog.add("Audio · không đổi được tốc độ");}
-            mix();v.player.start();if(v.adaptive){double actual=speed;try{actual=v.player.getPlaybackParams().getSpeed();}catch(RuntimeException ignored){}meter=new Meter(v.cue,duration,actual,true);}
+            mix();if(!v.player.isPlaying())v.player.start();v.started=true;if(v.adaptive){double actual=speed;try{actual=v.player.getPlaybackParams().getSpeed();}catch(RuntimeException ignored){}meter=new Meter(v.cue,duration,actual,true);}
         }catch(RuntimeException e){BridgeLog.add("Audio · lỗi start");release(v);}
     }
     public void resume(double left,double rate){resumeCue(-1,left,left,rate);}

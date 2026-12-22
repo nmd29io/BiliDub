@@ -38,11 +38,23 @@ final class AdaptivePlaybackTest {
             SpeechSyncTest.check(resumed==PlaybackTiming.Result.CONTINUOUS,"surface restart is not seek");
             p.sync(state(id,6,timing.position(),true,false,false,1.25).put("visible",true));
             SpeechSyncTest.check(out.current==0&&out.starts==starts&&out.stops==stops,"PiP retains audio and cue");
+            // Repeated output interruptions and duplicate restart events must not
+            // re-enqueue the current narration, even when the visible state flaps.
+            long seq=6;
+            for(int i=0;i<4;i++){
+                long time=2650+i*100;now.set(time);
+                SpeechSyncTest.check(timing.sample(2.2,1.25,time,true,3+i*2,2+i*2)==PlaybackTiming.Result.WAITING,"repeat reconfig");
+                p.sync(state(id,++seq,timing.position(),false,false,false,1.25));
+                now.set(time+50);
+                SpeechSyncTest.check(timing.sample(2.2,1.25,time+50,false,3+i*2,4+i*2)==PlaybackTiming.Result.CONTINUOUS,"repeat restart");
+                p.sync(state(id,++seq,timing.position(),true,false,false,1.25));
+                SpeechSyncTest.check(out.starts==starts&&out.stops==stops&&out.current==0,"no duplicate TTS cue");
+            }
             out.complete();waitFor(()->out.current==1);
-            now.set(6100);p.sync(state(id,7,6,false,false,true,1));SpeechSyncTest.check(out.current==1,"EOF drains");
+            now.set(6100);p.sync(state(id,++seq,6,false,false,true,1));SpeechSyncTest.check(out.current==1,"EOF drains");
             out.complete();waitFor(()->out.current==2);out.complete();SpeechSyncTest.check(out.current<0,"EOF fully read");
-            p.sync(state(id,8,0,true,true,false,1));waitFor(()->out.current==0);
-            p.sync(state(id,9,4,true,true,false,1));waitFor(()->out.current==2);
+            p.sync(state(id,++seq,0,true,true,false,1));waitFor(()->out.current==0);
+            p.sync(state(id,++seq,4,true,true,false,1));waitFor(()->out.current==2);
             SpeechSyncTest.check(out.starts>=5,"seek replans");System.out.println("PASS adaptive playback queue, pause/resume, EOF, seek");
         }finally{p.close();}
     }

@@ -22,20 +22,20 @@ final class PlayerContentTabs extends LinearLayout {
     private float offset;
     private ValueAnimator motion;
 
-    PlayerContentTabs(Context c,View info,View series,String seriesLabel,Runnable transcript,Runnable beforeSelect,IntConsumer selected){
+    PlayerContentTabs(Context c,View info,View comments,View series,String seriesLabel,Runnable transcript,Runnable beforeSelect,IntConsumer selected){
         super(c);setOrientation(VERTICAL);this.beforeSelect=beforeSelect;this.selected=selected;
-        pages=series==null?new View[]{info}:new View[]{info,series};
+        pages=series==null?new View[]{info,comments}:new View[]{info,comments,series};
         bar=new LinearLayout(c);bar.setGravity(Gravity.CENTER_VERTICAL);addView(bar,new LayoutParams(-1,dp(36)));
         rail=new FrameLayout(c);bar.addView(rail,new LayoutParams(0,-1,1));
         LinearLayout buttons=new LinearLayout(c);rail.addView(buttons,new FrameLayout.LayoutParams(-1,-1));
         labels=new TextView[pages.length];
         for(int i=0;i<labels.length;i++){
             final int index=i;TextView label=new TextView(c);labels[i]=label;
-            label.setText(i==0?"Thông tin":seriesLabel);label.setTextSize(14);label.setGravity(Gravity.CENTER);
-            label.setSingleLine(true);label.setOnClickListener(v->{beforeSelect.run();select(index);});
-            buttons.addView(label,new LayoutParams(dp(i==0?88:116),-1));
+            label.setText(i==0?"Thông tin":i==1?"Bình luận":seriesLabel);label.setTextSize(14);label.setGravity(Gravity.CENTER);
+            label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setOnClickListener(v->{beforeSelect.run();select(index);});
+            buttons.addView(label,new LayoutParams(0,-1,1));
         }
-        indicator=new View(c);indicator.setBackgroundColor(UiStyle.accent(c));rail.addView(indicator,new FrameLayout.LayoutParams(dp(88),dp(2),Gravity.BOTTOM|Gravity.LEFT));
+        indicator=new View(c);indicator.setBackgroundColor(UiStyle.accent(c));rail.addView(indicator,new FrameLayout.LayoutParams(1,dp(2),Gravity.BOTTOM|Gravity.LEFT));
         PlayerIconButton words=new PlayerIconButton(c,PlayerIconButton.TRANSCRIPT,"Bản chép lời");words.setTextColor(UiStyle.accent(c));words.setBackgroundColor(Color.TRANSPARENT);words.setPadding(0,0,0,0);words.setOnClickListener(v->transcript.run());
         bar.addView(words,new LayoutParams(dp(44),-1));
         body=new FrameLayout(c);addView(body,new LayoutParams(-1,0,1));
@@ -48,6 +48,7 @@ final class PlayerContentTabs extends LinearLayout {
         body.addView(pager,new FrameLayout.LayoutParams(-1,-1));
         for(View page:pages)pager.addView(page,new FrameLayout.LayoutParams(-1,-1));
         pager.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)cancel();});
+        rail.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->underline(active));
         update();
     }
     private int dp(int n){return UiStyle.dp(getContext(),n);}
@@ -60,14 +61,14 @@ final class PlayerContentTabs extends LinearLayout {
     }
     private void move(float dx){
         if(target<0)return;
-        int w=pager.getWidth(),direction=target-active;
+        int w=pager.getWidth(),direction=target>active?1:-1;
         offset=direction>0?Math.max(-w,Math.min(0,dx)):Math.min(w,Math.max(0,dx));
         pages[active].setTranslationX(offset);pages[target].setTranslationX(offset+direction*w);
         float fraction=w==0?0:Math.abs(offset)/w;underline(active+(target-active)*fraction);
     }
     private void finish(boolean commit){
         if(target<0)return;
-        int dest=commit?target:active;float end=commit?(active-target)*pager.getWidth():0;
+        int dest=commit?target:active;float end=commit?(target>active?-1:1)*pager.getWidth():0;
         if(!NativeMotion.enabled()||pager.getWidth()==0){complete(dest);return;}
         motion=SwipePager.settle(offset,end,this::move,()->{motion=null;complete(dest);});motion.start();
     }
@@ -82,8 +83,9 @@ final class PlayerContentTabs extends LinearLayout {
         underline(active);
     }
     private void underline(float position){
-        float f=Math.max(0,Math.min(1,position));indicator.setTranslationX(dp(88)*f);
-        float scale=(dp(88)+(dp(116)-dp(88))*f)/dp(88);indicator.setPivotX(0);indicator.setScaleX(scale);
+        float f=Math.max(0,Math.min(pages.length-1,position));
+        float width=rail.getWidth()/(float)pages.length;indicator.setTranslationX(width*f);
+        indicator.setPivotX(0);indicator.setScaleX(width);
     }
     @Override protected void onVisibilityChanged(View changed,int visibility){super.onVisibilityChanged(changed,visibility);if(visibility!=VISIBLE&&pager!=null)cancel();}
     @Override protected void onDetachedFromWindow(){cancel();super.onDetachedFromWindow();}
