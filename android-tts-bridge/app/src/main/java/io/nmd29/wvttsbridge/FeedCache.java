@@ -21,6 +21,11 @@ final class FeedCache {
     static boolean usable(long epoch){synchronized(memory){return epoch==generation&&!clearing;}}
     static long epoch(){synchronized(memory){return generation;}}
     static String scope(Context c){return BiliAccountStore.feedScope(c);}
+    static long followingChangedAt(Context c,String scope){return c.getSharedPreferences("feed_nav",0).getLong(scope+"-following-changed",0);}
+    static synchronized void markFollowingChanged(Context c,String scope){
+        long now=Math.max(System.currentTimeMillis(),followingChangedAt(c,scope)+1);
+        c.getSharedPreferences("feed_nav",0).edit().putLong(scope+"-following-changed",now).apply();
+    }
     static String key(String scope,BiliFeed.Mode mode,String query){return CueContext.hash("feed-list-v1",scope,mode.name(),query==null?"":query);}
     static final class Snapshot {
         final List<BiliFeed.Item> items;final String cursor;final int page,first,top;final boolean more;final long updated;

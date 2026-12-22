@@ -66,8 +66,14 @@ final class PlayerOverlay {
     private FrameLayout shell,videoRoot,videoArea;
     private HomePanel home;private BrowsePanel browse;private boolean browseResumed;
     private LinearLayout miniBar,transcriptBody,seriesBody;
-    private FrameLayout transcript;private PlayerSheet sheet;private enum SheetMode{NONE,SERIES,TRANSCRIPT}private SheetMode sheetMode=SheetMode.NONE;
+    private FrameLayout transcript;private PlayerSheet sheet;private enum SheetMode{NONE,SERIES,TRANSCRIPT,CHANNEL}private SheetMode sheetMode=SheetMode.NONE;
     private RelatedPanel relatedPanel;
+    private CommunityPanel commentsPanel,channelPanel;
+    private FollowControl channelFollow;
+    private LinearLayout infoPane;
+    private TextView aboutTab,commentsTab;
+    private boolean commentsSelected;
+
     private TextView detailTitle,seriesOrder;private ListView episodeList;private boolean ascending=true;private final ArrayList<SeriesInfo.Episode> episodeRows=new ArrayList<>();
     private TextView miniTime,miniTitle;
     private PlayerIconButton miniPlay;
@@ -77,7 +83,8 @@ final class PlayerOverlay {
     private ListView linesList;
     private EditText search;private TextView transcriptNotice;
     private TranscriptAdapter linesAdapter;
-    private boolean mini,transcriptShown=true,follow=true;
+    private boolean mini,transcriptShown=true,follow=true,portraitFullscreen;
+    private boolean preferPortraitFullscreen;
     private PlayerIconButton minimize; private double resumeAt;
     private int lastActive=-2;
     private long lastRevision=-2;
@@ -267,7 +274,9 @@ final class PlayerOverlay {
         progressRow.addView(seek,new LinearLayout.LayoutParams(0,dp(36),1));
         qualityLabel=new TextView(host);qualityLabel.setTextSize(13);qualityLabel.setTextColor(Color.WHITE);qualityLabel.setGravity(Gravity.CENTER);qualityLabel.setPadding(dp(8),0,dp(8),0);qualityLabel.setText(session.selected().label());qualityLabel.setContentDescription("Chất lượng video · "+session.selected().label());qualityLabel.setOnClickListener(v->qualityMenu());progressRow.addView(qualityLabel,new LinearLayout.LayoutParams(-2,-1));
         rotate=miniIcon(PlayerIconButton.EXPAND,"Toàn màn hình hoặc xoay màn hình",this::rotateScreen);rotate.setTextColor(Color.WHITE);progressRow.addView(rotate,new LinearLayout.LayoutParams(dp(44),-1));
-        rotate.setOnLongClickListener(v->{host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);showGesture("Xoay tự động",1000);return true;});
+        rotate.setOnLongClickListener(v->{fullscreenMenu();return true;});
+        rotate.setTooltipText("Toàn màn hình · nhấn giữ để chọn dọc/ngang");
+        preferPortraitFullscreen=media.portraitVideo;
         play.setEnabled(false);play.setVisibility(View.GONE);
         caption.setVisibility(showCaptions&&caption.length()>0?View.VISIBLE:View.GONE);
         boolean newShell=shell==null;if(newShell)shell=new FrameLayout(host);else shell.removeAllViews();shell.setBackgroundColor(Color.BLACK);
@@ -427,11 +436,28 @@ final class PlayerOverlay {
         });
     }
     private void rotateScreen(){
-        endHold();
-        boolean landscape=host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
-        host.setRequestedOrientation(landscape?ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        if(immersive()){exitFullscreen();return;}
+        enterFullscreen(preferPortraitFullscreen);
     }
-    private boolean immersive(){return !pipMode&&!pipRequest&&!mini&&host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;}
+    private void enterFullscreen(boolean portrait){
+        if(mini||pipMode||pipRequest)return;
+        endHold();preferPortraitFullscreen=portrait;portraitFullscreen=portrait;
+        if(sheetMode!=SheetMode.NONE)closeSheet();
+        host.setRequestedOrientation(portrait?ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        applyOrientation();
+    }
+    private void exitFullscreen(){
+        endHold();portraitFullscreen=false;
+        host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+        applyOrientation();
+    }
+    private void fullscreenMenu(){
+        new android.app.AlertDialog.Builder(host).setTitle("Toàn màn hình")
+            .setItems(new String[]{"Dọc","Ngang","Xoay tự động"},(d,i)->{
+                if(i<2)enterFullscreen(i==0);else{portraitFullscreen=false;host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);applyOrientation();}
+            }).setNegativeButton("Đóng",null).show();
+    }
+    private boolean immersive(){return !pipMode&&!pipRequest&&!mini&&(portraitFullscreen||host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE);}
     private void applyOrientation(){
         if(shell==null||!playerInitialized)return;
         if(pipMode||pipRequest){layoutMode();return;}
@@ -447,7 +473,7 @@ final class PlayerOverlay {
     private boolean pipAvailable(){return host.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE);}
     private android.app.PictureInPictureParams pipParams(){
         android.graphics.Rect rect=new android.graphics.Rect();videoArea.getGlobalVisibleRect(rect);
-        android.app.PictureInPictureParams.Builder b=new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(16,9));
+        android.app.PictureInPictureParams.Builder b=new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(media.portraitVideo?9:16,media.portraitVideo?16:9));
         if(!rect.isEmpty()&&!pipMode)b.setSourceRectHint(rect);
         PictureControls.apply(b,host,id,latestFrame==null?session.intent():!latestFrame.stopped);
         return b.build();
@@ -485,7 +511,7 @@ final class PlayerOverlay {
         else{applyOrientation();showControls(true);}
     }
     void onStart(){foreground=true;pipDismissed=false;presentation();}
-    void onResume(){manualAudio=false;if(!host.isInPictureInPictureMode()){pipWasVisible=false;pipMode=false;pipRequest=false;}browseResumed=true;presentation();completeOpening();if(home!=null)home.refresh();if(browse!=null)browse.active(!pipMode&&mini&&!transcriptShown);applyOrientation();}
+    void onResume(){manualAudio=false;if(!host.isInPictureInPictureMode()){pipWasVisible=false;pipMode=false;pipRequest=false;}browseResumed=true;presentation();completeOpening();if(home!=null)home.refresh();if(browse!=null)browse.active(!pipMode&&mini&&!transcriptShown);if(playerInitialized&&!mini&&!pipMode){if(sheetMode==SheetMode.CHANNEL&&channelPanel!=null)channelPanel.show();else if(sheetMode==SheetMode.NONE)selectInfoTab(commentsSelected);}applyOrientation();}
     void onPause(){if(transcriptSelection!=null)transcriptSelection.dismiss();if(seekHintActive)hideGesture();cancelMiniMotion();if(speedHint!=null)speedHint.setVisibility(View.GONE);browseResumed=false;if(browse!=null)browse.active(false);saveHistory();endHold();host.stopVoicePreview();}
     void onStop(){
         foreground=false;
@@ -590,7 +616,7 @@ final class PlayerOverlay {
     private int themeColor(int attr,int fallback){android.util.TypedValue t=new android.util.TypedValue();return host.getTheme().resolveAttribute(attr,t,true)?t.data:fallback;}
     private void openOther(VideoOpenRequest request){
         try{BiliSource.shareUrl(request.raw);}catch(Exception e){Toast.makeText(host,e.getMessage(),Toast.LENGTH_LONG).show();return;}
-        if(request.same(media.videoId,media.aid)){if(request.seekCurrent())seekAbsolute(request.at);setMini(false);return;}
+        if(request.same(media.videoId,media.aid)){if(request.seekCurrent())seekAbsolute(request.at);if(sheetMode!=SheetMode.NONE)closeSheet();setMini(false);return;}
         saveHistory();
         host.openLink(request);
     }
@@ -630,18 +656,23 @@ final class PlayerOverlay {
         miniPlay=miniIcon(PlayerIconButton.PLAY,"Phát hoặc tạm dừng",this::togglePlayback);miniPlay.setContentDescription("Phát hoặc tạm dừng");miniBar.addView(miniPlay,new LinearLayout.LayoutParams(dp(44),dp(48)));
         Button close=miniIcon(PlayerIconButton.CLOSE,"Đóng video",this::returnHome);close.setContentDescription("Đóng video");miniBar.addView(close,new LinearLayout.LayoutParams(dp(42),dp(48)));
         transcript=new FrameLayout(host);transcript.setBackgroundColor(UiStyle.bg(host));shell.addView(transcript);
+        infoPane=new LinearLayout(host);infoPane.setOrientation(1);transcript.addView(infoPane,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout about=new LinearLayout(host);about.setOrientation(1);about.setPadding(dp(4),0,dp(4),dp(4));
-        LinearLayout header=new LinearLayout(host);header.setGravity(Gravity.CENTER_VERTICAL);about.addView(header,new LinearLayout.LayoutParams(-1,dp(42)));
-        LinearLayout selectedTab=new LinearLayout(host);selectedTab.setOrientation(1);
-        TextView aboutLabel=new TextView(host);aboutLabel.setText("Thông tin");aboutLabel.setTextSize(14);aboutLabel.setTextColor(UiStyle.accent(host));aboutLabel.setGravity(Gravity.CENTER);selectedTab.addView(aboutLabel,new LinearLayout.LayoutParams(-1,0,1));
-        View indicator=new View(host);indicator.setBackgroundColor(UiStyle.accent(host));selectedTab.addView(indicator,new LinearLayout.LayoutParams(-1,dp(2)));
-        header.addView(selectedTab,new LinearLayout.LayoutParams(dp(88),-1));
-        header.addView(new View(host),new LinearLayout.LayoutParams(0,1,1));
+        LinearLayout header=new LinearLayout(host);header.setGravity(Gravity.CENTER_VERTICAL);infoPane.addView(header,new LinearLayout.LayoutParams(-1,dp(42)));
+        aboutTab=infoTab("Thông tin",()->selectInfoTab(false));commentsTab=infoTab("Bình luận",()->selectInfoTab(true));
+        header.addView(aboutTab,new LinearLayout.LayoutParams(0,-1,1));header.addView(commentsTab,new LinearLayout.LayoutParams(0,-1,1));
         Button words=new Button(host);words.setAllCaps(false);words.setText("Bản chép lời");words.setTextSize(14);words.setBackgroundColor(Color.TRANSPARENT);words.setTextColor(UiStyle.accent(host));words.setOnClickListener(v->openTranscript());header.addView(words,new LinearLayout.LayoutParams(-2,-1));
+        FrameLayout infoContent=new FrameLayout(host);infoPane.addView(infoContent,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout details=new LinearLayout(host);details.setOrientation(1);details.setPadding(dp(2),dp(8),dp(2),dp(4));about.addView(details);
         detailTitle=new TextView(host);detailTitle.setText(media.displayTitle);detailTitle.setTextSize(16);detailTitle.setMaxLines(3);detailTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);detailTitle.setOnClickListener(v->new android.app.AlertDialog.Builder(host).setMessage(detailTitle.getText()).setPositiveButton("Đóng",null).show());details.addView(detailTitle);
         LinearLayout metaRow=new LinearLayout(host);metaRow.setGravity(Gravity.CENTER_VERTICAL);details.addView(metaRow,new LinearLayout.LayoutParams(-1,-2));
-        TextView info=new TextView(host);info.setTextSize(12);info.setAlpha(.75f);String detail=media.author;
+        if(!media.ownerMid.isEmpty()){
+            LinearLayout ownerRow=new LinearLayout(host);ownerRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView owner=infoTab(media.author.isEmpty()?"Chủ kênh ›":media.author+" ›",this::openChannel);
+            owner.setGravity(Gravity.CENTER_VERTICAL);owner.setSingleLine(true);owner.setEllipsize(android.text.TextUtils.TruncateAt.END);ownerRow.addView(owner,new LinearLayout.LayoutParams(0,dp(48),1));
+            channelFollow=new FollowControl(host,media.ownerMid);ownerRow.addView(channelFollow.button,new LinearLayout.LayoutParams(-2,dp(44)));details.addView(ownerRow,1);
+        }
+        TextView info=new TextView(host);info.setTextSize(12);info.setAlpha(.75f);String detail=media.ownerMid.isEmpty()?media.author:"";
         if(media.views>=0)detail+=(detail.isEmpty()?"":" · ")+java.text.NumberFormat.getIntegerInstance().format(media.views)+" lượt xem";
         if(media.published>0)detail+=(detail.isEmpty()?"":" · ")+new java.text.SimpleDateFormat("d/M/yyyy",Locale.ROOT).format(new java.util.Date(media.published*1000));
         info.setText(detail);metaRow.addView(info,new LinearLayout.LayoutParams(0,-2,1));
@@ -654,7 +685,9 @@ final class PlayerOverlay {
             details.addView(seriesRow,new LinearLayout.LayoutParams(-1,dp(44)));
         }
         TextView relatedLabel=new TextView(host);relatedLabel.setText("Video liên quan");relatedLabel.setTextSize(13);relatedLabel.setAlpha(.75f);relatedLabel.setPadding(dp(2),dp(10),0,dp(4));about.addView(relatedLabel);
-        relatedPanel=new RelatedPanel(host,media.bvid,about,raw->openOther(VideoOpenRequest.open(raw)));transcript.addView(relatedPanel.view,new FrameLayout.LayoutParams(-1,-1));
+        relatedPanel=new RelatedPanel(host,media.bvid,about,raw->openOther(VideoOpenRequest.open(raw)));infoContent.addView(relatedPanel.view,new FrameLayout.LayoutParams(-1,-1));
+        commentsPanel=new CommunityPanel(host,true,media.aid,null);infoContent.addView(commentsPanel.view,new FrameLayout.LayoutParams(-1,-1));
+        commentsPanel.view.setVisibility(View.GONE);
         sheet=new PlayerSheet(host,this::closeSheet);transcript.addView(sheet,new FrameLayout.LayoutParams(-1,-1));
         transcriptBody=new LinearLayout(host);transcriptBody.setOrientation(1);transcriptBody.setPadding(dp(8),0,dp(8),dp(4));
         search=new EditText(host);search.setSingleLine(true);search.setTextSize(14);search.setHint("Tìm lời thoại");transcriptBody.addView(search,new LinearLayout.LayoutParams(-1,dp(44)));
@@ -664,9 +697,28 @@ final class PlayerOverlay {
         Switch followBox=new Switch(host);followBox.setText("Theo lời đang phát");followBox.setChecked(true);followBox.setOnCheckedChangeListener((b,c)->{follow=c;lastActive=-2;updateTranscript();});followBox.setGravity(Gravity.CENTER_VERTICAL);followBox.setPadding(dp(8),0,dp(8),0);followBox.setBackgroundColor(UiStyle.bg(host));
         View followDivider=new View(host);followDivider.setBackgroundColor(0x33777777);transcriptBody.addView(followDivider,new LinearLayout.LayoutParams(-1,dp(1)));
         transcriptBody.addView(followBox,new LinearLayout.LayoutParams(-1,dp(48)));
-        makeSeries();relatedPanel.show();
+        makeSeries();selectInfoTab(false);
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){lastRevision=-2;updateTranscript();}public void afterTextChanged(android.text.Editable e){}});
         browse.view.setVisibility(View.INVISIBLE);miniBar.setVisibility(View.GONE);transcript.setVisibility(View.GONE);
+    }
+    private TextView infoTab(String text,Runnable click){
+        TextView t=new TextView(host);t.setText(text);t.setTextSize(14);t.setGravity(Gravity.CENTER);t.setPadding(dp(4),0,dp(4),0);
+        t.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,8));t.setOnClickListener(v->click.run());return t;
+    }
+    private void selectInfoTab(boolean comments){
+        commentsSelected=comments;aboutTab.setSelected(!comments);commentsTab.setSelected(comments);
+        aboutTab.setTextColor(comments?Color.GRAY:UiStyle.accent(host));commentsTab.setTextColor(comments?UiStyle.accent(host):Color.GRAY);
+        aboutTab.setTypeface(null,comments?android.graphics.Typeface.NORMAL:android.graphics.Typeface.BOLD);
+        commentsTab.setTypeface(null,comments?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
+        relatedPanel.view.setVisibility(comments?View.GONE:View.VISIBLE);commentsPanel.view.setVisibility(comments?View.VISIBLE:View.GONE);
+        if(comments)commentsPanel.show();else{relatedPanel.show();if(channelFollow!=null)channelFollow.show();}
+    }
+    private void hideInfoPane(){infoPane.setVisibility(View.INVISIBLE);infoPane.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);}
+    private void openChannel(){
+        if(mini||media.ownerMid.isEmpty())return;
+        if(channelPanel==null)channelPanel=new CommunityPanel(host,false,media.ownerMid,raw->openOther(VideoOpenRequest.open(raw)));
+        transcriptShown=true;sheetMode=SheetMode.CHANNEL;hideInfoPane();
+        sheet.show(media.author.isEmpty()?"Chủ kênh":media.author,channelPanel.view);channelPanel.show();layoutMode();
     }
     private final class TranscriptAdapter extends BaseAdapter {
         java.util.List<PlaybackSession.TranscriptItem> items=java.util.Collections.emptyList();
@@ -722,7 +774,7 @@ final class PlayerOverlay {
     }
     private void closeSheet(){
         if(transcriptSelection!=null)transcriptSelection.dismiss();
-        sheetMode=SheetMode.NONE;sheet.hide();relatedPanel.view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);search.clearFocus();
+        sheetMode=SheetMode.NONE;sheet.hide();infoPane.setVisibility(View.VISIBLE);infoPane.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);search.clearFocus();
         ((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
         if(immersive()&&!mini)transcriptShown=false;
         layoutMode();
@@ -737,10 +789,10 @@ final class PlayerOverlay {
     private void openSeries(){
         if(transcriptSelection!=null)transcriptSelection.dismiss();
         if(mini||media.series.episodes.isEmpty())return;transcriptShown=true;sheetMode=SheetMode.SERIES;
-        relatedPanel.view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);sheet.show(media.series.title+" · "+media.series.episodes.size()+" tập",seriesBody);refreshEpisodes();layoutMode();
+        hideInfoPane();sheet.show(media.series.title+" · "+media.series.episodes.size()+" tập",seriesBody);refreshEpisodes();layoutMode();
     }
     private void openTranscript(){
-        if(mini)return;transcriptShown=true;sheetMode=SheetMode.TRANSCRIPT;relatedPanel.view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);sheet.show("Bản chép lời",transcriptBody);
+        if(mini)return;transcriptShown=true;sheetMode=SheetMode.TRANSCRIPT;hideInfoPane();sheet.show("Bản chép lời",transcriptBody);
         lastRevision=-2;lastActive=-2;layoutMode();updateTranscript();
     }
     private String transcriptQuery(){return search.getText().toString().trim().toLowerCase(Locale.ROOT);}
@@ -776,8 +828,8 @@ final class PlayerOverlay {
         if(!playerInitialized){
             mini=value;transcriptShown=!mini;browse.inset(mini?dp(72):0);layoutOpening();animateMini(previous);return;
         }
-        if(seekHintActive)hideGesture();endHold();miniDragging=false;mini=value;browse.inset(mini?dp(88):0);ui.removeCallbacks(autoHide);if(mini){if(sheetMode!=SheetMode.NONE)closeSheet();transcriptShown=false;if(immersive()||host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE)host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);browse.view.clearFocus();caption.setVisibility(View.GONE);showControls(false);}
-        else{transcriptShown=true;((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(shell.getWindowToken(),0);showControls(true);}
+        if(seekHintActive)hideGesture();endHold();miniDragging=false;mini=value;browse.inset(mini?dp(88):0);ui.removeCallbacks(autoHide);if(mini){portraitFullscreen=false;if(sheetMode!=SheetMode.NONE)closeSheet();transcriptShown=false;if(immersive()||host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE)host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);browse.view.clearFocus();caption.setVisibility(View.GONE);showControls(false);}
+        else{transcriptShown=true;selectInfoTab(commentsSelected);((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(shell.getWindowToken(),0);showControls(true);}
         applyOrientation();layoutMode();updateTranscript();animateMini(previous);
     }
     private android.graphics.RectF miniBounds(){
@@ -837,8 +889,13 @@ final class PlayerOverlay {
                 FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(-1,-1);tr.topMargin=vh;transcript.setLayoutParams(tr);
                 transcript.setPadding(dp(8),0,dp(8),0);
             }else if(transcriptShown){
-                int tw=Math.min(w/2,Math.max(dp(240),w*35/100));vp.rightMargin=tw;FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(tw,-1,Gravity.RIGHT);transcript.setLayoutParams(tr);
-                transcript.setPadding(dp(10)+insetLeft,dp(6)+insetTop,dp(10)+insetRight,dp(4)+insetBottom);
+                if(portraitFullscreen&&host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_PORTRAIT){
+                    transcript.setLayoutParams(new FrameLayout.LayoutParams(-1,Math.min(h*2/3,Math.max(dp(240),h/2)),Gravity.BOTTOM));
+                    transcript.setPadding(dp(8)+insetLeft,0,dp(8)+insetRight,dp(4)+insetBottom);
+                }else{
+                    int tw=Math.min(w/2,Math.max(dp(240),w*35/100));vp.rightMargin=tw;FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(tw,-1,Gravity.RIGHT);transcript.setLayoutParams(tr);
+                    transcript.setPadding(dp(10)+insetLeft,dp(6)+insetTop,dp(10)+insetRight,dp(4)+insetBottom);
+                }
             }
             videoRoot.setLayoutParams(vp);videoRoot.bringToFront();
             if(transcriptShown)transcript.bringToFront();
@@ -901,6 +958,7 @@ final class PlayerOverlay {
         if(transcriptSelection!=null)transcriptSelection.dismiss();
         if(closed)return;closing=true;closed=true;cancelMiniMotion();
         if(relatedPanel!=null)relatedPanel.close();if(playerTitle!=null)playerTitle.close();
+        if(channelFollow!=null)channelFollow.close();if(commentsPanel!=null)commentsPanel.close();if(channelPanel!=null)channelPanel.close();
         host.stopVoicePreview();ui.removeCallbacksAndMessages(null);
         if(opening!=null){opening.close();opening=null;}PlaybackService.disconnect(session,observer,retain);
     }

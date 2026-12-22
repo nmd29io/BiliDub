@@ -10,7 +10,7 @@ final class NativeMedia implements TitleRef {
     volatile String historyScope="";
     SessionTrace trace=SessionTrace.OFF;
     final VideoId videoId;
-    final SeriesInfo series; final String author; final long views,published;
+    final SeriesInfo series; final String author,ownerMid; final boolean portraitVideo; final long views,published;
     volatile String displayTitle;
     public String titleId(){return id;}
     public String originalTitle(){return title;}
@@ -24,7 +24,9 @@ final class NativeMedia implements TitleRef {
         TrackInfo info=new TrackInfo(metadata,route);
         this.id=id;this.route=route;videoId=VideoId.fromRoute(route);title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);
         cover=BiliFeed.cover(metadata.optString("cover",""));
-        series=new SeriesInfo(metadata);author=metadata.optString("author");views=metadata.optLong("views",-1);published=metadata.optLong("published");
+        series=new SeriesInfo(metadata);author=metadata.optString("author");
+        String mid=metadata.optString("ownerMid");ownerMid=mid.matches("[1-9][0-9]{0,19}")?mid:"";
+        portraitVideo=metadata.optBoolean("portraitVideo",false);views=metadata.optLong("views",-1);published=metadata.optLong("published");
         video=cdn(stream.getString("video"));
         String a=stream.optString("audio","");
         audio=a.isEmpty()?"":cdn(a);

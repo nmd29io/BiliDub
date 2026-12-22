@@ -1,6 +1,6 @@
 # BiliDub architecture
 
-Current implementation at v0.12.40. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+Current implementation at v0.12.41. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
 
 ## Entry and lifecycle
 
@@ -17,20 +17,21 @@ Explore / history / share / paste / browser intent
 | Navigation and gestures | MainActivity, BrowsePanel, NativeTabs, SwipePager, CollapsingHeaderLayout, PullRefreshLayout, GesturePolicy | One retained browse root; presentational tabs, header, refresh and scroll. |
 | Media opening | VideoId, VideoOpenRequest, MediaOpenCoordinator, BiliSource, StreamCache | Canonical video/part/episode, short-link resolution, account/quality-scoped stream descriptors, explicit resume/restart, stale-open cancellation. |
 | Native playback | PlaybackService, PlaybackSession, PlaybackController, VideoSurfaceState, VideoOutputHealth, PlaybackStatePublisher | Service-owned session, serialized MPV worker, generation-bound surface, seek/quality/rate/audio focus and MediaSession. |
-| Player UI | PlayerOverlay, PlayerSheet, RelatedPanel, SeriesInfo, SeekFeedback, TranscriptWordPopup, WordSelection | Single overlay, mini/full/PiP, shared sheets, transcript selection and seek feedback; no independent MPV ownership. |
-| Account and sources | BiliAccountStore, BiliLogin, BiliCookie, BiliPlaySession, BiliWbi, BiliSubtitle, TrackInfo | Keystore-protected credentials, native session/signing, catalogue/track validation. |
+| Player UI | PlayerOverlay, PlayerSheet, RelatedPanel, CommunityPanel, FollowControl, SeriesInfo, SeekFeedback, TranscriptWordPopup, WordSelection | Single overlay, mini/portrait-full/landscape-full/PiP, shared sheets, lazy comments and channel uploads, transcript selection and seek feedback; no independent MPV ownership. |
+| Account and sources | BiliAccountStore, BiliLogin, BiliCookie, BiliPlaySession, BiliWbi, BiliSubtitle, BiliCommunity, TrackInfo | Keystore-protected credentials, native session/signing, catalogue/track validation. |
 | Narration | Playback, AdaptiveDubScheduler, SpeechSync, AudioOutput, Softsub, CueContext, AndroidTtsFiles, PiperRuntime | Cue buffering, translation, WAV synthesis/playback, measured-duration scheduling, independent user rate. |
 | Settings and text | HomePanel, Settings, TranslationOptions, TtsChoices, SpeechTextRules, TextRuleConfig, SpeechTextOptions | Translation profile, voice/volume, immutable raw text, display replacement and speech-only omissions. |
 | Browse/history | FeedPanel, BiliFeed, FeedCache, CoverLoader, TitleRepository, HistoryPanel, HistoryViewModel, HistoryRepository, HistoryRecorder, HistorySync | Shared title/cover caching, retained pages, scoped SQLite history and optional sync. |
 | Runtime/models | RuntimeModule, RuntimeManagerActivity, RuntimeAccess, MpvRuntime, MpvRuntimeDownload, PiperNativeDownload, PiperModels, PiperCatalog, AsrModelsActivity | Verified independent native runtime/model packages, gated mutations, preview and cancellation. |
 | Diagnostics | BridgeLog, CrashLog, PlaybackDiagnostics, SessionTrace | Local logs, bounded counters and opt-in diagnostics; redact credentials and signed URLs. |
 
-Activity recreation can reconnect to the service-owned live session; process-death playback restoration is not implemented. Explicit close/task removal ends the session. Surface detach is presentation-only for ordinary transitions; do not seek/reopen media merely to animate a view.
+Activity recreation can reconnect to the service-owned live session; process-death playback restoration is not implemented. Explicit close/task removal ends the session. Surface detach is presentation-only for ordinary transitions; do not seek/reopen media merely to animate a view. Portrait fullscreen is an explicit presentation flag, not inferred from landscape orientation. MPV seeking samples pause narration; only a settled explicit seek or measured clock discontinuity resets the scheduler.
 
 ## Video and subtitles
 
 - The media path is short-link/metadata → verified account or guest BUVID → authorized playurl (WBI/PGC) → primary validated video/audio URLs. Select actual response qualities, prefer AVC for a quality and highest audio bitrate. Auto observes account permissions. MPV uses direct FFmpeg HTTP, 1 MiB request settings and native-default cache/demuxer buffering; no loopback relay, disk range store, CDN probing or automatic video CDN alternatives. Manual quality switching may roll back.
 - Subtitles run on a cancellable worker after media handoff. Cache hit first; otherwise signed `/x/player/wbi/v2` → legacy `/x/player/v2` → existing JSON `/x/v2/dm/view`. Preserve bvid/aid/cid/part and episode identity; rank viable vi/zh tracks. Accept `body` or `data.body`, normalize each cue (discard invalid or wholly outside the video, clamp the end to metadata duration, sort; reject empty tracks) and attach cues without restarting MPV.
+- Uploader UID comes from validated UGC video metadata; channel uploads use WBI space archive, replies use video aid/type 1. Follow/unfollow requires the current saved session and CSRF; relationship state is re-read after the POST. The Following feed refreshes on next activation only for the changed account. Community lists are transient, bounded and lazy; no background media/network dependency. Comments are read-only.
 - Subtitle-only bounds: six unique CDN URLs, 45 s network deadline, up to three HTTPS requests per redirect chain. Never forward account cookies beyond exact HTTPS API origin. Failed/login-restricted tracks are not cached; original video still plays. No verified protobuf decoder, ASR or OCR fallback.
 - Signed URLs and session cookies are not diagnostics. The source catalogue may change; fixture tests alone cannot prove live connectivity.
 

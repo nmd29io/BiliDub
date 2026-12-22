@@ -31,6 +31,7 @@ final class BiliWbi {
             case "/x/player/wbi/playurl": target="/x/player/wbi/playurl";break;
             case "/x/player/wbi/v2":
             case "/x/web-interface/wbi/index/top/feed/rcmd":
+            case "/x/space/wbi/arc/search":
             case "/x/web-interface/wbi/search/type": target=path;break;
             default:throw new IllegalArgumentException("WBI request");
         }

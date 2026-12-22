@@ -150,8 +150,9 @@ final class FeedPanel {
         syncingPreference=true;translateTitles.setChecked(TitleRepository.enabled(a));syncingPreference=false;titleStatus.setText("");adapter.notifyDataSetChanged();translateVisible();
     }
     boolean validScope(){return cacheEpoch==FeedCache.epoch()&&cacheScope.equals(FeedCache.scope(a));}
+    private boolean staleFollowing(long at){return mode==BiliFeed.Mode.FOLLOWING&&at<FeedCache.followingChangedAt(a,cacheScope);}
     private void remember(){
-        if(suspended||page<1||cacheKey.isEmpty()||updated<=0||!validScope())return;
+        if(suspended||page<1||cacheKey.isEmpty()||updated<=0||!validScope()||staleFollowing(updated))return;
         View child=list.getChildAt(0);int first=child==null&&lastSaved!=null?lastSaved.first:list.getFirstVisiblePosition(),top=child==null?(lastSaved==null?0:lastSaved.top):child.getTop();
         lastSaved=new FeedCache.Snapshot(items,cursor,page,hasMore,first,top,updated,translatedTitles,titleProfile,status.getText().toString());
         FeedCache.save(a,cacheKey,lastSaved,cacheEpoch);
@@ -182,12 +183,12 @@ final class FeedPanel {
         if(mode==BiliFeed.Mode.SEARCH&&query.isEmpty()){hasMore=false;status.setText("Nhập từ khóa để tìm video");more.setVisibility(View.GONE);refresh.setEnabled(false);return;}
         refresh.setEnabled(true);more.setVisibility(View.GONE);
         FeedCache.Snapshot hit=FeedCache.memory(cacheKey);
-        if(hit!=null){restore(hit);return;}
+        if(hit!=null){restore(hit);if(staleFollowing(updated))load(true);return;}
         status.setText("Đang mở danh sách…");
         final int token=++generation;final String key=cacheKey;
         FeedCache.read(a,key,result->ui.post(()->{
             if(closed||suspended||!validScope()||token!=generation||!key.equals(cacheKey))return;
-            if(result!=null)restore(result);else load(true);
+            if(result!=null){restore(result);if(staleFollowing(updated))load(true);}else load(true);
         }));
     }
     private void restore(FeedCache.Snapshot hit){
@@ -211,11 +212,13 @@ final class FeedPanel {
         loading=true;more.setEnabled(false);refresh.setEnabled(true);
         status.setText(items.isEmpty()?"Đang tải…":reset?"Đang làm mới…":"Đang tải thêm…");
         final BiliSource source=new BiliSource(a);job=source;final int token=++generation;final int n=reset?1:page+1;
+        final long followRevision=FeedCache.followingChangedAt(a,cacheScope);
         final BiliFeed.Mode m=mode;final String q=m==BiliFeed.Mode.FOLLOWING?(reset?"":cursor):query;
         new Thread(()->{
             try{
                 BiliFeed.Page result=source.feed(m,q,n);ui.post(()->{
                     if(closed||suspended||!validScope()||generation!=token)return;
+                    if(m==BiliFeed.Mode.FOLLOWING&&followRevision!=FeedCache.followingChangedAt(a,cacheScope)){job=null;loading=false;load(true);return;}
                     job=null;loading=false;pullRefresh.finish();retryReset=false;
                     if(reset){items.clear();ids.clear();translatedTitles.clear();titleStatus.setText("");}
                     page=n;int added=0;
@@ -258,6 +261,7 @@ final class FeedPanel {
         if(profileChanged)translatedTitles.clear();
         BiliFeed.Mode target=savedMode();String q=target==BiliFeed.Mode.SEARCH?nav().getString(cacheScope+"-search",""):"";
         if(mode!=target||!query.equals(q)){selectSaved(target);return;}
+        if(staleFollowing(updated)){load(true);return;}
         FeedCache.Snapshot hit=FeedCache.memory(cacheKey);
         if(hit!=null&&hit!=lastSaved){
             if(sameRows(hit)&&titleProfile.equals(hit.titleProfile)&&translatedTitles.equals(hit.titles)){

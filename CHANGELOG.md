@@ -2,6 +2,12 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.41
+- Portrait or landscape fullscreen, long-press fullscreen to select orientation; keep the playback session.
+- Open the current uploader's video list, follow/unfollow through the saved account, refresh Following only when changed; lazy read-only comments tab with sorting and pagination.
+- Distinguish MPV internal seeking from settled explicit seek/discontinuity to prevent unnecessary TTS resets.
+- [Detailed report](docs/releases/v0.12.41.md).
+
 ## v0.12.40
 - Normalize subtitle cues individually: discard malformed/out-of-video cues, clamp end time and retain valid cues. Log counts; regression for BV1fhU4z2EsA.
 - [Detailed report](docs/releases/v0.12.40.md).

@@ -151,3 +151,14 @@ assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
 assert 'METADATA_KEY_ART' in service and 'ACTION_SEEK_TO' in service and 'onSeekTo(long position)' in service and 'CoverLoader.load(this,m.cover' in service
 assert 'setActions(Collections.emptyList())' in (java/'PictureControls.java').read_text()
 print('PASS dedicated search, draggable sheets and system-only PiP actions')
+
+# Portrait fullscreen and community panes are presentation-only.
+assert 'portraitFullscreen||host.getResources()' in overlay
+assert 'void enterFullscreen(boolean portrait)' in overlay and 'void exitFullscreen()' in overlay
+assert 'infoTab("Bình luận"' in overlay and 'commentsPanel.show()' in overlay
+assert 'SheetMode.CHANNEL' in overlay and 'media.ownerMid' in overlay
+assert 'timing.sample(position,real' in session and 'timing.awaiting()' in session
+assert 'timing.requested(Double.parseDouble(target)' in session
+assert 'commentsPanel.close()' in overlay and 'channelPanel.close()' in overlay and 'channelFollow.close()' in overlay
+assert 'staleFollowing(updated)' in feed and 'FeedCache.markFollowingChanged' in source
+print('PASS portrait fullscreen, lazy community panels, scoped follow refresh and settled-seek narration contract')

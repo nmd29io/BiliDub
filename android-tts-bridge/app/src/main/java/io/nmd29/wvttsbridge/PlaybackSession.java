@@ -230,7 +230,8 @@ final class PlaybackSession implements AutoCloseable {
     private volatile BiliSource qualityRefresh;
     private Playback playback;
     private ScheduledFuture<?> sampler;
-    private boolean audioAdded,started,verified,wasSeeking;
+    private boolean audioAdded,started,verified;
+    private final PlaybackTiming timing=new PlaybackTiming();
     private final PlaybackController playbackController=new PlaybackController();
     private boolean resumeSeekIssued;
 
@@ -398,7 +399,11 @@ final class PlaybackSession implements AutoCloseable {
             emit(l->l.loading(next.label(),"Đang đổi "+next.label()+"…"));
         }catch(Exception e){qualityFailed();}
     }
-    private int seekCommand(MPV m,String target,String mode){trace.inc(SessionTrace.Count.SEEK);return m.command("seek",target,mode);}
+    private int seekCommand(MPV m,String target,String mode){
+        trace.inc(SessionTrace.Count.SEEK);int result=m.command("seek",target,mode);
+        if(result>=0&&ready&&started&&!changingQuality)timing.requested(Double.parseDouble(target),SystemClock.elapsedRealtime());
+        return result;
+    }
     private void pausedQualityClock()throws Exception{
         playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",switchAt).put("rate",switchRate)
             .put("native",true).put("playing",false).put("intentPlaying",restorePlay).put("visible",presentation.showsVideo()));
@@ -430,7 +435,7 @@ final class PlaybackSession implements AutoCloseable {
         if(Boolean.TRUE.equals(m.getPropertyBoolean("seeking"))||t==null||Math.abs(t-switchAt)>.75){
             if(StartupDeadline.expired(now,switchStarted,StartupDeadline.SEEK_MS)){lastMpvIssue="Timeout seek";qualityFailed();}return;
         }
-        selected=loadingQuality;position=t;wasSeeking=false;speed=switchRate;userSpeed=switchRate;m.setPropertyDouble("speed",switchRate);
+        selected=loadingQuality;position=t;timing.clear();lastClockAt=0;speed=switchRate;userSpeed=switchRate;m.setPropertyDouble("speed",switchRate);
         playbackController.setIntent(restorePlay&&mayPlay());m.setPropertyBoolean("pause",!restorePlay||!mayPlay()||!requestFocus());
         changingQuality=false;ready=true;
         if(!restoringQuality){qualityPreference=requestedPreference;preferences.edit().putInt("videoQuality",qualityPreference).apply();}
@@ -598,10 +603,10 @@ final class PlaybackSession implements AutoCloseable {
                 seeking=m.getPropertyBoolean("seeking"),ended=m.getPropertyBoolean("eof-reached");
             if(real==null||r==null||paused==null){return;}
             playbackController.setIntent(!paused&&!Boolean.TRUE.equals(ended));
-            boolean run=mayPlay()&&!paused&&!Boolean.TRUE.equals(buffering)&&!Boolean.TRUE.equals(seeking)&&!Boolean.TRUE.equals(ended);
             boolean seekNow=Boolean.TRUE.equals(seeking);long now=SystemClock.elapsedRealtime();
-            boolean jumped=PlaybackTiming.jumped(position,real,lastClockAt==0?-1:now-lastClockAt,speed,r,running,seekNow,wasSeeking);
-            wasSeeking=seekNow;lastClockAt=now;
+            boolean jumped=timing.sample(position,real,lastClockAt==0?-1:now-lastClockAt,speed,r,running,seekNow,now);
+            boolean run=mayPlay()&&!paused&&!Boolean.TRUE.equals(buffering)&&!seekNow&&!timing.awaiting()&&!Boolean.TRUE.equals(ended);
+            lastClockAt=now;
             position=real;speed=r;
             long syncAt=trace.enabled()?SystemClock.elapsedRealtime():0;
             playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",real).put("rate",r)
@@ -619,7 +624,7 @@ final class PlaybackSession implements AutoCloseable {
             running=run;if(!presentation.showsVideo())return;
             Playback.Row row=playback.currentRow(id);
             final String text=row==null?"":MusicCue.display(row.original,row.text,row.music)+(row.failed?" · Lỗi dịch/TTS":"");
-            Frame next=new Frame(real,run,paused||Boolean.TRUE.equals(ended),Boolean.TRUE.equals(ended),Boolean.TRUE.equals(buffering)||Boolean.TRUE.equals(seeking),text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id));
+            Frame next=new Frame(real,run,paused||Boolean.TRUE.equals(ended),Boolean.TRUE.equals(ended),Boolean.TRUE.equals(buffering)||timing.awaiting(),text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id));
             latestFrame=next;postFrame();
         }catch(Throwable e){fail("MPV · "+e.getClass().getSimpleName()+": "+safe(e.getMessage()));}finally{if(trace.enabled())diagnostics.workerEnd(SystemClock.elapsedRealtime()-tickStart);}
     }
