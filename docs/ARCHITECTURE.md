@@ -1,6 +1,6 @@
 # BiliDub architecture
 
-Current implementation at v0.12.43. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+Current implementation at v0.12.47. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
 
 ## Entry and lifecycle
 
@@ -77,3 +77,9 @@ Cache limits are preferences, not RAM guarantees. Video disk-range files/prefere
 - History checkpoints use existing playback samples: first positive playing position, every 30 seconds of ongoing playback, pause/EOF and existing lifecycle saves. Opt-in account-scoped UGC web heartbeat, bounded reporting queue and one transport retry; API error codes are logged without credentials.
 
 - Explicit history pull restores pre-request locally hidden account history; automatic pulls preserve hidden rows. Inline transport sits above the bottom-edge seek rail, a shell-level 32dp touch overlay spanning 20dp of video and 12dp of tab header. Fullscreen retains seek above transport. Relative drag starts at the live playhead, ignores tap/jitter, commits changed targets only on release; cancel/multitouch/lifecycle changes discard preview. The existing tab panel translates with the video bottom during inline minimize drag and settle, without fetching or remeasuring per frame. Transcript short tap seeks except marked text, which opens the rule editor; long press selects. center double tap toggles playback. Episode titles translate only on visible committed Series rows; transcript selection popup fits the current visible window.
+
+## Floating mini-player and speech grouping
+
+- The optional floating mini-player is a presentation of the same service session: drag vertically or horizontally, dock to either side, drag beyond an edge to hide, tap the edge handle to reveal. The existing horizontal mode remains the default.
+- Native narration can group up to four close source cues via Auto (local density), slow/normal/fast, custom interval/span or off. Grouping applies only to synthesis, not original timeline or translation cache identity. Grouped audio is not stored under an individual cue in the in-memory cache; disk synthesis keys use final speech. The UI permits a session override or saved global default.
+- An in-flight translation/synthesis of the next due cue may temporarily reduce video speed to 85% of requested speed, bounded to a four-second media-time lateness window; existing hold/EOF constraints continue to apply. No video seek/restart.

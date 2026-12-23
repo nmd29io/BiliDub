@@ -1,6 +1,8 @@
 package io.nmd29.wvttsbridge;
 final class GesturePolicyTest {
     public static void main(String[] args){
+        check(FloatingMiniPolicy.hide(-40,100,300)&&FloatingMiniPolicy.hide(240,100,300)&&!FloatingMiniPolicy.hide(-20,100,300));
+        check(FloatingMiniPolicy.right(200,100,300)&&!FloatingMiniPolicy.right(10,100,300)&&FloatingMiniPolicy.fraction(400,200)==1);
         check(GesturePolicy.doubleTapSeconds(30,360)==-10);
         check(GesturePolicy.doubleTapSeconds(180,360)==0);
         check(GesturePolicy.doubleTapSeconds(330,360)==10);
@@ -61,4 +63,5 @@ final class GesturePolicyTest {
     }
     private static void check(boolean pass){if(!pass)throw new AssertionError();}
 }
+
 

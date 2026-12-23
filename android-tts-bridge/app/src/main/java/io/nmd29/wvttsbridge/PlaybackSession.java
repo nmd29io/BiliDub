@@ -66,7 +66,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     void bind(NativeMedia m,Playback p,double at,long opened){
         media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=at;openStarted=opened;historyRecorder=new HistoryRecorder(m);
-        preferences=TtsChoices.prefs(app);backgroundAllowed=preferences.getBoolean(BackgroundPolicy.AUDIO,true);
+        preferences=TtsChoices.prefs(app);playback.setMergePolicy(defaultMerge());backgroundAllowed=preferences.getBoolean(BackgroundPolicy.AUDIO,true);
         audioManager=(AudioManager)app.getSystemService(Context.AUDIO_SERVICE);
         qualities=m.qualities;apiQuality=m.apiQuality;qualityPreference=preferences.getInt("videoQuality",StreamQuality.AUTO);selected=StreamQuality.select(qualities,StreamQuality.AUTO,apiQuality);
         preferences.registerOnSharedPreferenceChangeListener(prefsListener);
@@ -94,6 +94,14 @@ final class PlaybackSession implements AutoCloseable {
     boolean retainedAudioAfterPip(){return audioOnlyDetached&&!closed&&!failed;}
     private boolean mayPlay(){return presentation.mayPlay(backgroundAllowed,closing||closed);}
     boolean ready(){return ready;} boolean failed(){return failed;} boolean changingQuality(){return changingQuality;}boolean qualityRequest(){return qualityRequest;}
+    private CueMergePolicy mergeOverride;
+    private CueMergePolicy defaultMerge(){return new CueMergePolicy(preferences.getInt("cueMergeMode",0),preferences.getInt("cueMergeGap",400),preferences.getInt("cueMergeSpan",6));}
+    CueMergePolicy mergeConfig(){return mergeOverride==null?defaultMerge():mergeOverride;}
+    void mergeConfig(CueMergePolicy policy,boolean asDefault){
+        if(asDefault){mergeOverride=null;preferences.edit().putInt("cueMergeMode",policy.mode).putInt("cueMergeGap",policy.gapMs).putInt("cueMergeSpan",policy.maxSeconds).apply();}
+        else mergeOverride=policy;
+        playback.setMergePolicy(policy);
+    }
     double position(){return position;}double speed(){return userSpeed;}boolean intent(){return playbackController.intent();}
     StreamQuality selected(){return selected;}List<StreamQuality> qualities(){return qualities;}int qualityPreference(){return qualityPreference;}
     void zoom(double value){submit(()->{if(mpv!=null)mpv.setPropertyDouble("video-zoom",value);});}

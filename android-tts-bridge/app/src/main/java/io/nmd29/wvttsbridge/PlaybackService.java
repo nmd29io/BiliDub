@@ -349,7 +349,11 @@ public final class PlaybackService extends Service {
         String text=translateCue(translator,language,items,ctx);
         translated.accept(text);
         text=rules.apply(text);
+        return synthesizeSpoken(language,text,ctx,config);
+    }
+    private byte[] synthesizeSpoken(String language,String text,CueContext ctx,Settings config)throws Exception{
         if(text.trim().isEmpty())return Playback.SILENT_AUDIO;
+        SessionTrace trace=ctx==null?SessionTrace.OFF:ctx.trace;
         long start;
         boolean nativePiper=usingPiper();
         String provider=nativePiper?"Piper Native":"Android TTS";
@@ -397,6 +401,8 @@ public final class PlaybackService extends Service {
             public byte[] renderContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated,SpeechTextRules rules)throws Exception{return PlaybackService.this.render(source,items,ctx,translated,rules);}
             public void translateContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{translated.accept(translateCue(softsub,source,items,ctx));}
             public int batchSize(){Softsub s=softsub;return s==null?8:s.settings.batch;}
+            public boolean supportsMergedSpeech(){return true;}
+            public byte[] synthesizeSpoken(String source,String spoken,CueContext ctx)throws Exception{return PlaybackService.this.synthesizeSpoken(source,spoken,ctx,softsub.settings);}
             public Map<Integer,String> restore(String track,String source,String group,String[] keys){Softsub s=softsub;return s==null||!s.settings.translate||!"zh".equals(source)?Collections.emptyMap():disk.restoreCues(DiskCache.cueScope(s.settings,group),keys,DiskCache.scope(s.settings,track));}
             public void cancel(){Softsub s=softsub;if(s!=null)s.cancelPending();}
         },audioOutput,SystemClock::elapsedRealtime,null,BridgeLog::add);

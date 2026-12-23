@@ -19,6 +19,8 @@ final class Playback {
         default Map<Integer,String> restore(String track,String source){return Collections.emptyMap();}
         default Map<Integer,String> restore(String track,String source,String group,String[] keys){return restore(track,source);}
         default int batchSize(){return 8;}
+        default boolean supportsMergedSpeech(){return false;}
+        default byte[] synthesizeSpoken(String source,String spoken,CueContext ctx)throws Exception{throw new UnsupportedOperationException();}
         default void cancel(){}
     }
     // A successfully translated cue which intentionally has no narration.
@@ -89,6 +91,18 @@ final class Playback {
         manualRetryCue=at;manualRetryStatus="Đang thử lại cue "+(at+1);
         log.accept(manualRetryStatus);tick();return true;
     }
+    private CueMergePolicy mergePolicy=new CueMergePolicy(CueMergePolicy.OFF,400,6);
+    private final Map<Integer,Integer> groups=new HashMap<>();
+    private int mergeGeneration,groupFallbackAt=-1;
+    synchronized void setMergePolicy(CueMergePolicy next){
+        if(mergePolicy.same(next))return;
+        mergePolicy=next;mergeGeneration++;groupFallbackAt=-1;
+        for(int at:new ArrayList<>(groups.keySet()))discardGroup(at);
+        if(prepareAllowed&&seq>=0)tick();
+    }
+    private void discardGroup(int at){
+        Integer count=groups.remove(at);if(count!=null)for(int i=at;i<at+count;i++)discard(i);
+    }
     private SpeechTextRules textRules=SpeechTextRules.create(false,"","");
     synchronized void setSkipMusic(boolean enabled){if(skipMusic!=enabled)setTextRules(textRules,enabled);}
     private String spoken(int cue,SpeechTextRules rules,boolean skip){
@@ -100,6 +114,10 @@ final class Playback {
         SpeechTextRules previous=textRules;boolean oldSkip=skipMusic;
         textRules=next;skipMusic=skip;
         if(lines==null)return;
+        for(int at:new ArrayList<>(groups.keySet())){
+            int count=groups.get(at);
+            for(int i=at;i<at+count;i++)if(!spoken(i,previous,oldSkip).equals(spoken(i,next,skip))){discardGroup(at);break;}
+        }
         Set<Integer> candidates=new HashSet<>(cache.keySet());candidates.addAll(audio.keySet());
         if(retryCue>=0)candidates.add(retryCue);
         for(int cue:candidates)if(!spoken(cue,previous,oldSkip).equals(spoken(cue,next,skip))){
@@ -222,6 +240,8 @@ final class Playback {
         AdaptiveDubScheduler.Plan plan=plan(t);
         if(force||now-lastAdapt>=750){
             double nextVideo=playing&&!draining&&(activeCue>=0||index<starts.length&&starts[index]<=t+1.5)?plan.video:1;
+            if(playing&&!draining&&index<starts.length)
+                nextVideo=Math.min(nextVideo,CueMergePolicy.waitingVideo(t,starts[index],busy&&building==index&&!audio.containsKey(index),allowSlow));
             double nextSpeech=userRate*plan.speech;
             if(activeCue>=0&&playing&&(force||Math.abs(nextSpeech-speechRate)>=.09)){
                 try{output.resumeAdaptive(activeCue,nextSpeech);speechRate=nextSpeech;}
@@ -339,7 +359,7 @@ final class Playback {
         }catch(Exception ignored){}
     }
     private void reset(){
-        hide();prepareAllowed=false;epoch++;cancelRender();resetRetry();audio.clear();bytes=0;activeCue=-1;remaining=0;videoFactor=1;draining=false;lastAdapt=0;error=null;building=-1;
+        hide();prepareAllowed=false;epoch++;cancelRender();resetRetry();audio.clear();groups.clear();groupFallbackAt=-1;bytes=0;activeCue=-1;remaining=0;videoFactor=1;draining=false;lastAdapt=0;error=null;building=-1;
         if(alarm!=null)alarm.cancel(false);
         output.stop();
     }
@@ -439,6 +459,7 @@ final class Playback {
                 int cue=index;
                 AdaptiveDubScheduler.Plan choice=plan(t);
                 byte[] data=discard(index++);
+                Integer joined=groups.remove(cue);if(joined!=null)while(index<cue+joined)discard(index++);
                 if(data.length==0)continue;
                 try{
                     remaining=duration(data,cue);speechRate=userRate*choice.speech;audioStamp=now;
@@ -450,8 +471,22 @@ final class Playback {
         int i=index;
         while(i<lines.length&&audio.containsKey(i))i++;
         if(!busy&&i<lines.length&&starts[i]<=t+horizon&&bytes<16*1024*1024&&now>=retryAt){
+            int candidate=nativeMode&&renderer.supportsMergedSpeech()&&i!=manualRetryCue&&i!=groupFallbackAt?mergePolicy.count(i,starts,cueEnds,lines,music):1;
+            int count=1;
+            for(int j=i+1;j<i+candidate&&starts[j]<=t+horizon&&!audio.containsKey(j)&&!cache.containsKey(j);j++)count++;
+            // Do not delay a due first cue to wait for extra untranslated rows.
+            if(starts[i]<=t+.35)for(int j=i+1;j<i+count;j++)if(translated[j]==null){count=j-i;break;}
+            final int merged=count,mergeVersion=mergeGeneration;
             JSONArray items=new JSONArray();
-            for(int j=i;j<lines.length&&j<i+Math.max(1,Math.min(32,renderer.batchSize()))&&starts[j]<=t+horizon;j++)items.put(lines[j]);
+            for(int j=i;j<lines.length&&j<i+Math.max(merged,Math.max(1,Math.min(32,renderer.batchSize())))&&starts[j]<=t+horizon;j++)items.put(lines[j]);
+            final CueContext[] mergeContexts=new CueContext[merged];
+            final JSONArray[] mergeItems=new JSONArray[merged];
+            if(merged>1)for(int k=0;k<merged;k++){
+                int start=i+k;JSONArray suffix=new JSONArray();
+                for(int j=k;j<items.length();j++)suffix.put(items.optString(j));
+                mergeItems[k]=suffix;
+                mergeContexts[k]=CueContext.from(trackKey,metadata==null?"":metadata.title,start,suffix.length(),lines,translated,false,starts,cueEnds).withKeys(cacheGroup,cueKeys,suffix.length()).withTrace(trace);
+            }
             final CueContext context=CueContext.from(trackKey,metadata==null?"":metadata.title,i,items.length(),lines,translated,i==manualRetryCue,starts,cueEnds).withKeys(cacheGroup,cueKeys,items.length()).withTrace(trace);
             final int at=i,version=epoch;final boolean skipAtRender=skipMusic;final SpeechTextRules rulesAtRender=textRules;final boolean silent=skipAtRender&&music[at];
             String lang=source;
@@ -469,7 +504,20 @@ final class Playback {
                             if(prepareAllowed)caption(time(updated));
                         }
                     };
-                    if(silent){renderer.translateContext(lang,items,context,update);result=SILENT_AUDIO;}
+                    if(merged>1){
+                        StringBuilder combined=new StringBuilder();
+                        for(int k=0;k<merged;k++){
+                            final int row=at+k;final String[] translatedRow={null};
+                            renderer.translateContext(lang,mergeItems[k],mergeContexts[k],text->{
+                                translatedRow[0]=text;
+                                synchronized(Playback.this){if(version==epoch){translated[row]=text;revision++;}}
+                            });
+                            if(translatedRow[0]==null)throw new java.io.IOException("Thiếu bản dịch cue");
+                            String part=rulesAtRender.apply(translatedRow[0]).trim();
+                            if(!part.isEmpty()){if(combined.length()>0)combined.append(' ');combined.append(part);}
+                        }
+                        result=combined.length()==0?SILENT_AUDIO:renderer.synthesizeSpoken(lang,combined.toString(),context);
+                    }else if(silent){renderer.translateContext(lang,items,context,update);result=SILENT_AUDIO;}
                     else result=renderer.renderContext(lang,items,context,update,rulesAtRender);
                 }
                 catch(Exception e){failure=e.getMessage();}
@@ -478,8 +526,11 @@ final class Playback {
                     busy=false;building=-1;renderTask=null;
                     if(at>=index){
                         // Rule edits during translation/synthesis never publish stale audio.
-                        if(!spoken(at,rulesAtRender,skipAtRender).equals(spoken(at,textRules,skipMusic))){
-                            resetRetry();tick();return;
+                        boolean stale=merged>1&&mergeVersion!=mergeGeneration;
+                        for(int row=at;row<at+merged&&!stale;row++)stale=!spoken(row,rulesAtRender,skipAtRender).equals(spoken(row,textRules,skipMusic));
+                        if(stale){resetRetry();tick();return;}
+                        if(merged>1&&(result==null||result.length==0&&result!=SILENT_AUDIO)){
+                            groupFallbackAt=at;resetRetry();log.accept("Gộp cue · thử từng câu");tick();return;
                         }
                         if(result==null||result.length==0&&result!=SILENT_AUDIO){
                             error=failure==null?"TTS failed":failure;failed[at]=true;revision++;
@@ -490,7 +541,9 @@ final class Playback {
                             renderError="";failed[at]=false;resetRetry();if(at==manualRetryCue){manualRetryStatus="Thử lại thành công · cue "+(at+1);manualRetryCue=-1;}
                             long elapsed=clock.getAsLong()-started;
                             average=average==0?elapsed:.8*average+.2*elapsed;
-                            audio.put(at,result);bytes+=result.length;remember(at,result);
+                            audio.put(at,result);bytes+=result.length;
+                            if(merged>1){groups.put(at,merged);for(int row=at+1;row<at+merged;row++){audio.put(row,SILENT_AUDIO);failed[row]=false;}log.accept("Gộp cue "+(at+1)+"–"+(at+merged));}
+                            else remember(at,result);
                             log.accept((silent?"Dịch nhạc (không TTS) ":result==SILENT_AUDIO?"Lọc văn bản (không TTS) ":"Ready ")+(at+1)+" · "+elapsed+" ms");
                         }
                     }

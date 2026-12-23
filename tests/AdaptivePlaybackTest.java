@@ -19,7 +19,30 @@ final class AdaptivePlaybackTest {
     static JSONObject state(String id,long seq,double time,boolean run,boolean seek,boolean end,double rate)throws Exception{
         return new JSONObject().put("id",id).put("seq",seq).put("time",time).put("rate",rate).put("userRate",rate).put("native",true).put("playing",run).put("seek",seek).put("ended",end);
     }
+    static void mergedSpeech()throws Exception{
+        AtomicLong now=new AtomicLong(100);Output out=new Output();
+        java.util.concurrent.atomic.AtomicReference<String> joined=new java.util.concurrent.atomic.AtomicReference<>("");
+        Playback.Renderer renderer=new Playback.Renderer(){
+            public byte[] render(String lang,JSONArray lines,java.util.function.Consumer<String> cb)throws Exception{cb.accept(lines.getString(0));return SpeechSyncTest.wav(500);}
+            public void translateContext(String lang,JSONArray lines,CueContext ctx,java.util.function.Consumer<String> cb)throws Exception{cb.accept(lines.getString(0));}
+            public boolean supportsMergedSpeech(){return true;}
+            public byte[] synthesizeSpoken(String lang,String text,CueContext ctx){joined.set(text);return SpeechSyncTest.wav(1500);}
+        };
+        Playback p=new Playback(renderer,out,now::get,null);
+        try{
+            p.setMergePolicy(new CueMergePolicy(CueMergePolicy.FAST,400,6));
+            String id=p.load("zh",new JSONArray("[[3,3.55,\"a\"],[3.6,4.15,\"b\"],[4.2,4.75,\"c\"],[10,11,\"d\"]]"));
+            p.sync(state(id,1,0,false,false,false,1));waitFor(()->joined.get().equals("a b c"));
+            p.sync(state(id,2,3,true,false,false,1));waitFor(()->out.current==0);
+            SpeechSyncTest.check(p.row(id,1).text.equals("b"),"original transcript row remains separate");
+            out.complete();p.sync(state(id,3,4.4,true,false,false,1));
+            SpeechSyncTest.check(out.starts==1&&out.current<0,"merged members not spoken twice");
+            p.sync(state(id,4,3.7,true,true,false,1));waitFor(()->out.current==1);
+            SpeechSyncTest.check(out.starts==2,"seek within group starts from target cue");
+        }finally{p.close();}
+    }
     public static void main(String[] args)throws Exception{
+        mergedSpeech();
         AtomicLong now=new AtomicLong(100);Output out=new Output();
         Playback p=new Playback((l,items,cb)->{cb.accept(items.getString(0));return SpeechSyncTest.wav(3200);},out,now::get,null);
         try{

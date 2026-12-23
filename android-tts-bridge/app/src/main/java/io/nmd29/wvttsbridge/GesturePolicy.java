@@ -82,3 +82,11 @@ final class SeekDrag {
     void cancel(){active=false;}
     private float clamp(float value){return Math.max(0,Math.min(max,value));}
 }
+
+/** Floating mini-player placement, independent of views. */
+final class FloatingMiniPolicy {
+    static float clamp(float x,float min,float max){return Math.max(min,Math.min(Math.max(min,max),x));}
+    static boolean right(float left,float width,float screen){return left+width/2>=screen/2;}
+    static boolean hide(float left,float width,float screen){return left<-.35f*width||left+width>screen+.35f*width;}
+    static float fraction(float y,float travel){return travel<=0?0:clamp(y/travel,0,1);}
+}

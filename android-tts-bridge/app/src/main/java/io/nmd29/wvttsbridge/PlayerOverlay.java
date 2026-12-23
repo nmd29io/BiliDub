@@ -79,6 +79,10 @@ final class PlayerOverlay {
     private TextView miniTime,miniTitle;
     private PlayerIconButton miniPlay;
     private SeekBar miniProgress;
+    private View floatControls,edgeHandle;private PlayerIconButton floatPlay;
+    private boolean floatRight=true,floatHidden;private float floatY=1;
+    private boolean floatingMini(){return preferences!=null&&preferences.getBoolean("floatingMini",false);}
+    private int miniInset(){return floatingMini()?0:dp(88);}
     private boolean miniDragging;
     private int miniMotionGeneration;
     private ListView linesList;
@@ -208,7 +212,7 @@ final class PlayerOverlay {
         preferences=TtsChoices.prefs(host);
         presentation();
         host.setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        if(mini)browse.inset(dp(88));
+        if(mini)browse.inset(miniInset());
         buildUi();
         if(mini){showControls(false);layoutMode();}
         session.start();if(session.ready())observer.ready(session.selected().label(),false);
@@ -422,7 +426,7 @@ final class PlayerOverlay {
         dragStart=miniBounds();if(dragStart==null)return;
         int w=shell.getWidth(),h=shell.getHeight(),nav=browse.navHeight();
         dragEnd=mini?new android.graphics.RectF(0,0,w,Math.min(media.portraitVideo?w*16/9:w*9/16,Math.max(dp(140),h-dp(160)))):
-            new android.graphics.RectF(dp(4),h-nav-dp(86),dp(130),h-nav-dp(22));
+            floatingMini()?floatingBounds(w,h):new android.graphics.RectF(dp(4),h-nav-dp(86),dp(130),h-nav-dp(22));
         if(!mini){suppressInlineRail(true);browse.view.setVisibility(View.VISIBLE);shell.setBackgroundColor(Color.TRANSPARENT);videoRoot.bringToFront();}
     }
     private void dragPlayer(float dy){
@@ -597,7 +601,7 @@ final class PlayerOverlay {
         if(commentsPanel!=null)commentsPanel.active(false);if(transcriptSelection!=null)transcriptSelection.dismiss();
         host.dismissUiDialogs();
         showControls(false);
-        for(View v:new View[]{caption,status,openingSpinner,gestureHint,speedHint,transcript,miniBar,miniProgress,fullscreenTitle,thinProgress}){
+        for(View v:new View[]{caption,status,openingSpinner,gestureHint,speedHint,transcript,miniBar,miniProgress,floatControls,edgeHandle,fullscreenTitle,thinProgress}){
             if(v!=null)NativeMotion.fade(v,false,true);
         }
         browse.active(false);browse.view.setVisibility(View.INVISIBLE);
@@ -694,11 +698,33 @@ final class PlayerOverlay {
     }
     private void playerSettings(){
         String speedText=java.math.BigDecimal.valueOf(session.speed()).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()+"×";
-        String[] items={"Chất lượng video · "+session.selected().label(),"Tốc độ · "+speedText,"Âm lượng video và TTS","Tài khoản Bilibili","Bản chép lời","Cửa sổ nổi","Chỉ nghe âm thanh nền","Khôi phục hình ảnh","Giải mã video","Dịch và âm thanh"};
+        String[] items={"Chất lượng video · "+session.selected().label(),"Tốc độ · "+speedText,"Âm lượng video và TTS","Tài khoản Bilibili","Bản chép lời","Cửa sổ nổi","Chỉ nghe âm thanh nền","Khôi phục hình ảnh","Giải mã video","Dịch và âm thanh","Gộp câu TTS","Kiểu trình thu nhỏ"};
         ui.removeCallbacks(autoHide);
         new PlayerDialogs.Builder(host).setTitle("Cài đặt trình phát").setItems(items,(d,i)->{
-            if(i==0)qualityMenu();else if(i==1)speedMenu();else if(i==2)audioMenu();else if(i==3)startActivity(new Intent(host,BiliAccountActivity.class));else if(i==4)openTranscript();else if(i==5)enterFloating(true);else if(i==6)listenInBackground();else if(i==7)session.restoreVideo();else if(i==8)decoderMenu();else if(i==9)serviceMenu();
+            if(i==0)qualityMenu();else if(i==1)speedMenu();else if(i==2)audioMenu();else if(i==3)startActivity(new Intent(host,BiliAccountActivity.class));else if(i==4)openTranscript();else if(i==5)enterFloating(true);else if(i==6)listenInBackground();else if(i==7)session.restoreVideo();else if(i==8)decoderMenu();else if(i==9)serviceMenu();else if(i==10)mergeMenu();else if(i==11)miniStyleMenu();
         }).setNegativeButton("Đóng",null).show();
+    }
+    private void miniStyleMenu(){
+        new PlayerDialogs.Builder(host).setTitle("Trình thu nhỏ").setSingleChoiceItems(new String[]{"Thanh ngang","Cửa sổ di động"},floatingMini()?1:0,(dlg,i)->{
+            preferences.edit().putBoolean("floatingMini",i==1).apply();floatHidden=false;dlg.dismiss();
+        }).setNegativeButton("Hủy",null).show();
+    }
+    private void mergeMenu(){
+        CueMergePolicy current=session.mergeConfig();
+        LinearLayout box=new LinearLayout(host);box.setOrientation(1);box.setPadding(dp(18),dp(8),dp(18),0);
+        Spinner mode=new Spinner(host);String[] labels={"Tự động","Nói chậm","Bình thường","Nói nhanh","Tùy chỉnh","Tắt"};
+        ArrayAdapter<String> choices=new ArrayAdapter<>(host,android.R.layout.simple_spinner_dropdown_item,labels);mode.setAdapter(choices);mode.setSelection(current.mode);box.addView(mode);
+        LinearLayout custom=new LinearLayout(host);custom.setOrientation(1);box.addView(custom);
+        TextView gapLabel=new TextView(host),spanLabel=new TextView(host);
+        SeekBar gap=new SeekBar(host);gap.setMax(14);gap.setProgress(current.gapMs/100-1);
+        SeekBar span=new SeekBar(host);span.setMax(10);span.setProgress(current.maxSeconds-2);
+        custom.addView(gapLabel);custom.addView(gap);custom.addView(spanLabel);custom.addView(span);
+        Runnable update=()->{gapLabel.setText("Khoảng cách tối đa · "+((gap.getProgress()+1)/10f)+"s");spanLabel.setText("Độ dài tối đa · "+(span.getProgress()+2)+"s");custom.setVisibility(mode.getSelectedItemPosition()==CueMergePolicy.CUSTOM?View.VISIBLE:View.GONE);};
+        SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int p,boolean user){update.run();}};
+        gap.setOnSeekBarChangeListener(listener);span.setOnSeekBarChangeListener(listener);
+        mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int i,long id){update.run();}});update.run();
+        CheckBox defaults=new CheckBox(host);defaults.setText("Lưu làm mặc định cho video sau");box.addView(defaults);
+        new PlayerDialogs.Builder(host).setTitle("Gộp câu TTS").setView(box).setPositiveButton("Áp dụng",(dlg,w)->session.mergeConfig(new CueMergePolicy(mode.getSelectedItemPosition(),(gap.getProgress()+1)*100,span.getProgress()+2),defaults.isChecked())).setNegativeButton("Hủy",null).show();
     }
     private void decoderMenu(){
         String[] names={"Tự động (mặc định)","MediaCodec copy","Phần mềm (CPU)"};
@@ -792,8 +818,11 @@ final class PlayerOverlay {
         host.openLink(request);
     }
     private View.OnTouchListener miniTouch(){
-        return new View.OnTouchListener(){float x,y;boolean tracking,expanding;int dismissAxis;public boolean onTouch(View v,MotionEvent e){
-            if(!mini)return false;int action=e.getActionMasked();
+        return new View.OnTouchListener(){float x,y;boolean tracking,expanding;int dismissAxis;
+            final View.OnTouchListener floating=floatingTouch();
+            public boolean onTouch(View v,MotionEvent e){
+            if(!mini)return false;
+            if(playerInitialized&&floatingMini())return floating.onTouch(v,e);int action=e.getActionMasked();
             if(action==MotionEvent.ACTION_DOWN){cancelMiniMotion();x=e.getRawX();y=e.getRawY();tracking=true;expanding=false;dismissAxis=0;return true;}
             float dx=e.getRawX()-x,dy=e.getRawY()-y;
             if(action==MotionEvent.ACTION_MOVE&&tracking){
@@ -814,6 +843,47 @@ final class PlayerOverlay {
             return true;
         }};
     }
+    private android.graphics.RectF floatingBounds(int w,int h){
+        int width=Math.max(dp(96),Math.min(dp(220),w*48/100)),height=Math.max(dp(54),width*9/16);
+        width=Math.min(w,width);height=Math.min(Math.max(1,h-browse.navHeight()),height);
+        float top=floatY*Math.max(0,h-browse.navHeight()-height-dp(8));
+        float left=floatHidden?(floatRight?w:-width):(floatRight?w-width-dp(6):dp(6));
+        return new android.graphics.RectF(left,top,left+width,top+height);
+    }
+    private void showFloating(){
+        if(!mini||!floatHidden)return;
+        android.graphics.RectF previous=miniBounds();cancelMiniMotion();floatHidden=false;layoutMode();animateMini(previous);
+    }
+    private View.OnTouchListener floatingTouch(){return new View.OnTouchListener(){
+        float x,y,left,top;boolean tracking,moved;
+        public boolean onTouch(View v,MotionEvent e){
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){cancelMiniMotion();if(floatHidden)return false;tracking=true;moved=false;x=e.getRawX();y=e.getRawY();left=videoRoot.getX();top=videoRoot.getY();return true;}
+            if(!tracking)return true;
+            float dx=e.getRawX()-x,dy=e.getRawY()-y;
+            if(action==MotionEvent.ACTION_MOVE){
+                if(Math.abs(dx)>dp(6)||Math.abs(dy)>dp(6))moved=true;
+                if(moved){
+                    videoRoot.setTranslationX(FloatingMiniPolicy.clamp(left+dx,-videoRoot.getWidth(),shell.getWidth())-videoRoot.getLeft());
+                    videoRoot.setTranslationY(FloatingMiniPolicy.clamp(top+dy,0,shell.getHeight()-browse.navHeight()-videoRoot.getHeight())-videoRoot.getTop());
+                }return true;
+            }
+            if(action==MotionEvent.ACTION_UP){
+                tracking=false;
+                if(!moved){setMini(false);return true;}
+                android.graphics.RectF previous=miniBounds();
+                float nextX=FloatingMiniPolicy.clamp(left+dx,-videoRoot.getWidth(),shell.getWidth());
+                floatRight=FloatingMiniPolicy.right(nextX,videoRoot.getWidth(),shell.getWidth());
+                floatHidden=FloatingMiniPolicy.hide(nextX,videoRoot.getWidth(),shell.getWidth());
+                floatY=FloatingMiniPolicy.fraction(top+dy,shell.getHeight()-browse.navHeight()-videoRoot.getHeight()-dp(8));
+                cancelMiniMotion();layoutMode();animateMini(previous);return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){
+                tracking=false;android.graphics.RectF previous=miniBounds();cancelMiniMotion();layoutMode();animateMini(previous);
+            }
+            return true;
+        }
+    };}
     private void dragMiniDismiss(int axis,float dx,float dy){
         if(!NativeMotion.enabled()||pipChromeHidden())return;
         for(View v:new View[]{videoRoot,miniBar,miniProgress})if(v!=null){
@@ -832,6 +902,12 @@ final class PlayerOverlay {
     }
     private void makeSecondaryViews(){
         browse.view.setBackgroundColor(themeColor(android.R.attr.colorBackground,0xfffafafa));
+        FrameLayout buttons=new FrameLayout(host);floatControls=buttons;
+        floatPlay=miniIcon(PlayerIconButton.PLAY,"Phát hoặc tạm dừng",this::togglePlayback);floatPlay.setTextColor(Color.WHITE);floatPlay.setBackground(shape(0x99000000,8));
+        buttons.addView(floatPlay,new FrameLayout.LayoutParams(dp(36),dp(36),Gravity.TOP|Gravity.LEFT));
+        PlayerIconButton floatingClose=miniIcon(PlayerIconButton.CLOSE,"Đóng video",this::returnHome);floatingClose.setTextColor(Color.WHITE);floatingClose.setBackground(shape(0x99000000,8));buttons.addView(floatingClose,new FrameLayout.LayoutParams(dp(36),dp(36),Gravity.TOP|Gravity.RIGHT));
+        videoRoot.addView(buttons,new FrameLayout.LayoutParams(-1,dp(36),Gravity.TOP));buttons.setVisibility(View.GONE);
+        TextView handle=new TextView(host);handle.setTextSize(24);handle.setTextColor(Color.WHITE);handle.setGravity(Gravity.CENTER);handle.setBackground(shape(0xdd263238,8));handle.setContentDescription("Hiện trình thu nhỏ");handle.setOnClickListener(v->showFloating());edgeHandle=handle;shell.addView(handle,new FrameLayout.LayoutParams(dp(24),dp(64),Gravity.TOP));handle.setVisibility(View.GONE);
         miniBar=new LinearLayout(host);miniBar.setGravity(Gravity.CENTER_VERTICAL);miniBar.setPadding(dp(132),dp(0),dp(4),dp(18));miniBar.setBackgroundColor(themeColor(android.R.attr.colorBackground,0xfffafafa));shell.addView(miniBar);
         LinearLayout meta=new LinearLayout(host);meta.setOrientation(LinearLayout.VERTICAL);miniBar.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         miniTitle=new TextView(host);miniTitle.setText(media.title);miniTitle.setSingleLine(true);miniTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);miniTitle.setTextSize(14);meta.addView(miniTitle);
@@ -1068,7 +1144,7 @@ final class PlayerOverlay {
         if(!playerInitialized){
             mini=value;transcriptShown=!mini;browse.inset(mini?dp(72):0);layoutOpening();animateMini(previous);return;
         }
-        if(seekHintActive)hideGesture();endHold();miniDragging=false;mini=value;browse.inset(mini?dp(88):0);ui.removeCallbacks(autoHide);if(mini){hideTranscriptInput();commentsPanel.active(false);portraitFullscreen=false;fullscreenPanel=false;if(sheetMode!=SheetMode.NONE)closeSheet();transcriptShown=false;if(immersive()||host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE)host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);browse.view.clearFocus();caption.setVisibility(View.GONE);showControls(false);}
+        if(seekHintActive)hideGesture();endHold();miniDragging=false;mini=value;floatHidden=false;browse.inset(mini?miniInset():0);ui.removeCallbacks(autoHide);if(mini){hideTranscriptInput();commentsPanel.active(false);portraitFullscreen=false;fullscreenPanel=false;if(sheetMode!=SheetMode.NONE)closeSheet();transcriptShown=false;if(immersive()||host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE)host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);browse.view.clearFocus();caption.setVisibility(View.GONE);showControls(false);}
         else{transcriptShown=true;selectContentPage(contentPage);((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(shell.getWindowToken(),0);showControls(true);}
         applyOrientation();layoutMode();updateTranscript();animateMini(previous);
     }
@@ -1093,7 +1169,7 @@ final class PlayerOverlay {
                 target.setScaleX(previous.width()/target.getWidth());target.setScaleY(previous.height()/target.getHeight());
                 suppressInlineRail(true);
                 target.animate().translationX(0).translationY(0).scaleX(1).scaleY(1).setDuration(250).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->{if(token==miniMotionGeneration)suppressInlineRail(false);}).start();
-                if(mini&&playerInitialized){for(View v:new View[]{miniBar,miniProgress}){v.setAlpha(0);v.setTranslationY(dp(12));v.animate().alpha(1).translationY(0).setDuration(220).start();}}
+                if(mini&&playerInitialized&&!floatingMini()){for(View v:new View[]{miniBar,miniProgress}){v.setAlpha(0);v.setTranslationY(dp(12));v.animate().alpha(1).translationY(0).setDuration(220).start();}}
                 return true;
             }
         });
@@ -1172,7 +1248,9 @@ final class PlayerOverlay {
         if(mini)NativeMotion.fade(panel,false,true);
         status.setVisibility(!mini&&status.length()>0?View.VISIBLE:View.GONE);
         browse.view.setVisibility(mini&&!transcriptShown?View.VISIBLE:View.INVISIBLE);browse.active(browseResumed&&mini&&!transcriptShown);
-        transcript.setVisibility(transcriptShown?View.VISIBLE:View.GONE);miniBar.setVisibility(mini?View.VISIBLE:View.GONE);miniProgress.setVisibility(mini?View.VISIBLE:View.GONE);
+        transcript.setVisibility(transcriptShown?View.VISIBLE:View.GONE);miniBar.setVisibility(mini&&!floatingMini()?View.VISIBLE:View.GONE);miniProgress.setVisibility(mini&&!floatingMini()?View.VISIBLE:View.GONE);
+        floatControls.setVisibility(mini&&floatingMini()&&!floatHidden?View.VISIBLE:View.GONE);
+        edgeHandle.setVisibility(mini&&floatingMini()&&floatHidden?View.VISIBLE:View.GONE);
         shell.setBackgroundColor(mini?Color.TRANSPARENT:immersive()?Color.BLACK:themeColor(android.R.attr.colorBackground,0xfffafafa));
         if(mini){
             transcript.setPadding(dp(10),dp(6),dp(10),dp(4));
@@ -1180,8 +1258,15 @@ final class PlayerOverlay {
             FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(-1,-1);tr.bottomMargin=miniH;setFrameBounds(transcript,tr);
             FrameLayout.LayoutParams bar=new FrameLayout.LayoutParams(-1,miniH,Gravity.BOTTOM);bar.bottomMargin=navHeight;setFrameBounds(miniBar,bar);
             FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-1,dp(22),Gravity.BOTTOM);mp.bottomMargin=navHeight;setFrameBounds(miniProgress,mp);
-            FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(videoW,dp(64),Gravity.BOTTOM|Gravity.LEFT);vp.leftMargin=dp(4);vp.bottomMargin=dp(22)+navHeight;setFrameBounds(videoRoot,vp);
-            if(shell.indexOfChild(videoRoot)!=shell.getChildCount()-2||shell.indexOfChild(miniProgress)!=shell.getChildCount()-1){bringFrontIfNeeded(videoRoot);bringFrontIfNeeded(miniProgress);}gestureHint.setVisibility(View.GONE);speedHint.setVisibility(View.GONE);
+            if(floatingMini()){
+                android.graphics.RectF f=floatingBounds(w,h);
+                FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams((int)f.width(),(int)f.height(),Gravity.TOP|Gravity.LEFT);vp.leftMargin=(int)f.left;vp.topMargin=(int)f.top;setFrameBounds(videoRoot,vp);bringFrontIfNeeded(videoRoot);
+                if(floatHidden){FrameLayout.LayoutParams grip=new FrameLayout.LayoutParams(dp(24),dp(64),Gravity.TOP|Gravity.LEFT);grip.leftMargin=floatRight?w-dp(24):0;grip.topMargin=(int)Math.max(0,Math.min(h-navHeight-dp(64),f.centerY()-dp(32)));setFrameBounds(edgeHandle,grip);((TextView)edgeHandle).setText(floatRight?"‹":"›");bringFrontIfNeeded(edgeHandle);}
+            }else{
+                FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(videoW,dp(64),Gravity.BOTTOM|Gravity.LEFT);vp.leftMargin=dp(4);vp.bottomMargin=dp(22)+navHeight;setFrameBounds(videoRoot,vp);
+                if(shell.indexOfChild(videoRoot)!=shell.getChildCount()-2||shell.indexOfChild(miniProgress)!=shell.getChildCount()-1){bringFrontIfNeeded(videoRoot);bringFrontIfNeeded(miniProgress);}
+            }
+            gestureHint.setVisibility(View.GONE);speedHint.setVisibility(View.GONE);
         }else{
             FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(-1,-1);
             if(inline){
@@ -1252,7 +1337,7 @@ final class PlayerOverlay {
         int progress=(int)Math.max(0,Math.min(10000,f.position/media.duration*10000));
         if(mini){
             if(!miniDragging){if(miniProgress.getProgress()!=progress)miniProgress.setProgress(progress);if(!clock.contentEquals(miniTime.getText()))miniTime.setText(clock);}
-            miniPlay.icon(f.stopped?PlayerIconButton.PLAY:PlayerIconButton.PAUSE);
+            miniPlay.icon(f.stopped?PlayerIconButton.PLAY:PlayerIconButton.PAUSE);floatPlay.icon(f.stopped?PlayerIconButton.PLAY:PlayerIconButton.PAUSE);
             miniPlay.setContentDescription(f.stopped?"Phát":"Tạm dừng");
             return;
         }
