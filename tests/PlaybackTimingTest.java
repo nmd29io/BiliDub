@@ -34,6 +34,19 @@ final class PlaybackTimingTest {
         t.request(99,8,4350,5000);
         check(t.sample(40,1,4600,false,7,8)==WAITING);
         check(t.sample(40,1,5100,false,7,8)==CONTINUOUS);
+        NarrationClock n=new NarrationClock();
+        check(MediaMode.read("bogus")==MediaMode.VIDEO&&MediaMode.read("AUDIO")==MediaMode.AUDIO);
+        check(n.anchor(20,1,100,120)==20);
+        check(n.sample(100,true,120)==20);
+        check(n.sample(1100,true,120)==21);
+        n.rate(2);check(n.sample(1600,true,120)==22);
+        check(n.sample(1700,false,120)==22);
+        check(n.sample(5000,true,120)==22);
+        check(n.sample(5500,true,120)==23);
+        check(n.anchor(119,2,5500,120)==119);
+        n.sample(5500,true,120);check(n.sample(6500,true,120)==120);
+        check(n.anchor(-10,1,6500,120)==0);
         System.out.println("PASS output reconfiguration, delayed clock, explicit seek, native jump and ignored seek");
     }
 }
+

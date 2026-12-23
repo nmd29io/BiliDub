@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.48
+- Manual video, DASH audio-only and narration-only transport modes, selected before or during playback.
+- Grouped player settings; independent opt-out of adaptive speed correction.
+- [Release report](docs/releases/v0.12.48.md).
+
 ## v0.12.47
 - Optional movable, edge-dockable floating mini-player; preserve horizontal mode.
 - Adjustable native TTS grouping by local dialogue density or selected preset, retaining original transcript rows.

@@ -54,6 +54,10 @@ final class PlaybackSession implements AutoCloseable {
     private volatile boolean closing,closed,ready,failed,backgroundAllowed=true,running,audioOnlyDetached;
     private volatile BackgroundPolicy.Presentation presentation=new BackgroundPolicy.Presentation(false,false,false,false);
     private SharedPreferences preferences;
+    private volatile MediaMode mode=MediaMode.VIDEO;
+    private MediaMode loadingMode=MediaMode.VIDEO,rollbackMode=MediaMode.VIDEO;
+    private final NarrationClock narrationClock=new NarrationClock();
+    private boolean narrationSeek;
     private double resumeAt; private int appliedVolume=-1;
     private boolean holdActive;private double restoreSpeed=1;private final PlaybackTiming timing=new PlaybackTiming();
     private MPV mpv;
@@ -66,9 +70,10 @@ final class PlaybackSession implements AutoCloseable {
     }
     void bind(NativeMedia m,Playback p,double at,long opened){
         media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=at;openStarted=opened;historyRecorder=new HistoryRecorder(m);
-        preferences=TtsChoices.prefs(app);playback.setMergePolicy(defaultMerge());backgroundAllowed=preferences.getBoolean(BackgroundPolicy.AUDIO,true);
+        preferences=TtsChoices.prefs(app);mode=MediaMode.read(preferences.getString("mediaMode","VIDEO"));playback.setMergePolicy(defaultMerge());backgroundAllowed=preferences.getBoolean(BackgroundPolicy.AUDIO,true);
         audioManager=(AudioManager)app.getSystemService(Context.AUDIO_SERVICE);
         qualities=m.qualities;apiQuality=m.apiQuality;qualityPreference=preferences.getInt("videoQuality",StreamQuality.AUTO);selected=StreamQuality.select(qualities,StreamQuality.AUTO,apiQuality);
+
         preferences.registerOnSharedPreferenceChangeListener(prefsListener);
     }
     synchronized void start(){if(!closed&&!failed&&sampler==null)sampler=worker.scheduleWithFixedDelay(this::sample,0,250,TimeUnit.MILLISECONDS);}
@@ -104,8 +109,80 @@ final class PlaybackSession implements AutoCloseable {
     }
     double position(){return position;}double speed(){return userSpeed;}boolean intent(){return playbackController.intent();}
     StreamQuality selected(){return selected;}List<StreamQuality> qualities(){return qualities;}int qualityPreference(){return qualityPreference;}
+    MediaMode mode(){return mode;}
+    String playbackLabel(){return mode==MediaMode.VIDEO?selected.label():mode.label;}
+    private MediaMode outputMode(){return changingQuality?loadingMode:mode;}
+    void requestMode(MediaMode target){submit(()->switchMode(target));}
+    private void switchMode(MediaMode target){
+        if(target==mode)return;if(changingQuality||qualityRequest){emit(l->l.message("Đang đổi nguồn, thử lại sau"));return;}
+        if(target==MediaMode.AUDIO&&selected.audio.isEmpty()){emit(l->l.message("Nguồn không có DASH audio riêng"));return;}
+        if(target==MediaMode.TTS&&!media.hasSubtitles&&!media.subtitlePending){emit(l->l.message("Video không có phụ đề để đọc"));return;}
+        if(!ready){
+            // Before transport is ready, restart only its opening phase at the original resume point.
+            if(target==MediaMode.TTS){mode=target;enterNarration(resumeAt,playbackController.intent(),userSpeed,false);if(ready)saveMode();}
+            else if(mpv!=null){mode=target;startupBegan=-1;configureOutput(target);if(!loadStartup(selected))fail("MPV · không mở được nguồn");saveMode();}
+            else{mode=target;saveMode();}
+            return;
+        }
+        double at=position;boolean play=playbackController.intent();
+        if(target==MediaMode.TTS){mode=target;enterNarration(at,play,userSpeed,false);if(ready)saveMode();return;}
+        rollbackMode=mode;rollbackQuality=selected;loadingMode=target;requestedPreference=qualityPreference;
+        switchAt=Math.max(0,Math.min(at,Math.max(0,media.duration-.2)));switchRate=userSpeed;restorePlay=play;clearHold();
+        restoringQuality=false;changingQuality=true;ready=false;
+        try{pausedQualityClock();if(mpv==null)openMpv();loadQuality(selected);}
+        catch(Exception e){qualityFailed();}
+    }
+    private void saveMode(){preferences.edit().putString("mediaMode",mode.name()).apply();}
+    private void enterNarration(double at,boolean play,double rate,boolean recovered){
+        clearHold();
+        try{playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",at).put("rate",rate).put("native",true).put("playing",false).put("intentPlaying",play));}catch(Exception e){fail("TTS · không đồng bộ được timeline");return;}
+        releaseTransport();
+        mode=MediaMode.TTS;changingQuality=false;startupBegan=-1;started=verified=ready=everReady=true;resumeAt=0;
+        position=narrationClock.anchor(at,rate,SystemClock.elapsedRealtime(),media.duration);narrationSeek=false;
+        userSpeed=speed=rate;playbackController.setIntent(play&&mayPlay()&&requestFocus());
+        trace.ready();BridgeLog.add("Phát · chỉ TTS");
+        emit(l->l.ready(mode.label,recovered));
+    }
+    private void releaseTransport(){
+        MPV old=mpv;if(old==null)return;
+        try{old.setPropertyBoolean("pause",true);old.command("stop");detach();}catch(RuntimeException ignored){}
+        finally{mpv=null;attachedSurface=null;attachedGeneration=-1;attachedWidth=attachedHeight=0;suspendedVideoTrack=null;restoreVideoTrack=false;
+            try{old.removeLogObserver(mpvLogs);old.removeObserver(mpvEvents);}finally{old.close();trace.inc(SessionTrace.Count.MPV_CLOSE);}
+        }
+    }
+    private void seekNarration(double at){
+        position=narrationClock.anchor(at,speed,SystemClock.elapsedRealtime(),media.duration);narrationSeek=true;sampleNarration();
+    }
+    private void sampleNarration(){
+        try{
+            long now=SystemClock.elapsedRealtime();
+            if(!media.hasSubtitles&&!media.subtitlePending)playbackController.setIntent(false);
+            boolean run=playbackController.intent()&&mayPlay()&&media.hasSubtitles&&position<media.duration;
+            position=narrationClock.sample(now,run,media.duration);
+            boolean eof=position>=media.duration,paused=!playbackController.intent()||eof;
+            boolean jumped=narrationSeek;narrationSeek=false;run=run&&!eof;
+            if(eof)playbackController.setIntent(false);
+            playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",position).put("rate",speed)
+                .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("allowSlow",preferences.getBoolean("adaptiveSlow",true))
+                .put("playing",run).put("intentPlaying",!paused).put("visible",presentation.showsVideo()).put("seek",jumped).put("ended",eof));
+            double next=holdActive?GesturePolicy.HOLD_SPEED:userSpeed*(run?playback.videoFactor():1);
+            if(Math.abs(speed-next)>.015){speed=next;narrationClock.rate(speed);}
+            int state=eof?android.media.session.PlaybackState.STATE_STOPPED:paused?android.media.session.PlaybackState.STATE_PAUSED:run?android.media.session.PlaybackState.STATE_PLAYING:android.media.session.PlaybackState.STATE_BUFFERING;
+            if(statePublisher.shouldPublish(state,position,speed,jumped,now))PlaybackService.playerState(id,state,position,speed);
+            if(historyRecorder!=null)historyRecorder.observe(app,position,now,run,paused);
+            running=run;if(!presentation.showsVideo())return;Playback.Row row=playback.currentRow(id);
+            String text=row==null?"":MusicCue.display(row.original,row.text,row.music)+(row.failed?" · Lỗi dịch/TTS":"");
+            latestFrame=new Frame(position,run,paused,eof,!paused&&!media.hasSubtitles,false,text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id));postFrame();
+        }catch(Exception e){fail("TTS · "+e.getClass().getSimpleName());}
+    }
+    private void configureOutput(MediaMode target){
+        if(mpv==null)return;suspendedVideoTrack=null;restoreVideoTrack=false;
+        if(target!=MediaMode.VIDEO){videoProperty(mpv,"vid","no");videoProperty(mpv,"force-window","no");videoProperty(mpv,"vo","null");}
+        else{videoProperty(mpv,"vid","auto");if(surfaces.snapshot().hasGeometry()){videoProperty(mpv,"vo","gpu");videoProperty(mpv,"force-window","yes");attach();}else{videoProperty(mpv,"vo","null");videoProperty(mpv,"force-window","no");}}
+        outputTransition();
+    }
     void zoom(double value){submit(()->{if(mpv!=null)mpv.setPropertyDouble("video-zoom",value);});}
-    void speed(double value){submit(()->{if(ready&&mpv!=null){clearHold();if(mpv.setPropertyDouble("speed",value)>=0){userSpeed=value;speed=value;}}});}
+    void speed(double value){submit(()->{if(ready){clearHold();if(mode==MediaMode.TTS){sampleNarration();userSpeed=speed=value;narrationClock.anchor(position,value,SystemClock.elapsedRealtime(),media.duration);}else if(mpv!=null&&mpv.setPropertyDouble("speed",value)>=0){userSpeed=value;speed=value;}}});}
     void volumeChanged(){submit(this::applyVideoVolume);}
     void mediaCommand(String action){
         if(closed)return;
@@ -164,7 +241,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     private void attach(){
         VideoSurfaceState.Snapshot<Surface> target=surfaces.snapshot();Surface s=target.surface;MPV m=mpv;
-        if(m==null)return;
+        if(m==null||outputMode()!=MediaMode.VIDEO)return;
         try{
             if(s==null||!s.isValid()){detach();return;}
             // SurfaceCreated precedes SurfaceChanged. Never initialize a new GPU output
@@ -210,7 +287,7 @@ final class PlaybackSession implements AutoCloseable {
         try{
             // On independently demuxed DASH audio, deselect only video before releasing
             // the window. Switching --vo with video selected queues a global seek in MPV.
-            if(!suspendIndependentVideo(m)){
+            if(outputMode()!=MediaMode.VIDEO||!suspendIndependentVideo(m)){
                 videoProperty(m,"vo","null");videoProperty(m,"force-window","no");
             }
         }finally{
@@ -238,13 +315,13 @@ final class PlaybackSession implements AutoCloseable {
         String mode=decoderPreference(value);
         submit(()->{
             preferences.edit().putString("videoHwdec",mode).apply();
-            if(mpv!=null){videoProperty(mpv,"hwdec",mode);restoreVideoOutput("decoder");}
+            if(mpv!=null&&this.mode==MediaMode.VIDEO){videoProperty(mpv,"hwdec",mode);restoreVideoOutput("decoder");}
         });
     }
     void restoreVideo(){submit(()->restoreVideoOutput("manual"));}
     private void restoreVideoOutput(String reason){
         Surface s=surfaces.snapshot().surface;
-        if(mpv==null||s==null||!s.isValid()||!started||changingQuality){
+        if(mode!=MediaMode.VIDEO||mpv==null||s==null||!s.isValid()||!started||changingQuality){
             if("manual".equals(reason))emit(l->l.message("Hình ảnh chưa sẵn sàng để khôi phục"));
             return;
         }
@@ -360,6 +437,7 @@ final class PlaybackSession implements AutoCloseable {
     private boolean focused;
     void togglePlayback(){
         submit(()->{
+            if(ready&&mode==MediaMode.TTS){setNarrationPlaying(!playbackController.intent());return;}
             if(ready&&mpv!=null){
                 boolean paused=Boolean.TRUE.equals(mpv.getPropertyBoolean("pause"));
                 if(Boolean.TRUE.equals(mpv.getPropertyBoolean("eof-reached"))){seekCommand(mpv,"0","absolute");paused=true;}
@@ -368,8 +446,13 @@ final class PlaybackSession implements AutoCloseable {
             }
         });
     }
+    private void setNarrationPlaying(boolean value){
+        if(value&&position>=media.duration)seekNarration(0);
+        playbackController.setIntent(value&&mayPlay()&&requestFocus());
+        narrationClock.anchor(position,speed,SystemClock.elapsedRealtime(),media.duration);sampleNarration();
+    }
     void setPlaying(boolean value){
-        submit(()->{if(!value){playbackController.setIntent(false);restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);return;}if(mpv==null||!ready)return;
+        submit(()->{if(ready&&mode==MediaMode.TTS){setNarrationPlaying(value);return;}if(!value){playbackController.setIntent(false);restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);return;}if(mpv==null||!ready)return;
             boolean next=value&&mayPlay()&&requestFocus();
             if(next&&Boolean.TRUE.equals(mpv.getPropertyBoolean("eof-reached")))seekCommand(mpv,"0","absolute");
             playbackController.setIntent(next);mpv.setPropertyBoolean("pause",!next);
@@ -377,7 +460,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     void relativeSeek(int seconds){
         submit(()->{
-            if(!ready||mpv==null)return;
+            if(!ready)return;if(mode==MediaMode.TTS){seekNarration(GesturePolicy.seekTarget(position,seconds,media.duration));emit(l->l.gesture((seconds>0?"+":"")+seconds+" giây",850));return;}if(mpv==null)return;
             Double at=mpv.getPropertyDouble("time-pos");if(at==null)return;
             double target=GesturePolicy.seekTarget(at,seconds,media.duration);
             if(seekCommand(mpv,Double.toString(target),"absolute+exact")>=0)
@@ -386,6 +469,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     void startHold(){
         submit(()->{
+            if(ready&&mode==MediaMode.TTS&&!holdActive&&playbackController.intent()&&position<media.duration){sampleNarration();restoreSpeed=userSpeed;holdActive=true;speed=GesturePolicy.HOLD_SPEED;narrationClock.anchor(position,speed,SystemClock.elapsedRealtime(),media.duration);emit(l->l.holdSpeed(true));return;}
             if(!ready||mpv==null||holdActive||Boolean.TRUE.equals(mpv.getPropertyBoolean("pause"))
                 ||Boolean.TRUE.equals(mpv.getPropertyBoolean("eof-reached")))return;
             restoreSpeed=userSpeed;
@@ -399,10 +483,10 @@ final class PlaybackSession implements AutoCloseable {
         submit(()->{
             if(!holdActive)return;
             clearHold();
-            if(mpv!=null){mpv.setPropertyDouble("speed",restoreSpeed);speed=restoreSpeed;}
+            if(mode==MediaMode.TTS){speed=restoreSpeed;narrationClock.anchor(position,speed,SystemClock.elapsedRealtime(),media.duration);}else if(mpv!=null){mpv.setPropertyDouble("speed",restoreSpeed);speed=restoreSpeed;}
         });
     }
-    void seekAbsolute(double t){submit(()->{if(ready&&mpv!=null)seekCommand(mpv,Double.toString(Math.max(0,Math.min(media.duration,t))),"absolute+exact");});}
+    void seekAbsolute(double t){submit(()->{if(ready&&mode==MediaMode.TTS)seekNarration(t);else if(ready&&mpv!=null)seekCommand(mpv,Double.toString(Math.max(0,Math.min(media.duration,t))),"absolute+exact");});}
     private void pauseIfHidden(){submit(()->{if(!mayPlay())pauseHiddenWorker();});}
     private void pauseHiddenWorker(){playbackController.setIntent(false);restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);abandonFocus();}
     private boolean requestFocus(){
@@ -415,7 +499,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     private void abandonFocus(){if(audioManager!=null&&focusRequest!=null)audioManager.abandonAudioFocusRequest(focusRequest);focused=false;}
     void refreshQualityMenu(){
-        if(!ready||changingQuality||qualityRequest)return;
+        if(mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest)return;
         qualityRequest=true;emit(l->l.gesture("Đang làm mới chất lượng…",1800));
         try{qualityWorker.execute(()->{
             try(BiliSource source=new BiliSource(app,trace)){
@@ -427,7 +511,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     void requestQuality(int pref){submit(()->requestQualityWorker(pref));}
     private void requestQualityWorker(int pref){
-        if(!ready||changingQuality||qualityRequest){emit(l->l.message("Trình phát chưa sẵn sàng"));return;}
+        if(mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest){emit(l->l.message("Trình phát chưa sẵn sàng"));return;}
         if(pref==qualityPreference&&selected.qn==StreamQuality.requestQn(pref))return;
         qualityRequest=true;emit(l->l.gesture("Đang lấy nguồn theo chất lượng…",1800));
         try{qualityWorker.execute(()->{
@@ -453,13 +537,13 @@ final class PlaybackSession implements AutoCloseable {
         if(!Double.isFinite(switchAt))switchAt=0;
         switchAt=Math.max(0,Math.min(switchAt,Math.max(0,media.duration-.2)));
         restorePlay=!Boolean.TRUE.equals(m.getPropertyBoolean("pause"))&&!Boolean.TRUE.equals(m.getPropertyBoolean("eof-reached"));
-        switchRate=userSpeed;clearHold();rollbackQuality=selected;requestedPreference=pref;
+        switchRate=userSpeed;clearHold();rollbackMode=mode;loadingMode=mode;rollbackQuality=selected;requestedPreference=pref;
         trace.inc(SessionTrace.Count.QUALITY);restoringQuality=false;changingQuality=true;ready=false;
         loadQuality(next);
     }
     private void loadQuality(StreamQuality next){
         loadingQuality=next;switchStarted=SystemClock.elapsedRealtime();switchSeekIssued=false;resetLoadState();
-        BridgeLog.add("Chất lượng · mở "+next.label()+" · "+next.codec+" · "+NativeMedia.cdnHost(next.video));
+        BridgeLog.add("Phát · mở "+loadingMode.label+" · "+next.label());
         try{
             mpv.setPropertyBoolean("pause",true);
             pausedQualityClock();
@@ -467,8 +551,10 @@ final class PlaybackSession implements AutoCloseable {
                 suspendedVideoTrack=null;restoreVideoTrack=false;
                 if(!videoProperty(mpv,"vo","null")||!videoProperty(mpv,"vid","auto")){qualityFailed();return;}
             }
-            trace.inc(SessionTrace.Count.VIDEO_LOAD);if(mpv.command("loadfile",next.video,"replace")<0){qualityFailed();return;}
-            emit(l->l.loading(next.label(),"Đang đổi "+next.label()+"…"));
+            if(mode!=loadingMode||rollbackMode!=loadingMode||restoringQuality)configureOutput(loadingMode);
+            String path=loadingMode==MediaMode.AUDIO?next.audio:next.video;
+            trace.inc(SessionTrace.Count.VIDEO_LOAD);if(path.isEmpty()||mpv.command("loadfile",path,"replace")<0){qualityFailed();return;}
+            String label=loadingMode==MediaMode.VIDEO?next.label():loadingMode.label;emit(l->l.loading(label,"Đang đổi "+label+"…"));
         }catch(Exception e){qualityFailed();}
     }
     private int seekCommand(MPV m,String target,String mode){
@@ -490,12 +576,12 @@ final class PlaybackSession implements AutoCloseable {
         if(mpvEndError||(!audioAdded&&accessDenied())){qualityFailed();return;}
         long now=SystemClock.elapsedRealtime();
         Double duration=m.getPropertyDouble("duration"),t=m.getPropertyDouble("time-pos");
-        if(!mpvFileLoaded||!loadingQuality.video.equals(m.getPropertyString("path"))||duration==null||!media.matches(duration)){
+        if(!mpvFileLoaded||!(loadingMode==MediaMode.AUDIO?loadingQuality.audio:loadingQuality.video).equals(m.getPropertyString("path"))||duration==null||!media.matches(duration)){
             if(StartupDeadline.expired(now,switchStarted,StartupDeadline.VIDEO_MS)){lastMpvIssue="Timeout video";qualityFailed();}return;
         }
         if(!audioAdded){
             audioAdded=true;mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";switchStarted=now;
-            if(!loadingQuality.audio.isEmpty()){trace.inc(SessionTrace.Count.AUDIO_ADD);if(m.command("audio-add",loadingQuality.audio,"select")<0){qualityFailed();return;}}
+            if(loadingMode==MediaMode.VIDEO&&!loadingQuality.audio.isEmpty()){trace.inc(SessionTrace.Count.AUDIO_ADD);if(m.command("audio-add",loadingQuality.audio,"select")<0){qualityFailed();return;}}
             return;
         }
         String aid=m.getPropertyString("aid");
@@ -512,19 +598,20 @@ final class PlaybackSession implements AutoCloseable {
         if(Boolean.TRUE.equals(m.getPropertyBoolean("seeking"))||t==null||Math.abs(t-switchAt)>.75){
             if(StartupDeadline.expired(now,switchStarted,StartupDeadline.SEEK_MS)){lastMpvIssue="Timeout seek";qualityFailed();}return;
         }
-        selected=loadingQuality;position=t;timing.anchor(t,switchRate,now);speed=switchRate;userSpeed=switchRate;m.setPropertyDouble("speed",switchRate);
+        selected=loadingQuality;mode=loadingMode;position=t;timing.anchor(t,switchRate,now);speed=switchRate;userSpeed=switchRate;m.setPropertyDouble("speed",switchRate);
         playbackController.setIntent(restorePlay&&mayPlay());m.setPropertyBoolean("pause",!restorePlay||!mayPlay()||!requestFocus());
         changingQuality=false;ready=true;
-        if(!restoringQuality){qualityPreference=requestedPreference;preferences.edit().putInt("videoQuality",qualityPreference).apply();}
+        if(!restoringQuality){saveMode();qualityPreference=requestedPreference;preferences.edit().putInt("videoQuality",qualityPreference).apply();}
         boolean recovered=restoringQuality;restoringQuality=false;
         BridgeLog.add("Chất lượng · "+selected.label()+(recovered?" · khôi phục":""));
-        emit(l->l.ready(selected.label(),recovered));
+        emit(l->l.ready(playbackLabel(),recovered));
     }
     private void qualityFailed(){
+        if(rollbackMode==MediaMode.TTS){enterNarration(switchAt,restorePlay,switchRate,true);return;}
         if(restoringQuality||rollbackQuality==null){changingQuality=false;fail("MPV · không mở được chất lượng video");return;}
         if(closed||closing)return;
         BridgeLog.add("Chất lượng · "+loadingQuality.label()+" lỗi · "+(lastMpvHttp>0?"HTTP "+lastMpvHttp:lastMpvIssue.isEmpty()?"không sẵn sàng":lastMpvIssue));
-        restoringQuality=true;loadQuality(rollbackQuality);
+        restoringQuality=true;loadingMode=rollbackMode;loadQuality(rollbackQuality);
     }
     private void applyVideoVolume(){if(mpv==null||preferences==null)return;int v=preferences.getInt("originalVolume",100);if(preferences.getBoolean("duckVideo",false)&&playback.speechActive())v=Math.round(v*.35f);if(v!=appliedVolume){mpv.setPropertyDouble("volume",v);appliedVolume=v;}}
     private void submit(Runnable task){if(!closed&&!worker.isShutdown())try{long queued=SystemClock.elapsedRealtime();worker.execute(()->{if(!closed)try{if(trace.enabled())diagnostics.commandDelay(SystemClock.elapsedRealtime()-queued);task.run();}catch(Throwable t){fail("MPV · "+t.getClass().getSimpleName());}});}catch(RejectedExecutionException ignored){}}
@@ -539,7 +626,7 @@ final class PlaybackSession implements AutoCloseable {
         }
         return file;
     }
-    private void init()throws Exception{
+    private void openMpv()throws Exception{
         File config=new File(app.getFilesDir(),"mpv"),cache=new File(app.getCacheDir(),"mpv");config.mkdirs();cache.mkdirs();
         MpvRuntime.ensureLoaded(app);
         trace.inc(SessionTrace.Count.MPV_INIT);MPV m=new MPV(app,config.getPath(),cache.getPath());mpv=m;m.addLogObserver(mpvLogs);m.addObserver(mpvEvents);
@@ -557,8 +644,10 @@ final class PlaybackSession implements AutoCloseable {
         BridgeLog.add("MPV · cache mặc định · tùy chọn Range hữu hạn 1 MiB đã nhận");
         if(m.setOptionString("tls-verify","yes")<0||m.setOptionString("tls-ca-file",caFile().getAbsolutePath())<0)throw new IOException("Không cấu hình được TLS MPV");
         m.setPropertyBoolean("pause",true);
-        attach();
-        if(!loadStartup(selected))fail("MPV · không mở được nguồn");
+        if(outputMode()==MediaMode.VIDEO)attach();else configureOutput(outputMode());
+    }
+    private void init()throws Exception{
+        openMpv();if(!loadStartup(selected))fail("MPV · không mở được nguồn");
     }
     private boolean hasAudio(MPV m){String aid=m.getPropertyString("aid");return aid!=null&&aid.matches("[0-9]+");}
     private boolean startupExpired(){return startupBegan>=0&&StartupDeadline.expired(SystemClock.elapsedRealtime(),startupBegan,StartupDeadline.TOTAL_MS);}
@@ -570,11 +659,11 @@ final class PlaybackSession implements AutoCloseable {
         verified=false;started=false;ready=false;resumeSeekIssued=false;resetLoadState();
         mpv.setPropertyBoolean("pause",true);
         loadStarted=SystemClock.elapsedRealtime();
-        trace.inc(SessionTrace.Count.VIDEO_LOAD);if(mpv.command("loadfile",source.video,"replace")<0)return false;
+        trace.inc(SessionTrace.Count.VIDEO_LOAD);if(mode==MediaMode.AUDIO){if(source.audio.isEmpty()||mpv.command("loadfile",source.audio,"replace")<0)return false;}else if(mpv.command("loadfile",source.video,"replace")<0)return false;
         BridgeLog.add("MPV · đang mở nguồn "+source.label()+" · audio "+source.audioLabel()+" · "+NativeMedia.cdnHost(source.video));
         int cap=qualityPreference==StreamQuality.AUTO?apiQuality:qualityPreference;
         boolean reduced=source.qn<cap&&source.qn>0;
-        emit(l->l.loading(source.label(),reduced?"Đang mở "+source.label()+" · chất lượng khả dụng":"Đang mở video…"));
+        emit(l->l.loading(playbackLabel(),mode==MediaMode.AUDIO?"Đang mở âm thanh…":reduced?"Đang mở "+source.label()+" · chất lượng khả dụng":"Đang mở video…"));
         return true;
     }
     private boolean accessDenied(){int h=lastMpvHttp;return h==401||h==403||h==404||h==410;}
@@ -604,7 +693,8 @@ final class PlaybackSession implements AutoCloseable {
         try{
             if(!started&&startupExpired()){fail("MPV · quá hạn mở nguồn (18 giây)");return;}
             if(PlaybackService.nativePlayback(id)!=playback){emit(Listener::closeRequested);return;}
-            if(mpv==null){if(!mayPlay())return;VideoSurfaceState.Snapshot<Surface> target=surfaces.snapshot();Surface s=target.surface;if(s==null||!s.isValid()||!target.hasGeometry())return;init();if(failed||closed||closing)return;}
+            if(mode==MediaMode.TTS&&!changingQuality){if(!ready){if(!mayPlay())return;enterNarration(resumeAt,playbackController.intent(),userSpeed,false);}sampleNarration();return;}
+            if(mpv==null){if(!mayPlay())return;if(mode==MediaMode.AUDIO&&selected.audio.isEmpty()){fail("Nguồn không có DASH audio riêng");return;}VideoSurfaceState.Snapshot<Surface> target=surfaces.snapshot();Surface s=target.surface;if(mode==MediaMode.VIDEO&&(s==null||!s.isValid()||!target.hasGeometry()))return;init();if(failed||closed||closing)return;}
             attach();MPV m=mpv;
             if(changingQuality){sampleQuality(m);return;}
             if(started&&(mpvEndError||(!selected.audio.isEmpty()&&!hasAudio(m)&&mpvAudioError))){
@@ -613,7 +703,7 @@ final class PlaybackSession implements AutoCloseable {
             if(!verified){
                 Double duration=m.getPropertyDouble("duration");
                 if(mpvEndError||accessDenied()){fail("MPV · không mở được nguồn video");return;}
-                if(!mpvFileLoaded||duration==null||duration<=0||!selected.video.equals(m.getPropertyString("path"))){
+                if(!mpvFileLoaded||duration==null||duration<=0||!(mode==MediaMode.AUDIO?selected.audio:selected.video).equals(m.getPropertyString("path"))){
                     if(StartupDeadline.expired(SystemClock.elapsedRealtime(),loadStarted,StartupDeadline.VIDEO_MS)){
                         lastMpvIssue="Timeout video";fail("MPV · video quá hạn");
                     }
@@ -625,7 +715,7 @@ final class PlaybackSession implements AutoCloseable {
                 BridgeLog.add(String.format(Locale.ROOT,"MPV · timeline hợp lệ · %.2fs",duration));
             }
             if(!audioAdded){
-                if(!selected.audio.isEmpty()){
+                if(mode==MediaMode.VIDEO&&!selected.audio.isEmpty()){
                     mpvAudioError=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";
                     BridgeLog.add("MPV · mở audio "+selected.audioLabel()+" · "+NativeMedia.cdnHost(selected.audio));
                     loadStarted=SystemClock.elapsedRealtime();
@@ -672,7 +762,7 @@ final class PlaybackSession implements AutoCloseable {
                 m.setPropertyBoolean("pause",!mayPlay()||!intended||!requestFocus());
                 
                 trace.ready();BridgeLog.add("MPV · video + audio sẵn sàng");
-                emit(l->l.ready(selected.label(),false));
+                emit(l->l.ready(playbackLabel(),false));
                 if(openStarted>0){BridgeLog.add("Mở video · MPV sẵn sàng sau "+(SystemClock.elapsedRealtime()-openStarted)+" ms");openStarted=0;}
             }
             Double real=m.getPropertyDouble("time-pos"),r=m.getPropertyDouble("speed");
@@ -680,7 +770,7 @@ final class PlaybackSession implements AutoCloseable {
                 seeking=m.getPropertyBoolean("seeking"),ended=m.getPropertyBoolean("eof-reached");
             if(real==null||r==null||paused==null||!Double.isFinite(real)||!Double.isFinite(r)||r<=0){
                 playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",position).put("rate",speed)
-                    .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive)
+                    .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("allowSlow",preferences.getBoolean("adaptiveSlow",true))
                     .put("playing",false).put("intentPlaying",playbackController.intent()).put("visible",presentation.showsVideo()));
                 running=false;
                 int mediaState=android.media.session.PlaybackState.STATE_BUFFERING;
@@ -699,13 +789,13 @@ final class PlaybackSession implements AutoCloseable {
             position=timing.position();speed=r;
             long syncAt=trace.enabled()?SystemClock.elapsedRealtime():0;
             playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",position).put("rate",r)
-                .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("playing",run).put("intentPlaying",!paused&&!Boolean.TRUE.equals(ended))
+                .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("allowSlow",preferences.getBoolean("adaptiveSlow",true)).put("playing",run).put("intentPlaying",!paused&&!Boolean.TRUE.equals(ended))
                 .put("visible",presentation.showsVideo()).put("seek",jumped).put("ended",eof));
             if(trace.enabled())diagnostics.syncDelay(SystemClock.elapsedRealtime()-syncAt,playback.speechActive());
             double targetSpeed=holdActive?GesturePolicy.HOLD_SPEED:userSpeed*(run&&!jumped?playback.videoFactor():1);
             if(Math.abs(r-targetSpeed)>.015&&m.setPropertyDouble("speed",targetSpeed)>=0)speed=targetSpeed;
             applyVideoVolume();
-            checkVideoOutput(m,now,position,run,jumped);
+            if(mode==MediaMode.VIDEO)checkVideoOutput(m,now,position,run,jumped);
             if(trace.enabled())diagnostics.sample(m,real,r,run,!paused&&!Boolean.TRUE.equals(ended),Boolean.TRUE.equals(buffering),Boolean.TRUE.equals(seeking));
             int mediaState=eof?android.media.session.PlaybackState.STATE_STOPPED:paused?android.media.session.PlaybackState.STATE_PAUSED:run?android.media.session.PlaybackState.STATE_PLAYING:android.media.session.PlaybackState.STATE_BUFFERING;
             if(statePublisher.shouldPublish(mediaState,position,r,jumped,SystemClock.elapsedRealtime()))PlaybackService.playerState(id,mediaState,position,r);

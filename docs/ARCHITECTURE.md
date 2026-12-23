@@ -1,13 +1,13 @@
 # BiliDub architecture
 
-Current implementation at v0.12.47. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+Current implementation at v0.12.48. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
 
 ## Entry and lifecycle
 
 ```text
 Explore / history / share / paste / browser intent
   -> MainActivity -> MediaOpenCoordinator -> BiliSource / StreamCache
-  -> PlaybackService -> PlaybackSession -> MPV (video/audio clock)
+  -> PlaybackService -> PlaybackSession -> MPV or narration clock
                      -> deferred subtitles -> Playback -> translation -> TTS
   -> PlayerOverlay (observer, same session across presentation changes)
 ```
@@ -83,3 +83,10 @@ Cache limits are preferences, not RAM guarantees. Video disk-range files/prefere
 - The optional floating mini-player is a presentation of the same service session: drag vertically or horizontally, dock to either side, drag beyond an edge to hide, tap the edge handle to reveal. The existing horizontal mode remains the default.
 - Native narration can group up to four close source cues via Auto (local density), slow/normal/fast, custom interval/span or off. Grouping applies only to synthesis, not original timeline or translation cache identity. Grouped audio is not stored under an individual cue in the in-memory cache; disk synthesis keys use final speech. The UI permits a session override or saved global default.
 - An in-flight translation/synthesis of the next due cue may temporarily reduce video speed to 85% of requested speed, bounded to a four-second media-time lateness window; existing hold/EOF constraints continue to apply. No video seek/restart.
+
+
+## Manual transport
+
+- The last manually selected mode is saved. VIDEO uses existing DASH/MP4; AUDIO opens only a validated separate DASH audio URL as the primary source (no video load or audio-add), rejects muxed-only streams. TTS releases MPV and advances a worker-owned monotonic clock only when subtitles exist and playing is allowed; no media CDN bytes. Metadata/stream catalogue and subtitle acquisition still use the existing opening flow.
+- Changing between transports pauses the same Playback scheduler at the stable position; opening/seek verification and rollback use existing bounded phase deadlines, not a new track. Only explicit narration seeks set the seek flag. MPV lifecycle and surface callbacks remain separate; auto system PiP is restricted to VIDEO. Audio-only and TTS use the existing background/MediaSession policy.
+- Player settings are grouped by playback, narration, sync, captions and interface. The single adaptive scheduler remains; disabling speed correction only disables transport slowing.

@@ -130,7 +130,7 @@ assert 'Math.min(requested,!signedIn&&!pgc?32:vip?127:80)' in play
 assert 'startsWith("avc")' in source and 'prefer(x,old)' in source and 'audioTrack.optLong("bandwidth")' in source
 assert 'backupUrl' not in source and 'backup_url' not in source and 'videoUrls' not in streams and 'audioUrls' not in streams
 assert 'recoverStartup' not in session and 'qualityRecovery' not in session
-assert 'restoringQuality=true;loadQuality(rollbackQuality)' in session
+assert 'restoringQuality=true;loadingMode=rollbackMode;loadQuality(rollbackQuality)' in session
 print('PASS primary-only selection, web API guest session, native FFmpeg Range, no CDN retry, manual quality rollback')
 
 assert 'preference:127;' in streams and 'Tự động · tốt nhất theo tài khoản' in overlay
@@ -327,3 +327,9 @@ assert 'transcript.setTranslationY(GesturePolicy.tabOffset(top,height,transcript
 assert 'settleMinimize(up&&dy>dp(55))' in overlay and 'drawPlayerDrag((Float)a.getAnimatedValue())' in overlay
 assert 'if(resetTab)transcript.setTranslationY(0)' in overlay and 'old.cancel()' in overlay
 print('PASS relative seek and synchronized tab minimize presentation')
+
+# Manual modes: audio opens only a separately returned DASH URL; synthetic TTS clock never opens a transport.
+assert 'mpv.command("loadfile",source.audio,"replace")' in session
+assert 'mode==MediaMode.VIDEO&&!selected.audio.isEmpty()' in session
+assert 'releaseTransport();' in session and 'sampleNarration();return;' in session
+assert 'void modeMenu()' in overlay and 'void playbackMenu()' in overlay

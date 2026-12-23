@@ -389,7 +389,7 @@ final class Playback {
         boolean resetPosition=seq<0||(!nativeMode&&Math.abs(drift)>.65)||state.optBoolean("seek")&&(nativeMode||Math.abs(t-base)>.1);
         advanceAudio(now);
         double requested=state.optDouble("userRate",speed);if(!Double.isFinite(requested)||requested<=0||requested>16)requested=speed;
-        boolean requestedChanged=Math.abs(requested-userRate)>.001;userRate=requested;allowSlow=nativeMode&&!state.optBoolean("hold",false);
+        boolean requestedChanged=Math.abs(requested-userRate)>.001;userRate=requested;allowSlow=nativeMode&&!state.optBoolean("hold",false)&&state.optBoolean("allowSlow",true);
         if(estimated)log.accept(String.format(Locale.ROOT,"Kết nối lại · lệch %+.2fs · hiệu chỉnh timeline",drift));
         estimated=false;
         boolean shown=state.optBoolean("visible",true);
