@@ -2,6 +2,10 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.45
+- Inline seek overlay spans video/tab boundary; thumb is not clipped. Full rail accepts taps and drags, commits once on release, cancels without seeking.
+- [Release report](docs/releases/v0.12.45.md).
+
 ## v0.12.44
 - Transcript is a retained swipe tab next to information/comments/series, with one compact search and actions row.
 - Compact inline transport, bottom-edge progress with retained touch area, short-tap transcript seek; long-press and highlighted-rule editing retained.

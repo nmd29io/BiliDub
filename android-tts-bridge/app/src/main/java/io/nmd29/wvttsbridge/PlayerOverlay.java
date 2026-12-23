@@ -25,9 +25,9 @@ final class PlayerOverlay {
     private boolean closing,closed,dragging,showCaptions=true,foreground,videoPlaying,pipMode,pipRequest,pipDismissed,manualAudio,pipWasVisible,pipPreparing,pipSuspended,pipExiting,audioExit;
     private final PlaybackSession.Listener observer=new PlaybackSession.Listener(){
         public void frame(PlaybackSession.Frame f){renderFrame(f);}
-        public void loading(String quality,String message){if(closed)return;refreshPipParams();videoPlaying=false;openingSpinner.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);showControls(true);seek.setEnabled(false);play.setEnabled(false);qualityLabel.setText(quality);status.setVisibility(mini||pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(message);}
+        public void loading(String quality,String message){if(closed)return;refreshPipParams();videoPlaying=false;openingSpinner.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);cancelSeekGesture();showControls(true);seek.setEnabled(false);play.setEnabled(false);qualityLabel.setText(quality);status.setVisibility(mini||pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(message);}
         public void ready(String quality,boolean recovered){if(closed)return;refreshPipParams();qualityLabel.setText(quality);qualityLabel.setContentDescription("Chất lượng video · "+quality);openingSpinner.setVisibility(View.GONE);showControls(controlsVisible);seek.setEnabled(true);play.setEnabled(true);if(recovered)message("Không đổi được HD, đã khôi phục nguồn trước");}
-        public void failed(String reason){if(closed||status==null)return;refreshPipParams();if(!foreground&&!inSystemPip()){returnHome();return;}if(mini)setMini(false);openingSpinner.setVisibility(View.GONE);showControls(true);status.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(reason+" · Chạm để chọn lại chất lượng");status.setOnClickListener(v->qualityMenu());play.setEnabled(false);seek.setEnabled(false);}
+        public void failed(String reason){if(closed||status==null)return;refreshPipParams();if(!foreground&&!inSystemPip()){returnHome();return;}if(mini)setMini(false);openingSpinner.setVisibility(View.GONE);showControls(true);status.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(reason+" · Chạm để chọn lại chất lượng");status.setOnClickListener(v->qualityMenu());play.setEnabled(false);cancelSeekGesture();seek.setEnabled(false);}
         public void closeRequested(){returnHome();}
         public void audioOnlyRequested(){if(inSystemPip())listenInBackground();}
         public void gesture(String text,int duration){if(text.isEmpty())clearGesture.run();else showGesture(text,duration);}
@@ -119,6 +119,8 @@ final class PlayerOverlay {
         if(gestureHint!=null){gestureHint.animate().cancel();NativeMotion.fade(gestureHint,false,false);}
     }
     private SeekBar seek;
+    private final SeekDrag seekDrag=new SeekDrag();
+    private boolean inlineRailSuppressed;
     private static final String UA="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36";
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
     void open(Intent intent, boolean started, boolean resumed){
@@ -261,19 +263,20 @@ final class PlayerOverlay {
         FrameLayout.LayoutParams speedBadge=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         speedBadge.topMargin=dp(8);root.addView(speedHint,speedBadge);
         seek=new SeekBar(host){
-            // Keep the entire seek hit area; draw the inline rail at the video edge.
+            // Hidden controls retain the thin rail underneath, but the real seek hit area stays active.
             @Override protected synchronized void onDraw(android.graphics.Canvas c){
-                int save=c.save();if(!mini&&!immersive())c.translate(0,dp(7));
-                super.onDraw(c);c.restoreToCount(save);
+                if(getParent()!=shell||controlsVisible)super.onDraw(c);
             }
         };seek.setMax(10000);seek.setContentDescription("Tiến trình video");seek.setEnabled(false);seek.setProgress((int)Math.max(0,Math.min(10000,10000*session.position()/Math.max(1,media.duration))));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onStartTrackingTouch(SeekBar b){dragging=true;ui.removeCallbacks(autoHide);}
-            public void onProgressChanged(SeekBar b,int p,boolean user){if(user)time.setText(stamp(media.duration*p/10000.0)+" / "+stamp(media.duration));}
-            public void onStopTrackingTouch(SeekBar b){double t=media.duration*b.getProgress()/10000.0;dragging=false;seekAbsolute(t);showControls(true);}
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onProgressChanged(SeekBar b,int p,boolean user){
+                // Touch is owned by installPreciseSeek. Keyboard/accessibility actions commit directly.
+                if(user&&!dragging){seekAbsolute(media.duration*p/10000.0);showControls(true);}
+            }
+            public void onStopTrackingTouch(SeekBar b){}
         });
         installPreciseSeek(seek);
-        // Full-width seek moves below the transport row inline.
         panel.addView(seek,new LinearLayout.LayoutParams(-1,dp(36)));
         thinProgress=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);thinProgress.setMax(10000);thinProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));root.addView(thinProgress,new FrameLayout.LayoutParams(-1,dp(2),Gravity.BOTTOM));thinProgress.setVisibility(View.GONE);
         progressRow=new LinearLayout(host);progressRow.setGravity(Gravity.CENTER_VERTICAL);panel.addView(progressRow,new LinearLayout.LayoutParams(-1,dp(40)));
@@ -331,7 +334,7 @@ final class PlayerOverlay {
     private void showControls(boolean visible){
         boolean immediate=mini||pipChromeHidden();if(immediate)visible=false;controlsVisible=visible;
         NativeMotion.fade(minimize,visible,immediate);NativeMotion.fade(settingsIcon,visible,immediate);
-        NativeMotion.fade(subIcon,visible,immediate);NativeMotion.fade(panel,visible,immediate);NativeMotion.fade(fullscreenTitle,visible&&immersive(),immediate);if(thinProgress!=null)thinProgress.setVisibility(!immediate&&!visible&&!immersive()?View.VISIBLE:View.GONE);updateCaptionPosition();
+        NativeMotion.fade(subIcon,visible,immediate);NativeMotion.fade(panel,visible,immediate);NativeMotion.fade(fullscreenTitle,visible&&immersive(),immediate);if(thinProgress!=null)thinProgress.setVisibility(!immediate&&!visible&&!immersive()?View.VISIBLE:View.GONE);syncInlineRail();updateCaptionPosition();
         ui.removeCallbacks(autoHide);if(visible&&videoPlaying&&!dragging)ui.postDelayed(autoHide,4000);
     }
     private void updateCaptionPosition(){
@@ -418,7 +421,7 @@ final class PlayerOverlay {
         int w=shell.getWidth(),h=shell.getHeight(),nav=browse.navHeight();
         dragEnd=mini?new android.graphics.RectF(0,0,w,Math.min(media.portraitVideo?w*16/9:w*9/16,Math.max(dp(140),h-dp(160)))):
             new android.graphics.RectF(dp(4),h-nav-dp(86),dp(130),h-nav-dp(22));
-        if(!mini){browse.view.setVisibility(View.VISIBLE);shell.setBackgroundColor(Color.TRANSPARENT);videoRoot.bringToFront();}
+        if(!mini){suppressInlineRail(true);browse.view.setVisibility(View.VISIBLE);shell.setBackgroundColor(Color.TRANSPARENT);videoRoot.bringToFront();}
     }
     private void dragPlayer(float dy){
         if(dragStart==null||dragEnd==null)return;
@@ -438,6 +441,7 @@ final class PlayerOverlay {
     // Preview on the existing video view only. Android orientation changes once, on commit.
     private void dragFullscreen(int direction,float dy){
         if(!playerInitialized||mini||pipChromeHidden()||!NativeMotion.enabled()||videoRoot.getHeight()==0)return;
+        suppressInlineRail(true);
         float progress=GesturePolicy.fullscreenProgress(direction,dy,Math.max(dp(100),videoRoot.getHeight()));
         videoRoot.setPivotX(videoRoot.getWidth()/2f);videoRoot.setPivotY(videoRoot.getHeight()/2f);
         float scale=direction==8?1+progress*.18f:1-progress*.28f;
@@ -446,29 +450,42 @@ final class PlayerOverlay {
     }
     private void cancelFullscreenDrag(){
         if(videoRoot==null)return;
-        if(!NativeMotion.enabled()){NativeMotion.reset(videoRoot);return;}
-        videoRoot.animate().translationY(0).translationX(0).scaleX(1).scaleY(1).setDuration(160).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        if(!NativeMotion.enabled()){NativeMotion.reset(videoRoot);suppressInlineRail(false);return;}
+        videoRoot.animate().translationY(0).translationX(0).scaleX(1).scaleY(1).setDuration(160).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->suppressInlineRail(false)).start();
+    }
+    private void previewSeek(int p){
+        seek.setProgress(p);time.setText(stamp(media.duration*p/(double)seek.getMax())+" / "+stamp(media.duration));
+    }
+    private void cancelSeekGesture(){
+        if(!seekDrag.active())return;
+        seekDrag.cancel();dragging=false;
+        if(seek.getParent()!=null)seek.getParent().requestDisallowInterceptTouchEvent(false);
+        previewSeek((int)Math.max(0,Math.min(seek.getMax(),seek.getMax()*session.position()/Math.max(1,media.duration))));
     }
     private void installPreciseSeek(SeekBar bar){
-        bar.setOnTouchListener(new View.OnTouchListener(){
-            float lastX,startY;int original;float progress;
-            public boolean onTouch(View v,MotionEvent e){
-                if(!bar.isEnabled())return false;
-                int action=e.getActionMasked();int width=Math.max(1,bar.getWidth()-bar.getPaddingLeft()-bar.getPaddingRight());
-                if(action==MotionEvent.ACTION_DOWN){
-                    original=bar.getProgress();lastX=e.getRawX();startY=e.getRawY();
-                    progress=10000f*(e.getX()-bar.getPaddingLeft())/width;dragging=true;ui.removeCallbacks(autoHide);bar.getParent().requestDisallowInterceptTouchEvent(true);
-                }else if(action==MotionEvent.ACTION_MOVE){
-                    progress+=(e.getRawX()-lastX)*10000f/width*GesturePolicy.seekSensitivity(startY-e.getRawY(),dp(30));
-                    lastX=e.getRawX();
-                }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
-                    dragging=false;bar.getParent().requestDisallowInterceptTouchEvent(false);
-                    if(action==MotionEvent.ACTION_UP)seekAbsolute(media.duration*bar.getProgress()/10000.0);else bar.setProgress(original);
-                    showControls(true);return true;
-                }else return true;
-                progress=Math.max(0,Math.min(10000,progress));bar.setProgress(Math.round(progress));
-                time.setText(stamp(media.duration*progress/10000.0)+" / "+stamp(media.duration));return true;
+        bar.setOnTouchListener((v,e)->{
+            int action=e.getActionMasked();
+            if(!bar.isEnabled()||closed||mini||pipChromeHidden()){
+                cancelSeekGesture();return true;
             }
+            if(action==MotionEvent.ACTION_DOWN){
+                cancelSeekGesture();
+                int width=bar.getWidth()-bar.getPaddingLeft()-bar.getPaddingRight();
+                if(width<=0)return true;
+                dragging=true;bar.getParent().requestDisallowInterceptTouchEvent(true);
+                showControls(true);
+                previewSeek(seekDrag.begin(e.getX(),e.getRawY(),bar.getPaddingLeft(),width,bar.getMax()));
+            }else if(action==MotionEvent.ACTION_MOVE&&seekDrag.active()){
+                previewSeek(seekDrag.move(e.getX(),e.getRawY(),dp(30)));
+            }else if(action==MotionEvent.ACTION_UP){
+                Integer target=seekDrag.finish(e.getX(),e.getRawY(),dp(30));
+                dragging=false;bar.getParent().requestDisallowInterceptTouchEvent(false);
+                if(target!=null){previewSeek(target);seekAbsolute(media.duration*target/(double)bar.getMax());}
+                showControls(true);
+            }else if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){
+                cancelSeekGesture();showControls(true);
+            }
+            return true;
         });
     }
     private void rotateScreen(){
@@ -503,7 +520,7 @@ final class PlayerOverlay {
         }else host.getWindow().getDecorView().setSystemUiVisibility(!immersive()?0:View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         updateCaptionPosition();layoutMode();
     }
-    void onConfigurationChanged(Configuration cfg){cancelMiniMotion();if(!playerInitialized&&openingStatus!=null){layoutOpening();return;}endHold();applyOrientation();}
+    void onConfigurationChanged(Configuration cfg){cancelSeekGesture();cancelMiniMotion();if(!playerInitialized&&openingStatus!=null){layoutOpening();return;}endHold();applyOrientation();}
     void onWindowFocusChanged(boolean focus){if(focus&&panel!=null){if(pipExiting&&browseResumed&&!inSystemPip()){pipExiting=false;pipWasVisible=false;presentation();restoreNormalChrome();}else applyOrientation();}}
     private boolean inSystemPip(){return pipMode||host.isInPictureInPictureMode();}
     boolean allowsDialogs(){return !closed&&!closing&&!pipChromeHidden();}
@@ -545,6 +562,7 @@ final class PlayerOverlay {
         }
     }
     private void hidePipChrome(){
+        cancelSeekGesture();
         if(commentsPanel!=null)commentsPanel.active(false);if(transcriptSelection!=null)transcriptSelection.dismiss();
         host.dismissUiDialogs();
         showControls(false);
@@ -629,6 +647,7 @@ final class PlayerOverlay {
 
     }
     void onPause(){
+        cancelSeekGesture();
         if(autoPipArmed&&!pipSuspended&&!inSystemPip()){pipPreparing=true;presentation();hidePipChrome();}
         if(transcriptSelection!=null)transcriptSelection.dismiss();if(commentsPanel!=null)commentsPanel.active(false);if(seekHintActive)hideGesture();cancelMiniMotion();
         if(speedHint!=null)speedHint.setVisibility(View.GONE);browseResumed=false;if(browse!=null)browse.active(false);saveHistory();endHold();host.stopVoicePreview();
@@ -1012,6 +1031,7 @@ final class PlayerOverlay {
     }
     private void setMini(boolean value){
         if(closed||mini==value)return;
+        cancelSeekGesture();
         android.graphics.RectF previous=miniBounds();
         cancelMiniMotion();
         if(!playerInitialized){
@@ -1025,7 +1045,7 @@ final class PlayerOverlay {
         if(videoRoot==null||videoRoot.getWidth()==0||videoRoot.getHeight()==0||!NativeMotion.enabled()||pipChromeHidden()||host.getResources().getConfiguration().orientation!=Configuration.ORIENTATION_PORTRAIT)return null;
         return new android.graphics.RectF(videoRoot.getX(),videoRoot.getY(),videoRoot.getX()+videoRoot.getWidth()*videoRoot.getScaleX(),videoRoot.getY()+videoRoot.getHeight()*videoRoot.getScaleY());
     }
-    private void cancelMiniMotion(){miniMotionGeneration++;dragStart=null;dragEnd=null;if(transcript!=null)transcript.setAlpha(1);if(videoRoot!=null)NativeMotion.reset(videoRoot);if(miniBar!=null)NativeMotion.reset(miniBar);if(miniProgress!=null)NativeMotion.reset(miniProgress);}
+    private void cancelMiniMotion(){miniMotionGeneration++;suppressInlineRail(false);dragStart=null;dragEnd=null;if(transcript!=null)transcript.setAlpha(1);if(videoRoot!=null)NativeMotion.reset(videoRoot);if(miniBar!=null)NativeMotion.reset(miniBar);if(miniProgress!=null)NativeMotion.reset(miniProgress);}
     private void animateMini(android.graphics.RectF previous){
         if(previous==null||videoRoot==null||shell==null)return;
         final int token=miniMotionGeneration;final FrameLayout target=videoRoot;
@@ -1035,7 +1055,8 @@ final class PlayerOverlay {
                 if(closed||token!=miniMotionGeneration||target!=videoRoot||pipChromeHidden()||target.getWidth()==0||target.getHeight()==0)return true;
                 target.setPivotX(0);target.setPivotY(0);target.setTranslationX(previous.left-target.getLeft());target.setTranslationY(previous.top-target.getTop());
                 target.setScaleX(previous.width()/target.getWidth());target.setScaleY(previous.height()/target.getHeight());
-                target.animate().translationX(0).translationY(0).scaleX(1).scaleY(1).setDuration(250).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                suppressInlineRail(true);
+                target.animate().translationX(0).translationY(0).scaleX(1).scaleY(1).setDuration(250).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->{if(token==miniMotionGeneration)suppressInlineRail(false);}).start();
                 if(mini&&playerInitialized){for(View v:new View[]{miniBar,miniProgress}){v.setAlpha(0);v.setTranslationY(dp(12));v.animate().alpha(1).translationY(0).setDuration(220).start();}}
                 return true;
             }
@@ -1060,12 +1081,40 @@ final class PlayerOverlay {
             }
         }
     };}
+    private void suppressInlineRail(boolean value){inlineRailSuppressed=value;syncInlineRail();}
+    private void syncInlineRail(){
+        if(seek==null||shell==null||seek.getParent()!=shell)return;
+        boolean visible=!mini&&!immersive()&&!pipChromeHidden()&&!inlineRailSuppressed;
+        int visibility=visible?View.VISIBLE:View.INVISIBLE;
+        if(seek.getVisibility()!=visibility)seek.setVisibility(visibility);
+        seek.invalidate();
+    }
     private void layoutTransport(boolean inline){
-        int desired=inline?1:0,height=dp(inline?20:36);
-        if(panel.indexOfChild(seek)!=desired){panel.removeView(seek);panel.addView(seek,desired,new LinearLayout.LayoutParams(-1,height));}
-        else if(seek.getLayoutParams().height!=height){seek.getLayoutParams().height=height;seek.requestLayout();}
-        panel.setPadding(inline?0:dp(10)+insetLeft,inline?0:dp(8),inline?0:dp(10)+insetRight,inline?0:dp(4)+insetBottom);
-        seek.setPadding(inline?dp(2):dp(6),0,inline?dp(2):dp(6),0);seek.invalidate();
+        if(seek==null||shell==null)return;
+        if(pipChromeHidden()){syncInlineRail();return;}
+        ViewGroup desired=inline?shell:panel;
+        if(seek.getParent()!=desired){
+            cancelSeekGesture();
+            if(seek.getParent() instanceof ViewGroup)((ViewGroup)seek.getParent()).removeView(seek);
+            if(inline)shell.addView(seek,new FrameLayout.LayoutParams(-1,dp(32),Gravity.TOP));
+            else{panel.addView(seek,0,new LinearLayout.LayoutParams(-1,dp(36)));seek.setVisibility(View.VISIBLE);}
+        }
+        panel.setPadding(inline?0:dp(10)+insetLeft,inline?0:dp(8),inline?0:dp(10)+insetRight,inline?dp(20):dp(4)+insetBottom);
+        int horizontal=inline?Math.max(dp(2),seek.getThumb()==null?0:(seek.getThumb().getIntrinsicWidth()+1)/2):dp(6);
+        // 32dp hit region: 20dp inside the video and 12dp over the tab header.
+        // With 8dp top padding the native track/thumb centre is exactly the video boundary.
+        seek.setPadding(horizontal,inline?dp(8):0,horizontal,0);
+        if(inline){
+            FrameLayout.LayoutParams video=(FrameLayout.LayoutParams)videoRoot.getLayoutParams();
+            if(video.height>0)layoutInlineRail(video.height);
+        }
+        syncInlineRail();
+    }
+    private void layoutInlineRail(int videoHeight){
+        if(seek.getParent()!=shell)return;
+        FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(-1,dp(32),Gravity.TOP);
+        bounds.topMargin=videoHeight-(dp(32)+dp(8))/2;
+        setFrameBounds(seek,bounds);bringFrontIfNeeded(seek);syncInlineRail();
     }
     private void layoutMode(){
         if(shell==null||home==null)return;
@@ -1118,6 +1167,7 @@ final class PlayerOverlay {
                 // Preserve stacking without toggling two siblings on every layout pass.
                 if(shell.indexOfChild(transcript)<shell.indexOfChild(videoRoot))bringFrontIfNeeded(transcript);
             }else bringFrontIfNeeded(videoRoot);
+            if(inline)layoutInlineRail(vp.height);
         }
         updateCaptionPosition();
     }
@@ -1181,6 +1231,7 @@ final class PlayerOverlay {
     }
     boolean retainOnAudioExit(){return audioExit;}
     void onDestroy(boolean retain){
+        cancelSeekGesture();
         if(transcriptSelection!=null)transcriptSelection.dismiss();
         if(closed)return;suspendAutoPip();closing=true;closed=true;cancelMiniMotion();
         if(relatedPanel!=null)relatedPanel.close();if(playerTitle!=null)playerTitle.close();if(seriesTitles!=null)seriesTitles.close();

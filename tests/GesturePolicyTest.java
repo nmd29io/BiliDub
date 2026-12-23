@@ -37,6 +37,19 @@ final class GesturePolicyTest {
         check(PageSwipePolicy.commit(-30,300,-800,650,8));
         check(!PageSwipePolicy.commit(-120,300,800,650,8));
         check(!PageSwipePolicy.commit(0,300,800,650,8));
+        SeekDrag drag=new SeekDrag();
+        check(drag.begin(60,100,10,100,10000)==5000);
+        check(drag.move(90,100,30)==8000);
+        check(drag.finish(110,100,30)==10000);
+        check(drag.finish(20,100,30)==null);
+        check(drag.begin(35,100,10,100,10000)==2500);
+        check(drag.finish(35,100,30)==2500); // tap track, not thumb
+        check(drag.begin(-50,100,10,100,10000)==0);
+        drag.move(300,100,30);drag.cancel();
+        check(drag.finish(300,100,30)==null);
+        check(drag.begin(60,100,10,100,10000)==5000);
+        check(drag.move(100,50,30)==6000); // precise drag above the rail
+        check(drag.finish(100,50,30)==6000);
         System.out.println("PASS gesture zones, seek bounds, hold speed, interactive page swipe");
     }
     private static void check(boolean pass){if(!pass)throw new AssertionError();}

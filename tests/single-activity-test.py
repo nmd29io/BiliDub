@@ -280,7 +280,7 @@ assert 'new PlayerDialogs.Builder(host)' in (java/'FollowControl.java').read_tex
 print('PASS completed narration guard and managed follow confirmation')
 
 # 111: presentation-only fullscreen and selection tools.
-assert 'int desired=inline?1:0' in overlay and 'thinProgress' in overlay
+assert 'ViewGroup desired=inline?shell:panel' in overlay and 'thinProgress' in overlay
 assert 'fullscreenPanelTouch()' in overlay and 'transcript.setTranslationY(offset)' in overlay
 assert 'lockHold();mode[0]=10' in overlay and 'if(!holdLocked||action==MotionEvent.ACTION_CANCEL)endHold()' in overlay
 assert 'ViewConfiguration.getLongPressTimeout()' in overlay and 'markAt(text,at)' in overlay
@@ -292,7 +292,7 @@ assert 'commentsPanel.active(page==1)' in overlay and 'source.comments(new JSONA
 print('PASS fullscreen panel, hold lock, anchored rule toolbar, visible comment translation wiring')
 
 # 112: compact inline transport, transcript short taps and explicit unknown-follow action.
-assert 'height=dp(inline?20:36)' in overlay and 'c.translate(0,dp(7))' in overlay
+assert 'layoutInlineRail(vp.height)' in overlay and 'bounds.topMargin=videoHeight-(dp(32)+dp(8))/2' in overlay
 assert 'layoutTransport(!mini&&!immersive());updateCaptionPosition()' in overlay
 assert 'else text.performClick()' in overlay and 'text.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);})' in overlay
 follow_control=(java/'FollowControl.java').read_text()
@@ -308,3 +308,14 @@ assert 'contentPage==PlayerContentTabs.TRANSCRIPT' in overlay and 'seriesActive=
 assert 'if(!transcriptActive()||linesAdapter==null' in overlay and 'if(!transcriptActive()||!query.equals(transcriptQuery())' in overlay
 assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in overlay and 'hideTranscriptInput()' in overlay
 print('PASS transcript retained peer tab, active-only work, preserved controls and one fullscreen handle')
+
+# 113: rail is a sibling at the video/tab boundary, not a translated/clipped child.
+assert 'shell.addView(seek,new FrameLayout.LayoutParams(-1,dp(32),Gravity.TOP))' in overlay
+assert 'setFrameBounds(seek,bounds);bringFrontIfNeeded(seek)' in overlay
+assert 'seek.setPadding(horizontal,inline?dp(8):0,horizontal,0)' in overlay
+assert 'getParent()!=shell||controlsVisible' in overlay and 'syncInlineRail()' in overlay
+touch=overlay.split('private void installPreciseSeek(')[1].split('private void rotateScreen()')[0]
+assert touch.count('seekAbsolute(')==1 and 'seekDrag.finish' in touch and 'ACTION_UP' in touch
+assert 'ACTION_POINTER_DOWN' in touch and 'cancelSeekGesture()' in touch and 'requestDisallowInterceptTouchEvent(true)' in touch
+assert 'suppressInlineRail(true)' in overlay and 'suppressInlineRail(false)' in overlay
+print('PASS edge seek overlay, preview-only drag and cancelled gestures')
