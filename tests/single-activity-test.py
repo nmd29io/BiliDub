@@ -198,7 +198,7 @@ print('PASS native headphone action, retained audio-only session and geometry-fi
 suspend=session.split('private boolean suspendIndependentVideo(',1)[1].split('String videoDecoder()',1)[0]
 assert 'selected.audio.isEmpty()' in suspend and '!hasAudio(m)' in suspend and 'changingQuality' in suspend
 assert suspend.index('videoProperty(m,"force-window","no")') < suspend.index('videoProperty(m,"vid","no")')
-assert 'if(!suspendIndependentVideo(m))' in detach
+assert 'if(outputMode()!=MediaMode.VIDEO||!suspendIndependentVideo(m))' in detach
 resume=session.split('if(suspendedVideoTrack!=null){',1)[1].split('}else{',1)[0]
 assert 'videoProperty(m,"vid",track)' in resume and 'videoProperty(m,"vo"' not in resume
 assert all(x not in suspend+resume for x in ('"aid"','"pause"','loadfile','seekCommand('))
