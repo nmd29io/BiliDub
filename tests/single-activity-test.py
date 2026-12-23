@@ -319,3 +319,11 @@ assert touch.count('seekAbsolute(')==1 and 'seekDrag.finish' in touch and 'ACTIO
 assert 'ACTION_POINTER_DOWN' in touch and 'cancelSeekGesture()' in touch and 'requestDisallowInterceptTouchEvent(true)' in touch
 assert 'suppressInlineRail(true)' in overlay and 'suppressInlineRail(false)' in overlay
 print('PASS edge seek overlay, preview-only drag and cancelled gestures')
+
+# 114: relative scrubbing never jumps on DOWN, and the existing tab follows the video.
+assert 'bar.getProgress(),width,bar.getMax(),ViewConfiguration.get(host).getScaledTouchSlop()' in touch
+assert 'else restoreSeekPreview()' in touch
+assert 'transcript.setTranslationY(GesturePolicy.tabOffset(top,height,transcript.getTop()))' in overlay
+assert 'settleMinimize(up&&dy>dp(55))' in overlay and 'drawPlayerDrag((Float)a.getAnimatedValue())' in overlay
+assert 'if(resetTab)transcript.setTranslationY(0)' in overlay and 'old.cancel()' in overlay
+print('PASS relative seek and synchronized tab minimize presentation')

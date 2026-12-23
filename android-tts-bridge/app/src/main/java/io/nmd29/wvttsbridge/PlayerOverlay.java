@@ -377,7 +377,7 @@ final class PlayerOverlay {
         area.setOnTouchListener((v,e)->{
             int action=e.getActionMasked();
             if(mini)return miniTouch.onTouch(v,e);
-            if(action==MotionEvent.ACTION_DOWN){mode[0]=0;x[0]=e.getRawX();y[0]=e.getRawY();}
+            if(action==MotionEvent.ACTION_DOWN){if(minimizeSettle!=null){cancelMiniMotion();layoutMode();}mode[0]=0;x[0]=e.getRawX();y[0]=e.getRawY();}
             float dx=e.getRawX()-x[0],dy=e.getRawY()-y[0];
             if(action==MotionEvent.ACTION_POINTER_DOWN){
                 if(mode[0]==6)abortPlayerDrag();
@@ -396,7 +396,7 @@ final class PlayerOverlay {
             if(mode[0]==0||mode[0]==5)detector.onTouchEvent(e);
             if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
                 boolean up=action==MotionEvent.ACTION_UP;
-                if(mode[0]==6){if(up&&dy>dp(55))setMini(true);else abortPlayerDrag();}
+                if(mode[0]==6){if(up)dragPlayer(dy);settleMinimize(up&&dy>dp(55));}
                 else if(mode[0]==8||mode[0]==9){
                     if(up&&GesturePolicy.commitFullscreen(mode[0],dy,dp(55))){
                         final int token=miniMotionGeneration;
@@ -414,6 +414,8 @@ final class PlayerOverlay {
         MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);detector.onTouchEvent(cancel);cancel.recycle();
     }
     private android.graphics.RectF dragStart,dragEnd;
+    private float dragFraction;
+    private android.animation.ValueAnimator minimizeSettle;
     private void beginPlayerDrag(){
         cancelMiniMotion();
         if(!playerInitialized||shell==null||pipChromeHidden()||immersive())return;
@@ -426,16 +428,42 @@ final class PlayerOverlay {
     private void dragPlayer(float dy){
         if(dragStart==null||dragEnd==null)return;
         float travel=Math.max(dp(100),Math.abs(dragEnd.top-dragStart.top));
-        float t=Math.max(0,Math.min(1,(mini?-dy:dy)/travel));
+        drawPlayerDrag(Math.max(0,Math.min(1,(mini?-dy:dy)/travel)));
+    }
+    private void drawPlayerDrag(float t){
+        if(dragStart==null||dragEnd==null)return;
+        dragFraction=t;
         float left=dragStart.left+(dragEnd.left-dragStart.left)*t,top=dragStart.top+(dragEnd.top-dragStart.top)*t;
         float width=dragStart.width()+(dragEnd.width()-dragStart.width())*t,height=dragStart.height()+(dragEnd.height()-dragStart.height())*t;
         videoRoot.setPivotX(0);videoRoot.setPivotY(0);
         videoRoot.setTranslationX(left-videoRoot.getLeft());videoRoot.setTranslationY(top-videoRoot.getTop());
         videoRoot.setScaleX(width/videoRoot.getWidth());videoRoot.setScaleY(height/videoRoot.getHeight());
-        if(mini){miniBar.setAlpha(1-t);miniProgress.setAlpha(1-t);}else transcript.setAlpha(1-t);
+        if(mini){miniBar.setAlpha(1-t);miniProgress.setAlpha(1-t);}
+        else transcript.setTranslationY(GesturePolicy.tabOffset(top,height,transcript.getTop()));
+    }
+    private void settleMinimize(boolean commit){
+        if(dragStart==null||mini||!NativeMotion.enabled()){
+            if(commit)setMini(true);else abortPlayerDrag();return;
+        }
+        if(minimizeSettle!=null)return;
+        final int token=miniMotionGeneration;
+        android.animation.ValueAnimator settle=android.animation.ValueAnimator.ofFloat(dragFraction,commit?1f:0f);
+        minimizeSettle=settle;settle.setDuration(180);
+        settle.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        settle.addUpdateListener(a->{if(token==miniMotionGeneration)drawPlayerDrag((Float)a.getAnimatedValue());});
+        settle.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator a){
+                if(token!=miniMotionGeneration||minimizeSettle!=settle)return;
+                minimizeSettle=null;
+                if(closed||pipChromeHidden()){cancelMiniMotion();return;}
+                if(commit)setMini(true);else{cancelMiniMotion();layoutMode();}
+            }
+        });
+        settle.start();
     }
     private void abortPlayerDrag(){
         if(dragStart==null)return;
+        if(!mini&&NativeMotion.enabled()){settleMinimize(false);return;}
         android.graphics.RectF previous=miniBounds();cancelMiniMotion();layoutMode();animateMini(previous);
     }
     // Preview on the existing video view only. Android orientation changes once, on commit.
@@ -460,6 +488,9 @@ final class PlayerOverlay {
         if(!seekDrag.active())return;
         seekDrag.cancel();dragging=false;
         if(seek.getParent()!=null)seek.getParent().requestDisallowInterceptTouchEvent(false);
+        restoreSeekPreview();
+    }
+    private void restoreSeekPreview(){
         previewSeek((int)Math.max(0,Math.min(seek.getMax(),seek.getMax()*session.position()/Math.max(1,media.duration))));
     }
     private void installPreciseSeek(SeekBar bar){
@@ -474,13 +505,13 @@ final class PlayerOverlay {
                 if(width<=0)return true;
                 dragging=true;bar.getParent().requestDisallowInterceptTouchEvent(true);
                 showControls(true);
-                previewSeek(seekDrag.begin(e.getX(),e.getRawY(),bar.getPaddingLeft(),width,bar.getMax()));
+                previewSeek(seekDrag.begin(e.getRawX(),e.getRawY(),bar.getProgress(),width,bar.getMax(),ViewConfiguration.get(host).getScaledTouchSlop()));
             }else if(action==MotionEvent.ACTION_MOVE&&seekDrag.active()){
-                previewSeek(seekDrag.move(e.getX(),e.getRawY(),dp(30)));
+                previewSeek(seekDrag.move(e.getRawX(),e.getRawY(),dp(30)));
             }else if(action==MotionEvent.ACTION_UP){
-                Integer target=seekDrag.finish(e.getX(),e.getRawY(),dp(30));
+                Integer target=seekDrag.finish(e.getRawX(),e.getRawY(),dp(30));
                 dragging=false;bar.getParent().requestDisallowInterceptTouchEvent(false);
-                if(target!=null){previewSeek(target);seekAbsolute(media.duration*target/(double)bar.getMax());}
+                if(target!=null){previewSeek(target);seekAbsolute(media.duration*target/(double)bar.getMax());}else restoreSeekPreview();
                 showControls(true);
             }else if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){
                 cancelSeekGesture();showControls(true);
@@ -1045,7 +1076,12 @@ final class PlayerOverlay {
         if(videoRoot==null||videoRoot.getWidth()==0||videoRoot.getHeight()==0||!NativeMotion.enabled()||pipChromeHidden()||host.getResources().getConfiguration().orientation!=Configuration.ORIENTATION_PORTRAIT)return null;
         return new android.graphics.RectF(videoRoot.getX(),videoRoot.getY(),videoRoot.getX()+videoRoot.getWidth()*videoRoot.getScaleX(),videoRoot.getY()+videoRoot.getHeight()*videoRoot.getScaleY());
     }
-    private void cancelMiniMotion(){miniMotionGeneration++;suppressInlineRail(false);dragStart=null;dragEnd=null;if(transcript!=null)transcript.setAlpha(1);if(videoRoot!=null)NativeMotion.reset(videoRoot);if(miniBar!=null)NativeMotion.reset(miniBar);if(miniProgress!=null)NativeMotion.reset(miniProgress);}
+    private void cancelMiniMotion(){
+        boolean resetTab=dragStart!=null&&!mini;
+        miniMotionGeneration++;
+        if(minimizeSettle!=null){android.animation.ValueAnimator old=minimizeSettle;minimizeSettle=null;old.cancel();}
+        suppressInlineRail(false);dragStart=null;dragEnd=null;dragFraction=0;
+        if(transcript!=null){transcript.setAlpha(1);if(resetTab)transcript.setTranslationY(0);}if(videoRoot!=null)NativeMotion.reset(videoRoot);if(miniBar!=null)NativeMotion.reset(miniBar);if(miniProgress!=null)NativeMotion.reset(miniProgress);}
     private void animateMini(android.graphics.RectF previous){
         if(previous==null||videoRoot==null||shell==null)return;
         final int token=miniMotionGeneration;final FrameLayout target=videoRoot;

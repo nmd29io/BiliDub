@@ -38,18 +38,25 @@ final class GesturePolicyTest {
         check(!PageSwipePolicy.commit(-120,300,800,650,8));
         check(!PageSwipePolicy.commit(0,300,800,650,8));
         SeekDrag drag=new SeekDrag();
-        check(drag.begin(60,100,10,100,10000)==5000);
+        check(drag.begin(60,100,5000,100,10000,8)==5000);
         check(drag.move(90,100,30)==8000);
         check(drag.finish(110,100,30)==10000);
         check(drag.finish(20,100,30)==null);
-        check(drag.begin(35,100,10,100,10000)==2500);
-        check(drag.finish(35,100,30)==2500); // tap track, not thumb
-        check(drag.begin(-50,100,10,100,10000)==0);
-        drag.move(300,100,30);drag.cancel();
-        check(drag.finish(300,100,30)==null);
-        check(drag.begin(60,100,10,100,10000)==5000);
-        check(drag.move(100,50,30)==6000); // precise drag above the rail
-        check(drag.finish(100,50,30)==6000);
+        check(drag.begin(35,100,7000,100,10000,8)==7000); // touch anywhere, retain playhead
+        check(drag.finish(35,100,30)==null); // no seek for a tap
+        check(drag.begin(10,100,7000,100,10000,8)==7000);
+        check(drag.move(14,100,30)==7000);check(drag.finish(14,100,30)==null);
+        check(drag.begin(90,100,2000,100,10000,8)==2000);
+        check(drag.move(60,100,30)==0);check(drag.finish(60,100,30)==0);
+        check(drag.begin(60,100,5000,100,10000,8)==5000);
+        drag.move(90,100,30);drag.cancel();check(drag.finish(90,100,30)==null);
+        check(drag.begin(60,100,5000,100,10000,8)==5000);
+        check(drag.move(100,50,30)==6000);check(drag.finish(100,50,30)==6000);
+        check(drag.begin(60,100,5000,100,10000,8)==5000);
+        drag.move(80,100,30);check(drag.finish(60,100,30)==null); // returned to start
+        check(GesturePolicy.tabOffset(0,200,200)==0);
+        check(GesturePolicy.tabOffset(300,120,200)==220);
+        check(GesturePolicy.tabOffset(600,64,200)==464);
         System.out.println("PASS gesture zones, seek bounds, hold speed, interactive page swipe");
     }
     private static void check(boolean pass){if(!pass)throw new AssertionError();}

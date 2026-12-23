@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.46
+- Relative rail scrubbing from current playback position; taps and unchanged/cancelled drags do not seek.
+- Retained player content tabs follow the moving video bottom during minimize drag and settle.
+- [Release report](docs/releases/v0.12.46.md).
+
 ## v0.12.45
 - Inline seek overlay spans video/tab boundary; thumb is not clipped. Full rail accepts taps and drags, commits once on release, cancels without seeking.
 - [Release report](docs/releases/v0.12.45.md).

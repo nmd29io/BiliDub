@@ -16,6 +16,8 @@ final class GesturePolicy {
         if(fullscreen)return dy>0?9:0;
         return dy>0?6:8;
     }
+    /** Keep the retained tab's top at the transformed video's bottom. */
+    static float tabOffset(float videoTop,float videoHeight,float tabTop){return videoTop+videoHeight-tabTop;}
     static float seekSensitivity(float lift,float threshold){return lift>threshold*3?.10f:lift>threshold?.25f:1f;}
     static boolean minimize(float dx,float dy,float threshold){
         return dy>=threshold&&dy>Math.abs(dx);
@@ -54,23 +56,28 @@ final class PageSwipePolicy {
 
 /** One pointer-owned seek preview. Only finish returns a target to commit. */
 final class SeekDrag {
-    private boolean active;
-    private float lastX,startY,progress;
-    private int width,max;
+    private boolean active,moved;
+    private float lastX,startY,progress,slop;
+    private int width,max,initial;
     boolean active(){return active;}
-    int begin(float x,float y,int left,int width,int max){
-        this.width=Math.max(1,width);this.max=Math.max(1,max);
-        active=true;lastX=x;startY=y;
-        progress=clamp((x-left)*this.max/this.width);
-        return Math.round(progress);
+    int begin(float x,float y,int initial,int width,int max,float slop){
+        this.width=Math.max(1,width);this.max=Math.max(1,max);this.slop=Math.max(0,slop);
+        active=true;moved=false;lastX=x;startY=y;
+        this.initial=Math.round(clamp(initial));progress=this.initial;
+        return this.initial;
     }
     int move(float x,float y,float threshold){
-        if(active){progress=clamp(progress+(x-lastX)*max/width*GesturePolicy.seekSensitivity(startY-y,threshold));lastX=x;}
+        if(active){
+            if(!moved&&Math.abs(x-lastX)<slop)return Math.round(progress);
+            moved=true;
+            progress=clamp(progress+(x-lastX)*max/width*GesturePolicy.seekSensitivity(startY-y,threshold));lastX=x;
+        }
         return Math.round(progress);
     }
     Integer finish(float x,float y,float threshold){
         if(!active)return null;
-        int result=move(x,y,threshold);active=false;return result;
+        int result=move(x,y,threshold);active=false;
+        return result==initial?null:result;
     }
     void cancel(){active=false;}
     private float clamp(float value){return Math.max(0,Math.min(max,value));}
