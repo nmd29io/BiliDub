@@ -1,0 +1,180 @@
+package io.nmd29.wvttsbridge;
+
+import okhttp3.*;
+import org.json.*;
+import java.io.IOException;
+import java.util.*;
+
+/** X public web metadata, protocol reference: yt-dlp 2026.12.12 Twitter extractor (Unlicense).
+ * No account cookies, no external resolver, no authenticated or restricted content.
+ */
+final class XGraphql {
+    // Public web-client identifier, not a user/developer credential.
+    private static final String WEB_BEARER="AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
+    private static final String TWEET="2ICDjqPd81tulZcYrtpTuQ/TweetResultByRestId";
+    private static final String UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    static Request.Builder request(HttpUrl url){
+        return new Request.Builder().url(url).header("User-Agent",UA).header("Accept","application/json").header("Authorization","Bearer "+WEB_BEARER);
+    }
+    static Request activate(){
+        return request(HttpUrl.parse("https://api.x.com/1.1/guest/activate.json")).post(RequestBody.create(null,new byte[0])).build();
+    }
+    static Request tweet(String id,String guest)throws Exception{
+        JSONObject variables=new JSONObject().put("tweetId",id).put("withCommunity",false).put("includePromotedContent",false).put("withVoice",false);
+        JSONObject features=new JSONObject()
+        .put("creator_subscriptions_tweet_preview_api_enabled",true)
+        .put("tweetypie_unmention_optimization_enabled",true)
+        .put("responsive_web_edit_tweet_api_enabled",true)
+        .put("graphql_is_translatable_rweb_tweet_is_translatable_enabled",true)
+        .put("view_counts_everywhere_api_enabled",true)
+        .put("longform_notetweets_consumption_enabled",true)
+        .put("responsive_web_twitter_article_tweet_consumption_enabled",false)
+        .put("tweet_awards_web_tipping_enabled",false)
+        .put("freedom_of_speech_not_reach_fetch_enabled",true)
+        .put("standardized_nudges_misinfo",true)
+        .put("tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled",true)
+        .put("longform_notetweets_rich_text_read_enabled",true)
+        .put("longform_notetweets_inline_media_enabled",true)
+        .put("responsive_web_graphql_exclude_directive_enabled",true)
+        .put("verified_phone_label_enabled",false)
+        .put("responsive_web_media_download_video_enabled",false)
+        .put("responsive_web_graphql_skip_user_profile_image_extensions_enabled",false)
+        .put("responsive_web_graphql_timeline_navigation_enabled",true)
+        .put("responsive_web_enhance_cards_enabled",false);
+        HttpUrl url=HttpUrl.parse("https://x.com/i/api/graphql/"+TWEET).newBuilder()
+            .addQueryParameter("variables",variables.toString()).addQueryParameter("features",features.toString())
+            .addQueryParameter("fieldToggles",new JSONObject().put("withArticleRichContentState",false).toString()).build();
+        return request(url).header("x-guest-token",guest).build();
+    }
+    private static JSONObject at(JSONObject root,String... path){
+        for(String key:path){if(root==null)return null;root=root.optJSONObject(key);}return root;
+    }
+    private static JSONObject publicTweet(JSONObject tweet)throws IOException{
+        if(tweet==null)throw new IOException("X · bài không khả dụng");
+        // Visibility wrappers may include actual restriction information. Fail closed.
+        if("TweetWithVisibilityResults".equals(tweet.optString("__typename"))){
+            if(tweet.has("limitedActionResults")||tweet.has("tweetInterstitial")||tweet.has("tweetTombstone"))throw new IOException("X · bài bị giới hạn");
+            tweet=tweet.optJSONObject("tweet");
+        }
+        if(tweet==null||!"Tweet".equals(tweet.optString("__typename")))throw new IOException("X · bài không công khai hoặc không khả dụng");
+        JSONObject user=at(tweet,"core","user_results","result");
+        if(user==null||!"User".equals(user.optString("__typename")))throw new IOException("X · không xác minh được tác giả");
+        JSONObject privacy=user.optJSONObject("privacy"),legacy=user.optJSONObject("legacy");
+        if((privacy!=null&&privacy.optBoolean("protected"))||(legacy!=null&&legacy.optBoolean("protected")))throw new IOException("X · bài không công khai");
+        if(tweet.has("tombstone")||tweet.optJSONObject("legacy")==null)throw new IOException("X · bài không khả dụng");
+        return tweet;
+    }
+    interface VmapReader{String read(String url)throws Exception;}
+    static JSONObject parse(JSONObject response,String id,int part)throws Exception{return parse(response,id,part,null);}
+    static JSONObject parse(JSONObject response,String id,int part,VmapReader reader)throws Exception{
+        JSONArray errors=response.optJSONArray("errors");
+        if(errors!=null)for(int i=0;i<errors.length();i++){
+            JSONObject error=errors.optJSONObject(i);
+            if(error==null||!"Dependency: Unspecified".equalsIgnoreCase(error.optString("message")))throw new IOException("X · GraphQL báo lỗi hoặc bài không khả dụng");
+        }
+        JSONObject tweet=publicTweet(at(response,"data","tweetResult","result"));
+        JSONObject legacy=tweet.getJSONObject("legacy");
+        if(!id.equals(tweet.optString("rest_id"))||!id.equals(legacy.optString("id_str")))throw new IOException("X · ID không khớp");
+        List<JSONObject> videos=new ArrayList<>();
+        collect(tweet,videos);
+        // Quoted/reposted native media: validate the nested author and visibility before use.
+        if(videos.isEmpty()){
+            JSONObject nested=at(tweet,"quoted_status_result","result");
+            if(nested==null)nested=at(legacy,"retweeted_status_result","result");
+            if(nested!=null)collect(publicTweet(nested),videos);
+        }
+        if(videos.isEmpty()&&reader!=null&&part==1){
+            JSONObject card=at(tweet,"card","legacy");
+            JSONObject media=cardMedia(card,reader);
+            if(media!=null)videos.add(media);
+        }
+        if(part<1||part>videos.size())throw new IOException("X · không có video công khai");
+        JSONObject selected=videos.get(part-1),info=selected.getJSONObject("video_info");
+        String best="";long rate=-1;
+        JSONArray variants=info.optJSONArray("variants");
+        if(variants!=null)for(int i=0;i<Math.min(variants.length(),64);i++){
+            JSONObject v=variants.optJSONObject(i);
+            if(v==null||!"video/mp4".equals(v.optString("content_type")))continue;
+            try{String url=XMetadata.mp4(v.getString("url"));long b=v.optLong("bitrate",0);if(b>rate){rate=b;best=url;}}catch(Exception ignored){}
+        }
+        JSONObject user=at(tweet,"core","user_results","result");
+        JSONObject author=at(user,"core");if(author==null)author=at(user,"legacy");
+        JSONObject size=selected.optJSONObject("original_info");
+        return XMetadata.result(id,part,info.optLong("duration_millis")/1000.0,legacy.optString("full_text"),author==null?"X":author.optString("name","X"),best,size==null?0:size.optInt("width"),size==null?0:size.optInt("height"));
+    }
+    private static void collect(JSONObject tweet,List<JSONObject> videos)throws Exception{
+        JSONObject entities=at(tweet,"legacy","extended_entities");
+        JSONArray media=entities==null?null:entities.optJSONArray("media");
+        if(media!=null)for(int i=0;i<Math.min(media.length(),16);i++)add(media.optJSONObject(i),videos);
+        if(!videos.isEmpty())return;
+        JSONObject card=at(tweet,"card","legacy");
+        if(card==null||!card.optString("name").endsWith("unified_card"))return;
+        JSONArray bindings=card.optJSONArray("binding_values");
+        if(bindings==null)return;
+        for(int i=0;i<Math.min(bindings.length(),64);i++){
+            JSONObject b=bindings.optJSONObject(i);
+            if(b==null||!"unified_card".equals(b.optString("key")))continue;
+            JSONObject value=b.optJSONObject("value");if(value==null)continue;
+            String json=value.optString("string_value");if(json.isEmpty()||json.length()>1024*1024)continue;
+            JSONObject items=new JSONObject(json).optJSONObject("media_entities");
+            if(items!=null){
+                // JSONObject key order is unspecified: sort by media ID for stable part identity.
+                List<String> keys=new ArrayList<>();Iterator<String> it=items.keys();while(it.hasNext())keys.add(it.next());
+                Collections.sort(keys);
+                for(String key:keys){if(videos.size()>=4)break;add(items.optJSONObject(key),videos);}
+            }
+            break;
+        }
+    }
+    private static String binding(JSONObject card,String name){
+        JSONArray bindings=card.optJSONArray("binding_values");
+        if(bindings!=null)for(int i=0;i<Math.min(bindings.length(),64);i++){
+            JSONObject entry=bindings.optJSONObject(i);
+            if(entry!=null&&name.equals(entry.optString("key"))){
+                JSONObject value=entry.optJSONObject("value");return value==null?"":value.optString("string_value");
+            }
+        }
+        return "";
+    }
+    private static JSONObject cardMedia(JSONObject card,VmapReader reader)throws Exception{
+        if(card==null)return null;
+        String name=card.optString("name");
+        // Only native video-card formats, never cards that lead to another site or live streams.
+        if(!name.matches("(?:[^:]+:)?(?:amplify|promo_video_website|promo_video_convo|appplayer|video_direct_message|poll[234]choice_video)"))return null;
+        String raw=binding(card,name.endsWith("amplify")?"amplify_url_vmap":"player_stream_url");
+        if(raw.isEmpty())return null;
+        String url=XMetadata.cdn(raw);
+        if(!new java.net.URI(url).getPath().endsWith(".vmap"))return null;
+        int seconds=number(binding(card,"content_duration_seconds"));
+        if(seconds<=0)return null;
+        JSONArray variants=vmap(reader.read(url));
+        return new JSONObject().put("type","video").put("original_info",new JSONObject().put("width",number(binding(card,"player_width"))).put("height",number(binding(card,"player_height"))))
+            .put("video_info",new JSONObject().put("duration_millis",seconds*1000L).put("variants",variants));
+    }
+    private static int number(String value){try{return Integer.parseInt(value);}catch(Exception e){return 0;}}
+    static JSONArray vmap(String xml)throws Exception{
+        // Parse bounded XML as characters, reject DTD/entity declarations and any external resolution.
+        if(xml.length()>2*1024*1024||xml.toUpperCase(Locale.ROOT).contains("<!DOCTYPE")||xml.toUpperCase(Locale.ROOT).contains("<!ENTITY"))throw new IOException("X · VMAP không hợp lệ");
+        javax.xml.parsers.DocumentBuilderFactory factory=javax.xml.parsers.DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);factory.setExpandEntityReferences(false);
+        javax.xml.parsers.DocumentBuilder builder=factory.newDocumentBuilder();
+        builder.setEntityResolver((publicId,systemId)->{throw new org.xml.sax.SAXException("External entity rejected");});
+        org.w3c.dom.Document doc=builder.parse(new org.xml.sax.InputSource(new java.io.StringReader(xml)));
+        org.w3c.dom.NodeList nodes=doc.getElementsByTagNameNS("http://twitter.com/schema/videoVMapV2.xsd","videoVariant");
+        JSONArray out=new JSONArray();
+        for(int i=0;i<Math.min(nodes.getLength(),64);i++){
+            org.w3c.dom.Element node=(org.w3c.dom.Element)nodes.item(i);
+            if(!"video/mp4".equals(node.getAttribute("content_type")))continue;
+            try{
+                String u=XMetadata.mp4(java.net.URLDecoder.decode(node.getAttribute("url").replace("+","%2B"),"UTF-8"));
+                java.util.regex.Matcher size=java.util.regex.Pattern.compile("/([0-9]{1,5})x([0-9]{1,5})/").matcher(new java.net.URI(u).getPath());
+                long score=size.find()?(long)number(size.group(1))*number(size.group(2)):0;
+                out.put(new JSONObject().put("content_type","video/mp4").put("url",u).put("bitrate",score));
+            }catch(Exception ignored){}
+        }
+        return out;
+    }
+    private static void add(JSONObject media,List<JSONObject> videos){
+        if(media!=null&&"video".equals(media.optString("type"))&&media.optJSONObject("video_info")!=null&&videos.size()<4)videos.add(media);
+    }
+}

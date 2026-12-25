@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.53
+- Direct X guest GraphQL video resolver; no embed or FxEmbed playback dependency; support native media, unified cards and native VMAP video cards.
+- X opening errors show a retry action rather than Bilibili quality selection; retain existing profile preview pending device verification.
+- [Release report](docs/releases/v0.12.53.md).
+
 ## v0.12.52
 - Public X video: direct embed then FxEmbed v2 with validated MP4, bounded calls and stage diagnostics; no credentials shared.
 - Switch Explore platform via title; X public profile video feed; preserve Bilibili layout and player.

@@ -19,7 +19,7 @@ Native Android player for Bilibili and supported public X/Twitter videos with Vi
 
 1. Install the signed Base APK from [Releases](https://github.com/nmd29io/BiliDub/releases).
 2. In Settings → **Quản lý runtime**, download or import the ARM64 MPV runtime. It is required for video playback.
-3. Open a video from Explore, paste a Bilibili/b23.tv link, or share a video to BiliDub. Regular videos, multipart videos and supported Bangumi episodes are accepted. Public X/Twitter video-post links use direct embed metadata or the public FxEmbed API (post ID only), then play a validated MP4 directly. Tap the Explore title to switch to X and browse public videos by @handle. X login, personalized feeds, comments and keyword search are not implemented.
+3. Open a video from Explore, paste a Bilibili/b23.tv link, or share a video to BiliDub. Regular videos, multipart videos and supported Bangumi episodes are accepted. Public X/Twitter video-post links use X guest GraphQL directly (no third-party resolver or login), then play a validated MP4 directly. Tap the Explore title to switch to X and browse public videos by @handle (existing FxEmbed profile preview, separate from playback). X login, personalized feeds, comments and keyword search are not implemented.
 4. If needed, sign in via **Tài khoản Bilibili**. Access and quality depend on the account and video; the app does not bypass restrictions.
 5. Select **Bộ dịch**, **Bộ máy TTS** and **Giọng đọc**. Use **Thử dịch** / **Thử TTS** to check them.
 6. For offline Piper narration, install the optional Piper runtime, then choose a compatible model in **Model Piper**. Android TTS remains an alternative.

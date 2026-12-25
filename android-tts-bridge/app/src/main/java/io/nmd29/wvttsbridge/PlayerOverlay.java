@@ -193,14 +193,14 @@ final class PlayerOverlay {
         openingStatus.setPadding(dp(10),dp(8),dp(46),dp(8));
         openingStatus.setOnClickListener(v->{
             if(mini)setMini(false);
-            else if(openingFailed)openingQualityMenu();
+            else if(openingFailed){if(XSource.identity(raw)!=null)host.openLink(automaticResume?VideoOpenRequest.open(raw):VideoOpenRequest.resume(raw,resumeAt));else openingQualityMenu();}
         });
         openingClose.setTextColor(mini?openingStatus.getCurrentTextColor():Color.WHITE);
         videoRoot.setLayoutParams(video);openingStatus.setLayoutParams(info);openingClose.setLayoutParams(close);
     }
     private void openingError(Exception error){
         if(closed||closing||host.isFinishing())return;
-        openingFailed=true;layoutOpening();openingSpinner.setVisibility(View.GONE);openingStatus.setText("Không mở được video · "+safe(error.getMessage())+" · Chạm để chọn lại chất lượng");
+        openingFailed=true;layoutOpening();openingSpinner.setVisibility(View.GONE);openingStatus.setText("Không mở được video · "+safe(error.getMessage())+(XSource.identity(raw)!=null?" · Chạm để thử lại":" · Chạm để chọn lại chất lượng"));
         BridgeLog.add(openingStatus.getText().toString());
 
     }
