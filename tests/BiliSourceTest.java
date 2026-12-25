@@ -60,6 +60,43 @@ class BiliSourceTest {
       return subtitle;
    },x->{});
    ok(legacy.getJSONObject("metadata").getString("method").equals("dm"),"legacy compatibility");
+   // Metadata callback runs before playurl and carries the same CID/part, without CDN URLs.
+   JSONObject videoInfo=new JSONObject().put("code",0).put("data",new JSONObject()
+       .put("aid",123).put("bvid","BV1hLUhzVEgE").put("title","Test")
+       .put("pages",new JSONArray().put(new JSONObject().put("cid",456).put("duration",106))
+         .put(new JSONObject().put("cid",789).put("duration",106))));
+   java.util.concurrent.CountDownLatch subStarted=new java.util.concurrent.CountDownLatch(1),
+     releaseSub=new java.util.concurrent.CountDownLatch(1);
+   java.util.concurrent.atomic.AtomicReference<JSONObject> early=new java.util.concurrent.atomic.AtomicReference<>();
+   java.util.concurrent.FutureTask<JSONObject> job=new java.util.concurrent.FutureTask<>(()->{
+       subStarted.countDown();releaseSub.await(5,java.util.concurrent.TimeUnit.SECONDS);
+       return early.get();
+   });
+   JSONObject opened=BiliSource.resolveVideoMedia(v,(u,max)->{
+       if(u.encodedPath().endsWith("/view"))return videoInfo;
+       ok(u.encodedPath().endsWith("/playurl"),"playurl after metadata");
+       ok(subStarted.await(2,java.util.concurrent.TimeUnit.SECONDS),"subtitle worker active before playurl");
+       ok(!job.isDone(),"media not waiting for subtitle worker");
+       return new JSONObject().put("code",0).put("data",new JSONObject()
+           .put("quality",32).put("durl",new JSONArray().put(new JSONObject()
+              .put("url","https://test.bilivideo.com/video.mp4"))));
+   },x->{},32,identity->{
+       early.set(identity);new Thread(job).start();
+   });
+   releaseSub.countDown();
+   JSONObject identity=job.get(2,java.util.concurrent.TimeUnit.SECONDS);
+   ok(!identity.has("media")&&identity.getJSONObject("metadata").getString("cid").equals("789"),"early identity selected part");
+   ok(opened.getString("route").equals(identity.getString("route"))&&opened.getJSONObject("metadata").getString("cid").equals("789"),"handoff same part");
+   java.util.concurrent.atomic.AtomicBoolean pgcEarly=new java.util.concurrent.atomic.AtomicBoolean();
+   JSONObject episode=BiliSource.resolveBangumiMedia("ep","12346",(u,max)->{
+       if(u.encodedPath().endsWith("/season"))return new JSONObject("{code:0,result:{season_id:118920,title:'fixture',episodes:[{id:12346,aid:101,cid:201,bvid:'BV1v3y6zAEnF',duration:90000,title:'2'}]}}");
+       ok(pgcEarly.get(),"Bangumi identity before playurl");
+       return new JSONObject("{code:0,result:{timelength:90000,quality:32,durl:[{url:'https://test.bilivideo.com/video.mp4'}]}}");
+   },x->{},32,identityPgc->{
+       ok(identityPgc.toString().contains("/bangumi/play/ep12346")&&!identityPgc.has("media"),"early episode identity");
+       pgcEarly.set(true);
+   });
+   ok(episode.getJSONObject("metadata").getString("cid").equals("201"),"Bangumi CID unchanged");
    if(args.length>0){
      Path dir=Paths.get(args[0]);String id="BV1hLUhzVEgE";
      BiliSource.Fetcher fetch=(u,max)->{

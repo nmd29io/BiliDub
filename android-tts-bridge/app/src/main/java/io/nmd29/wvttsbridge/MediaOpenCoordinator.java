@@ -13,6 +13,7 @@ final class MediaOpenCoordinator implements AutoCloseable {
     private final Listener listener;
     private volatile boolean canceled;
     private volatile BiliSource resolver;
+    private volatile SubtitlePrefetch subtitlePrefetch;
     private volatile XSource xResolver;
     private volatile String session;
     private volatile double position;
@@ -36,16 +37,19 @@ final class MediaOpenCoordinator implements AutoCloseable {
             final int preference=TtsChoices.prefs(host).getInt("videoQuality",StreamQuality.AUTO);
             BiliSource source=new BiliSource(host,trace);resolver=source;
             new Thread(()->{
+                boolean adopted=false;SubtitlePrefetch prefetch=null;
                 try{
                     String scope=BiliAccountStore.feedScope(host);long generation=StreamCache.epoch();
                     String qualityScope=scope+":qn="+StreamQuality.requestQn(preference);
                     boolean x=XSource.identity(raw)!=null;
+                    if(!x){prefetch=new SubtitlePrefetch(host,scope,trace);subtitlePrefetch=prefetch;}
+                    if(canceled)return;
                     JSONObject data=x?null:StreamCache.get(qualityScope,raw,System.currentTimeMillis());
                     if(x){try(XSource xs=new XSource()){xResolver=xs;if(canceled)return;data=xs.resolve(raw);}finally{xResolver=null;}}
-                    else if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step),preference);
+                    else if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step),preference,prefetch::start);
                         if(!canceled&&scope.equals(BiliAccountStore.feedScope(host))){StreamCache.put(qualityScope,raw,data,System.currentTimeMillis(),generation);trace.inc(SessionTrace.Count.STREAM_WRITE);}
-                    }else{trace.inc(SessionTrace.Count.STREAM_HIT);BridgeLog.add("Mở video · dùng stream cache");}
-                    trace.resolved();
+                    }else{trace.inc(SessionTrace.Count.STREAM_HIT);BridgeLog.add("Mở video · dùng stream cache");prefetch.start(data,"");}
+                    trace.resolved();BridgeLog.add("Mở video · stream sẵn sàng sau "+(SystemClock.elapsedRealtime()-started)+" ms");
                     if(!x&&!scope.equals(BiliAccountStore.feedScope(host)))throw new java.io.IOException("Tài khoản đã thay đổi");
                     if(canceled)return;
                     if(!PlaybackService.awaitReady(()->canceled,6000)){if(canceled)return;throw new java.io.IOException("Trình phát chưa sẵn sàng");}
@@ -54,7 +58,8 @@ final class MediaOpenCoordinator implements AutoCloseable {
                     HistoryRecorder.afterPending(history::countDown);
                     if(!history.await(3,java.util.concurrent.TimeUnit.SECONDS)){if(canceled)return;throw new java.io.IOException("Chưa đóng được lịch sử phiên trước");}
                     if(canceled)return;
-                    String accepted=PlaybackService.acceptShared(data,()->canceled,trace);
+                    String accepted=PlaybackService.acceptShared(data,()->canceled,trace,prefetch);
+                    adopted=true;
                     NativeMedia current=PlaybackService.currentMedia();
                     position=requested>=0?requested:current!=null&&accepted.equals(current.id)
                         ?HistoryRepository.resumePosition(host.getApplicationContext(),current):0;
@@ -64,7 +69,7 @@ final class MediaOpenCoordinator implements AutoCloseable {
                     trace.handoff();BridgeLog.add("Mở video · API sẵn sàng sau "+(SystemClock.elapsedRealtime()-started)+" ms");
                     host.runOnUiThread(()->{if(!canceled)listener.available(session);});
                 }catch(Exception e){if(!canceled){trace.finish("open-error");BridgeLog.add("Mở video · lỗi API · "+e.getClass().getSimpleName());BridgeLog.flushNow();}host.runOnUiThread(()->{if(!canceled){release();listener.failed(e);}});}
-                finally{source.close();}
+                finally{source.close();if(!adopted&&prefetch!=null)prefetch.close();}
             },"bili-open-media").start();
         }catch(Exception e){trace.finish("open-error");release();listener.failed(e);}
     }
@@ -73,7 +78,7 @@ final class MediaOpenCoordinator implements AutoCloseable {
     private void release(){if(held){held=false;PlaybackService.releaseUse();}if(openingLease){openingLease=false;RuntimeAccess.endOpen();}}
     @Override public void close(){
         canceled=true;PlaybackService.wakeOpenWaiters();BiliSource source=resolver;if(source!=null)source.close();XSource xs=xResolver;if(xs!=null)xs.close();
-        if(!transferred){if(session!=null)PlaybackService.closeMedia(session);trace.finish("open-cancel");if(trace.enabled())BridgeLog.flushNow();}
+        if(!transferred){SubtitlePrefetch sub=subtitlePrefetch;if(sub!=null)sub.close();if(session!=null)PlaybackService.closeMedia(session);trace.finish("open-cancel");if(trace.enabled())BridgeLog.flushNow();}
         release();
     }
 }

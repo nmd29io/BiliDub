@@ -8,7 +8,32 @@ final class AsrPlaybackTest {
     static JSONObject state(String id,int seq,double at,boolean seek)throws Exception{
         return new JSONObject().put("id",id).put("seq",seq).put("time",at).put("rate",1).put("native",true).put("playing",false).put("seek",seek);
     }
+    static void deferredTrack()throws Exception{
+        AtomicLong now=new AtomicLong(10);
+        AdaptivePlaybackTest.Output out=new AdaptivePlaybackTest.Output();
+        Playback p=new Playback((lang,items,cb)->{cb.accept(items.getString(0));return SpeechSyncTest.wav(100);},out,now::get,(a,b,c,d,e)->{});
+        String route="/video/BV1234567890/?p=1";
+        JSONObject pending=new JSONObject().put("bvid","BV1234567890").put("aid","1").put("cid","2").put("part",1)
+            .put("duration",60).put("expected",60).put("title","test").put("track","").put("method","none").put("verification","none").put("objectPath","");
+        JSONObject track=new JSONObject(pending.toString()).put("track","zh").put("method","wbi").put("verification","query").put("objectPath","/test.json");
+        JSONArray cues=new JSONArray().put(new JSONArray().put(0).put(3).put("first")).put(new JSONArray().put(10).put(15).put("current")).put(new JSONArray().put(20).put(25).put("next"));
+        try{
+            String old=p.source(new JSONObject().put("state","searching").put("route",route)).getString("id");
+            p.load(old,"none",new JSONArray(),pending);
+            String id=p.source(new JSONObject().put("state","searching").put("route",route)).getString("id");
+            p.load(id,"none",new JSONArray(),pending);
+            p.sync(state(id,1,12,false));
+            try{p.attachDeferred(old,"zh",cues,track);throw new AssertionError("old session accepted");}catch(IllegalArgumentException expected){}
+            try{p.attachDeferred(id,"zh",cues,new JSONObject(track.toString()).put("cid","9"));throw new AssertionError("wrong CID accepted");}catch(IllegalArgumentException expected){}
+            p.attachDeferred(id,"zh",cues,track);
+            p.sync(state(id,2,12,false));
+            check(p.rowCount(id)==3&&p.activeRow(id)==1,"late softsub uses current MPV position");
+            check(!p.beginAsr(id,"zh","local"),"ASR cannot replace validated softsub");
+            try{p.attachDeferred(id,"zh",cues,track);throw new AssertionError("duplicate track accepted");}catch(IllegalArgumentException expected){}
+        }finally{p.close();}
+    }
     public static void main(String[] args)throws Exception{
+        deferredTrack();
         check(AsrWindow.next(4,20,60,2)==23.5,"skip stale windows");
         check(AsrWindow.ready(14,0,60)&&!AsrWindow.ready(15,0,60),"bounded ahead");
         check(!AsrWindow.publish(4,4),"no expired cues");
@@ -42,6 +67,6 @@ final class AsrPlaybackTest {
             p.source(new JSONObject().put("state","close").put("id",id));
             check(!p.appendAsr(id,gen2,34,38,"closed"),"closed session rejects stale cue");
         }finally{p.close();}
-        System.out.println("PASS ASR bounded windows, WAV, silence bounds, incremental timeline, late and seek generation guard");
+        System.out.println("PASS deferred track session/CID/current-position guard; ASR bounded windows, WAV, silence bounds, incremental timeline, late and seek generation guard");
     }
 }

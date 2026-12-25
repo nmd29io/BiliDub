@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.51
+- Start validated Bilibili subtitle discovery at CID/episode resolution, concurrently with playurl; reuse the opening session's WBI key and prefer the existing raw cache.
+- Bound subtitle fallback calls; distinguish failed/absent catalogues and only attempt ASR after explicitly confirmed absence of a supported track. Cancel stale subtitle work on open/close, account or episode change.
+- Preserve MPV and translation/TTS scheduler; add separate stream and subtitle timing diagnostics. [Release report](docs/releases/v0.12.51.md).
+
 ## v0.12.50
 - Open public X/Twitter MP4 posts through public embed metadata, with local history and no Bilibili account/cookie forwarding.
 - Optional ahead-of-playback ASR: separately downloaded verified Sherpa-ONNX ARM64 runtime or an explicitly selected OpenAI-compatible transcription API; append bounded segment-timestamped cues to existing translation/TTS, preserve validated soft subtitles and cancel stale results on seek.

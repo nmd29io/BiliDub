@@ -124,7 +124,7 @@ public final class PlaybackService extends Service {
     private final Runnable applyTts=()->{if(!running)return;String selected=preferences.getString("ttsEngine","");if(!selected.equals(enginePackage))initEngine();if(usingPiper())piper.warm();if(playback!=null)playback.refreshRenderer(true);};
     private boolean usingPiper(){return PiperModels.ENGINE.equals(preferences.getString("ttsEngine",""));}
     private volatile NativeMedia nativeMedia;
-    private BiliSource subtitleJob;
+    private SubtitlePrefetch subtitleJob;
     private AsrJob asrJob;
     private final Object nativeLock=new Object();
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
@@ -225,12 +225,12 @@ public final class PlaybackService extends Service {
     static boolean canAcceptShared(){
         PlaybackService s=activeService;return s!=null&&s.running&&s.serviceReady&&s.playback!=null;
     }
-    static String acceptShared(JSONObject body,java.util.function.BooleanSupplier canceled,SessionTrace trace)throws Exception{
+    static String acceptShared(JSONObject body,java.util.function.BooleanSupplier canceled,SessionTrace trace,SubtitlePrefetch prefetch)throws Exception{
         PlaybackService s=activeService;
         if(s==null||!s.running||!s.serviceReady||s.playback==null)throw new IOException("Trình phát chưa sẵn sàng");
-        return s.acceptMedia(body,false,canceled,trace).getString("id");
+        return s.acceptMedia(body,false,canceled,trace,prefetch).getString("id");
     }
-    private JSONObject acceptMedia(JSONObject body,boolean launch,java.util.function.BooleanSupplier canceled,SessionTrace trace)throws Exception{synchronized(nativeLock){
+    private JSONObject acceptMedia(JSONObject body,boolean launch,java.util.function.BooleanSupplier canceled,SessionTrace trace,SubtitlePrefetch prefetch)throws Exception{synchronized(nativeLock){
         if(canceled.getAsBoolean())throw new IOException("Đã hủy mở video");
         String route=body.getString("route"),language=body.getString("source");
         JSONObject metadata=body.getJSONObject("metadata"),stream=body.getJSONObject("media");
@@ -257,22 +257,28 @@ public final class PlaybackService extends Service {
         }
         BridgeLog.add("MPV · nguồn "+(validated.audio.isEmpty()?"MP4":"DASH video + audio"));
         mainHandler.post(()->refreshNotification(launch));
-        if(pendingTrack)startSubtitleJob(nativeMedia,body);
+        if(pendingTrack)startSubtitleJob(nativeMedia,body,prefetch);
         else if(cues.length()==0&&!validated.hasSubtitles)startAsr(nativeMedia);
         return new JSONObject().put("id",nativeMedia.id).put("direct",false);
     }}
     // All ownership checks and writes are scoped to the exact native session.
     private void cancelSubtitleJob(){
         AsrJob asr=asrJob;asrJob=null;if(asr!=null)asr.close();
-        BiliSource job=subtitleJob;subtitleJob=null;if(job!=null){if(nativeMedia!=null)nativeMedia.trace.inc(SessionTrace.Count.SUB_CANCEL);job.close();}
+        SubtitlePrefetch job=subtitleJob;subtitleJob=null;if(job!=null)job.close();
     }
-    private void startSubtitleJob(NativeMedia expected,JSONObject initial){
-        final BiliSource job=new BiliSource(this,expected.trace);subtitleJob=job;expected.trace.inc(SessionTrace.Count.SUB_START);
+    private void startSubtitleJob(NativeMedia expected,JSONObject initial,SubtitlePrefetch prefetch){
+        final SubtitlePrefetch job=prefetch!=null?prefetch:new SubtitlePrefetch(this,BiliAccountStore.feedScope(this),expected.trace);subtitleJob=job;
+        job.start(initial,""); // stream-cache/legacy path; start is idempotent
         new Thread(()->{
             try{
-                JSONObject resolved=job.resolveSubtitles(initial,BridgeLog::add);
+                JSONObject resolved=job.await();
                 synchronized(nativeLock){
                     if(!running||nativeMedia!=expected||subtitleJob!=job)return;
+                    if(!job.sameAccount())throw new IOException("Tài khoản đã thay đổi");
+                    if(!expected.route.equals(resolved.getString("route")))throw new IOException("Phụ đề không khớp route");
+                    TrackInfo track=new TrackInfo(resolved.getJSONObject("metadata"),expected.route);
+                    if(!expected.cid.equals(track.cid)||!expected.aid.equals(track.aid)||!expected.bvid.equals(track.bvid)||
+                        Math.abs(expected.duration-track.duration)>.01)throw new IOException("Phụ đề không khớp CID");
                     JSONArray cues=resolved.getJSONArray("cues");String language=resolved.getString("source");
                     if(cues.length()>0&&!"none".equals(language)){
                         Settings config=Settings.load(getFilesDir());config.language(language);
@@ -297,7 +303,7 @@ public final class PlaybackService extends Service {
                 }
             }finally{
                 synchronized(nativeLock){if(subtitleJob==job)subtitleJob=null;}
-                expected.trace.inc(SessionTrace.Count.SUB_END);job.close();
+                job.close();
             }
         },"bili-subtitles").start();
     }

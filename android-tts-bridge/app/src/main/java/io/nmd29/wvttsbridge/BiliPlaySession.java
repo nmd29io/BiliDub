@@ -36,6 +36,7 @@ final class BiliPlaySession {
         checked=true;
     }
     String auth()throws Exception{check();return cookie;}
+    String wbiKey(){return key;}
     private static String sample(int min,int max){
         java.util.concurrent.ThreadLocalRandom r=java.util.concurrent.ThreadLocalRandom.current();
         String alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";

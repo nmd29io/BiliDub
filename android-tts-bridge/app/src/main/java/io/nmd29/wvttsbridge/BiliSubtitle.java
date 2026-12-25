@@ -101,7 +101,8 @@ final class BiliSubtitle {
         new TrackInfo(meta,media.getString("route"));
         return new JSONObject(media.toString()).put("source",source).put("metadata",meta).put("cues",lines).put("subtitlePending",false);
     }
-    static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log)throws Exception{
+    static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log)throws Exception{return resolve(media,fetch,log,"");}
+    static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log,String knownKey)throws Exception{
         JSONObject meta=new JSONObject(media.getJSONObject("metadata").toString());
         TrackInfo info=new TrackInfo(meta,media.getString("route"));
         log.accept("Phụ đề · CID "+info.cid+" · P"+info.part);
@@ -121,7 +122,7 @@ final class BiliSubtitle {
                     if(!ep.isEmpty())b.addQueryParameter("aid",info.aid).addQueryParameter("ep_id",ep);
                     url=b.build();
                     if(method.equals("wbi")){
-                        String key=BiliWbi.key(fetch.get(api("web-interface/nav"),1024*1024));
+                        String key=knownKey.length()==32?knownKey:BiliWbi.key(fetch.get(api("web-interface/nav"),1024*1024));
                         url=BiliWbi.sign(url,key,System.currentTimeMillis()/1000);
                     }
                 }
@@ -136,8 +137,7 @@ final class BiliSubtitle {
                     boolean advertised=false;
                     for(int i=0;i<catalog.length();i++){JSONObject t=catalog.optJSONObject(i);if(t!=null&&Arrays.asList("vi","zh").contains(lang(t.optString("lan"))))advertised=true;}
                     if(advertised){failedTrack=true;trackFailure="track vi/zh thiếu URL hợp lệ";}
-                    else if(!needsLogin&&!method.equals("dm"))empty=true;
-                    else if(!needsLogin&&player.optJSONObject("subtitle")!=null)empty=true;
+                    else if(!needsLogin&&player.optJSONObject("subtitle")!=null&&player.getJSONObject("subtitle").optJSONArray("subtitles")!=null)empty=true;
                 }
                 for(Track t:candidates){
                     // Limit worst-case requests; don't retry exactly the same failed signed URL from another catalogue.

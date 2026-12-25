@@ -5,6 +5,7 @@ import java.util.*;
 import java.util.regex.*;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import okhttp3.*;
 import org.json.*;
 
@@ -290,17 +291,19 @@ final class BiliSource implements AutoCloseable {
         JSONObject media=resolveMedia(share,progress);return resolveSubtitles(media,progress);
     }
     JSONObject resolveMedia(String share,Consumer<String> progress)throws Exception{return resolveMedia(share,progress,StreamQuality.AUTO);}
-    JSONObject resolveMedia(String share,Consumer<String> progress,int preference)throws Exception{
+    JSONObject resolveMedia(String share,Consumer<String> progress,int preference)throws Exception{return resolveMedia(share,progress,preference,(meta,key)->{});}
+    JSONObject resolveMedia(String share,Consumer<String> progress,int preference,BiConsumer<JSONObject,String> subtitles)throws Exception{
         int qn=StreamQuality.requestQn(preference);
         HttpUrl u=shareUrl(share);
         if(shortHost(u))progress.accept("Đang mở link rút gọn b23.tv…");
         u=expand(u);
         Matcher pgc=BANGUMI.matcher(u.encodedPath());
         session().auth(); // Establish the same validated API session before view/playurl.
-        if(pgc.matches())return resolveBangumiMedia(pgc.group(1),pgc.group(2),this::json,progress,qn);
+        Consumer<JSONObject> early=meta->subtitles.accept(meta,session().wbiKey());
+        if(pgc.matches())return resolveBangumiMedia(pgc.group(1),pgc.group(2),this::json,progress,qn,early);
         Video v=video(u);
         progress.accept("Đã xác định video · "+v.id+" · P"+v.part);
-        return resolveVideoMedia(v,this::json,progress,qn);
+        return resolveVideoMedia(v,this::json,progress,qn,early);
     }
     static JSONObject pgcResult(JSONObject root,String label)throws IOException{
         int code=root.optInt("code",-1);
@@ -321,7 +324,8 @@ final class BiliSource implements AutoCloseable {
         return resolveSubtitles(resolveBangumiMedia(kind,requested,fetch,progress),fetch,progress);
     }
     static JSONObject resolveBangumiMedia(String kind,String requested,Fetcher fetch,Consumer<String> progress)throws Exception{return resolveBangumiMedia(kind,requested,fetch,progress,StreamQuality.requestQn(StreamQuality.AUTO));}
-    static JSONObject resolveBangumiMedia(String kind,String requested,Fetcher fetch,Consumer<String> progress,int qn)throws Exception{
+    static JSONObject resolveBangumiMedia(String kind,String requested,Fetcher fetch,Consumer<String> progress,int qn)throws Exception{return resolveBangumiMedia(kind,requested,fetch,progress,qn,x->{});}
+    static JSONObject resolveBangumiMedia(String kind,String requested,Fetcher fetch,Consumer<String> progress,int qn,Consumer<JSONObject> early)throws Exception{
         if(!("ss".equals(kind)||"ep".equals(kind)))throw new IOException("Bangumi ID không hợp lệ");
         id(requested);
         progress.accept("Đang lấy danh sách tập Bangumi…");
@@ -342,6 +346,11 @@ final class BiliSource implements AutoCloseable {
         if(!bvid.matches("BV[0-9A-Za-z]{10}"))throw new IOException("Bangumi BV không hợp lệ");
         double duration=e.optDouble("duration",-1)/1000.0;
         if(!Double.isFinite(duration)||duration<=0)throw new IOException("Thời lượng Bangumi không hợp lệ");
+        String title=season.optString("title","Bangumi")+" · "+e.optString("title","")+" "+e.optString("long_title","");
+        title=TitleRef.normalize(title);
+        JSONObject meta=emptyMeta(bvid,aid,cid,1,duration,title).put("ep",ep).put("cover",BiliFeed.cover(e.optString("cover",season.optString("cover",""))));
+        try{SeriesInfo.bangumi(meta,season);}catch(org.json.JSONException ignored){}
+        early.accept(subtitleIdentity("/bangumi/play/ep"+ep,meta));
         progress.accept("Đang lấy luồng Bangumi · ep"+ep);
         JSONObject result=playData(fetch,"player/web/playurl?ep_id="+ep+"&avid="+aid+"&cid="+cid,true,qn);
         if(result.optBoolean("is_drm")||result.optInt("is_drm",0)==1)throw new IOException("Tập có DRM · không hỗ trợ phát");
@@ -349,10 +358,6 @@ final class BiliSource implements AutoCloseable {
         double actual=result.optDouble("timelength",duration*1000)/1000.0;
         if(!Double.isFinite(actual)||Math.abs(actual-duration)>3)throw new IOException("Luồng Bangumi không khớp thời lượng tập (có thể chỉ là bản xem thử)");
         JSONObject media=chooseMedia(result,qn);
-        String title=season.optString("title","Bangumi")+" · "+e.optString("title","")+" "+e.optString("long_title","");
-        title=TitleRef.normalize(title);
-        JSONObject meta=emptyMeta(bvid,aid,cid,1,duration,title).put("ep",ep).put("cover",BiliFeed.cover(e.optString("cover",season.optString("cover",""))));
-        try{SeriesInfo.bangumi(meta,season);}catch(org.json.JSONException ignored){}
         return mediaPayload("/bangumi/play/ep"+ep,meta,media);
     }
     static HttpUrl api(String endpoint){return Objects.requireNonNull(HttpUrl.parse(API+endpoint));}
@@ -360,7 +365,8 @@ final class BiliSource implements AutoCloseable {
         return resolveSubtitles(resolveVideoMedia(v,fetch,progress),fetch,progress);
     }
     static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress)throws Exception{return resolveVideoMedia(v,fetch,progress,StreamQuality.requestQn(StreamQuality.AUTO));}
-    static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress,int qn)throws Exception{
+    static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress,int qn)throws Exception{return resolveVideoMedia(v,fetch,progress,qn,x->{});}
+    static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress,int qn,Consumer<JSONObject> early)throws Exception{
         String selector=v.id.startsWith("av")?"aid="+v.id.substring(2):"bvid="+v.id;
         JSONObject info=data(fetch.get(api("web-interface/view?"+selector),2*1024*1024),"Thông tin video");
         String bvid=info.getString("bvid"),aid=id(info.get("aid"));
@@ -372,28 +378,34 @@ final class BiliSource implements AutoCloseable {
         String cid=id(page.get("cid"));double duration=page.getDouble("duration");
         if(!Double.isFinite(duration)||duration<=0)throw new IOException("Thời lượng không hợp lệ");
         String title=TitleRef.normalize(info.optString("title",bvid));
-        progress.accept("Đang lấy video/audio · "+bvid+" · P"+v.part);
-        JSONObject result=playData(fetch,"player/wbi/playurl?bvid="+bvid+"&cid="+cid,false,qn);
-        if(result.optBoolean("is_drm")||result.optInt("is_drm",0)==1||result.optBoolean("is_preview")||result.optInt("is_preview",0)==1)throw new IOException("Luồng không khả dụng");
-        JSONObject media=chooseMedia(result,qn);
         JSONObject meta=emptyMeta(bvid,aid,cid,v.part,duration,title).put("cover",BiliFeed.cover(info.optString("pic","")));
         JSONObject dim=page.optJSONObject("dimension");if(dim==null)dim=info.optJSONObject("dimension");
         if(dim!=null){int w=dim.optInt("width"),h=dim.optInt("height");if(w>0&&h>0)meta.put("portraitVideo",h>w);}
         JSONObject owner=info.optJSONObject("owner");if(owner!=null){String mid=owner.optString("mid");if(mid.matches("[1-9][0-9]{0,19}"))meta.put("ownerMid",mid);}
         try{SeriesInfo.video(meta,info,pages,bvid);}catch(org.json.JSONException ignored){}
+        early.accept(subtitleIdentity("/video/"+bvid+"/?p="+v.part,meta));
+        progress.accept("Đang lấy video/audio · "+bvid+" · P"+v.part);
+        JSONObject result=playData(fetch,"player/wbi/playurl?bvid="+bvid+"&cid="+cid,false,qn);
+        if(result.optBoolean("is_drm")||result.optInt("is_drm",0)==1||result.optBoolean("is_preview")||result.optInt("is_preview",0)==1)throw new IOException("Luồng không khả dụng");
+        JSONObject media=chooseMedia(result,qn);
         return mediaPayload("/video/"+bvid+"/?p="+v.part,meta,media);
     }
     private static JSONObject emptyMeta(String bvid,String aid,String cid,int part,double duration,String title)throws Exception{
         return new JSONObject().put("bvid",bvid).put("aid",aid).put("cid",cid).put("part",part)
             .put("duration",duration).put("expected",duration).put("title",title).put("track","").put("method","none").put("verification","none").put("objectPath","");
     }
+    private static JSONObject subtitleIdentity(String route,JSONObject meta)throws Exception{
+        new TrackInfo(meta,route);
+        return new JSONObject().put("route",route).put("source","none").put("metadata",meta).put("cues",new JSONArray()).put("subtitlePending",true);
+    }
     private static JSONObject mediaPayload(String route,JSONObject meta,JSONObject media)throws Exception{
         new NativeMedia("",route,meta,media);
-        return new JSONObject().put("route",route).put("source","none").put("metadata",meta).put("cues",new JSONArray()).put("media",media).put("subtitlePending",true);
+        return subtitleIdentity(route,meta).put("media",media);
     }
-    JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress)throws Exception{
-        subtitleDeadline=android.os.SystemClock.elapsedRealtime()+45000;
-        if(accountContext==null)return resolveSubtitles(media,this::subtitleJson,progress);
+    JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress)throws Exception{return resolveSubtitles(media,progress,"");}
+    JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress,String key)throws Exception{
+        subtitleDeadline=android.os.SystemClock.elapsedRealtime()+30000;
+        if(accountContext==null)return BiliSubtitle.resolve(media,this::subtitleJson,progress,key);
         String scope=BiliAccountStore.feedScope(accountContext);
         SubtitleCache cache=new SubtitleCache(new java.io.File(accountContext.getCacheDir(),"raw-subtitles"));
         int limit=SubtitleCache.limit(TtsChoices.prefs(accountContext).getInt("subtitleCacheMB",32));
@@ -401,7 +413,7 @@ final class BiliSource implements AutoCloseable {
         JSONObject hit=cache.read(media,scope,limit);
         if(hit!=null){progress.accept("Phụ đề cache · "+hit.getString("source")+" · "+hit.getJSONArray("cues").length()+" cue");return hit;}
         progress.accept("Phụ đề cache · miss");
-        JSONObject result=resolveSubtitles(media,this::subtitleJson,progress);
+        JSONObject result=BiliSubtitle.resolve(media,this::subtitleJson,progress,key);
         if(!closed&&scope.equals(BiliAccountStore.feedScope(accountContext))){
             int current=SubtitleCache.limit(TtsChoices.prefs(accountContext).getInt("subtitleCacheMB",32));
             if(cache.write(result,scope,current,epoch))progress.accept("Phụ đề cache · đã lưu");
@@ -439,7 +451,7 @@ final class BiliSource implements AutoCloseable {
     private Response execute(Request req)throws IOException{
         Call call=client.newCall(req);activeCall=call;
         long limit=deadline>0?(subtitleDeadline>0?Math.min(deadline,subtitleDeadline):deadline):subtitleDeadline;
-        if(limit>0){long remaining=limit-android.os.SystemClock.elapsedRealtime();if(remaining<=0)throw new java.io.InterruptedIOException("API fallback quá hạn");call.timeout().timeout(Math.min(remaining,deadline>0?5000:25000),TimeUnit.MILLISECONDS);}
+        if(limit>0){long remaining=limit-android.os.SystemClock.elapsedRealtime();if(remaining<=0)throw new java.io.InterruptedIOException("API fallback quá hạn");call.timeout().timeout(Math.min(remaining,deadline>0?5000:subtitleDeadline>0?(BiliCookie.api(req.url())?6000:12000):25000),TimeUnit.MILLISECONDS);}
         if(closed){call.cancel();throw new IOException("Đã hủy");}
         return call.execute();
     }

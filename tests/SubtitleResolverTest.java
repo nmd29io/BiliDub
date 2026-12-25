@@ -101,6 +101,21 @@ final class SubtitleResolverTest {
         },x->{});
         ok(dm.getJSONObject("metadata").getString("method").equals("dm"),"existing DM JSON");
         ok(BiliSubtitle.resolve(initial,(u,max)->u.encodedPath().endsWith("/nav")?nav():catalogue(false),x->{}).getString("source").equals("none"),"no track");
+        // A key from the validated play session must eliminate the second nav request.
+        JSONObject seeded=BiliSubtitle.resolve(initial,(u,max)->{
+            if(u.encodedPath().endsWith("/nav"))throw new AssertionError("duplicate nav");
+            if(u.encodedPath().equals("/x/player/wbi/v2")){
+                ok(u.queryParameter("w_rid")!=null,"reused WBI seed signed");
+                return catalogue(false,track("zh","//aisubtitle.hdslb.com/zh.json"));
+            }
+            return body();
+        },x->{},BiliWbi.key(nav()));
+        ok(seeded.getString("source").equals("zh"),"reused play-session key");
+        fails(initial,(u,max)->{
+            if(u.encodedPath().endsWith("/nav"))return nav();
+            if(u.encodedPath().equals("/x/player/wbi/v2"))return new JSONObject().put("code",0).put("data",new JSONObject());
+            throw new java.net.SocketTimeoutException();
+        },"missing catalogue plus timeout is not authoritative absence");
         fails(initial,(u,max)->u.encodedPath().endsWith("/nav")?nav():catalogue(true),"need login");
         fails(initial,(u,max)->u.encodedPath().endsWith("/nav")?nav():catalogue(false,track("zh","https://evil.test/sub")),"invalid host");
         fails(initial,(u,max)->{if(u.encodedPath().endsWith("/nav"))return nav();if(!u.host().equals("api.bilibili.com"))throw new IOException();return catalogue(false,track("zh","//aisubtitle.hdslb.com/zh.json"));},"CDN IO not no track");

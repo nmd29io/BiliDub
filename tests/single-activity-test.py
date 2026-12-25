@@ -349,3 +349,18 @@ assert 'preferences.registerOnSharedPreferenceChangeListener(playerPrefsListener
 assert 'if("videoHwdec".equals(key))submit(this::applyVideoDecoder)' in session
 assert '))applyDefaultMerge();' in session and 'playback.setMergePolicy(defaultMerge())' in session
 print("PASS persistent shared settings, quick controls, CC toggle, live updates and session-safe navigation")
+
+# Subtitle discovery starts independently before playurl, with one transferred job.
+bili=(java/'BiliSource.java').read_text()
+opening=(java/'MediaOpenCoordinator.java').read_text()
+prefetch=(java/'SubtitlePrefetch.java').read_text()
+svc=(java/'PlaybackService.java').read_text()
+assert bili.index('early.accept(subtitleIdentity("/bangumi/') < bili.index('JSONObject result=playData(fetch,"player/web/playurl')
+assert bili.index('early.accept(subtitleIdentity("/video/') < bili.index('JSONObject result=playData(fetch,"player/wbi/playurl')
+assert 'session().wbiKey()' in bili and 'prefetch::start' in opening
+assert 'prefetch.start(data,"")' in opening and 'trace,prefetch)' in opening
+assert 'if(!adopted&&prefetch!=null)prefetch.close()' in opening
+assert 'new Thread(task,"bili-subtitles-prefetch").start()' in prefetch and 'task.cancel(true)' in prefetch
+assert 'JSONObject resolved=job.await()' in svc and 'nativeMedia!=expected||subtitleJob!=job' in svc
+assert 'job.sameAccount()' in svc and 'expected.cid.equals(track.cid)' in svc
+print("PASS parallel CID-first subtitle handoff, single owner, cache path and cancellation guards")
