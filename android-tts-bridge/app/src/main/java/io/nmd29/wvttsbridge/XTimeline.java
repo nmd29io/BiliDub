@@ -1,0 +1,138 @@
+package io.nmd29.wvttsbridge;
+
+import okhttp3.*;
+import org.json.*;
+import java.io.IOException;
+import java.util.*;
+
+/** Read-only X web operations. Request shape and timeline paths adapted from QuaX (MIT). */
+final class XTimeline {
+    enum Mode { FOR_YOU, FOLLOWING, VIDEO_SEARCH, PEOPLE_SEARCH, PROFILE }
+    private static final String PROFILE_ID="AMIBMjtxEEATh4z8V9GtRg",PROFILE_VIDEO_ID="_p8I37DFdQ7nwUfwmjpu2Q";
+    private static final String SEARCH_ID="sWZ1gDRWJeyq091NSuyu8A",HOME_ID="gAjp1FPX2H4BOg7InW6LUA";
+    // Following uses the POST shape from tweetkit-x; operation id is versioned upstream.
+    private static final String FOLLOWING_ID="iCyHMXVutL66dZyvMtyChA";
+    private static final String TIMELINE_FEATURES="{\"articles_preview_enabled\":true,\"c9s_tweet_anatomy_moderator_badge_enabled\":true,\"communities_web_enable_tweet_community_results_fetch\":true,\"content_disclosure_ai_generated_indicator_enabled\":true,\"content_disclosure_indicator_enabled\":true,\"creator_subscriptions_tweet_preview_api_enabled\":true,\"freedom_of_speech_not_reach_fetch_enabled\":true,\"graphql_is_translatable_rweb_tweet_is_translatable_enabled\":true,\"longform_notetweets_consumption_enabled\":true,\"longform_notetweets_inline_media_enabled\":false,\"longform_notetweets_rich_text_read_enabled\":true,\"post_ctas_fetch_enabled\":true,\"premium_content_api_read_enabled\":false,\"profile_label_improvements_pcf_label_in_post_enabled\":true,\"responsive_web_edit_tweet_api_enabled\":true,\"responsive_web_enhance_cards_enabled\":false,\"responsive_web_graphql_timeline_navigation_enabled\":true,\"responsive_web_grok_analysis_button_from_backend\":true,\"responsive_web_grok_analyze_button_fetch_trends_enabled\":false,\"responsive_web_grok_analyze_post_followups_enabled\":true,\"responsive_web_grok_annotations_enabled\":true,\"responsive_web_grok_community_note_auto_translation_is_enabled\":true,\"responsive_web_grok_image_annotation_enabled\":true,\"responsive_web_grok_imagine_annotation_enabled\":true,\"responsive_web_grok_share_attachment_enabled\":true,\"responsive_web_grok_show_grok_translated_post\":true,\"responsive_web_jetfuel_frame\":true,\"responsive_web_jetfuel_supplementary_frame_enabled\":false,\"responsive_web_made_on_x_label_enabled\":false,\"responsive_web_nested_quote_preview_enabled\":true,\"responsive_web_profile_redirect_enabled\":true,\"responsive_web_twitter_article_tweet_consumption_enabled\":true,\"rweb_cashtags_composer_attachment_enabled\":true,\"rweb_cashtags_enabled\":true,\"rweb_conversational_replies_downvote_enabled\":false,\"rweb_tipjar_consumption_enabled\":false,\"rweb_sports_post_context_enabled\":false,\"rweb_video_screen_enabled\":false,\"standardized_nudges_misinfo\":true,\"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled\":true,\"verified_phone_label_enabled\":false,\"view_counts_everywhere_api_enabled\":true,\"x_elections_post_context_enabled\":true}";
+    private static final String PROFILE_FEATURES="{\"creator_subscriptions_tweet_preview_api_enabled\":true,\"hidden_profile_subscriptions_enabled\":true,\"highlights_tweets_tab_ui_enabled\":true,\"profile_label_improvements_pcf_label_in_post_enabled\":true,\"responsive_web_graphql_timeline_navigation_enabled\":true,\"responsive_web_profile_redirect_enabled\":true,\"responsive_web_twitter_article_notes_tab_enabled\":true,\"rweb_tipjar_consumption_enabled\":false,\"subscriptions_feature_can_gift_premium\":false,\"subscriptions_verification_info_is_identity_verified_enabled\":true,\"subscriptions_verification_info_verified_since_enabled\":true,\"verified_phone_label_enabled\":false}";
+    static Request profile(String handle)throws Exception{
+        if(!handle.matches("[A-Za-z0-9_]{1,15}"))throw new IOException("X · tên tài khoản không hợp lệ");
+        return build(PROFILE_ID,"UserByScreenName",new JSONObject().put("screen_name",handle).put("withGrokTranslatedBio",true),PROFILE_FEATURES,new JSONObject().put("withPayments",false).put("withAuxiliaryUserLabels",true),false);
+    }
+    static Request timeline(Mode mode,String query,String userId,String cursor)throws Exception{
+        if(query.length()>300||cursor.length()>2048)throw new IOException("X · truy vấn không hợp lệ");
+        JSONObject v=new JSONObject().put("count",20);if(!cursor.isEmpty())v.put("cursor",cursor);
+        JSONObject toggles=new JSONObject().put("withPayments",false);
+        switch(mode){
+            case PROFILE:
+                if(!userId.matches("[1-9][0-9]{0,19}"))throw new IOException("X · tài khoản không hợp lệ");
+                v.put("userId",userId).put("includePromotedContent",false).put("withClientEventToken",false).put("withBirdwatchNotes",false).put("withVoice",true);
+                return build(PROFILE_VIDEO_ID,"UserVideoTimeline",v,TIMELINE_FEATURES,toggles.put("withArticlePlainText",false),false);
+            case VIDEO_SEARCH:case PEOPLE_SEARCH:
+                if(query.trim().isEmpty())throw new IOException("X · nhập từ khóa");
+                v.put("rawQuery",query).put("querySource","typed_query").put("product",mode==Mode.PEOPLE_SEARCH?"People":"Media")
+                    .put("withGrokTranslatedBio",mode==Mode.PEOPLE_SEARCH).put("withQuickPromoteEligibilityTweetFields",false);
+                return build(SEARCH_ID,"SearchTimeline",v,TIMELINE_FEATURES,null,false);
+            case FOLLOWING:case FOR_YOU:
+                v.put("includePromotedContent",false).put("withCommunity",true);
+                if(mode==Mode.FOLLOWING){v.put("latestControlAvailable",true);return build(FOLLOWING_ID,"HomeLatestTimeline",v,TIMELINE_FEATURES,null,true);}
+                if(cursor.isEmpty())v.put("requestContext","launch");
+                return build(HOME_ID,"HomeTimeline",v,TIMELINE_FEATURES,toggles,false);
+            default:throw new IOException("X · yêu cầu không hợp lệ");
+        }
+    }
+    private static Request build(String id,String operation,JSONObject vars,String features,JSONObject toggles,boolean post)throws Exception{
+        HttpUrl.Builder u=HttpUrl.parse("https://x.com/i/api/graphql/"+id+"/"+operation).newBuilder();
+        if(post){
+            JSONObject body=new JSONObject().put("queryId",id).put("variables",vars).put("features",new JSONObject(features));
+            if(toggles!=null)body.put("fieldToggles",toggles);
+            return XGraphql.request(u.build()).post(RequestBody.create(MediaType.parse("application/json"),body.toString())).build();
+        }
+        u.addQueryParameter("variables",vars.toString()).addQueryParameter("features",features);
+        if(toggles!=null)u.addQueryParameter("fieldToggles",toggles.toString());
+        return XGraphql.request(u.build()).build();
+    }
+    static JSONObject at(JSONObject o,String... path){for(String k:path){if(o==null)return null;o=o.optJSONObject(k);}return o;}
+    static void errors(JSONObject response)throws IOException{
+        JSONArray errors=response.optJSONArray("errors");
+        if(errors!=null&&errors.length()>0)throw new IOException("X · GraphQL từ chối yêu cầu hoặc API đã đổi");
+    }
+    static String userId(JSONObject response)throws Exception{
+        errors(response);JSONObject u=at(response,"data","user","result");
+        if(u==null||!"User".equals(u.optString("__typename")))throw new IOException("X · không tìm thấy tài khoản");
+        String id=u.optString("rest_id");if(!id.matches("[1-9][0-9]{0,19}"))throw new IOException("X · ID tài khoản không hợp lệ");
+        return id;
+    }
+    static final class Row{
+        final String label,url,handle;
+        Row(String label,String url,String handle){this.label=label;this.url=url;this.handle=handle;}
+        static Row video(XMetadata.Entry e){return new Row(e.label(),e.url,"");}
+        static Row account(String name,String handle){return new Row(XMetadata.bounded(name,100)+"\n@"+handle,"",handle);}
+        String key(){return url.isEmpty()?"@"+handle.toLowerCase(Locale.ROOT):url;}
+    }
+    static final class Page{
+        final List<Row> rows;final String cursor;
+        Page(List<Row> rows,String cursor){this.rows=rows;this.cursor=cursor;}
+    }
+    static Page parse(JSONObject response,Mode mode)throws Exception{
+        errors(response);
+        JSONObject data=response.optJSONObject("data"),timeline=null;
+        switch(mode){
+            case PROFILE:
+                JSONObject user=at(data,"user","result");
+                if(user!=null){
+                    timeline=at(user,"timeline","timeline");
+                    if(timeline==null)timeline=at(user,"timeline_v2","timeline");
+                    if(timeline==null)timeline=at(user,"video_timeline","timeline");
+                    if(timeline==null)timeline=at(user,"timeline");
+                }
+                break;
+            case VIDEO_SEARCH:case PEOPLE_SEARCH:timeline=at(data,"search_by_raw_query","search_timeline","timeline");break;
+            case FOR_YOU:case FOLLOWING:
+                timeline=at(data,"home","home_timeline_urt");
+                if(timeline==null)timeline=at(data,"home","home_timeline");
+                break;
+        }
+        JSONArray instructions=timeline==null?null:timeline.optJSONArray("instructions");
+        if(instructions==null)throw new IOException("X · không nhận được timeline (endpoint hoặc quyền truy cập thay đổi)");
+        Parser parser=new Parser(mode==Mode.PEOPLE_SEARCH);
+        for(int i=0;i<Math.min(128,instructions.length());i++){
+            JSONObject ins=instructions.optJSONObject(i);if(ins==null)continue;
+            String kind=ins.optString("type");
+            if("TimelineTerminateTimeline".equals(kind)&&"Bottom".equals(ins.optString("direction")))parser.end=true;
+            if("TimelineAddEntries".equals(kind))parser.entries(ins.optJSONArray("entries"));
+            else if("TimelineAddToModule".equals(kind))parser.entries(ins.optJSONArray("moduleItems"));
+            else if("TimelineReplaceEntry".equals(kind)||"TimelinePinEntry".equals(kind))parser.entry(ins.optJSONObject("entry"));
+        }
+        return new Page(new ArrayList<>(parser.rows.values()),parser.end?"":parser.cursor);
+    }
+    private static final class Parser{
+        final boolean people;final LinkedHashMap<String,Row> rows=new LinkedHashMap<>();String cursor="";boolean end;
+        Parser(boolean people){this.people=people;}
+        void entries(JSONArray a){if(a!=null)for(int i=0;i<Math.min(a.length(),256);i++)entry(a.optJSONObject(i));}
+        void entry(JSONObject e){entry(e,0);}
+        void entry(JSONObject e,int depth){
+            if(e==null||rows.size()>=100||depth>1)return;
+            JSONObject content=e.optJSONObject("content");if(content==null)content=e.optJSONObject("item");if(content==null)content=e;
+            if("Bottom".equals(content.optString("cursorType"))){String value=content.optString("value");if(value.length()<=2048&&!value.equals("null"))cursor=value;return;}
+            if(depth==0)items(content.optJSONArray("items"));
+            JSONObject item=content.optJSONObject("itemContent");if(item==null)item=content.optJSONObject("item");if(item==null)item=content;JSONObject inner=item.optJSONObject("content");if(inner!=null)item=inner;
+            if(item.has("promotedMetadata")||item.has("promoted_metadata")||e.optString("entryId").startsWith("promoted"))return;
+            if(people){
+                JSONObject u=at(item,"user_results","result");if(u==null)u=at(item,"userResult","result");if(u==null||!"User".equals(u.optString("__typename")))return;
+                JSONObject user=at(u,"core");if(user==null)user=at(u,"legacy");if(user==null)return;
+                String h=user.optString("screen_name");if(h.matches("[A-Za-z0-9_]{1,15}"))add(Row.account(user.optString("name",h),h));
+            }else{
+                JSONObject tweet=at(item,"tweet_results","result");if(tweet==null)tweet=at(item,"tweetResult","result");if(tweet==null)return;
+                for(XMetadata.Entry video:XGraphql.preview(tweet))add(Row.video(video));
+            }
+        }
+        void items(JSONArray a){if(a!=null)for(int i=0;i<Math.min(a.length(),128);i++){
+            JSONObject e=a.optJSONObject(i);if(e==null)continue;
+            JSONObject item=e.optJSONObject("item");if(item==null)item=e;
+            // module items are a single level, do not traverse arbitrary nested JSON.
+            JSONObject c=item.optJSONObject("itemContent");if(c==null)c=item.optJSONObject("content");
+            if(c!=null)try{entry(new JSONObject().put("content",c),1);}catch(Exception ignored){}
+        }}
+        void add(Row r){if(rows.size()<100)rows.putIfAbsent(r.key(),r);}
+    }
+}

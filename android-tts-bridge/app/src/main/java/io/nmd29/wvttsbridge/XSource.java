@@ -6,14 +6,24 @@ import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.*;
 
-/** Public X playback via direct GraphQL, with independent public profile preview. */
+/** Direct X guest/session GraphQL; all metadata and browsing requests are read-only. */
 final class XSource implements AutoCloseable {
     private static final Pattern URL=Pattern.compile("https?://[^\\s<>]+",Pattern.CASE_INSENSITIVE);
     private static final Pattern STATUS=Pattern.compile("/(?:[A-Za-z0-9_]{1,50}|i/web|i)/status/([1-9][0-9]{0,19})(?:/video/([1-4]))?/?");
     private volatile boolean closed;
     private final OkHttpClient client;
-    XSource(){this(new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(12,TimeUnit.SECONDS).build());}
-    XSource(OkHttpClient client){this.client=client;}
+    private final XSession session;
+    private String guest;
+    private final boolean signing;
+    private static volatile XTransactionId transaction;
+    private static volatile long transactionAt,signingFailedAt;
+    private static final long SIGN_TTL=6*60*60*1000L;
+
+    XSource(){this((XSession)null);}
+    XSource(XSession session){this(new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(12,TimeUnit.SECONDS).build(),session,true);}
+    XSource(OkHttpClient client){this(client,null);}
+    XSource(OkHttpClient client,XSession session){this(client,session,false);}
+    private XSource(OkHttpClient client,XSession session,boolean signing){this.client=client;this.session=session;this.signing=signing;}
     static String[] identity(String raw){
         if(raw==null||raw.length()>8192)return null;Matcher m=URL.matcher(raw);
         while(m.find()){
@@ -28,12 +38,8 @@ final class XSource implements AutoCloseable {
         String[] id=identity(raw);if(id==null)throw new IOException("Link X không hợp lệ");
         int part=Integer.parseInt(id[1]);
         try{
-            BridgeLog.add("X · GraphQL · đang cấp guest token");
-            JSONObject activation=get(XGraphql.activate(),"X · guest");
-            String guest=activation.optString("guest_token");
-            if(!guest.matches("[0-9]{1,30}"))throw new IOException("X · guest · token không hợp lệ");
-            BridgeLog.add("X · GraphQL · đang lấy metadata");
-            JSONObject result=XGraphql.parse(get(XGraphql.tweet(id[0],guest),"X · GraphQL"),id[0],part,this::vmap);
+            BridgeLog.add("X · GraphQL · "+(session==null?"guest":"session")+" · đang lấy metadata");
+            JSONObject result=XGraphql.parse(get(auth(XGraphql.tweet(id[0],"")),"X · GraphQL"),id[0],part,this::vmap);
             BridgeLog.add("X · GraphQL · MP4 sẵn sàng");
             return result;
         }catch(Exception e){
@@ -41,14 +47,49 @@ final class XSource implements AutoCloseable {
             throw new IOException("X · chưa lấy được MP4 · "+category(e));
         }
     }
-    XMetadata.Page profile(String handle,String cursor)throws Exception{
-        if(!handle.matches("[A-Za-z0-9_]{1,15}")||cursor.length()>2048)throw new IOException("Tên tài khoản X không hợp lệ");
-        HttpUrl.Builder url=HttpUrl.parse("https://api.fxtwitter.com/2/profile/"+handle+"/media").newBuilder().addQueryParameter("count","20");
-        if(!cursor.isEmpty())url.addQueryParameter("cursor",cursor);
-        return XMetadata.profile(get(url.build(),"FxEmbed","BiliDub"));
+    private Request auth(Request request)throws Exception{
+        if(session!=null){
+            Request authorized=session.attach(request);
+            String tid=signing?transactionId(request):"";
+            if(closed)throw new IOException("X · đã hủy");
+            return tid.isEmpty()?authorized:authorized.newBuilder().header("x-client-transaction-id",tid).build();
+        }
+        if(guest==null){
+            BridgeLog.add("X · GraphQL · đang cấp guest token");
+            guest=get(XGraphql.activate(),"X · guest").optString("guest_token");
+            if(!guest.matches("[0-9]{1,30}"))throw new IOException("X · guest · token không hợp lệ");
+        }
+        return request.newBuilder().header("x-guest-token",guest).build();
     }
-    private JSONObject get(HttpUrl url,String label,String ua)throws Exception{
-        return get(new Request.Builder().url(url).header("User-Agent",ua).header("Accept","application/json").build(),label);
+    private String transactionId(Request request)throws Exception{
+        long now=System.currentTimeMillis();
+        XTransactionId value=transaction;
+        if(value==null||now-transactionAt>SIGN_TTL){
+            if(now-signingFailedAt<120000)return "";
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(25);
+            try{
+                BridgeLog.add("X · session · đang chuẩn bị transaction ID");
+                value=XTransactionId.fetch(url->{
+                    if(closed||System.nanoTime()>=deadline)throw new IOException("X signing timeout");
+                    if(!"https://x.com/home".equals(url))XTransactionId.asset(url);
+                    // Public pages and static assets never receive session headers.
+                    Request publicRequest=new Request.Builder().url(url).header("User-Agent",XGraphql.USER_AGENT).header("Accept","*/*").build();
+                    return body(publicRequest,"X · transaction");
+                });
+                transaction=value;transactionAt=System.currentTimeMillis();
+            }catch(Exception e){
+                if(closed||Thread.currentThread().isInterrupted())throw new IOException("X · đã hủy");
+                signingFailedAt=System.currentTimeMillis();BridgeLog.add("X · transaction ID chưa khả dụng · thử yêu cầu session thông thường");return "";
+            }
+        }
+        return value.id(request.method(),request.url().encodedPath(),System.currentTimeMillis());
+    }
+    XTimeline.Page browse(XTimeline.Mode mode,String query,String cursor)throws Exception{
+        if(session==null&&mode!=XTimeline.Mode.PROFILE)throw new IOException("X · cần đăng nhập để xem feed và tìm kiếm");
+        String uid="";
+        if(mode==XTimeline.Mode.PROFILE)uid=XTimeline.userId(get(auth(XTimeline.profile(query)),"X · tài khoản"));
+        BridgeLog.add("X · "+mode.name()+" · "+(session==null?"guest":"session"));
+        return XTimeline.parse(get(auth(XTimeline.timeline(mode,query,uid,cursor)),"X · "+mode.name()),mode);
     }
     private String vmap(String url)throws Exception{
         BridgeLog.add("X · GraphQL · đang lấy VMAP");
@@ -63,7 +104,10 @@ final class XSource implements AutoCloseable {
         Call call=client.newCall(request);
         if(closed)call.cancel();
         try(Response r=call.execute()){
-            if(!r.isSuccessful()||r.body()==null)throw new IOException(label+" · HTTP "+r.code());
+            if(!r.isSuccessful()||r.body()==null){
+                String hint=(r.code()==401||r.code()==403)?(session==null?" · có thể cần đăng nhập":" · phiên hoặc quyền truy cập bị từ chối; thử đăng nhập lại"):r.code()==429?" · giới hạn request":r.code()==404?(session==null&&label.equals("X · PROFILE")?" · danh sách video có thể cần đăng nhập":" · endpoint/bài chưa khả dụng"):"";
+                throw new IOException(label+" · HTTP "+r.code()+hint);
+            }
             if(r.body().source().request(2*1024*1024+1))throw new IOException(label+" · dữ liệu quá lớn");
             return r.body().string();
         }catch(java.io.InterruptedIOException e){throw new IOException(label+" · hết thời gian/chưa nhận đủ dữ liệu");}
@@ -71,7 +115,7 @@ final class XSource implements AutoCloseable {
     }
     private static String category(Exception e){
         String msg=e.getMessage();
-        if(msg!=null&&(msg.startsWith("X · ")||msg.startsWith("FxEmbed · ")))return msg;
+        if(msg!=null&&(msg.startsWith("X · ")))return msg;
         return e.getClass().getSimpleName();
     }
     public void close(){closed=true;client.dispatcher().cancelAll();client.connectionPool().evictAll();client.dispatcher().executorService().shutdown();}

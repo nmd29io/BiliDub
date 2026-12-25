@@ -166,7 +166,7 @@ final class BrowsePanel {
     private void detach(){View child=content.getChildAt(0);if(child!=null)NativeMotion.reset(child);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(history!=null)history.active(false);content.removeAllViews();}
     void close(){cancelPageSwipe();finishSlide();if(highlightMotion!=null)highlightMotion.cancel();active(false);if(feed!=null){feed.close();feed=null;}if(xFeed!=null){xFeed.close();xFeed=null;}if(history!=null){history.close();history=null;}content.removeAllViews();}
     private void choosePlatform(){
-        new AlertDialog.Builder(a).setTitle("Nền tảng").setSingleChoiceItems(new String[]{"Bilibili","X · video công khai"},xPlatform?1:0,(dialog,index)->{
+        new AlertDialog.Builder(a).setTitle("Nền tảng").setSingleChoiceItems(new String[]{"Bilibili","X · video"},xPlatform?1:0,(dialog,index)->{
             dialog.dismiss();boolean next=index==1;if(next==xPlatform)return;
             cancelPageSwipe();finishSlide();detach();xPlatform=next;style();if(active)attach();
         }).setNegativeButton("Đóng",null).show();

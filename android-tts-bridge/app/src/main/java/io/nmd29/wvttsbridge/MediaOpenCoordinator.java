@@ -45,7 +45,12 @@ final class MediaOpenCoordinator implements AutoCloseable {
                     if(!x){prefetch=new SubtitlePrefetch(host,scope,trace);subtitlePrefetch=prefetch;}
                     if(canceled)return;
                     JSONObject data=x?null:StreamCache.get(qualityScope,raw,System.currentTimeMillis());
-                    if(x){try(XSource xs=new XSource()){xResolver=xs;if(canceled)return;data=xs.resolve(raw);}finally{xResolver=null;}}
+                    if(x){
+                        String xScope=XSessionStore.scope(host);
+                        XSession xSession=XSessionStore.read(host);
+                        try(XSource xs=new XSource(xSession)){xResolver=xs;if(canceled)return;data=xs.resolve(raw);}finally{xResolver=null;}
+                        if(!xScope.equals(XSessionStore.scope(host)))throw new java.io.IOException("X · tài khoản đã thay đổi");
+                    }
                     else if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step),preference,prefetch::start);
                         if(!canceled&&scope.equals(BiliAccountStore.feedScope(host))){StreamCache.put(qualityScope,raw,data,System.currentTimeMillis(),generation);trace.inc(SessionTrace.Count.STREAM_WRITE);}
                     }else{trace.inc(SessionTrace.Count.STREAM_HIT);BridgeLog.add("Mở video · dùng stream cache");prefetch.start(data,"");}

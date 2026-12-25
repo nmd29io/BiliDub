@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.54
+- Separate X login session, encrypted Android Keystore storage, logout and guest mode.
+- X video-only For You/Following, profile and video/account search with direct GraphQL; remove FxEmbed dependency.
+- Preserve Bilibili and player pipeline. [Release report](docs/releases/v0.12.54.md).
+
 ## v0.12.53
 - Direct X guest GraphQL video resolver; no embed or FxEmbed playback dependency; support native media, unified cards and native VMAP video cards.
 - X opening errors show a retry action rather than Bilibili quality selection; retain existing profile preview pending device verification.

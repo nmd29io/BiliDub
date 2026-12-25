@@ -6,15 +6,15 @@ import java.io.IOException;
 import java.util.*;
 
 /** X public web metadata, protocol reference: yt-dlp 2026.12.12 Twitter extractor (Unlicense).
- * No account cookies, no external resolver, no authenticated or restricted content.
+ * No external resolver; request auth is attached separately by XSource. Restricted content remains unsupported.
  */
 final class XGraphql {
     // Public web-client identifier, not a user/developer credential.
     private static final String WEB_BEARER="AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
     private static final String TWEET="2ICDjqPd81tulZcYrtpTuQ/TweetResultByRestId";
-    private static final String UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    static final String USER_AGENT="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     static Request.Builder request(HttpUrl url){
-        return new Request.Builder().url(url).header("User-Agent",UA).header("Accept","application/json").header("Authorization","Bearer "+WEB_BEARER);
+        return new Request.Builder().url(url).header("User-Agent",USER_AGENT).header("Accept","application/json").header("Authorization","Bearer "+WEB_BEARER);
     }
     static Request activate(){
         return request(HttpUrl.parse("https://api.x.com/1.1/guest/activate.json")).post(RequestBody.create(null,new byte[0])).build();
@@ -101,6 +101,44 @@ final class XGraphql {
         JSONObject author=at(user,"core");if(author==null)author=at(user,"legacy");
         JSONObject size=selected.optJSONObject("original_info");
         return XMetadata.result(id,part,info.optLong("duration_millis")/1000.0,legacy.optString("full_text"),author==null?"X":author.optString("name","X"),best,size==null?0:size.optInt("width"),size==null?0:size.optInt("height"));
+    }
+    /** Timeline preview contains only public native X video posts; no stream URL is retained. */
+    static List<XMetadata.Entry> preview(JSONObject candidate){
+        List<XMetadata.Entry> out=new ArrayList<>();
+        try{
+            JSONObject tweet=publicTweet(candidate),legacy=tweet.getJSONObject("legacy");
+            String id=tweet.optString("rest_id");if(!id.matches("[1-9][0-9]{0,19}")||!id.equals(legacy.optString("id_str")))return out;
+            JSONObject author=at(tweet,"core","user_results","result","core");if(author==null)author=at(tweet,"core","user_results","result","legacy");
+            String name=author==null?"X":author.optString("name","X");
+            List<JSONObject> videos=new ArrayList<>();collect(tweet,videos);
+            if(videos.isEmpty()){
+                JSONObject nested=at(tweet,"quoted_status_result","result");if(nested==null)nested=at(legacy,"retweeted_status_result","result");
+                if(nested!=null)collect(publicTweet(nested),videos);
+            }
+            for(int i=0;i<videos.size();i++)try{
+                JSONObject v=videos.get(i),info=v.getJSONObject("video_info");
+                JSONArray variants=info.optJSONArray("variants");boolean valid=false;
+                if(variants!=null)for(int j=0;j<Math.min(64,variants.length());j++){
+                    JSONObject item=variants.optJSONObject(j);
+                    if(item!=null&&"video/mp4".equals(item.optString("content_type")))try{XMetadata.mp4(item.getString("url"));valid=true;break;}catch(Exception ignored){}
+                }
+                double duration=info.optLong("duration_millis")/1000d;
+                if(valid&&duration>0&&duration<=86400)out.add(new XMetadata.Entry(id,i+1,new JSONObject().put("title",XMetadata.bounded(legacy.optString("full_text","Video X"),250)).put("author",XMetadata.bounded(name,100)).put("duration",duration)));
+            }catch(Exception ignored){}
+            if(out.isEmpty()&&videos.isEmpty()){
+                JSONObject card=at(tweet,"card","legacy");
+                if(card!=null){
+                    String cardName=card.optString("name");
+                    if(cardName.matches("(?:[^:]+:)?(?:amplify|promo_video_website|promo_video_convo|appplayer|poll[234]choice_video)")){
+                        String url=XMetadata.cdn(binding(card,cardName.endsWith("amplify")?"amplify_url_vmap":"player_stream_url"));
+                        int seconds=number(binding(card,"content_duration_seconds"));
+                        if(new java.net.URI(url).getPath().endsWith(".vmap")&&seconds>0&&seconds<=86400)
+                            out.add(new XMetadata.Entry(id,1,new JSONObject().put("title",XMetadata.bounded(legacy.optString("full_text","Video X"),250)).put("author",XMetadata.bounded(name,100)).put("duration",seconds)));
+                    }
+                }
+            }
+        }catch(Exception ignored){}
+        return out;
     }
     private static void collect(JSONObject tweet,List<JSONObject> videos)throws Exception{
         JSONObject entities=at(tweet,"legacy","extended_entities");
