@@ -48,7 +48,9 @@ final class Playback {
     private String trackKey="",cacheGroup="";private String[] cueKeys=new String[0];
     private String route="",sourceStatus="Chưa nhận video";
     private TrackInfo metadata;
-    private long revision,command,lastPlayBlocked;
+    private long revision,command,lastPlayBlocked,asrGeneration;
+    private boolean incrementalAsr;
+    private Runnable asrSeekListener;
     private int pendingCue=-1;
     private String pendingAction;
     private boolean desiredPlaying;
@@ -134,7 +136,7 @@ final class Playback {
     }
     private void clearTrack(){
         reset();clearCache();id=null;lines=translated=null;starts=ends=cueEnds=null;failed=music=null;
-        metadata=null;trackKey=cacheGroup="";cueKeys=new String[0];manualRetryCue=-1;manualRetryStatus="";seq=-1;route="";setPlaying(false);desiredPlaying=false;estimated=localPause=nativeMode=false;browserVisible=true;pendingCue=-1;pendingAction=null;resetRetry();renderError="";revision++;
+        metadata=null;incrementalAsr=false;asrSeekListener=null;asrGeneration++;trackKey=cacheGroup="";cueKeys=new String[0];manualRetryCue=-1;manualRetryStatus="";seq=-1;route="";setPlaying(false);desiredPlaying=false;estimated=localPause=nativeMode=false;browserVisible=true;pendingCue=-1;pendingAction=null;resetRetry();renderError="";revision++;
     }
     synchronized JSONObject source(JSONObject request)throws Exception{
         String state=request.getString("state");
@@ -330,6 +332,28 @@ final class Playback {
         if(cues.length()==0||"none".equals(next.method))throw new IllegalArgumentException("Empty deferred track");
         return loadTrack(session,language,cues,info,true);
     }
+    synchronized long asrGeneration(String session){return session.equals(id)&&lines!=null?asrGeneration:-1;}
+    synchronized double asrPosition(String session){return session.equals(id)&&lines!=null&&seq>=0?time(clock.getAsLong()):-1;}
+    synchronized boolean beginAsr(String session,String language,String profile){
+        if(!session.equals(id)||metadata==null||lines==null||!"none".equals(metadata.method)||lines.length!=0)return false;
+        incrementalAsr=true;source=language;
+        cacheGroup=CueContext.hash("asr-group-v1",route,metadata.cid,language,profile);trackKey=cacheGroup;sourceStatus="ASR · đang nhận dạng";
+        return true;
+    }
+    synchronized void onAsrSeek(String session,Runnable r){if(session.equals(id)&&incrementalAsr)asrSeekListener=r;}
+    synchronized boolean appendAsr(String session,long generation,double a,double b,String raw)throws Exception{
+        if(!incrementalAsr||!session.equals(id)||generation!=asrGeneration)return false;
+        String text=raw.trim();int n=lines.length;
+        if(n>=50000||text.isEmpty()||text.length()>3995||!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||b>limit()+.01||n>0&&a<cueEnds[n-1]-.001)return false;
+        if(seq>=0&&b<=time(clock.getAsLong()))return false;
+        lines=Arrays.copyOf(lines,n+1);lines[n]=text;translated=Arrays.copyOf(translated,n+1);
+        starts=Arrays.copyOf(starts,n+1);starts[n]=a;ends=Arrays.copyOf(ends,n+1);ends[n]=b;
+        // Unlike a complete subtitle track, gaps cannot be extended before the next segment exists.
+        cueEnds=Arrays.copyOf(cueEnds,n+1);cueEnds[n]=b;
+        failed=Arrays.copyOf(failed,n+1);music=Arrays.copyOf(music,n+1);music[n]=MusicCue.isMusic(text);
+        cueKeys=Arrays.copyOf(cueKeys,n+1);cueKeys[n]=CueContext.keys(new String[]{text},new double[]{a})[0];revision++;
+        sourceStatus="ASR · "+(n+1)+" cue · "+source;tick();return true;
+    }
     private String loadTrack(String session,String language,JSONArray cues,JSONObject info,boolean deferred)throws Exception{
         if(session!=null&&(!session.equals(id)||(!deferred&&lines!=null)))throw new IllegalArgumentException("Unknown session");
         TrackInfo next=info==null?null:new TrackInfo(info,route);
@@ -345,7 +369,7 @@ final class Playback {
                 throw new IllegalArgumentException("Invalid cue");
 
         }
-        reset();clearCache();manualRetryCue=-1;manualRetryStatus="";cueEnds=b.clone();translated=new String[n];failed=new boolean[n];music=marked;revision++;resetRetry();renderError="";pendingCue=-1;pendingAction=null;metadata=next;
+        reset();clearCache();incrementalAsr=false;asrSeekListener=null;asrGeneration++;manualRetryCue=-1;manualRetryStatus="";cueEnds=b.clone();translated=new String[n];failed=new boolean[n];music=marked;revision++;resetRetry();renderError="";pendingCue=-1;pendingAction=null;metadata=next;
         for(int i=1;i<n;i++)b[i-1]=a[i];
         source=language;lines=text;starts=a;ends=b;trackKey=CueContext.track(route,language,next,lines,starts,cueEnds);cacheGroup=CueContext.group(route,language,next);cueKeys=CueContext.keys(lines,starts);restoreTranslations();seq=-1;index=0;setPlaying(false);desiredPlaying=false;estimated=localPause=nativeMode=false;browserVisible=true;
         log.accept("Track · "+language+" · "+n+" cue");
@@ -398,9 +422,12 @@ final class Playback {
         String lifecycle=state.optString("lifecycle");
         if("freeze".equals(lifecycle)||"resume".equals(lifecycle))log.accept("Player · "+lifecycle);
         if(resetPosition){
+            boolean asrSeek=seq>=0&&incrementalAsr;
+            if(seq>=0)asrGeneration++;
             rate=speed;
             if(manualRetryCue>=0){manualRetryCue=-1;manualRetryStatus="";}
             reset();index=0;
+            if(asrSeek){if(asrSeekListener!=null)asrSeekListener.run();clearCache();lines=translated=new String[0];starts=ends=cueEnds=new double[0];failed=music=new boolean[0];cueKeys=new String[0];sourceStatus="ASR · đang nhận dạng vị trí mới";revision++;}
             while(index<ends.length&&startDeadline(index)<=t)index++;
         }
         // A queued native Pause silences speech immediately, even before browser ACK.
@@ -454,6 +481,7 @@ final class Playback {
             if(!audio.containsKey(j)){byte[] hit=cache.get(j);if(hit!=null){trace.inc(SessionTrace.Count.MEMORY_HIT);audio.put(j,hit);bytes+=hit.length;}}
         }
         if(playing){
+            if(incrementalAsr)while(index<lines.length&&cueEnds[index]<=t){discard(index);index++;}
             adapt(t,now,false);
             while(activeCue<0&&index<lines.length&&starts[index]<=t&&audio.containsKey(index)){
                 int cue=index;
@@ -471,7 +499,7 @@ final class Playback {
         int i=index;
         while(i<lines.length&&audio.containsKey(i))i++;
         if(!busy&&i<lines.length&&starts[i]<=t+horizon&&bytes<16*1024*1024&&now>=retryAt){
-            int candidate=nativeMode&&renderer.supportsMergedSpeech()&&i!=manualRetryCue&&i!=groupFallbackAt?mergePolicy.count(i,starts,cueEnds,lines,music):1;
+            int candidate=!incrementalAsr&&nativeMode&&renderer.supportsMergedSpeech()&&i!=manualRetryCue&&i!=groupFallbackAt?mergePolicy.count(i,starts,cueEnds,lines,music):1;
             int count=1;
             for(int j=i+1;j<i+candidate&&starts[j]<=t+horizon&&!audio.containsKey(j)&&!cache.containsKey(j);j++)count++;
             // Do not delay a due first cue to wait for extra untranslated rows.

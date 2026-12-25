@@ -15,3 +15,4 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 -dontwarn androidx.annotation.VisibleForTesting
+-keep class com.k2fsa.sherpa.onnx.** { *; }

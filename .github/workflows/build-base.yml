@@ -120,6 +120,11 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.AdaptivePlaybackTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.SeekFeedbackTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.TextRulePlaybackTest
+      - name: Test bounded ASR timeline and seek cancellation
+        run: |
+          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
+          javac -cp "$BILI_TEST_JSON_JAR:$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/AsrWindow.java" tests/AsrPlaybackTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.AsrPlaybackTest
       - name: Build compact unsigned Base
         shell: bash
         run: |

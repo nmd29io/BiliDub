@@ -1,0 +1,90 @@
+package io.nmd29.wvttsbridge;
+
+import android.media.*;
+import java.io.*;
+import java.nio.*;
+import java.util.*;
+
+/** Independent audio-only decoder. No microphone, PCM file, or MPV surface changes. */
+final class AsrAudio implements AutoCloseable {
+    private final MediaExtractor extractor=new MediaExtractor();
+    private MediaCodec decoder;
+    private boolean inputEnd,outputEnd;
+    private int rate,channels,encoding=AudioFormat.ENCODING_PCM_16BIT;
+    private float[] frame;
+    private long frameUs;
+    private double cursor=-1;
+    AsrAudio(NativeMedia media)throws Exception{
+        try{
+            Map<String,String> headers=new HashMap<>();
+            if(media.isX)headers.put("android-allow-cross-domain-redirect","0");
+            headers.put("User-Agent",BiliPlaySession.PLAYBACK_UA);headers.put("Referer",media.isX?"https://x.com/":BiliPlaySession.REFERER);
+            extractor.setDataSource(media.audio.isEmpty()?media.video:media.audio,headers);
+            MediaFormat format=null;
+            for(int i=0;i<extractor.getTrackCount();i++){
+                MediaFormat f=extractor.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);
+                if(mime!=null&&mime.startsWith("audio/")){extractor.selectTrack(i);format=f;break;}
+            }
+            if(format==null)throw new IOException("Không có luồng âm thanh");
+            rate=format.getInteger(MediaFormat.KEY_SAMPLE_RATE);channels=format.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+            decoder=MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME));
+            format.setInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_16BIT);
+            decoder.configure(format,null,null,0);decoder.start();
+        }catch(Exception e){close();throw e;}
+    }
+    private void seek(double t){
+        extractor.seekTo(Math.round(t*1000000),MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+        decoder.flush();inputEnd=outputEnd=false;frame=null;cursor=t;
+    }
+    void invalidate(){cursor=-1;}
+    float[] read(double start,double end)throws Exception{
+        if(cursor<0||Math.abs(cursor-start)>.001)seek(start);
+        int size=(int)Math.round((end-start)*16000);float[] samples=new float[size];
+        long deadline=android.os.SystemClock.elapsedRealtime()+15000;
+        while(!outputEnd||frame!=null){
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            if(android.os.SystemClock.elapsedRealtime()>deadline)throw new IOException("Timeout giải mã âm thanh");
+            if(frame==null){pump();continue;}
+            double a=frameUs/1000000.0,b=a+(double)frame.length/rate;
+            if(a>=end)break;
+            int from=Math.max(0,(int)Math.ceil((a-start)*16000)),to=Math.min(size,(int)Math.ceil((b-start)*16000));
+            for(int i=from;i<to;i++){
+                int j=(int)Math.floor((start+i/16000.0-a)*rate);
+                if(j>=0&&j<frame.length){int stop=Math.min(frame.length,Math.max(j+1,(int)Math.floor((start+(i+1)/16000.0-a)*rate)));float value=0;for(int k=j;k<stop;k++)value+=frame[k];samples[i]=value/(stop-j);}
+            }
+            if(b>end)break;frame=null;
+        }
+        cursor=end;return samples;
+    }
+    private void pump()throws IOException{
+        if(!inputEnd){
+            int i=decoder.dequeueInputBuffer(0);
+            if(i>=0){
+                ByteBuffer buf=decoder.getInputBuffer(i);if(buf==null)throw new IOException("Không có bộ đệm audio");
+                buf.clear();int n=extractor.readSampleData(buf,0);
+                if(n<0){decoder.queueInputBuffer(i,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputEnd=true;}
+                else{decoder.queueInputBuffer(i,0,n,extractor.getSampleTime(),0);extractor.advance();}
+            }
+        }
+        MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
+        int i=decoder.dequeueOutputBuffer(info,10000);
+        if(i==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){
+            MediaFormat f=decoder.getOutputFormat();rate=f.getInteger(MediaFormat.KEY_SAMPLE_RATE);channels=f.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+            encoding=f.containsKey(MediaFormat.KEY_PCM_ENCODING)?f.getInteger(MediaFormat.KEY_PCM_ENCODING):AudioFormat.ENCODING_PCM_16BIT;
+            return;
+        }
+        if(i<0)return;
+        try{
+            outputEnd=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
+            if(info.size==0)return;
+            ByteBuffer buf=decoder.getOutputBuffer(i);if(buf==null)throw new IOException("Không có PCM");
+            buf.order(ByteOrder.LITTLE_ENDIAN);buf.position(info.offset);buf.limit(info.offset+info.size);
+            if(rate<8000||rate>192000||channels<1||channels>8)throw new IOException("PCM không hỗ trợ");
+            if(encoding!=AudioFormat.ENCODING_PCM_16BIT&&encoding!=AudioFormat.ENCODING_PCM_FLOAT)throw new IOException("Định dạng PCM không hỗ trợ");
+            int bytes=encoding==AudioFormat.ENCODING_PCM_FLOAT?4:2;
+            frame=new float[info.size/(bytes*channels)];frameUs=info.presentationTimeUs;
+            for(int k=0;k<frame.length;k++){float sum=0;for(int ch=0;ch<channels;ch++)sum+=bytes==4?buf.getFloat():buf.getShort()/32768f;frame[k]=sum/channels;}
+        }finally{decoder.releaseOutputBuffer(i,false);}
+    }
+    public void close(){if(decoder!=null){try{decoder.stop();}catch(Exception ignored){}try{decoder.release();}catch(Exception ignored){}}extractor.release();}
+}

@@ -1,6 +1,6 @@
 # BiliDub
 
-Native Android player for Bilibili with Vietnamese subtitle translation and synchronized text-to-speech narration.
+Native Android player for Bilibili and supported public X/Twitter videos with Vietnamese subtitle translation and synchronized text-to-speech narration.
 
 **Latest release:** [Download signed Base APK](https://github.com/nmd29io/BiliDub/releases/latest) · Android 8.0+ · ARM64
 
@@ -9,26 +9,27 @@ Native Android player for Bilibili with Vietnamese subtitle translation and sync
 - Native MPV video playback, Explore, search, related videos, series and watch history.
 - Portrait/landscape fullscreen (hold the fullscreen button to choose), mini-player, picture-in-picture and background audio.
 - Video information and read-only comments tabs, uploader video list, and account follow/unfollow.
-- Bilibili soft subtitles (Chinese/Vietnamese, including available AI tracks), searchable transcript and word selection.
+- Validated Bilibili soft subtitles (Chinese/Vietnamese, including available AI tracks), searchable transcript and word selection. Optional audio recognition when native subtitles are absent: Sherpa-ONNX offline or a manually selected OpenAI-compatible ASR API, processed in bounded windows ahead of playback.
 - Translation: editable built-in Index Translate (35B/9B), Sáng Tác Việt or a separate custom OpenAI-compatible endpoint. API profiles can fetch model IDs via GET /models or accept a manual ID.
 - Android system TTS or optional offline Piper Native runtime and imported/downloaded voice models.
-- Adaptive dubbing, independent original/narration volume, optional ducking and text rules.
+- Adaptive dubbing, independent original/narration volume, optional ducking and text rules. General settings own persistent options; quick player controls keep mode, speed, quality and volume.
 - Independent subtitle, translation, audio and browsing caches.
 
 ## Get started
 
 1. Install the signed Base APK from [Releases](https://github.com/nmd29io/BiliDub/releases).
 2. In Settings → **Quản lý runtime**, download or import the ARM64 MPV runtime. It is required for video playback.
-3. Open a video from Explore, paste a Bilibili/b23.tv link, or share a video to BiliDub. Regular videos, multipart videos and supported Bangumi episodes are accepted.
+3. Open a video from Explore, paste a Bilibili/b23.tv link, or share a video to BiliDub. Regular videos, multipart videos and supported Bangumi episodes are accepted. Public X/Twitter video-post links are supported when the embed metadata exposes a direct MP4; X login, feeds and comments are not implemented.
 4. If needed, sign in via **Tài khoản Bilibili**. Access and quality depend on the account and video; the app does not bypass restrictions.
 5. Select **Bộ dịch**, **Bộ máy TTS** and **Giọng đọc**. Use **Thử dịch** / **Thử TTS** to check them.
 6. For offline Piper narration, install the optional Piper runtime, then choose a compatible model in **Model Piper**. Android TTS remains an alternative.
+7. For videos without soft subtitles, open **Model ASR** and select an installed compatible model/language and the separate Sherpa runtime, or explicitly configure a transcription API. See [ASR/X scope and limits](docs/ASR-X.md).
 
 Optional browser handoff: install [BiliDub.user.js](BiliDub.user.js) in a userscript manager. **Mở bằng BiliDub** opens the native app using the video URL, not a local bridge server.
 
 ## Troubleshooting
 
-- No accessible soft subtitles: the original video still plays. ASR model management is download-only; BiliDub does not currently generate subtitles by ASR or OCR.
+- No accessible soft subtitles: the original video still plays. ASR is optional; configure it in **Model ASR**. If recognition falls behind or fails, expired cues are skipped rather than blocking playback. ASR timing is segment-level, not word alignment. OCR is not implemented.
 - Playback or subtitle failure: check **Settings → Nhật ký**; include video/part, account state, quality and error category when reporting.
 - To refresh stored subtitles, use **Bộ nhớ cache → Xóa cache phụ đề gốc**. Other caches have separate controls.
 - Updates signed with the current release identity retain compatible runtime/model files and app data. Do not uninstall simply to resolve a signing mismatch; see [signing guidance](GITHUB-ACTIONS.md).
@@ -40,10 +41,10 @@ Optional browser handoff: install [BiliDub.user.js](BiliDub.user.js) in a usersc
 - [Build and signing](GITHUB-ACTIONS.md) — compact Base CI and release identity.
 - [Changelog](CHANGELOG.md) · [Release reports](docs/releases/).
 
-MPV and Piper native binaries and model weights are not bundled in the compact Base. The current Gradle version is authoritative; the release workflow uses the compact build script.
+MPV, Piper and Sherpa-ONNX native binaries and model weights are not bundled in the compact Base. The current Gradle version is authoritative; the release workflow uses the compact build script.
 
 ## Upstream and notices
 
 - [MPV Android wrapper](https://github.com/abdallahmehiz/mpv-android), [mpv](https://github.com/mpv-player/mpv), [FFmpeg](https://ffmpeg.org/).
 - [Piper native provenance and third-party notices](PIPER-NOTICES.md).
-- Imported/downloaded voice models retain their own licenses.
+- [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0; pinned upstream AAR and license in assets); downloaded models retain their own licenses.

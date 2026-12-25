@@ -10,6 +10,7 @@ final class VideoId {
     private VideoId(String key,int part){this.key=key;this.part=part;}
     static VideoId parse(String raw){
         try{
+            String[] x=XSource.identity(raw);if(x!=null)return new VideoId("x"+x[0],Integer.parseInt(x[1]));
             HttpUrl u=BiliSource.shareUrl(raw);
             if(!BiliSource.videoHost(u))return null; // short links need actual resolution
             String path=u.encodedPath();
@@ -18,9 +19,10 @@ final class VideoId {
             BiliSource.Video v=BiliSource.video(u);return new VideoId(v.id,v.part);
         }catch(Exception e){return null;}
     }
-    static VideoId fromRoute(String route){return parse("https://www.bilibili.com"+route);}
-    String route(){return key.startsWith("ep")?"/bangumi/play/"+key:"/video/"+key+"/?p="+part;}
-    String url(){return "https://www.bilibili.com"+route();}
+    static VideoId fromRoute(String route){return route.matches("/x/status/[1-9][0-9]{0,19}/video/[1-4]")?parse("https://x.com/i"+route.substring(2)):parse("https://www.bilibili.com"+route);}
+    boolean isX(){return key.startsWith("x");}
+    String route(){if(isX())return "/x/status/"+key.substring(1)+"/video/"+part;return key.startsWith("ep")?"/bangumi/play/"+key:"/video/"+key+"/?p="+part;}
+    String url(){return isX()?"https://x.com/i/status/"+key.substring(1)+"/video/"+part:"https://www.bilibili.com"+route();}
     boolean matches(VideoId other,String aid){
         if(other==null||part!=other.part)return false;
         return equals(other)||key.startsWith("BV")&&other.key.equals("av"+aid);

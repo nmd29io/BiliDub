@@ -1,0 +1,34 @@
+package io.nmd29.wvttsbridge;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+final class AsrConfig {
+    static final String[] LANGUAGES={"zh","en","ja","ko","yue","vi"};
+    final String mode,model,language,url,apiModel;
+    AsrConfig(SharedPreferences p,String defaultModel){
+        mode=p.getString("asrMode","offline");model=p.getString("asrModel",defaultModel);
+        language=p.getString("asrLanguage","zh");url=p.getString("asrUrl","");apiModel=p.getString("asrApiModel","whisper-1");
+    }
+    static AsrConfig read(Context c){
+        SharedPreferences p=TtsChoices.prefs(c);String lang=p.getString("asrLanguage","zh");
+        String fallback="ko".equals(lang)?"zipformer-ko-int8":"en".equals(lang)?"zipformer-zh-en-int8":"zh".equals(lang)?"zipformer-zh-int8":"sensevoice-int8";
+        if(!p.contains("asrModel"))try{
+            String other=null;for(AsrModels.Pack pack:AsrModels.list(c))if(compatible(pack,lang)&&AsrModels.installed(AsrModels.root(c),pack)){
+                if(pack.id.equals(fallback)){other=fallback;break;}if(other==null)other=pack.id;
+            }if(other!=null)fallback=other;
+        }catch(Exception ignored){}
+        return new AsrConfig(p,fallback);
+    }
+    static String endpoint(String url){
+        String raw=url.trim();while(raw.endsWith("/"))raw=raw.substring(0,raw.length()-1);
+        if(raw.endsWith("/audio/transcriptions"))raw=raw.substring(0,raw.length()-"/audio/transcriptions".length());
+        String chat=Settings.endpoint(raw);return chat.substring(0,chat.length()-"/chat/completions".length())+"/audio/transcriptions";
+    }
+    static boolean language(String s){return java.util.Arrays.asList(LANGUAGES).contains(s);}
+    static boolean compatible(AsrModels.Pack p,String lang){
+        if(p.id.startsWith("sensevoice"))return !"vi".equals(lang);
+        if(p.id.contains("-zh-en-"))return "zh".equals(lang)||"en".equals(lang);
+        return p.id.contains("-zh-")?"zh".equals(lang):p.id.contains("-ko-")&&"ko".equals(lang);
+    }
+}

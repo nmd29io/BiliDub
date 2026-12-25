@@ -1,21 +1,21 @@
 # BiliDub architecture
 
-Current implementation at v0.12.48. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+Current implementation at v0.12.50. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
 
 ## Entry and lifecycle
 
 ```text
 Explore / history / share / paste / browser intent
-  -> MainActivity -> MediaOpenCoordinator -> BiliSource / StreamCache
+  -> MainActivity -> MediaOpenCoordinator -> BiliSource / StreamCache or XSource
   -> PlaybackService -> PlaybackSession -> MPV or narration clock
-                     -> deferred subtitles -> Playback -> translation -> TTS
+                     -> deferred subtitles / optional ASR -> Playback -> translation -> TTS
   -> PlayerOverlay (observer, same session across presentation changes)
 ```
 
 | Area | Source entry points | Responsibility |
 | --- | --- | --- |
 | Navigation and gestures | MainActivity, BrowsePanel, NativeTabs, SwipePager, CollapsingHeaderLayout, PullRefreshLayout, GesturePolicy | One retained browse root; presentational tabs, header, refresh and scroll. |
-| Media opening | VideoId, VideoOpenRequest, MediaOpenCoordinator, BiliSource, StreamCache | Canonical video/part/episode, short-link resolution, account/quality-scoped stream descriptors, explicit resume/restart, stale-open cancellation. |
+| Media opening | VideoId, VideoOpenRequest, MediaOpenCoordinator, BiliSource, XSource, StreamCache | Canonical video/part/episode, short-link resolution, account/quality-scoped stream descriptors, explicit resume/restart, stale-open cancellation. |
 | Native playback | PlaybackService, PlaybackSession, PlaybackController, VideoSurfaceState, VideoOutputHealth, PlaybackStatePublisher | Service-owned session, serialized MPV worker, generation-bound surface, seek/quality/rate/audio focus and MediaSession. |
 | Player UI | PlayerOverlay, PlayerContentTabs, PlayerSheet, RelatedPanel, CommunityPanel, FollowControl, SeriesInfo, SeriesTitles, SeekFeedback, TranscriptWordPopup, WordSelection | Single overlay, mini/portrait-full/landscape-full/PiP, shared sheets, lazy comments and channel uploads, transcript selection and seek feedback; no independent MPV ownership. |
 | Account and sources | BiliAccountStore, BiliLogin, BiliCookie, BiliPlaySession, BiliWbi, BiliSubtitle, BiliCommunity, TrackInfo | Keystore-protected credentials, native session/signing, catalogue/track validation. |
@@ -87,6 +87,8 @@ Cache limits are preferences, not RAM guarantees. Video disk-range files/prefere
 
 ## Manual transport
 
-- The last manually selected mode is saved. VIDEO uses existing DASH/MP4; AUDIO opens only a validated separate DASH audio URL as the primary source (no video load or audio-add), rejects muxed-only streams. TTS releases MPV and advances a worker-owned monotonic clock only when subtitles exist and playing is allowed; no media CDN bytes. Metadata/stream catalogue and subtitle acquisition still use the existing opening flow.
+- The last manually selected mode is saved. VIDEO uses existing DASH/MP4; AUDIO opens only a validated separate DASH audio URL as the primary source (no video load or audio-add), rejects muxed-only streams. TTS releases MPV and advances a worker-owned monotonic clock only when subtitles exist and playing is allowed; no media CDN bytes for playback (optional ASR still needs the source audio). Metadata/stream catalogue and subtitle acquisition still use the existing opening flow.
 - Changing between transports pauses the same Playback scheduler at the stable position; opening/seek verification and rollback use existing bounded phase deadlines, not a new track. Only explicit narration seeks set the seek flag. MPV lifecycle and surface callbacks remain separate; auto system PiP is restricted to VIDEO. Audio-only and TTS use the existing background/MediaSession policy.
-- Player settings are grouped by playback, narration, sync, captions and interface. The single adaptive scheduler remains; disabling speed correction only disables transport slowing.
+- General settings (HomePanel) own persistent decoder, merge policy, adaptive slowing, captions style, ducking and mini style, and default mode/quality for the next opening. Shared preference keys are unchanged; active playback receives preference updates without replacing the session. The quick player menu exposes mode, current speed/quality, volume, PiP/background and recovery actions; CC toggles captions directly. Its General settings shortcut minimizes the current video. Merge settings now persist globally, not per-video. The single adaptive scheduler remains; disabling speed correction only disables transport slowing.
+
+X và ASR chạy trước (bản phát triển): [thiết kế và giới hạn](ASR-X.md).

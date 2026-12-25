@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
         if(text!=null)openLink(intent.hasExtra("resumeAt")?VideoOpenRequest.resume(text.toString(),intent.getDoubleExtra("resumeAt",0)):VideoOpenRequest.open(text.toString()));
     }
     void openLink(VideoOpenRequest request){
-        try{BiliSource.shareUrl(request.raw);}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
+        try{MediaOpenCoordinator.validate(request.raw);}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
         if(player!=null&&player.matches(request)){player.reveal(request);return;}
         Intent target=new Intent().putExtra("raw",request.raw);
         if(request.action!=VideoOpenRequest.Action.OPEN)target.putExtra("resumeAt",request.at);

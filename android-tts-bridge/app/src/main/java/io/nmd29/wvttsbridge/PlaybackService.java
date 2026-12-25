@@ -125,6 +125,7 @@ public final class PlaybackService extends Service {
     private boolean usingPiper(){return PiperModels.ENGINE.equals(preferences.getString("ttsEngine",""));}
     private volatile NativeMedia nativeMedia;
     private BiliSource subtitleJob;
+    private AsrJob asrJob;
     private final Object nativeLock=new Object();
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     static NativeMedia currentMedia(){PlaybackService s=activeService;return s==null?null:s.nativeMedia;}
@@ -249,7 +250,7 @@ public final class PlaybackService extends Service {
                     Softsub old=softsub;softsub=translator(config);if(old!=null)old.stop();BridgeLog.add("Bộ dịch · "+config.translationLabel());
                 }
                 playback.setTrace(trace);playback.load(id,language,cues,metadata);
-                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.trace=trace;nativeMedia.historyScope=HistoryRepository.scope(this);nativeMedia.subtitlePending=pendingTrack;
+                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.trace=trace;nativeMedia.historyScope=nativeMedia.isX?HistoryRepository.LOCAL:HistoryRepository.scope(this);nativeMedia.subtitlePending=pendingTrack;
             }catch(Exception e){
                 nativeMedia=null;playback.source(new JSONObject().put("state","close").put("id",id));throw e;
             }
@@ -257,10 +258,12 @@ public final class PlaybackService extends Service {
         BridgeLog.add("MPV · nguồn "+(validated.audio.isEmpty()?"MP4":"DASH video + audio"));
         mainHandler.post(()->refreshNotification(launch));
         if(pendingTrack)startSubtitleJob(nativeMedia,body);
+        else if(cues.length()==0&&!validated.hasSubtitles)startAsr(nativeMedia);
         return new JSONObject().put("id",nativeMedia.id).put("direct",false);
     }}
     // All ownership checks and writes are scoped to the exact native session.
     private void cancelSubtitleJob(){
+        AsrJob asr=asrJob;asrJob=null;if(asr!=null)asr.close();
         BiliSource job=subtitleJob;subtitleJob=null;if(job!=null){if(nativeMedia!=null)nativeMedia.trace.inc(SessionTrace.Count.SUB_CANCEL);job.close();}
     }
     private void startSubtitleJob(NativeMedia expected,JSONObject initial){
@@ -281,8 +284,8 @@ public final class PlaybackService extends Service {
                         }
                         expected.hasSubtitles=true;
                         BridgeLog.add("Phụ đề · đã gắn "+cues.length()+" cue vào MPV đang phát");
-                    }else BridgeLog.add("Phụ đề · không có track khả dụng");
-                    expected.subtitlePending=false;
+                    }else {BridgeLog.add("Phụ đề · không có track khả dụng");startAsr(expected);}
+                    if(asrJob==null)expected.subtitlePending=false;
                 }
             }catch(Exception e){
                 synchronized(nativeLock){
@@ -298,6 +301,25 @@ public final class PlaybackService extends Service {
             }
         },"bili-subtitles").start();
     }
+    // Called under nativeLock. ASR is a fallback, never replaces a validated subtitle track.
+    private void startAsr(NativeMedia expected){
+        AsrConfig cfg=AsrConfig.read(this);
+        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles)return;
+        if("offline".equals(cfg.mode)&&!AsrRuntime.installed(this)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";return;}
+        try{
+            if("offline".equals(cfg.mode)){
+                boolean installed=false;for(AsrModels.Pack p:AsrModels.list(this))if(p.id.equals(cfg.model)&&AsrConfig.compatible(p,cfg.language)&&AsrModels.installed(AsrModels.root(this),p))installed=true;
+                if(!installed){expected.subtitleError="Chưa chọn model ASR phù hợp · video vẫn phát";return;}
+            }else if(!"api".equals(cfg.mode)||cfg.url.isEmpty())return;
+            Settings config=Settings.load(getFilesDir());config.language(cfg.language);
+            if(config.translate&&!config.translates(cfg.language)&&!"vi".equals(cfg.language))BridgeLog.add("ASR · ngôn ngữ này cần bộ dịch API đa ngôn ngữ");
+            synchronized(playback){
+                if(!playback.beginAsr(expected.id,cfg.language,"offline".equals(cfg.mode)?cfg.model:AsrConfig.endpoint(cfg.url)+":"+cfg.apiModel))return;
+                if(softsub==null||!config.same(softsub.settings)){Softsub old=softsub;softsub=translator(config);if(old!=null)old.stop();}
+            }
+            expected.subtitlePending=true;asrJob=new AsrJob(this,expected,playback,cfg);asrJob.start();
+        }catch(Exception e){expected.subtitlePending=false;BridgeLog.add("ASR · cấu hình không hợp lệ");}
+    }
     private Softsub translator(Settings config){
         String key="";if(config.isApi())try{key=ApiSecret.read(this,config);}catch(Exception e){BridgeLog.add("API key không đọc được · nhập lại trong Bộ dịch");}
         return new Softsub(config,key);
@@ -308,10 +330,10 @@ public final class PlaybackService extends Service {
         Settings config=translator.settings;SessionTrace trace=ctx==null?SessionTrace.OFF:ctx.trace;
         long start=SystemClock.elapsedRealtime();
         String text;
-        String label="zh".equals(language)&&config.translate?config.translationLabel():"Không dịch";
+        String label=config.translates(language)?config.translationLabel():"Không dịch";
         try{
             String original=items.getString(0);
-            if(MusicCue.onlyNotes(original)||!"zh".equals(language)||!config.translate)text=original;
+            if(MusicCue.onlyNotes(original)||!config.translates(language))text=original;
             else if(ctx==null)text=translator.first(language,items);
             else {
                 String legacy=DiskCache.scope(config,ctx.track);
@@ -330,7 +352,7 @@ public final class PlaybackService extends Service {
                 for(int i=batch.length();i<Math.min(items.length(),batch.length()+4);i++)following.append(CueContext.bounded(items.getString(i),300)).append('\n');
                 following.append(ctx.following);
                 CueContext bounded=ctx.withFollowing(CueContext.bounded(following.toString(),1200));
-                trace.inc(SessionTrace.Count.TRANSLATE_REQUEST);JSONArray output=translator.batch(batch,bounded,ctx.force);
+                trace.inc(SessionTrace.Count.TRANSLATE_REQUEST);JSONArray output=translator.batchLanguage(language,batch,bounded,ctx.force);
                 // A completed translation belongs to this immutable context even if playback was closed.
                 trace.inc(SessionTrace.Count.TRANSLATE_WRITE);if(stable)disk.cues(scope,ctx.keys,output);else disk.translations(legacy,ctx.index,output);
                 text=output.getString(0);
@@ -403,7 +425,7 @@ public final class PlaybackService extends Service {
             public int batchSize(){Softsub s=softsub;return s==null?8:s.settings.batch;}
             public boolean supportsMergedSpeech(){return true;}
             public byte[] synthesizeSpoken(String source,String spoken,CueContext ctx)throws Exception{return PlaybackService.this.synthesizeSpoken(source,spoken,ctx,softsub.settings);}
-            public Map<Integer,String> restore(String track,String source,String group,String[] keys){Softsub s=softsub;return s==null||!s.settings.translate||!"zh".equals(source)?Collections.emptyMap():disk.restoreCues(DiskCache.cueScope(s.settings,group),keys,DiskCache.scope(s.settings,track));}
+            public Map<Integer,String> restore(String track,String source,String group,String[] keys){Softsub s=softsub;return s==null||!s.settings.translates(source)?Collections.emptyMap():disk.restoreCues(DiskCache.cueScope(s.settings,group),keys,DiskCache.scope(s.settings,track));}
             public void cancel(){Softsub s=softsub;if(s!=null)s.cancelPending();}
         },audioOutput,SystemClock::elapsedRealtime,null,BridgeLog::add);
         playback.setTextRules(speechRules,preferences.getBoolean("skipMusicTts",true));

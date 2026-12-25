@@ -13,6 +13,7 @@ final class MediaOpenCoordinator implements AutoCloseable {
     private final Listener listener;
     private volatile boolean canceled;
     private volatile BiliSource resolver;
+    private volatile XSource xResolver;
     private volatile String session;
     private volatile double position;
     double position(){return position;}
@@ -27,9 +28,10 @@ final class MediaOpenCoordinator implements AutoCloseable {
         from.startActivity(intent);
         from.overridePendingTransition(0,0);
     }
+    static void validate(String raw)throws Exception{if(XSource.identity(raw)==null)try{BiliSource.shareUrl(raw);}catch(Exception e){throw new java.io.IOException("Chỉ hỗ trợ video Bilibili, b23.tv hoặc bài X công khai");}}
     void start(String raw,double requested){
         try{
-            BiliSource.shareUrl(raw);if(!RuntimeAccess.beginOpen())throw new java.io.IOException("Đang thay đổi runtime · thử lại sau");openingLease=true;PlaybackService.acquireUse();held=true;
+            validate(raw);if(!RuntimeAccess.beginOpen())throw new java.io.IOException("Đang thay đổi runtime · thử lại sau");openingLease=true;PlaybackService.acquireUse();held=true;
             host.startForegroundService(new Intent(host,PlaybackService.class));
             final int preference=TtsChoices.prefs(host).getInt("videoQuality",StreamQuality.AUTO);
             BiliSource source=new BiliSource(host,trace);resolver=source;
@@ -37,12 +39,14 @@ final class MediaOpenCoordinator implements AutoCloseable {
                 try{
                     String scope=BiliAccountStore.feedScope(host);long generation=StreamCache.epoch();
                     String qualityScope=scope+":qn="+StreamQuality.requestQn(preference);
-                    JSONObject data=StreamCache.get(qualityScope,raw,System.currentTimeMillis());
-                    if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step),preference);
+                    boolean x=XSource.identity(raw)!=null;
+                    JSONObject data=x?null:StreamCache.get(qualityScope,raw,System.currentTimeMillis());
+                    if(x){try(XSource xs=new XSource()){xResolver=xs;if(canceled)return;data=xs.resolve(raw);}finally{xResolver=null;}}
+                    else if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step),preference);
                         if(!canceled&&scope.equals(BiliAccountStore.feedScope(host))){StreamCache.put(qualityScope,raw,data,System.currentTimeMillis(),generation);trace.inc(SessionTrace.Count.STREAM_WRITE);}
                     }else{trace.inc(SessionTrace.Count.STREAM_HIT);BridgeLog.add("Mở video · dùng stream cache");}
                     trace.resolved();
-                    if(!scope.equals(BiliAccountStore.feedScope(host)))throw new java.io.IOException("Tài khoản đã thay đổi");
+                    if(!x&&!scope.equals(BiliAccountStore.feedScope(host)))throw new java.io.IOException("Tài khoản đã thay đổi");
                     if(canceled)return;
                     if(!PlaybackService.awaitReady(()->canceled,6000)){if(canceled)return;throw new java.io.IOException("Trình phát chưa sẵn sàng");}
                     // Wait for the old session's final history write before accepting replacement.
@@ -68,7 +72,7 @@ final class MediaOpenCoordinator implements AutoCloseable {
     void transfer(){transferred=true;release();}
     private void release(){if(held){held=false;PlaybackService.releaseUse();}if(openingLease){openingLease=false;RuntimeAccess.endOpen();}}
     @Override public void close(){
-        canceled=true;PlaybackService.wakeOpenWaiters();BiliSource source=resolver;if(source!=null)source.close();
+        canceled=true;PlaybackService.wakeOpenWaiters();BiliSource source=resolver;if(source!=null)source.close();XSource xs=xResolver;if(xs!=null)xs.close();
         if(!transferred){if(session!=null)PlaybackService.closeMedia(session);trace.finish("open-cancel");if(trace.enabled())BridgeLog.flushNow();}
         release();
     }

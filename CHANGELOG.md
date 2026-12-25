@@ -2,6 +2,12 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.50
+- Open public X/Twitter MP4 posts through public embed metadata, with local history and no Bilibili account/cookie forwarding.
+- Optional ahead-of-playback ASR: separately downloaded verified Sherpa-ONNX ARM64 runtime or an explicitly selected OpenAI-compatible transcription API; append bounded segment-timestamped cues to existing translation/TTS, preserve validated soft subtitles and cancel stale results on seek.
+- Centralize persistent playback preferences in General settings; keep frequently used playback controls and recovery actions in the player, direct CC toggle, and minimize rather than close when opening settings.
+- Preserve compact signed Base with separate APK and source artifacts. [Release report](docs/releases/v0.12.50.md).
+
 ## v0.12.49
 - Editable built-in Index Translate API with separate user API profile; preserve legacy Index 35B/9B selections and default cache identity.
 - Fetch and search OpenAI-compatible model IDs via GET /models, retaining manual entry and known Index IDs when discovery is unavailable.

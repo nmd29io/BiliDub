@@ -79,8 +79,11 @@ final class PlaybackSession implements AutoCloseable {
     synchronized void start(){if(!closed&&!failed&&sampler==null)sampler=worker.scheduleWithFixedDelay(this::sample,0,250,TimeUnit.MILLISECONDS);}
     private synchronized void pauseSampling(){if(sampler!=null){sampler.cancel(false);sampler=null;}}
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener=(prefs,key)->{
+        if(closing||closed)return;
         if(BackgroundPolicy.AUDIO.equals(key)){backgroundAllowed=prefs.getBoolean(key,true);if(!mayPlay())pauseIfHidden();}
         if("originalVolume".equals(key)||"duckVideo".equals(key))submit(this::applyVideoVolume);
+        if("cueMergeMode".equals(key)||"cueMergeGap".equals(key)||"cueMergeSpan".equals(key))applyDefaultMerge();
+        if("videoHwdec".equals(key))submit(this::applyVideoDecoder);
     };
     void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed){presentation(visible,pip,requesting,dismissed,requesting);}
     void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed,boolean transitioning){
@@ -99,14 +102,8 @@ final class PlaybackSession implements AutoCloseable {
     boolean retainedAudioAfterPip(){return audioOnlyDetached&&!closed&&!failed;}
     private boolean mayPlay(){return presentation.mayPlay(backgroundAllowed,closing||closed);}
     boolean ready(){return ready;} boolean failed(){return failed;} boolean changingQuality(){return changingQuality;}boolean qualityRequest(){return qualityRequest;}
-    private CueMergePolicy mergeOverride;
+    private void applyDefaultMerge(){if(playback!=null)playback.setMergePolicy(defaultMerge());}
     private CueMergePolicy defaultMerge(){return new CueMergePolicy(preferences.getInt("cueMergeMode",0),preferences.getInt("cueMergeGap",400),preferences.getInt("cueMergeSpan",6));}
-    CueMergePolicy mergeConfig(){return mergeOverride==null?defaultMerge():mergeOverride;}
-    void mergeConfig(CueMergePolicy policy,boolean asDefault){
-        if(asDefault){mergeOverride=null;preferences.edit().putInt("cueMergeMode",policy.mode).putInt("cueMergeGap",policy.gapMs).putInt("cueMergeSpan",policy.maxSeconds).apply();}
-        else mergeOverride=policy;
-        playback.setMergePolicy(policy);
-    }
     double position(){return position;}double speed(){return userSpeed;}boolean intent(){return playbackController.intent();}
     StreamQuality selected(){return selected;}List<StreamQuality> qualities(){return qualities;}int qualityPreference(){return qualityPreference;}
     MediaMode mode(){return mode;}
@@ -311,12 +308,8 @@ final class PlaybackSession implements AutoCloseable {
     }
     String videoDecoder(){return decoderPreference(preferences.getString("videoHwdec","auto-safe"));}
     private static String decoderPreference(String value){return "mediacodec-copy".equals(value)||"no".equals(value)?value:"auto-safe";}
-    void videoDecoder(String value){
-        String mode=decoderPreference(value);
-        submit(()->{
-            preferences.edit().putString("videoHwdec",mode).apply();
-            if(mpv!=null&&this.mode==MediaMode.VIDEO){videoProperty(mpv,"hwdec",mode);restoreVideoOutput("decoder");}
-        });
+    private void applyVideoDecoder(){
+        if(mpv!=null&&this.mode==MediaMode.VIDEO){videoProperty(mpv,"hwdec",videoDecoder());restoreVideoOutput("decoder");}
     }
     void restoreVideo(){submit(()->restoreVideoOutput("manual"));}
     private void restoreVideoOutput(String reason){
@@ -499,7 +492,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     private void abandonFocus(){if(audioManager!=null&&focusRequest!=null)audioManager.abandonAudioFocusRequest(focusRequest);focused=false;}
     void refreshQualityMenu(){
-        if(mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest)return;
+        if(media.isX||mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest)return;
         qualityRequest=true;emit(l->l.gesture("Đang làm mới chất lượng…",1800));
         try{qualityWorker.execute(()->{
             try(BiliSource source=new BiliSource(app,trace)){
@@ -511,6 +504,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     void requestQuality(int pref){submit(()->requestQualityWorker(pref));}
     private void requestQualityWorker(int pref){
+        if(media.isX){emit(l->l.message("X · dùng chất lượng MP4 có sẵn"));return;}
         if(mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest){emit(l->l.message("Trình phát chưa sẵn sàng"));return;}
         if(pref==qualityPreference&&selected.qn==StreamQuality.requestQn(pref))return;
         qualityRequest=true;emit(l->l.gesture("Đang lấy nguồn theo chất lượng…",1800));
@@ -634,7 +628,7 @@ final class PlaybackSession implements AutoCloseable {
         option(m,"volume",Integer.toString(app.getSharedPreferences("bridge",android.content.Context.MODE_PRIVATE).getInt("originalVolume",100)));option(m,"audio-display","no");option(m,"ytdl","no");option(m,"load-scripts","no");option(m,"autoload-files","no");
         option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","5");
         // Leave cache and demuxer buffer options unset: libmpv chooses its own defaults.
-        requiredOption(m,"user-agent",BiliPlaySession.PLAYBACK_UA);requiredOption(m,"referrer",BiliPlaySession.REFERER);requiredOption(m,"cookies","no");
+        requiredOption(m,"user-agent",BiliPlaySession.PLAYBACK_UA);if(media.isX)requiredOption(m,"referrer","https://x.com/");else requiredOption(m,"referrer",BiliPlaySession.REFERER);requiredOption(m,"cookies","no");
         // The pinned Android AAR has FFmpeg 9.0.2 with bounded HTTP requests.
         // Select one backend deterministically; never set a fixed Range header (seeks must change the offset).
         requiredOption(m,"curl-enabled","no");
@@ -813,7 +807,7 @@ final class PlaybackSession implements AutoCloseable {
         return s.replaceAll("https?://\\S+","[URL]").substring(0,Math.min(160,s.replaceAll("https?://\\S+","[URL]").length()));
     }
     private void fail(String reason){
-        if(failed||closed)return;if(lastMpvHttp>0||mpvEndError||mpvAudioError||!everReady)StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);saveHistory();failed=true;ready=false;pauseSampling();BridgeLog.add(reason);if(selected!=null)BridgeLog.add("MPV · chẩn đoán cuối · host "+NativeMedia.cdnHost(selected.video)+" · HTTP "+lastMpvHttp+" · TLS "+lastMpvTls+" · file "+mpvFileLoaded+" · timeline "+verified+" · audio "+audioAdded+" · "+lastMpvIssue);trace.failed();BridgeLog.flushNow();
+        if(failed||closed)return;if(!media.isX&&(lastMpvHttp>0||mpvEndError||mpvAudioError||!everReady))StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);saveHistory();failed=true;ready=false;pauseSampling();BridgeLog.add(reason);if(selected!=null)BridgeLog.add("MPV · chẩn đoán cuối · host "+NativeMedia.cdnHost(selected.video)+" · HTTP "+lastMpvHttp+" · TLS "+lastMpvTls+" · file "+mpvFileLoaded+" · timeline "+verified+" · audio "+audioAdded+" · "+lastMpvIssue);trace.failed();BridgeLog.flushNow();
         try{if(mpv!=null)mpv.setPropertyBoolean("pause",true);}catch(Throwable ignored){}
         HistoryRecorder.afterPending(()->PlaybackService.closeMedia(id));
         emit(l->l.failed(reason));

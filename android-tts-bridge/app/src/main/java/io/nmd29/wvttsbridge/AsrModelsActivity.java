@@ -2,6 +2,7 @@ package io.nmd29.wvttsbridge;
 
 import android.app.*;
 import android.os.Bundle;
+import android.content.DialogInterface;
 import android.widget.*;
 import android.view.*;
 import java.util.*;
@@ -20,7 +21,12 @@ public final class AsrModelsActivity extends Activity {
         ScrollView scroll=new ScrollView(this);LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(16),dp(18),dp(16),dp(16));scroll.addView(body);setContentView(scroll);
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=text("Model ASR",24);title.setTypeface(null,android.graphics.Typeface.BOLD);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));head.addView(button("Đóng",this::finish));body.addView(head);
-        body.addView(text("Quản lý file nhận dạng · chưa tạo phụ đề",14));
+        body.addView(text("Tự nhận dạng khi video không có phụ đề · cấu hình áp dụng từ video tiếp theo",14));
+        AsrConfig config=AsrConfig.read(this);
+        body.addView(button("ASR · "+("api".equals(config.mode)?"API tùy chỉnh":"offline".equals(config.mode)?"Sherpa-ONNX offline":"Tắt"),this::configure));
+        body.addView(button("Ngôn ngữ · "+config.language,this::chooseLanguage));
+        boolean runtime=AsrRuntime.installed(this);
+        body.addView(button("Runtime Sherpa "+AsrRuntime.VERSION+" · "+(runtime?"Đã cài":"Tải riêng (40 MiB)"),()->{if(runtime)new AlertDialog.Builder(this).setTitle("Runtime đã cài").setMessage("Xóa chỉ khi không phát video; Piper không bị ảnh hưởng.").setPositiveButton("Xóa",(d,w)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa runtime");return;}AsrRuntime.file(this).delete();render("Đã xóa runtime");}).setNegativeButton("Đóng",null).show();else downloadRuntime();}));
         message=text(note,14);body.addView(message);
         try{
             List<AsrModels.Pack> packs=AsrModels.list(this);File root=AsrModels.root(this);long used=0;int count=0;
@@ -31,13 +37,47 @@ public final class AsrModelsActivity extends Activity {
                 LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(12),0,dp(12));
                 LinearLayout info=new LinearLayout(this);info.setOrientation(1);TextView label=text(p.name,17);label.setTypeface(null,android.graphics.Typeface.BOLD);info.addView(label);
                 info.addView(text(p.languages+" · "+p.mode,14));info.addView(text((p.size/1048576)+" MiB · "+(installed?"Đã cài":"Chưa cài"),13));row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-                row.addView(button(installed?"Xóa":"Tải",()->{if(slot.busy())return;if(installed)new AlertDialog.Builder(this).setTitle("Xóa "+p.name+"?").setMessage("Chỉ xóa file ASR đã tải, không ảnh hưởng TTS.").setPositiveButton("Xóa",(d,i)->{AsrModels.delete(root,p);render("Đã xóa "+p.name);}).setNegativeButton("Hủy",null).show();else confirm(p);}));
+                if(installed)row.addView(button(p.id.equals(config.model)?"Đang chọn":"Chọn",()->{TtsChoices.prefs(this).edit().putString("asrModel",p.id).apply();render("Đã chọn "+p.name);}));
+                row.addView(button(installed?"Xóa":"Tải",()->{if(slot.busy())return;if(installed)new AlertDialog.Builder(this).setTitle("Xóa "+p.name+"?").setMessage("Chỉ xóa file ASR đã tải, không ảnh hưởng TTS.").setPositiveButton("Xóa",(d,i)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa model");return;}AsrModels.delete(root,p);render("Đã xóa "+p.name);}).setNegativeButton("Hủy",null).show();else confirm(p);}));
                 body.addView(row);View line=new View(this);line.setBackgroundColor(0x33777777);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
             }
         }catch(Exception e){message.setText("Lỗi danh mục ASR · "+e.getMessage());}
     }
+    private void configure(){
+        AsrConfig c=AsrConfig.read(this);
+        String[] labels={"Sherpa-ONNX offline (ưu tiên)","API tương thích OpenAI","Tắt ASR"},values={"offline","api","off"};
+        new AlertDialog.Builder(this).setTitle("Nguồn ASR").setSingleChoiceItems(labels,java.util.Arrays.asList(values).indexOf(c.mode),(d,i)->{
+            d.dismiss();if(i==1){editApi();return;}TtsChoices.prefs(this).edit().putString("asrMode",values[i]).apply();render("");
+        }).setNegativeButton("Đóng",null).show();
+    }
+    private void chooseLanguage(){
+        String[] langs=AsrConfig.LANGUAGES;
+        new AlertDialog.Builder(this).setTitle("Ngôn ngữ âm thanh").setSingleChoiceItems(new String[]{"Trung","Anh","Nhật","Hàn","Quảng Đông","Việt"},java.util.Arrays.asList(langs).indexOf(AsrConfig.read(this).language),(d,i)->{
+            TtsChoices.prefs(this).edit().putString("asrLanguage",langs[i]).apply();d.dismiss();render("");
+        }).setNegativeButton("Đóng",null).show();
+    }
+    private void editApi(){
+        AsrConfig c=AsrConfig.read(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),dp(8),dp(20),dp(8));
+        box.addView(text("Âm thanh ngắn sẽ gửi đến API bạn cấu hình. Không tự chuyển từ offline sang API.",14));
+        EditText url=new EditText(this),model=new EditText(this),key=new EditText(this);
+        url.setSingleLine();url.setHint("HTTPS Base URL /v1");url.setText(c.url);box.addView(url);
+        model.setSingleLine();model.setHint("Model ASR");model.setText(c.apiModel);box.addView(model);
+        key.setSingleLine();key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);key.setHint("API key (để trống nếu không cần)");
+        try{if(!c.url.isEmpty())key.setText(ApiSecret.readAsr(this,c.url));}catch(Exception ignored){}box.addView(key);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("API nhận dạng").setView(box).setPositiveButton("Lưu và chọn",null).setNegativeButton("Hủy",null).create();d.show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
+            String u=url.getText().toString().trim(),m=model.getText().toString().trim();AsrConfig.endpoint(u);if(!Settings.validModel(m))throw new IllegalArgumentException("Model không hợp lệ");
+            ApiSecret.saveAsr(this,u,key.getText().toString().trim());
+            TtsChoices.prefs(this).edit().putString("asrMode","api").putString("asrUrl",u).putString("asrApiModel",m).apply();d.dismiss();render("Đã lưu API ASR");
+        }catch(Exception e){url.setError("Kiểm tra URL, model và key");}});
+    }
+    private void downloadRuntime(){
+        if(slot.busy())return;PiperCatalog.Job task=slot.begin();
+        ProgressDialog d=new ProgressDialog(this);d.setTitle("Runtime Sherpa-ONNX");d.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);d.setMax(1000);d.setCancelable(false);d.setButton(DialogInterface.BUTTON_NEGATIVE,"Hủy",(x,i)->task.cancel());loading=d;d.show();
+        worker.execute(()->{String result;try{AsrRuntime.install(getApplicationContext(),task,(bytes,total)->runOnUiThread(()->{if(d.isShowing())d.setProgress((int)(bytes*1000/AsrRuntime.AAR_SIZE));}));result="Đã cài runtime";}catch(Exception e){result=task.canceled?"Đã hủy tải":"Lỗi cài runtime";}final String note=result;runOnUiThread(()->{if(!slot.complete(task)||isDestroyed())return;d.dismiss();loading=null;render(note);});});
+    }
     private void confirm(AsrModels.Pack p){
-        new AlertDialog.Builder(this).setTitle("Tải "+p.name+"?").setMessage(p.languages+"\n"+p.parts.size()+" file · "+(p.size/1048576)+" MiB. Chỉ lưu trên máy, chưa chạy ASR.").setPositiveButton("Tải",(d,i)->download(p)).setNegativeButton("Hủy",null).show();
+        new AlertDialog.Builder(this).setTitle("Tải "+p.name+"?").setMessage(p.languages+"\n"+p.parts.size()+" file · "+(p.size/1048576)+" MiB. Chỉ lưu trên máy, dùng khi chọn Sherpa offline.").setPositiveButton("Tải",(d,i)->download(p)).setNegativeButton("Hủy",null).show();
     }
     private void download(AsrModels.Pack p){
         if(slot.busy())return;PiperCatalog.Job task=slot.begin();

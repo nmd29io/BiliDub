@@ -148,10 +148,14 @@ final class Settings {
             default:return "Infer genre and relationships from context; keep Vietnamese pronouns, character names and terminology consistent.";
         }
     }
+    boolean translates(String source){return translate&&("zh".equals(source)||isApi()&&java.util.Arrays.asList("en","ja","ko","yue").contains(source));}
     String language(String source){
         if("vi".equals(source))return "vi-VN";
-        if(!"zh".equals(source))throw new IllegalArgumentException("Expected vi or zh");
-        if(translate)return "vi-VN";
-        return "zh-CN";
+        if("zh".equals(source))return translate?"vi-VN":"zh-CN";
+        if("en".equals(source))return translate&&isApi()?"vi-VN":"en-US";
+        if("ja".equals(source))return translate&&isApi()?"vi-VN":"ja-JP";
+        if("ko".equals(source))return translate&&isApi()?"vi-VN":"ko-KR";
+        if("yue".equals(source))return translate&&isApi()?"vi-VN":"yue-HK";
+        throw new IllegalArgumentException("Ngôn ngữ phụ đề không hỗ trợ");
     }
 }

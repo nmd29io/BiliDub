@@ -20,7 +20,7 @@ final class HistorySync {
         }catch(Exception e){result.accept("Không đồng bộ được · "+e.getClass().getSimpleName());}},"history-pull").start();
     }
     static void report(Context c,NativeMedia media,WatchEntry e){
-        Context app=c.getApplicationContext();if(!HistoryRepository.syncEnabled(app)||!BiliAccountStore.exists(app)||e.position<1)return;
+        Context app=c.getApplicationContext();if(media.isX||!HistoryRepository.syncEnabled(app)||!BiliAccountStore.exists(app)||e.position<1)return;
         String session=BiliAccountStore.feedScope(app);
         IO.execute(()->{
             for(int attempt=0;attempt<2;attempt++){

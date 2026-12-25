@@ -10,6 +10,14 @@ final class TrackInfo {
     final double duration;
     final int part;
     TrackInfo(JSONObject j,String route)throws Exception{
+        if("x".equals(j.optString("platform"))){
+            bvid=aid=cid="";part=j.getInt("part");duration=j.getDouble("duration");
+            double expected=j.getDouble("expected");
+            title=bounded(j.getString("title"),250);track=j.getString("track");method=j.getString("method");verification=j.getString("verification");
+            String status=j.getString("statusId");
+            if(!status.matches("[1-9][0-9]{0,19}")||part<1||part>4||!route.equals("/x/status/"+status+"/video/"+part)||!Double.isFinite(duration)||duration<=0||duration>86400||!Double.isFinite(expected)||expected<=0||Math.abs(duration-expected)>3||!method.equals("none")||!verification.equals("none")||!track.isEmpty())throw new IllegalArgumentException("Invalid X media");
+            return;
+        }
         bvid=j.getString("bvid");aid=j.getString("aid");cid=j.getString("cid");
         part=j.getInt("part");duration=j.getDouble("duration");
         double expected=j.getDouble("expected");

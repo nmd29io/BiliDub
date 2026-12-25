@@ -40,3 +40,4 @@ get coroutines-android.jar "$central/org/jetbrains/kotlinx/kotlinx-coroutines-an
 get atomicfu.jar "$central/org/jetbrains/kotlinx/atomicfu-jvm/0.27.0/atomicfu-jvm-0.27.0.jar" 2b68464170070a8b085d8a7224c7c002dbd65ea14e1f8b97a9605115a252f7fb
 get r8-new.jar "$google/com/android/tools/r8/8.13.19/r8-8.13.19.jar" 7712edbae6a71f35937ffc1bd5f4c202919ef2a5e58d3c3544015a868a3cf457
 get mpv.aar "$central/io/github/abdallahmehiz/mpv-android-lib-android/0.2.1/mpv-android-lib-android-0.2.1.aar" 2d52aae094ae873e09441f9936b381a119e38c48b7a645c63cb9a049a20dab9a
+get sherpa.aar 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar' 0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087

@@ -8,11 +8,12 @@ final class StreamQuality {
     static int requestQn(int preference){return preference>0&&preference<=127?preference:127;}
     final int qn,height;final String video,audio,codec;
     final long audioBandwidth;
-    StreamQuality(JSONObject x)throws Exception{
+    StreamQuality(JSONObject x)throws Exception{this(x,false);}
+    StreamQuality(JSONObject x,boolean isX)throws Exception{
         qn=x.optInt("qn",0);height=x.optInt("height",0);
         if(qn<0||qn>127||height<0||height>8640)throw new IllegalArgumentException("Invalid quality");
-        video=NativeMedia.cdn(x.getString("video"));
-        String a=x.optString("audio","");audio=a.isEmpty()?"":NativeMedia.cdn(a);
+        video=isX?NativeMedia.xCdn(x.getString("video")):NativeMedia.cdn(x.getString("video"));
+        String a=x.optString("audio","");audio=a.isEmpty()?"":isX?NativeMedia.xCdn(a):NativeMedia.cdn(a);
         codec=TrackInfo.bounded(x.optString("codec",""),80);
         audioBandwidth=Math.max(0,x.optLong("audioBandwidth",0));
     }
@@ -23,12 +24,13 @@ final class StreamQuality {
     static String label(int qn,int height){
         switch(qn){case 127:return "8K";case 126:return "Dolby Vision";case 125:return "HDR";case 120:return "4K";case 116:return "1080p60";case 112:return "1080p+";case 80:return "1080p";case 74:return "720p60";case 64:return "720p";case 32:return "480p";case 16:return "360p";case 6:return "240p";default:return height>0?height+"p":"Gốc";}
     }
-    static List<StreamQuality> read(JSONObject stream)throws Exception{
+    static List<StreamQuality> read(JSONObject stream)throws Exception{return read(stream,false);}
+    static List<StreamQuality> read(JSONObject stream,boolean isX)throws Exception{
         TreeMap<Integer,StreamQuality> map=new TreeMap<>(Collections.reverseOrder());
         JSONArray arr=stream.optJSONArray("variants");
         if(arr!=null){if(arr.length()>32)throw new IllegalArgumentException("Too many qualities");
-            for(int i=0;i<arr.length();i++){StreamQuality q=new StreamQuality(arr.getJSONObject(i));if(map.put(q.qn,q)!=null)throw new IllegalArgumentException("Duplicate quality");}}
-        if(map.isEmpty()){StreamQuality q=new StreamQuality(stream);map.put(q.qn,q);}
+            for(int i=0;i<arr.length();i++){StreamQuality q=new StreamQuality(arr.getJSONObject(i),isX);if(map.put(q.qn,q)!=null)throw new IllegalArgumentException("Duplicate quality");}}
+        if(map.isEmpty()){StreamQuality q=new StreamQuality(stream,isX);map.put(q.qn,q);}
         return Collections.unmodifiableList(new ArrayList<>(map.values()));
     }
     static StreamQuality select(List<StreamQuality> all,int preference){

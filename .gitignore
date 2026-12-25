@@ -9,3 +9,5 @@ dist/
 *.pass
 .env
 local.properties
+
+/android-tts-bridge/app/libs/sherpa.jar

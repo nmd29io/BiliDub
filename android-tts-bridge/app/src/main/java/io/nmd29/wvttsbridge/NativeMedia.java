@@ -10,6 +10,7 @@ final class NativeMedia implements TitleRef {
     volatile String historyScope="";
     SessionTrace trace=SessionTrace.OFF;
     final VideoId videoId;
+    final boolean isX;
     final SeriesInfo series; final String author,ownerMid; final boolean portraitVideo; final long views,published;
     volatile String displayTitle;
     public String titleId(){return id;}
@@ -22,15 +23,20 @@ final class NativeMedia implements TitleRef {
     final double duration;
     NativeMedia(String id,String route,JSONObject metadata,JSONObject stream)throws Exception {
         TrackInfo info=new TrackInfo(metadata,route);
-        this.id=id;this.route=route;videoId=VideoId.fromRoute(route);title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);
+        this.id=id;this.route=route;videoId=VideoId.fromRoute(route);isX="x".equals(metadata.optString("platform"));title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);
         cover=BiliFeed.cover(metadata.optString("cover",""));
         series=new SeriesInfo(metadata);author=metadata.optString("author");
         String mid=metadata.optString("ownerMid");ownerMid=mid.matches("[1-9][0-9]{0,19}")?mid:"";
         portraitVideo=metadata.optBoolean("portraitVideo",false);views=metadata.optLong("views",-1);published=metadata.optLong("published");
-        video=cdn(stream.getString("video"));
+        video=isX?xCdn(stream.getString("video")):cdn(stream.getString("video"));
         String a=stream.optString("audio","");
-        audio=a.isEmpty()?"":cdn(a);
-        qualities=StreamQuality.read(stream);apiQuality=stream.optInt("qn",qualities.get(0).qn);
+        audio=a.isEmpty()?"":isX?xCdn(a):cdn(a);
+        qualities=StreamQuality.read(stream,isX);apiQuality=stream.optInt("qn",qualities.get(0).qn);
+    }
+    static String xCdn(String raw)throws Exception{
+        URI u=new URI(raw);
+        if(raw.length()>8192||!"https".equalsIgnoreCase(u.getScheme())||!"video.twimg.com".equalsIgnoreCase(u.getHost())||u.getUserInfo()!=null||u.getFragment()!=null||(u.getPort()!=-1&&u.getPort()!=443))throw new IllegalArgumentException("Unsupported X CDN");
+        return raw;
     }
     static String cdn(String raw) throws Exception {
         if(raw.length()>8192||raw.indexOf('\r')>=0||raw.indexOf('\n')>=0)throw new IllegalArgumentException("Invalid stream URL");

@@ -5,7 +5,7 @@ import org.json.*;
 import java.io.*;
 import java.util.*;
 
-/** Download-only model packages for a future ASR runtime. No model is loaded into memory here. */
+/** Pinned model packages. Model loading is owned by AsrJob. */
 final class AsrModels {
     static final long MAX_FILE=512L*1024*1024, MAX_PACK=1024L*1024*1024;
     static final class Part {

@@ -333,3 +333,19 @@ assert 'mpv.command("loadfile",source.audio,"replace")' in session
 assert 'mode==MediaMode.VIDEO&&!selected.audio.isEmpty()' in session
 assert 'releaseTransport();' in session and 'sampleNarration();return;' in session
 assert 'void modeMenu()' in overlay and 'void playbackMenu()' in overlay
+
+# General preferences have one owner; quick player actions keep the current session.
+general=(java/'HomePanel.java').read_text()
+quick=overlay.split('private void playbackMenu(){',1)[1].split('private void modeMenu(){',1)[0]
+for label in ('Chế độ phát ·','Tốc độ ·','Chất lượng video ·','Âm lượng video và TTS','Cài đặt chung'):
+    assert label in quick,label
+for label in ('Giải mã video','Gộp câu TTS','Kiểu trình thu nhỏ','Kích thước và vị trí','Giảm tốc video khi TTS chậm','Giảm âm video khi TTS đọc'):
+    assert label in general and label not in quick,label
+for key in ('videoHwdec','cueMergeMode','cueMergeGap','cueMergeSpan','captionSize','captionOffset','floatingMini','adaptiveSlow','duckVideo','nativeCaptions'):
+    assert '"'+key+'"' in general,key
+assert 'setMini(true);browse.select(BrowsePanel.SETTINGS);home.refresh();' in overlay
+assert 'this::toggleCaptions' in overlay and 'putBoolean("nativeCaptions",!showCaptions)' in overlay
+assert 'preferences.registerOnSharedPreferenceChangeListener(playerPrefsListener)' in overlay and 'preferences.unregisterOnSharedPreferenceChangeListener(playerPrefsListener)' in overlay
+assert 'if("videoHwdec".equals(key))submit(this::applyVideoDecoder)' in session
+assert '))applyDefaultMerge();' in session and 'playback.setMergePolicy(defaultMerge())' in session
+print("PASS persistent shared settings, quick controls, CC toggle, live updates and session-safe navigation")
