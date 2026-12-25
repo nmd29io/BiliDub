@@ -61,7 +61,7 @@ final class TitleRepository {
                             // Finish the bounded in-flight batch even if the original UI leaves.
                             // Other subscribers may still need it; later batches will not start.
                             if(!FeedCache.usable(epoch))throw new IOException("Cache đã thay đổi");
-                            if(source==null){String secret="custom".equals(config.provider)?ApiSecret.read(c,config.customUrl):"";source=new Softsub(config,secret);}
+                            if(source==null){String secret=ApiSecret.read(c,config);source=new Softsub(config,secret);}
                             JSONArray input=new JSONArray();for(Pending p:misses)input.put(TitleRef.normalize(p.row.originalTitle()));
                             JSONArray output=source.titles(input);
                             for(int i=0;i<misses.size();i++){

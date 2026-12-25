@@ -6,7 +6,11 @@ import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 final class Settings {
-    final String model, prompt, provider, customName, customUrl, customModel, style, stylePrompt, glossary;
+    static final String INDEX_URL="https://index-translate.bilibili.com/v1";
+    static final String INDEX_35B="Index-Translate-35B-A3B", INDEX_9B="Index-Translate-9B";
+    static final int INDEX=0, STV=1, OFF=2, CUSTOM=3;
+    final String model, prompt, provider, customName, customUrl, customModel, indexName, indexUrl, indexModel, style, stylePrompt, glossary;
+    final int indexBatch,customBatch;
     final boolean context;
     final boolean translate,stvDoh;
     final int batch;
@@ -19,7 +23,7 @@ final class Settings {
         File file=new File(dir,"settings.json");
         if(!file.exists()){
             JSONObject defaults=new JSONObject().put("engine","android")
-                .put("translate",true).put("model","Index-Translate-35B-A3B")
+                .put("translate",true).put("model",INDEX_35B)
                 .put("prompt","Translate each Chinese subtitle into natural Vietnamese.").put("batch",8);
             Files.write(file.toPath(),defaults.toString(2).getBytes(StandardCharsets.UTF_8));
         }
@@ -38,25 +42,49 @@ final class Settings {
         if(!"index".equals(provider)&&!"stv".equals(provider)&&!"custom".equals(provider))throw new IllegalArgumentException("Invalid translation provider");
         customName=j.optString("customName","API tùy chỉnh").trim();
         customUrl=j.optString("customUrl","").trim();customModel=j.optString("customModel","").trim();
+        // Legacy Index selections retain their model and batch; the user's custom API remains independent.
+        model=j.getString("model").trim();
+        indexName=j.optString("indexName","Index Translate").trim();
+        indexUrl=j.optString("indexUrl",INDEX_URL).trim();
+        indexModel=j.optString("indexModel",model).trim();
+        indexBatch=j.optInt("indexBatch",j.getInt("batch"));
+        customBatch=j.optInt("customBatch",8);
         style=j.optString("style","auto");stylePrompt=j.optString("stylePrompt","").trim();glossary=j.optString("glossary","").trim();context=j.optBoolean("context",true);
         if(java.util.Arrays.asList(STYLE_KEYS).indexOf(style)<0||stylePrompt.length()>2000||glossary.length()>2000||"custom".equals(style)&&stylePrompt.isEmpty())throw new IllegalArgumentException("Phong cách dịch không hợp lệ");
-        batch="custom".equals(provider)?j.optInt("customBatch",8):j.getInt("batch");
-        if("custom".equals(provider)){endpoint(customUrl);if(customModel.isEmpty()||customModel.length()>200||customName.isEmpty()||customName.length()>80)throw new IllegalArgumentException("Thiếu cấu hình API");}
-        model=j.getString("model").trim();
+        batch=isApi()?profileBatch(isIndex()):j.getInt("batch");
+        validateProfile(indexName,indexUrl,indexModel,indexBatch);
+        if("custom".equals(provider))validateProfile(customName,customUrl,customModel,customBatch);
         prompt=j.getString("prompt").trim();
-        if(batch<1||batch>("custom".equals(provider)?32:8)||model.isEmpty()||model.length()>100||prompt.isEmpty()||prompt.length()>2000)
+        if(batch<1||batch>(isApi()?32:8)||model.isEmpty()||model.length()>100||prompt.isEmpty()||prompt.length()>2000)
             throw new IllegalArgumentException("Invalid translation settings");
     }
 
-    static final String[] TRANSLATORS={"Index 35B","Index 9B","Sáng Tác Việt","Tắt dịch","API tùy chỉnh"};
+    static final String[] TRANSLATORS={"Index Translate","Sáng Tác Việt","Tắt dịch","API tùy chỉnh"};
+    String[] translators(){String[] names=TRANSLATORS.clone();names[INDEX]=indexName;names[CUSTOM]=customName.isEmpty()?TRANSLATORS[CUSTOM]:customName;return names;}
+    boolean isIndex(){return "index".equals(provider);}
+    boolean isApi(){return isIndex()||"custom".equals(provider);}
+    String profileName(boolean preset){return preset?indexName:customName;}
+    String profileUrl(boolean preset){return preset?indexUrl:customUrl;}
+    String profileModel(boolean preset){return preset?indexModel:customModel;}
+    int profileBatch(boolean preset){return preset?indexBatch:customBatch;}
+    String apiUrl(){return profileUrl(isIndex());}
+    String apiModel(){return profileModel(isIndex());}
+    static void validateProfile(String name,String url,String model,int batch){
+        endpoint(url);
+        if(name.isEmpty()||name.length()>80||!validModel(model)||batch<1||batch>32)throw new IllegalArgumentException("Kiểm tra tên, model và batch (1–32)");
+    }
+    static boolean validModel(String id){
+        if(id.isEmpty()||id.length()>200)return false;
+        for(int i=0;i<id.length();i++)if(Character.isISOControl(id.charAt(i)))return false;
+        return true;
+    }
     static final String[] STYLE_KEYS={"auto","modern","historical","anime","gaming","literal","custom"};
     static final String[] STYLES={"Tự động theo ngữ cảnh","Hiện đại / tự nhiên","Cổ trang / tiên hiệp","Anime / hội thoại","Gaming / thuật ngữ game","Sát nghĩa","Prompt tùy chỉnh"};
     static synchronized void select(File dir,int choice)throws Exception{
         JSONObject j=read(dir);
         if(choice<0||choice>=TRANSLATORS.length)throw new IllegalArgumentException();
-        j.put("translate",choice!=3);
-        if(choice!=3)j.put("provider",choice==2?"stv":choice==4?"custom":"index");
-        if(choice==0||choice==1)j.put("model",choice==0?"Index-Translate-35B-A3B":"Index-Translate-9B");
+        j.put("translate",choice!=OFF);
+        if(choice!=OFF)j.put("provider",choice==STV?"stv":choice==CUSTOM?"custom":"index");
         new Settings(j);
         write(dir,j);
     }
@@ -68,13 +96,11 @@ final class Settings {
             java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
     int selection(){
-        if(!translate)return 3;
-        if("stv".equals(provider))return 2;
-        if("custom".equals(provider))return 4;
-        if("Index-Translate-9B".equals(model))return 1;
-        return "Index-Translate-35B-A3B".equals(model)?0:-1;
+        if(!translate)return OFF;
+        if("stv".equals(provider))return STV;
+        return isIndex()?INDEX:CUSTOM;
     }
-    String translationLabel(){if(translate&&"custom".equals(provider))return customName+" · "+customModel;int i=selection();return i>=0?TRANSLATORS[i]:model;}
+    String translationLabel(){return translate&&isApi()?profileName(isIndex())+" · "+apiModel():TRANSLATORS[selection()];}
     boolean same(Settings other){
         return other!=null&&translate==other.translate&&stvDoh==other.stvDoh&&batch==other.batch
             &&cacheProfile().equals(other.cacheProfile());
@@ -87,9 +113,17 @@ final class Settings {
         String normalized=url.toString();while(normalized.endsWith("/"))normalized=normalized.substring(0,normalized.length()-1);
         return normalized.endsWith("/chat/completions")?normalized:normalized+"/chat/completions";
     }
-    static synchronized void configureCustom(File dir,String name,String url,String model,int batch)throws Exception{
-        JSONObject j=read(dir);j.put("customName",name.trim()).put("customUrl",url.trim()).put("customModel",model.trim()).put("customBatch",batch).put("provider","custom").put("translate",true);
+    static String modelsEndpoint(String raw){
+        String chat=endpoint(raw);
+        return chat.substring(0,chat.length()-"/chat/completions".length())+"/models";
+    }
+    static synchronized void configureApi(File dir,boolean preset,String name,String url,String model,int batch)throws Exception{
+        String prefix=preset?"index":"custom";
+        JSONObject j=read(dir);j.put(prefix+"Name",name.trim()).put(prefix+"Url",url.trim()).put(prefix+"Model",model.trim()).put(prefix+"Batch",batch).put("provider",prefix).put("translate",true);
         new Settings(j);write(dir,j);
+    }
+    static synchronized void configureCustom(File dir,String name,String url,String model,int batch)throws Exception{
+        configureApi(dir,false,name,url,model,batch);
     }
     static synchronized void configureStyle(File dir,String key,String custom,String glossary,boolean context)throws Exception{
         JSONObject j=read(dir);j.put("style",key).put("stylePrompt",custom.trim()).put("glossary",glossary.trim()).put("context",context);new Settings(j);write(dir,j);
@@ -97,8 +131,11 @@ final class Settings {
     String cacheProfile(){
         if(!translate)return "untranslated";
         if("stv".equals(provider))return CueContext.hash("profile-v2","stv",String.valueOf(batch));
-        return CueContext.hash("profile-v2",provider,"custom".equals(provider)?endpoint(customUrl):"index",
-            "custom".equals(provider)?customModel:model,prompt,style,"custom".equals(style)?stylePrompt:"",glossary,Boolean.toString(context),String.valueOf(batch));
+        String normalized=endpoint(apiUrl());
+        // Preserve the legacy default Index cache identity, but isolate any edited endpoint.
+        String scope=isIndex()&&normalized.equals(endpoint(INDEX_URL))?"index":normalized;
+        return CueContext.hash("profile-v2",provider,scope,
+            apiModel(),prompt,style,"custom".equals(style)?stylePrompt:"",glossary,Boolean.toString(context),String.valueOf(batch));
     }
     String styleInstruction(){
         switch(style){

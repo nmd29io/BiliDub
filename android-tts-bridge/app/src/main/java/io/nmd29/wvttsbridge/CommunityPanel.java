@@ -109,7 +109,7 @@ final class CommunityPanel {
         new Thread(()->{String result=null;Softsub source=null;
             try{Settings config=Settings.load(a.getFilesDir());if(!config.translate)return;
                 String key=CueContext.hash("community-comment-v1",scoped,profileKey,row.message);result=FeedCache.title(a,key);
-                if(result==null){if(token!=translationGeneration)return;String secret="custom".equals(config.provider)?ApiSecret.read(a,config.customUrl):"";source=new Softsub(config,secret);commentSource=source;if(token!=translationGeneration)return;
+                if(result==null){if(token!=translationGeneration)return;String secret=ApiSecret.read(a,config);source=new Softsub(config,secret);commentSource=source;if(token!=translationGeneration)return;
                     result=source.comments(new JSONArray().put(row.message)).getString(0).trim();if(result.isEmpty()||result.length()>4000)result=null;
                     if(result!=null&&FeedCache.usable(epoch))FeedCache.title(a,key,result,epoch);}
             }catch(Exception e){BridgeLog.add("Dịch bình luận · "+e.getClass().getSimpleName());}

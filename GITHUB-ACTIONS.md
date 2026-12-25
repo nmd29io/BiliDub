@@ -19,7 +19,7 @@ gh secret set BILIDUB_KEYSTORE_PASSWORD --repo nmd29io/BiliDub
 gh workflow run build-base.yml --repo nmd29io/BiliDub --ref main
 ```
 
-The second `gh secret set` command prompts securely for the password. Never commit the key, its base64 encoding, or its password. CI verifies the expected signer before publishing and uploads an unsigned artifact without releasing if secrets are missing. Releases include signed APK, source ZIP and SHA-256 checksums and do not overwrite an existing version.
+The second `gh secret set` command prompts securely for the password. Never commit the key, its base64 encoding, or its password. CI verifies the expected signer before publishing. If signing secrets are missing, the release build fails rather than offering an unsigned APK as an installable update. CI uploads two independent artifacts: `BiliDub-X.Y.Z-APK` (signed Base APK only) and `BiliDub-X.Y.Z-source` (exact source ZIP only). The release job downloads both by name, verifies their SHA-256 hashes, then publishes the APK, source ZIP and checksums without overwriting an existing version.
 
 ## Build policy
 

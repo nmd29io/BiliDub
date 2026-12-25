@@ -299,7 +299,7 @@ public final class PlaybackService extends Service {
         },"bili-subtitles").start();
     }
     private Softsub translator(Settings config){
-        String key="";if("custom".equals(config.provider))try{key=ApiSecret.read(this,config.customUrl);}catch(Exception e){BridgeLog.add("API key không đọc được · nhập lại trong Bộ dịch");}
+        String key="";if(config.isApi())try{key=ApiSecret.read(this,config);}catch(Exception e){BridgeLog.add("API key không đọc được · nhập lại trong Bộ dịch");}
         return new Softsub(config,key);
     }
     private String translateCue(Softsub translator,String language,JSONArray items)throws Exception{return translateCue(translator,language,items,null);}

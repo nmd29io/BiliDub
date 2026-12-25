@@ -72,8 +72,8 @@ final class TtsChoices {
         main.postDelayed(()->{if(!done[0]){release.run();wait.dismiss();if(!a.isDestroyed())Toast.makeText(a,"Engine chưa sẵn sàng",Toast.LENGTH_SHORT).show();}},10000);
     }
     static void translation(Activity a,Runnable changed){
-        try{Settings c=Settings.load(a.getFilesDir());new PlayerDialogs.Builder(a).setTitle("Bộ dịch").setSingleChoiceItems(Settings.TRANSLATORS,c.selection(),(d,i)->{
-            if(i==4){d.dismiss();TranslationOptions.custom(a,changed);return;}
+        try{Settings c=Settings.load(a.getFilesDir());new PlayerDialogs.Builder(a).setTitle("Bộ dịch").setSingleChoiceItems(c.translators(),c.selection(),(d,i)->{
+            if(i==Settings.INDEX||i==Settings.CUSTOM){d.dismiss();TranslationOptions.api(a,i==Settings.INDEX,changed);return;}
             try{Settings.select(a.getFilesDir(),i);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
             catch(Exception e){Toast.makeText(a,"Không lưu được bộ dịch",Toast.LENGTH_SHORT).show();}
         }).setNeutralButton("DNS STV", (d,i)->stvDns(a,changed)).setNegativeButton("Đóng",null).show();}catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}

@@ -17,6 +17,8 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.name }}
       signed: ${{ steps.sign.outputs.signed }}
+      apk_sha256: ${{ steps.sign.outputs.sha256 }}
+      source_sha256: ${{ steps.source.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -102,6 +104,14 @@ jobs:
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar"
           javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliSubtitle,SubtitleCache,BiliWbi,BiliCookie,TrackInfo,MusicCue,LegacyVideoCache}.java tests/SubtitleResolverTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$cp" io.nmd29.wvttsbridge.SubtitleResolverTest
+      - name: Test OpenAI model discovery, presets and translation context
+        run: |
+          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
+          cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar"
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{Settings,ApiModels,Softsub,CueContext,TrackInfo,SessionTrace,StvDns,NetworkCleanup,BridgeLog}.java tests/{ApiModelsTest,TranslationContextTest,StvDnsTest,StvFallbackTest,NetworkCleanupTest}.java
+          for name in ApiModelsTest TranslationContextTest StvDnsTest StvFallbackTest NetworkCleanupTest; do
+            java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
+          done
       - name: Test adaptive dubbing scheduler and playback lifecycle
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
@@ -132,9 +142,8 @@ jobs:
           set -euo pipefail
           signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
           if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASSWORD" ]]; then
-            echo "::warning::Missing signing secrets. Unsigned build only; no release will be published."
-            echo 'signed=false' >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::Missing signing secrets. Refusing to substitute an unsigned Base for an installable release."
+            exit 1
           else
             umask 077
             key="$(mktemp "$RUNNER_TEMP/bilidub-XXXXXX.p12")"
@@ -142,22 +151,52 @@ jobs:
             printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
             "$signer" sign --ks "$key" --ks-key-alias bilidub --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-Base-unsigned.apk"
           fi
-          actual=$("$signer" verify --print-certs "dist/BiliDub-$VERSION-Base.apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}')
+          actual=$("$signer" verify --verbose --print-certs "dist/BiliDub-$VERSION-Base.apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}')
           test "$actual" = adee18c609d4c2145628ebc75c82845b1fbdb9da4cf9afafb69d5b74662c4bde
+          echo "Verified signing certificate SHA-256: $actual"
           "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 "dist/BiliDub-$VERSION-Base.apk"
           python3 tests/single-activity-test.py "dist/BiliDub-$VERSION-Base.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "dist/BiliDub-$VERSION-Base.apk" | sed -n '/^package:/p'
           rm "dist/BiliDub-$VERSION-Base-unsigned.apk"
-          (cd dist && sha256sum "BiliDub-$VERSION-Base.apk" > SHA256SUMS.txt)
+          hash=$(sha256sum "dist/BiliDub-$VERSION-Base.apk" | cut -d' ' -f1)
+          echo "sha256=$hash" >> "$GITHUB_OUTPUT"
           echo 'signed=true' >> "$GITHUB_OUTPUT"
-      - name: Export source
-        run: git archive --format=zip --output="dist/BiliDub-${{ steps.version.outputs.name }}-source.zip" HEAD
-      - uses: actions/upload-artifact@v4
+      - name: Export and verify exact source
+        id: source
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="dist/BiliDub-$VERSION-source.zip"
+          git archive --format=zip --output="$archive" HEAD
+          python3 - "$archive" <<'PYZIP'
+          import os,sys,zipfile
+          from pathlib import PurePosixPath
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              assert z.comment.decode() == os.environ["GITHUB_SHA"], "Source revision mismatch"
+              paths=[PurePosixPath(n) for n in z.namelist()]
+              assert not any(p.suffix.lower() in {".apk",".jks",".p12",".keystore",".idsig",".pass"} or
+                  any(part in {"local.properties",".env",".gradle","dist","build"} for part in p.parts) for p in paths), "Unexpected build/secret file"
+              gradle=z.read("android-tts-bridge/app/build.gradle").decode()
+              assert "versionName '%s'" % os.environ["VERSION"] in gradle
+              assert "tools/build-compact-base.sh" in z.namelist()
+          print("PASS source revision, version and archive contents")
+          PYZIP
+          echo "sha256=$(sha256sum "$archive" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Upload signed APK only
+        uses: actions/upload-artifact@v4
         with:
-          name: BiliDub-${{ steps.version.outputs.name }}-Base
-          path: |
-            dist/*.apk
-            dist/*-source.zip
-            dist/SHA256SUMS.txt
+          name: BiliDub-${{ steps.version.outputs.name }}-APK
+          path: dist/BiliDub-${{ steps.version.outputs.name }}-Base.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload matching source only
+        uses: actions/upload-artifact@v4
+        with:
+          name: BiliDub-${{ steps.version.outputs.name }}-source
+          path: dist/BiliDub-${{ steps.version.outputs.name }}-source.zip
           if-no-files-found: error
           retention-days: 30
   release:
@@ -167,18 +206,28 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Download signed APK
+        uses: actions/download-artifact@v4
         with:
-          name: BiliDub-${{ needs.build.outputs.version }}-Base
+          name: BiliDub-${{ needs.build.outputs.version }}-APK
+          path: dist
+      - name: Download matching source
+        uses: actions/download-artifact@v4
+        with:
+          name: BiliDub-${{ needs.build.outputs.version }}-source
           path: dist
       - name: Publish signed Base release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
+          APK_SHA256: ${{ needs.build.outputs.apk_sha256 }}
+          SOURCE_SHA256: ${{ needs.build.outputs.source_sha256 }}
         shell: bash
         run: |
           set -euo pipefail
-          (cd dist && sha256sum -c SHA256SUMS.txt)
+          [[ "$APK_SHA256" =~ ^[0-9a-f]{64}$ && "$SOURCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 2
+          (cd dist && printf '%s  %s\n' "$APK_SHA256" "BiliDub-$VERSION-Base.apk" "$SOURCE_SHA256" "BiliDub-$VERSION-source.zip" > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           tag="v$VERSION"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::notice::Release $tag already exists; increase version to publish a new build."

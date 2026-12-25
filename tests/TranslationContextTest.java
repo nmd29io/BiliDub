@@ -12,7 +12,7 @@ public final class TranslationContextTest {
     }
     public static void main(String[] args)throws Exception{
         Settings cfg=config("custom","modern","x",true);
-        check(cfg.batch==12&&cfg.selection()==4,"custom config");
+        check(cfg.batch==12&&cfg.selection()==Settings.CUSTOM,"custom config");
         check(Settings.endpoint("https://example.com/v1/").equals("https://example.com/v1/chat/completions"),"endpoint");
         check(Settings.endpoint("https://example.com/v1/chat/completions").endsWith("/chat/completions"),"full endpoint");
         try{Settings.endpoint("http://evil.example/v1");throw new AssertionError("cleartext remote");}catch(IllegalArgumentException expected){}

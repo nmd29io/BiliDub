@@ -10,7 +10,7 @@ Native Android player for Bilibili with Vietnamese subtitle translation and sync
 - Portrait/landscape fullscreen (hold the fullscreen button to choose), mini-player, picture-in-picture and background audio.
 - Video information and read-only comments tabs, uploader video list, and account follow/unfollow.
 - Bilibili soft subtitles (Chinese/Vietnamese, including available AI tracks), searchable transcript and word selection.
-- Translation: Index (35B/9B), Sáng Tác Việt or a custom OpenAI-compatible endpoint.
+- Translation: editable built-in Index Translate (35B/9B), Sáng Tác Việt or a separate custom OpenAI-compatible endpoint. API profiles can fetch model IDs via GET /models or accept a manual ID.
 - Android system TTS or optional offline Piper Native runtime and imported/downloaded voice models.
 - Adaptive dubbing, independent original/narration volume, optional ducking and text rules.
 - Independent subtitle, translation, audio and browsing caches.

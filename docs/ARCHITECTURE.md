@@ -46,7 +46,7 @@ Original cues -> raw translation (profile/context/cache) -> display replacements
                                                        -> speech text rules -> WAV cache/synthesis -> scheduler
 ```
 
-- Index and custom chat/completions can use contextual title, neighboring cues, glossary and style; STV uses its own transport and optional STV-only Cloudflare DoH. Custom API endpoint authentication is separate.
+- Index Translate is a built-in editable API profile, independent of the existing custom profile. Both use the same OpenAI-compatible chat/completions transport and optional GET /models discovery, with endpoint-bound encrypted keys in separate slots. Existing Index model selections and default endpoint cache identities are retained; endpoint/model edits isolate cache entries. Contextual title, neighboring cues, glossary and style are shared; STV uses its own transport and optional STV-only Cloudflare DoH.
 - One narration voice uses measured WAV durations: `AdaptiveDubScheduler` looks at up to 10 ready cues, targets 500 ms delay, bounds speech at 1.30× and video correction at 0.85× relative to user speed. Use gaps; do not expire started narration at cue end. Excess queued narration can drain after EOF; failures remain errors. Seek/session/provider reset invalidates stale audio.
 - Text edits preserve raw translations and only invalidate affected synthesized speech, with no forced reset of the active voice. Unified omissions are speech-only; nonempty replacements affect display and speech. Music filtering is conservative text/metadata detection.
 - Piper runtime/model loading is process-owned and retained across handoffs. Memory trim is conditional on playback, warming and recent synthesis activity. ASR models are downloadable files only.

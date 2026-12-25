@@ -20,19 +20,24 @@ final class ApiSecret {
         }
         return (javax.crypto.SecretKey)ks.getKey(ALIAS,null);
     }
-    static String read(Context c,String endpoint)throws Exception{
-        if(!CueContext.hash(Settings.endpoint(endpoint)).equals(c.getSharedPreferences("api_secrets",0).getString("endpoint","")))return "";
-        String s=c.getSharedPreferences("api_secrets",0).getString("key","");
+    static String read(Context c,Settings settings)throws Exception{
+        return settings.isApi()?read(c,settings.isIndex(),settings.apiUrl()):"";
+    }
+    static String read(Context c,boolean preset,String endpoint)throws Exception{
+        String prefix=preset?"index_":"";
+        if(!CueContext.hash(Settings.endpoint(endpoint)).equals(c.getSharedPreferences("api_secrets",0).getString(prefix+"endpoint","")))return "";
+        String s=c.getSharedPreferences("api_secrets",0).getString(prefix+"key","");
         if(s.isEmpty())return "";
         String[] parts=s.split(":",2);if(parts.length!=2)throw new IllegalStateException("API key không hợp lệ");
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
         return new String(cipher.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),StandardCharsets.UTF_8);
     }
-    static void save(Context c,String endpoint,String s)throws Exception{
-        if(s.isEmpty()){if(!c.getSharedPreferences("api_secrets",0).edit().remove("key").remove("endpoint").commit())throw new IllegalStateException("Không lưu được API key");return;}
+    static void save(Context c,boolean preset,String endpoint,String s)throws Exception{
+        String prefix=preset?"index_":"";
+        if(s.isEmpty()){if(!c.getSharedPreferences("api_secrets",0).edit().remove(prefix+"key").remove(prefix+"endpoint").commit())throw new IllegalStateException("Không lưu được API key");return;}
         if(s.length()>4096||s.contains("\r")||s.contains("\n"))throw new IllegalArgumentException("API key không hợp lệ");
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());
         String encrypted=Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(cipher.doFinal(s.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
-        if(!c.getSharedPreferences("api_secrets",0).edit().putString("key",encrypted).putString("endpoint",CueContext.hash(Settings.endpoint(endpoint))).commit())throw new IllegalStateException("Không lưu được API key");
+        if(!c.getSharedPreferences("api_secrets",0).edit().putString(prefix+"key",encrypted).putString(prefix+"endpoint",CueContext.hash(Settings.endpoint(endpoint))).commit())throw new IllegalStateException("Không lưu được API key");
     }
 }

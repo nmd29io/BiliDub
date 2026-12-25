@@ -2,6 +2,12 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.49
+- Editable built-in Index Translate API with separate user API profile; preserve legacy Index 35B/9B selections and default cache identity.
+- Fetch and search OpenAI-compatible model IDs via GET /models, retaining manual entry and known Index IDs when discovery is unavailable.
+- Separate signed APK and exact source ZIP into independent GitHub Actions artifacts.
+- [Release report](docs/releases/v0.12.49.md).
+
 ## v0.12.48
 - Manual video, DASH audio-only and narration-only transport modes, selected before or during playback.
 - Grouped player settings; independent opt-out of adaptive speed correction.
