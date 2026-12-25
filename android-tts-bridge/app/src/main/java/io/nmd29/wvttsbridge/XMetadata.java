@@ -17,6 +17,19 @@ final class XMetadata {
         if(!new URI(url).getPath().toLowerCase(Locale.ROOT).endsWith(".mp4"))throw new IllegalArgumentException("Unsupported X MP4");
         return url;
     }
+    /** Select only validated MP4 variants. Prefer known positive rates for data saving; unknown rates are fallback only. */
+    static String selectMp4(JSONArray variants,boolean low){
+        String best="";long rate=-1;
+        if(variants!=null)for(int i=0;i<Math.min(variants.length(),64);i++){
+            JSONObject variant=variants.optJSONObject(i);
+            if(variant==null||!"video/mp4".equals(variant.optString("content_type")))continue;
+            try{
+                String url=mp4(variant.getString("url"));long b=variant.optLong("bitrate",0);
+                if(best.isEmpty()||(!low&&b>rate)||(low&&b>0&&(rate<=0||b<rate))){best=url;rate=b;}
+            }catch(Exception ignored){}
+        }
+        return best;
+    }
     /** Public thumbnail only; never forward the X session to the image CDN. */
     static String cover(String raw){
         try{

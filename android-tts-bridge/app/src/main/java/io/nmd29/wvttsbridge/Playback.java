@@ -341,9 +341,15 @@ final class Playback {
         return true;
     }
     synchronized void onAsrSeek(String session,Runnable r){if(session.equals(id)&&incrementalAsr)asrSeekListener=r;}
+    /** Reject non-speech punctuation/format-only recognizer output before it reaches cue caches. */
+    static String cleanAsrText(String raw){
+        if(raw==null)return "";
+        String text=raw.replaceAll("\\s+"," ").trim();
+        return text.codePoints().anyMatch(Character::isLetterOrDigit)?text:"";
+    }
     synchronized boolean appendAsr(String session,long generation,double a,double b,String raw)throws Exception{
         if(!incrementalAsr||!session.equals(id)||generation!=asrGeneration)return false;
-        String text=raw.trim();int n=lines.length;
+        String text=cleanAsrText(raw);int n=lines.length;
         if(n>=50000||text.isEmpty()||text.length()>3995||!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||b>limit()+.01||n>0&&a<cueEnds[n-1]-.001)return false;
         if(seq>=0&&b<=time(clock.getAsLong()))return false;
         lines=Arrays.copyOf(lines,n+1);lines[n]=text;translated=Arrays.copyOf(translated,n+1);

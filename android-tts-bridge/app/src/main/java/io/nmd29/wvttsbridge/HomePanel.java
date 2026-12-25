@@ -9,12 +9,12 @@ import android.content.SharedPreferences;
 final class HomePanel {
     final Activity a; final ScrollView view; final LinearLayout body;
     final TextView translationFeedback,ttsFeedback;
-    final TextView translator,engine,voice,account,mpvRuntime;
+    final TextView translator,engine,voice,account,xAccount,mpvRuntime;
     final SeekBar ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final SharedPreferences prefs;
     private final int accent;
     private final Switch autoPip,backgroundAudio,deepDiagnostics,adaptiveSlow,duckVideo,defaultCaptions;
-    private final TextView defaultMode,defaultQuality,decoder,miniStyle,mergeStyle,captionStyle;
+    private final TextView defaultMode,defaultQuality,xQuality,decoder,miniStyle,mergeStyle,captionStyle;
     private static final String[] DECODERS={"Tự động","MediaCodec copy","Phần mềm (CPU)"};
     private static final String[] DECODER_VALUES={"auto-safe","mediacodec-copy","no"};
     private static final String[] MINI_STYLES={"Thanh ngang","Cửa sổ di động"};
@@ -27,12 +27,14 @@ final class HomePanel {
         a.getTheme().resolveAttribute(android.R.attr.colorAccent,v,true);accent=v.data;
         view=new ScrollView(a);view.setFillViewport(true);
         body=new LinearLayout(a);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(18),dp(16),dp(18));view.addView(body);
-        section("Tài khoản");
+        section("Nền tảng");
         account=row("Tài khoản Bilibili",()->a.startActivity(new android.content.Intent(a,BiliAccountActivity.class)));
+        defaultQuality=row("Chất lượng Bilibili mặc định",this::chooseDefaultQuality);
+        xAccount=row("Tài khoản X",()->XAccountOptions.show(a,this::refresh));
+        xQuality=row("Chất lượng X mặc định",this::chooseXQuality);
         row("Lịch sử xem",()->HistoryOptions.show(a)).setText("Quản lý");
         section("Trình phát");
         defaultMode=row("Chế độ phát mặc định",this::chooseDefaultMode);
-        defaultQuality=row("Chất lượng Bilibili mặc định",this::chooseDefaultQuality);
         decoder=row("Giải mã video",this::chooseDecoder);
         miniStyle=row("Kiểu trình thu nhỏ",this::chooseMiniStyle);
         section("Dịch");
@@ -85,6 +87,11 @@ final class HomePanel {
         String[] entries=QUALITY_LABELS.clone();entries[0]="Tự động · tốt nhất theo tài khoản";
         new PlayerDialogs.Builder(a).setTitle("Yêu cầu chất lượng · video sau").setSingleChoiceItems(entries,checked,(d,i)->{
             prefs.edit().putInt("videoQuality",QUALITY_VALUES[i]).apply();d.dismiss();refresh();
+        }).setNegativeButton("Hủy",null).show();
+    }
+    private void chooseXQuality(){
+        new PlayerDialogs.Builder(a).setTitle("Chất lượng X · video sau").setSingleChoiceItems(new String[]{"Tốt nhất có sẵn","Tiết kiệm dữ liệu · bản MP4 thấp nhất"},prefs.getBoolean("xLowQuality",false)?1:0,(d,i)->{
+            prefs.edit().putBoolean("xLowQuality",i==1).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
     private int decoderIndex(){return Math.max(0,java.util.Arrays.asList(DECODER_VALUES).indexOf(prefs.getString("videoHwdec","auto-safe")));}
@@ -147,7 +154,7 @@ final class HomePanel {
     private void message(TextView target,String text){target.setText(text);target.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);}
     void translationMessage(String text){message(translationFeedback,text);}
     void message(String text){message(ttsFeedback,text);}
-    void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));mpvRuntime.setText(MpvRuntime.available(a)?"Đã cài":"Chưa cài");autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
+    void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));mpvRuntime.setText(MpvRuntime.available(a)?"Đã cài":"Chưa cài");autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));xAccount.setText(XAccountOptions.label(a));xQuality.setText(prefs.getBoolean("xLowQuality",false)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
         engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
         defaultMode.setText(MediaMode.read(prefs.getString("mediaMode","VIDEO")).label);
         int qn=prefs.getInt("videoQuality",StreamQuality.AUTO);defaultQuality.setText(qn==StreamQuality.AUTO?"Tự động":StreamQuality.label(qn,0));

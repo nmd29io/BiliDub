@@ -2,7 +2,6 @@ package io.nmd29.wvttsbridge;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Intent;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
@@ -84,13 +83,7 @@ final class XProfilePanel {
     void close(){suspend();clearRows();}
     private void cancel(){generation++;XSource previous=job;job=null;if(previous!=null)previous.close();}
     private void clearRows(){cancel();rows.clear();seen.clear();adapter.notifyDataSetChanged();cursor="";loaded=false;more.setVisibility(View.GONE);}
-    private void account(){
-        if(!XSessionStore.present(host)){login();return;}
-        new AlertDialog.Builder(host).setTitle("Tài khoản X").setItems(new String[]{"Đăng nhập lại / đổi tài khoản","Đăng xuất khỏi BiliDub"},(d,i)->{
-            if(i==0)login();else if(XSessionStore.clear(host)){scope="";resume();}else status.setText("Không xóa được phiên X");
-        }).setNegativeButton("Đóng",null).show();
-    }
-    private void login(){host.startActivity(new Intent(host,XLoginActivity.class));}
+    private void account(){XAccountOptions.show(host,this::resume);}
     private boolean requireSession(){if(XSessionStore.present(host))return true;status.setText("Cần đăng nhập X cho chức năng này.");return false;}
     private void switchMode(XTimeline.Mode m){if(!requireSession())return;mode=m;current="";style();load(true);}
     private void profile(String name){mode=XTimeline.Mode.PROFILE;current=name;handle.setText("@"+name);style();load(true);}

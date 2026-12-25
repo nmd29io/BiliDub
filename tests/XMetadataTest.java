@@ -14,6 +14,16 @@ final class XMetadataTest {
             try{XMetadata.mp4(bad);throw new AssertionError("accepted unsafe URL");}catch(IllegalArgumentException expected){}
         }
         XMetadata.Entry e=new XMetadata.Entry(id,1,meta);check(e.url.equals("https://x.com/i/status/"+id+"/video/1"),"preview ID");
+        JSONArray variants=new JSONArray()
+            .put(new JSONObject().put("content_type","video/mp4").put("url","https://video.twimg.com/unknown.mp4"))
+            .put(new JSONObject().put("content_type","video/mp4").put("url","https://video.twimg.com/low.mp4").put("bitrate",256000))
+            .put(new JSONObject().put("content_type","video/mp4").put("url","https://video.twimg.com/high.mp4").put("bitrate",2000000))
+            .put(new JSONObject().put("content_type","video/mp4").put("url","https://evil.test/fake.mp4").put("bitrate",1))
+            .put(new JSONObject().put("content_type","application/x-mpegURL").put("url","https://video.twimg.com/playlist.m3u8").put("bitrate",9999999));
+        check(XMetadata.selectMp4(variants,false).endsWith("/high.mp4"),"default highest MP4");
+        check(XMetadata.selectMp4(variants,true).endsWith("/low.mp4"),"data saving lowest known MP4");
+        check(XMetadata.selectMp4(new JSONArray().put(variants.getJSONObject(0)),true).endsWith("/unknown.mp4"),"unknown bitrate fallback");
+        check(XMetadata.selectMp4(new JSONArray().put(variants.getJSONObject(3)),false).isEmpty(),"reject unsafe variant");
         String thumb="https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/test.jpg";
         check(XMetadata.cover(thumb).equals(thumb),"X thumb");
         check(new XMetadata.Entry(id,1,meta.put("cover",thumb)).cover.equals(thumb),"preview cover");

@@ -34,12 +34,13 @@ final class XSource implements AutoCloseable {
         }
         return null;
     }
-    JSONObject resolve(String raw)throws Exception{
+    JSONObject resolve(String raw)throws Exception{return resolve(raw,false);}
+    JSONObject resolve(String raw,boolean low)throws Exception{
         String[] id=identity(raw);if(id==null)throw new IOException("Link X không hợp lệ");
         int part=Integer.parseInt(id[1]);
         try{
             BridgeLog.add("X · GraphQL · "+(session==null?"guest":"session")+" · đang lấy metadata");
-            JSONObject result=XGraphql.parse(get(auth(XGraphql.tweet(id[0],"")),"X · GraphQL"),id[0],part,this::vmap);
+            JSONObject result=XGraphql.parse(get(auth(XGraphql.tweet(id[0],"")),"X · GraphQL"),id[0],part,this::vmap,low);
             BridgeLog.add("X · GraphQL · MP4 sẵn sàng");
             return result;
         }catch(Exception e){

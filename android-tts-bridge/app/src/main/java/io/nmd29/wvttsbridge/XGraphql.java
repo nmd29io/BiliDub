@@ -66,7 +66,8 @@ final class XGraphql {
     }
     interface VmapReader{String read(String url)throws Exception;}
     static JSONObject parse(JSONObject response,String id,int part)throws Exception{return parse(response,id,part,null);}
-    static JSONObject parse(JSONObject response,String id,int part,VmapReader reader)throws Exception{
+    static JSONObject parse(JSONObject response,String id,int part,VmapReader reader)throws Exception{return parse(response,id,part,reader,false);}
+    static JSONObject parse(JSONObject response,String id,int part,VmapReader reader,boolean low)throws Exception{
         JSONArray errors=response.optJSONArray("errors");
         if(errors!=null)for(int i=0;i<errors.length();i++){
             JSONObject error=errors.optJSONObject(i);
@@ -90,13 +91,7 @@ final class XGraphql {
         }
         if(part<1||part>videos.size())throw new IOException("X · không có video công khai");
         JSONObject selected=videos.get(part-1),info=selected.getJSONObject("video_info");
-        String best="";long rate=-1;
-        JSONArray variants=info.optJSONArray("variants");
-        if(variants!=null)for(int i=0;i<Math.min(variants.length(),64);i++){
-            JSONObject v=variants.optJSONObject(i);
-            if(v==null||!"video/mp4".equals(v.optString("content_type")))continue;
-            try{String url=XMetadata.mp4(v.getString("url"));long b=v.optLong("bitrate",0);if(b>rate){rate=b;best=url;}}catch(Exception ignored){}
-        }
+        String best=XMetadata.selectMp4(info.optJSONArray("variants"),low);
         JSONObject user=at(tweet,"core","user_results","result");
         JSONObject author=at(user,"core");if(author==null)author=at(user,"legacy");
         JSONObject size=selected.optJSONObject("original_info");

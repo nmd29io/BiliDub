@@ -85,7 +85,7 @@ final class XVideoPanel {
     private void cancel(){generation++;XSource old=job;job=null;if(old!=null)old.close();refresh.setEnabled(true);more.setEnabled(true);}
     private void load(boolean reset){
         if(!active||closed||job!=null||(!reset&&cursor.isEmpty()))return;
-        if(comments&&!XSessionStore.present(host)){status.setText("Đăng nhập X trong Khám phá để xem bình luận.");loaded=true;return;}
+        if(comments&&!XSessionStore.present(host)){status.setText("Đăng nhập X trong Cài đặt hoặc Khám phá để xem bình luận.");loaded=true;return;}
         if(!comments&&media.xHandle.isEmpty()){status.setText("Chưa xác định được tác giả.");loaded=true;return;}
         if(reset){rows.clear();seen.clear();cursor="";adapter.notifyDataSetChanged();}
         final String next=cursor,requestScope=scope;

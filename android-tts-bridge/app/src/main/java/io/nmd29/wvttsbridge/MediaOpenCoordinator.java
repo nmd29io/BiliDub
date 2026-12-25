@@ -35,6 +35,7 @@ final class MediaOpenCoordinator implements AutoCloseable {
             validate(raw);if(!RuntimeAccess.beginOpen())throw new java.io.IOException("Đang thay đổi runtime · thử lại sau");openingLease=true;PlaybackService.acquireUse();held=true;
             host.startForegroundService(new Intent(host,PlaybackService.class));
             final int preference=TtsChoices.prefs(host).getInt("videoQuality",StreamQuality.AUTO);
+            final boolean xLowQuality=TtsChoices.prefs(host).getBoolean("xLowQuality",false);
             BiliSource source=new BiliSource(host,trace);resolver=source;
             new Thread(()->{
                 boolean adopted=false;SubtitlePrefetch prefetch=null;
@@ -48,7 +49,7 @@ final class MediaOpenCoordinator implements AutoCloseable {
                     if(x){
                         String xScope=XSessionStore.scope(host);
                         XSession xSession=XSessionStore.read(host);
-                        try(XSource xs=new XSource(xSession)){xResolver=xs;if(canceled)return;data=xs.resolve(raw);}finally{xResolver=null;}
+                        try(XSource xs=new XSource(xSession)){xResolver=xs;if(canceled)return;data=xs.resolve(raw,xLowQuality);}finally{xResolver=null;}
                         if(!xScope.equals(XSessionStore.scope(host)))throw new java.io.IOException("X · tài khoản đã thay đổi");
                     }
                     else if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step),preference,prefetch::start);

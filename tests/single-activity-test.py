@@ -379,3 +379,13 @@ assert 'xComments.portraitCollapse(this::setXPortraitCompact)' in overlay
 assert 'int vh=inlineVideoHeight(w,h)' in overlay
 assert 'xRelated.active(visible&&contentPage==0)' in overlay and 'xComments.active(visible&&contentPage==1)' in overlay
 print('PASS X inline portrait collapse, active-only community panels')
+
+# X platform settings share one account action and affect only subsequent X media opens.
+x_options=(java/'XAccountOptions.java').read_text()
+assert 'XAccountOptions.show(a,this::refresh)' in general and 'XAccountOptions.show(host,this::resume)' in xp
+assert 'XSessionStore.clear(host)' in x_options and 'XLoginActivity.class' in x_options
+assert 'getBoolean("xLowQuality",false)' in opening and 'xs.resolve(raw,xLowQuality)' in opening
+assert 'XMetadata.selectMp4(info.optJSONArray("variants"),low)' in (java/'XGraphql.java').read_text()
+assert 'Playback.cleanAsrText(engine.recognize(samples))' in (java/'AsrJob.java').read_text()
+assert 'String text=cleanAsrText(raw);int n=lines.length;' in (java/'Playback.java').read_text()
+print('PASS X shared settings routing and ASR non-speech cue gate')

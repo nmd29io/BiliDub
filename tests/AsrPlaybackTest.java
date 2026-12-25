@@ -48,6 +48,11 @@ final class AsrPlaybackTest {
     }
     public static void main(String[] args)throws Exception{
         deferredTrack();xTimeline();
+        for(String noise:new String[]{null,"","   ",".","...","。","…","?!","\\u200b。","· - ♪"})
+            check(Playback.cleanAsrText(noise).isEmpty(),"reject non-speech ASR output");
+        for(String speech:new String[]{"嗯。","好!","Yes.","Ừ.","1","あ","안녕!"})
+            check(Playback.cleanAsrText(speech).equals(speech),"retain real short/multilingual speech");
+        check(Playback.cleanAsrText("  hello\\n  world. ").equals("hello world."),"normalize whitespace");
         check(AsrWindow.next(4,20,60,2)==23.5,"skip stale windows");
         check(AsrWindow.ready(14,0,60)&&!AsrWindow.ready(15,0,60),"bounded ahead");
         check(!AsrWindow.publish(4,4),"no expired cues");
@@ -66,6 +71,8 @@ final class AsrPlaybackTest {
             p.load(id,"none",new JSONArray(),m);
             p.sync(state(id,1,0,false));check(p.beginAsr(id,"zh","local"),"fallback only");
             long gen=p.asrGeneration(id);
+            check(!p.appendAsr(id,gen,0,2,"."),"silent punctuation must not enter timeline");
+            check(p.rowCount(id)==0,"no translation/TTS cue for silence");
             check(p.appendAsr(id,gen,2,4,"a"),"first window");
             int stops=out.stops;
             check(p.appendAsr(id,gen,4,8,"b"),"append second");

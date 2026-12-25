@@ -41,7 +41,7 @@ final class AsrJob implements Runnable,AutoCloseable {
                     stage="giải mã PCM";float[] samples=audio.read(start,end);
                     if(!valid()||generation!=playback.asrGeneration(media.id))continue;
                     String text;
-                    stage="nhận dạng";try{text=AsrWindow.quiet(samples)?"":engine.recognize(samples).replaceAll("\\s+"," ").trim();}
+                    stage="nhận dạng";try{text=AsrWindow.quiet(samples)?"":Playback.cleanAsrText(engine.recognize(samples));}
                     catch(Exception e){if(valid()&&generation!=playback.asrGeneration(media.id))continue;throw e;}
                     if(!valid()||generation!=playback.asrGeneration(media.id))continue;
                     if(first){BridgeLog.add("ASR · PCM "+samples.length+" mẫu · "+(text.isEmpty()?"chưa có lời nhận dạng":"đã nhận dạng"));first=false;}
