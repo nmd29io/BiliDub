@@ -1,8 +1,8 @@
-# ASR chạy trước và mở video X — v0.12.50
+# ASR chạy trước và mở video X
 
 ## Phạm vi và cách dùng
 
-- Dán link bài X/Twitter công khai hoặc chia sẻ text vào BiliDub. Chỉ lấy MP4 từ CDN `video.twimg.com` qua metadata embed của X. Không có login X, bình luận, tải timeline hoặc proxy bên thứ ba; X có thể thay đổi endpoint hoặc giới hạn bài nhúng. Không gửi cookie Bilibili và không đồng bộ lịch sử X vào Bilibili.
+- Dán link bài X/Twitter công khai hoặc chia sẻ text vào BiliDub. Chỉ lấy MP4 từ CDN `video.twimg.com` qua metadata embed của X; nếu không lấy được, thử API công khai [FxEmbed](https://github.com/FxEmbed/FxEmbed) v2, gửi ID bài công khai (không gửi cookie, khóa hay URL đã ký). Chọn nền tảng bằng tiêu đề Khám phá; X hỗ trợ danh sách media công khai theo @handle qua FxEmbed. Không có đăng nhập X, bình luận, feed cá nhân hay tìm từ khóa (OpenAPI FxEmbed ghi 503). Endpoint bên thứ ba có thể thay đổi hoặc giới hạn bài. Không gửi cookie Bilibili và không đồng bộ lịch sử X vào Bilibili.
 - Phụ đề Bilibili đã xác minh luôn được ưu tiên. Nếu API xác nhận không có phụ đề (hoặc X không có track), ASR mới hoạt động. Lỗi tải phụ đề tạm thời không thay thế một track chưa được xác minh bằng ASR.
 - Trong Cài đặt → Model ASR chọn Sherpa offline (mặc định), tải runtime riêng nếu chưa có, chọn model đã tải và ngôn ngữ phù hợp. Model Zipformer chạy nhận dạng từng cửa sổ (khởi tạo stream ngắn), SenseVoice INT8 phù hợp nhiều ngôn ngữ. Hai luồng chạy độc lập: 2 thread inference; không thay đổi MPV/Piper.
 - API ASR tùy chỉnh: HTTPS base URL tương thích OpenAI, model và key tùy chọn. POST multipart WAV 16 kHz mono lên `/audio/transcriptions`, JSON `text`. Key ASR lưu riêng bằng Android Keystore, gắn với endpoint; không tự chuyển offline sang API hoặc gửi cookie. API chỉ dùng nếu người dùng chọn.

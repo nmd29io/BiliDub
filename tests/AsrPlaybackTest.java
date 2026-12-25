@@ -32,8 +32,22 @@ final class AsrPlaybackTest {
             try{p.attachDeferred(id,"zh",cues,track);throw new AssertionError("duplicate track accepted");}catch(IllegalArgumentException expected){}
         }finally{p.close();}
     }
+    static void xTimeline()throws Exception{
+        AtomicLong now=new AtomicLong(10);
+        AdaptivePlaybackTest.Output out=new AdaptivePlaybackTest.Output();
+        Playback p=new Playback((lang,items,cb)->{cb.accept(items.getString(0));return SpeechSyncTest.wav(100);},out,now::get,null);
+        try{
+            String status="1800000000000000000",route="/x/status/"+status+"/video/1";
+            String id=p.source(new JSONObject().put("state","searching").put("route",route)).getString("id");
+            JSONObject m=new JSONObject().put("platform","x").put("statusId",status).put("part",1).put("duration",60).put("expected",60).put("title","X video").put("track","").put("method","none").put("verification","none");
+            p.load(id,"none",new JSONArray(),m);
+            p.sync(state(id,1,0,false));check(p.beginAsr(id,"en","test"),"X starts ASR without CID");
+            check(p.appendAsr(id,p.asrGeneration(id),1,4,"public speech"),"X ASR appends to playback");
+            check(p.rowCount(id)==1&&p.row(id,0).original.equals("public speech"),"X transcript");
+        }finally{p.close();}
+    }
     public static void main(String[] args)throws Exception{
-        deferredTrack();
+        deferredTrack();xTimeline();
         check(AsrWindow.next(4,20,60,2)==23.5,"skip stale windows");
         check(AsrWindow.ready(14,0,60)&&!AsrWindow.ready(15,0,60),"bounded ahead");
         check(!AsrWindow.publish(4,4),"no expired cues");

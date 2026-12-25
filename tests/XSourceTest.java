@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge;
 
 import org.json.*;
+import okhttp3.*;
 
 final class XSourceTest {
     static void check(boolean value,String label){if(!value)throw new AssertionError(label);}
@@ -24,6 +25,25 @@ final class XSourceTest {
         String[] ids={id,"1937341563369124218","1000000000000000000","2000000000000000000","1534728123485274112"};
         String[] tokens={"4d2v7cbm2xj","4p2c62ssoa4","2f9lc2ug9mm","4uj6o5owj98","3pxhntc8y9q"};
         for(int i=0;i<ids.length;i++)check(XSource.token(ids[i]).equals(tokens[i]),"embed token "+i);
-        System.out.println("PASS X public embed identity, metadata, and CDN boundaries");
+        java.util.List<String> hosts=new java.util.ArrayList<>();
+        JSONObject fxVideo=new JSONObject().put("type","video").put("url","https://video.twimg.com/fx.mp4").put("duration",3);
+        JSONObject post=new JSONObject().put("type","status").put("id",id).put("media",new JSONObject().put("videos",new JSONArray().put(fxVideo)));
+        OkHttpClient fake=new OkHttpClient.Builder().addInterceptor(chain->{
+            Request req=chain.request();hosts.add(req.url().host());
+            check(req.header("Cookie")==null&&req.header("Authorization")==null,"public request has no credentials");
+            String body="{}";int code=503;
+            if(req.url().host().equals("api.fxtwitter.com")){
+                check(req.url().encodedPath().equals("/2/status/"+id),"fx lookup by post ID only");
+                body=new JSONObject().put("code",200).put("status",post).toString();code=200;
+            }
+            return new Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
+                .body(ResponseBody.create(MediaType.parse("application/json"),body)).build();
+        }).build();
+        try(XSource resolver=new XSource(fake)){
+            JSONObject recovered=resolver.resolve("https://x.com/example/status/"+id);
+            check(recovered.getJSONObject("media").getString("video").equals("https://video.twimg.com/fx.mp4"),"fallback after embed HTTP error");
+        }
+        check(hosts.equals(java.util.Arrays.asList("cdn.syndication.twimg.com","api.fxtwitter.com")),"direct first, public fallback second");
+        System.out.println("PASS X public embed identity, metadata, CDN boundaries and mock HTTP fallback");
     }
 }

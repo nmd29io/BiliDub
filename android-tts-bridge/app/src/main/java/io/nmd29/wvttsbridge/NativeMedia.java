@@ -34,9 +34,7 @@ final class NativeMedia implements TitleRef {
         qualities=StreamQuality.read(stream,isX);apiQuality=stream.optInt("qn",qualities.get(0).qn);
     }
     static String xCdn(String raw)throws Exception{
-        URI u=new URI(raw);
-        if(raw.length()>8192||!"https".equalsIgnoreCase(u.getScheme())||!"video.twimg.com".equalsIgnoreCase(u.getHost())||u.getUserInfo()!=null||u.getFragment()!=null||(u.getPort()!=-1&&u.getPort()!=443))throw new IllegalArgumentException("Unsupported X CDN");
-        return raw;
+        return XMetadata.cdn(raw);
     }
     static String cdn(String raw) throws Exception {
         if(raw.length()>8192||raw.indexOf('\r')>=0||raw.indexOf('\n')>=0)throw new IllegalArgumentException("Invalid stream URL");

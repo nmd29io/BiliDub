@@ -310,12 +310,12 @@ public final class PlaybackService extends Service {
     // Called under nativeLock. ASR is a fallback, never replaces a validated subtitle track.
     private void startAsr(NativeMedia expected){
         AsrConfig cfg=AsrConfig.read(this);
-        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles)return;
-        if("offline".equals(cfg.mode)&&!AsrRuntime.installed(this)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";return;}
+        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles){if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
+        if("offline".equals(cfg.mode)&&!AsrRuntime.installed(this)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";BridgeLog.add("ASR · chưa cài runtime");return;}
         try{
             if("offline".equals(cfg.mode)){
                 boolean installed=false;for(AsrModels.Pack p:AsrModels.list(this))if(p.id.equals(cfg.model)&&AsrConfig.compatible(p,cfg.language)&&AsrModels.installed(AsrModels.root(this),p))installed=true;
-                if(!installed){expected.subtitleError="Chưa chọn model ASR phù hợp · video vẫn phát";return;}
+                if(!installed){expected.subtitleError="Chưa chọn model ASR phù hợp · video vẫn phát";BridgeLog.add("ASR · chưa cài/chọn model phù hợp");return;}
             }else if(!"api".equals(cfg.mode)||cfg.url.isEmpty())return;
             Settings config=Settings.load(getFilesDir());config.language(cfg.language);
             if(config.translate&&!config.translates(cfg.language)&&!"vi".equals(cfg.language))BridgeLog.add("ASR · ngôn ngữ này cần bộ dịch API đa ngôn ngữ");
