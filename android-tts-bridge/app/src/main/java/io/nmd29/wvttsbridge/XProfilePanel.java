@@ -17,7 +17,7 @@ final class XProfilePanel {
     private final TextView status;
     private final Button more,account,forYou,following;
     private final ListView list;
-    private final ArrayAdapter<String> adapter;
+    private final BaseAdapter adapter;
     private final ArrayList<XTimeline.Row> rows=new ArrayList<>();
     private final HashSet<String> seen=new HashSet<>();
     private XSource job;
@@ -37,9 +37,30 @@ final class XProfilePanel {
         status=new TextView(a);status.setTextSize(13);status.setPadding(dp(5),dp(6),dp(5),dp(6));view.addView(status);
         list=new ListView(a);list.setNestedScrollingEnabled(true);list.setDividerHeight(dp(1));
         more=button("Tải thêm",()->load(false));more.setVisibility(View.GONE);list.addFooterView(more,null,false);
-        adapter=new ArrayAdapter<>(a,android.R.layout.simple_list_item_1,new ArrayList<>());list.setAdapter(adapter);
+        adapter=new BaseAdapter(){
+            public int getCount(){return rows.size();}
+            public Object getItem(int i){return rows.get(i);}
+            public long getItemId(int i){return i;}
+            public View getView(int i,View recycled,ViewGroup parent){
+                VideoRow r=recycled instanceof VideoRow?(VideoRow)recycled:new VideoRow();
+                XTimeline.Row item=rows.get(i);r.label.setText(item.label);
+                r.cover.setVisibility(item.url.isEmpty()?View.GONE:View.VISIBLE);
+                CoverLoader.bind(r.cover,item.cover,FeedCache.epoch());
+                return r;
+            }
+        };list.setAdapter(adapter);
         list.setOnItemClickListener((p,v,i,id)->{if(i>=0&&i<rows.size()){XTimeline.Row r=rows.get(i);if(!r.url.isEmpty())open.accept(r.url);else profile(r.handle);}});
         view.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+    }
+    private final class VideoRow extends LinearLayout{
+        final ImageView cover;final TextView label;
+        VideoRow(){
+            super(host);setGravity(Gravity.CENTER_VERTICAL);setPadding(dp(4),dp(7),dp(4),dp(7));
+            cover=new ImageView(host);cover.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.setBackgroundColor(0xff202020);
+            LinearLayout.LayoutParams image=new LinearLayout.LayoutParams(dp(124),dp(72));image.rightMargin=dp(10);addView(cover,image);
+            label=new TextView(host);label.setTextSize(14);label.setMaxLines(5);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        }
     }
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String label,Runnable action){Button b=new Button(host);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setMinimumWidth(0);b.setMinWidth(0);b.setOnClickListener(v->action.run());return b;}
@@ -62,7 +83,7 @@ final class XProfilePanel {
     void suspend(){active=false;if(job!=null){cancel();status.setText(rows.isEmpty()?"Đã dừng tải · chọn lại tab hoặc tìm kiếm":"Đã dừng tải thêm");more.setVisibility(cursor.isEmpty()?View.GONE:View.VISIBLE);}}
     void close(){suspend();clearRows();}
     private void cancel(){generation++;XSource previous=job;job=null;if(previous!=null)previous.close();}
-    private void clearRows(){cancel();rows.clear();seen.clear();adapter.clear();cursor="";loaded=false;more.setVisibility(View.GONE);}
+    private void clearRows(){cancel();rows.clear();seen.clear();adapter.notifyDataSetChanged();cursor="";loaded=false;more.setVisibility(View.GONE);}
     private void account(){
         if(!XSessionStore.present(host)){login();return;}
         new AlertDialog.Builder(host).setTitle("Tài khoản X").setItems(new String[]{"Đăng nhập lại / đổi tài khoản","Đăng xuất khỏi BiliDub"},(d,i)->{
@@ -94,7 +115,8 @@ final class XProfilePanel {
                 XTimeline.Page page=source.browse(m,q,next);
                 host.runOnUiThread(()->{
                     if(!active||generation!=request||!requestScope.equals(XSessionStore.scope(host)))return;job=null;loaded=true;
-                    for(XTimeline.Row item:page.rows)if(rows.size()<500&&seen.add(item.key())){rows.add(item);adapter.add(item.label);}
+                    for(XTimeline.Row item:page.rows)if(rows.size()<500&&seen.add(item.key())){rows.add(item);}
+                    adapter.notifyDataSetChanged();
                     cursor=rows.size()>=500||next.equals(page.cursor)?"":page.cursor;
                     status.setText(rows.size()+(m==XTimeline.Mode.PEOPLE_SEARCH?" tài khoản":" video")+(page.rows.isEmpty()?" · trang này không có kết quả phù hợp":""));more.setVisibility(cursor.isEmpty()?View.GONE:View.VISIBLE);
                 });

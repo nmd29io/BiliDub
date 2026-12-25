@@ -17,6 +17,16 @@ final class XMetadata {
         if(!new URI(url).getPath().toLowerCase(Locale.ROOT).endsWith(".mp4"))throw new IllegalArgumentException("Unsupported X MP4");
         return url;
     }
+    /** Public thumbnail only; never forward the X session to the image CDN. */
+    static String cover(String raw){
+        try{
+            URI u=new URI(raw);
+            if(raw.length()>2048||!"https".equalsIgnoreCase(u.getScheme())||!"pbs.twimg.com".equalsIgnoreCase(u.getHost())||u.getUserInfo()!=null||u.getFragment()!=null||(u.getPort()!=-1&&u.getPort()!=443))return "";
+            String path=u.getPath();
+            if(path==null||!path.matches("/(?:media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)/[A-Za-z0-9_./-]+")||path.contains(".."))return "";
+            return raw;
+        }catch(Exception e){return "";}
+    }
     static String bounded(String raw,int max){String s=raw.replaceAll("\\s+"," ").trim();return s.substring(0,Math.min(max,s.length()));}
     static JSONObject result(String id,int part,double duration,String title,String author,String url,int width,int height)throws Exception{
         if(!Double.isFinite(duration)||duration<=0||duration>86400)throw new IOException("X · thiếu thời lượng video");
@@ -29,9 +39,9 @@ final class XMetadata {
             .put("cues",new JSONArray()).put("media",new JSONObject().put("video",mp4(url)).put("qn",0)).put("subtitlePending",false);
     }
     static final class Entry {
-        final String url,title,author;final double duration;
+        final String url,title,author,cover;final double duration;
         Entry(String id,int part,JSONObject metadata)throws Exception{
-            url="https://x.com/i/status/"+id+"/video/"+part;title=metadata.getString("title");author=metadata.getString("author");duration=metadata.getDouble("duration");
+            url="https://x.com/i/status/"+id+"/video/"+part;title=metadata.getString("title");author=metadata.getString("author");duration=metadata.getDouble("duration");cover=XMetadata.cover(metadata.optString("cover"));
         }
         String label(){long seconds=(long)duration;return title+"\n"+author+" · "+String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60);}
     }

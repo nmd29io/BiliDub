@@ -8,7 +8,7 @@ final class XSessionTimelineTest{
     static void check(boolean b,String label){if(!b)throw new AssertionError(label);}
     static JSONObject obj(String... kv)throws Exception{JSONObject o=new JSONObject();for(int i=0;i<kv.length;i+=2)o.put(kv[i],kv[i+1]);return o;}
     static JSONObject result(String id,JSONObject user)throws Exception{
-        JSONObject v=obj("type","video").put("video_info",new JSONObject().put("duration_millis",3000).put("variants",new JSONArray().put(obj("content_type","video/mp4","url","https://video.twimg.com/v.mp4"))));
+        JSONObject v=obj("type","video","media_url_https","https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/test.jpg").put("video_info",new JSONObject().put("duration_millis",3000).put("variants",new JSONArray().put(obj("content_type","video/mp4","url","https://video.twimg.com/v.mp4"))));
         return obj("__typename","Tweet","rest_id",id).put("legacy",obj("id_str",id,"full_text","Example").put("extended_entities",new JSONObject().put("media",new JSONArray().put(v))))
             .put("core",new JSONObject().put("user_results",new JSONObject().put("result",user)));
     }
@@ -42,6 +42,7 @@ final class XSessionTimelineTest{
         JSONObject home=wrap("home","home_timeline_urt","",entries);
         XTimeline.Page p=XTimeline.parse(home,XTimeline.Mode.FOR_YOU);
         check(p.rows.size()==1&&p.rows.get(0).url.endsWith(id+"/video/1")&&p.cursor.equals("next"),"home dedup and cursor");
+        check(p.rows.get(0).cover.equals("https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/test.jpg"),"timeline cover");
         check(XTimeline.parse(home,XTimeline.Mode.FOLLOWING).rows.size()==1,"following");
         JSONObject hidden=new JSONObject(user.toString());hidden.getJSONObject("legacy").put("protected",true);
         check(XGraphql.preview(result(id,hidden)).isEmpty(),"no protected post preview");
@@ -52,18 +53,32 @@ final class XSessionTimelineTest{
         JSONObject profile=new JSONObject().put("data",new JSONObject().put("user",new JSONObject().put("result",new JSONObject(user.toString()).put("timeline_v2",new JSONObject().put("timeline",home.getJSONObject("data").getJSONObject("home").getJSONObject("home_timeline_urt"))))));
         check(XTimeline.userId(profile).equals("123456")&&XTimeline.parse(profile,XTimeline.Mode.PROFILE).rows.size()==1,"profile");
         try{XTimeline.parse(new JSONObject(),XTimeline.Mode.FOR_YOU);throw new AssertionError("missing timeline accepted");}catch(IOException expected){}
+        JSONObject reply=result("1800000000000000001",user);
+        reply.getJSONObject("legacy").put("in_reply_to_status_id_str",id);
+        JSONObject nested=result("1800000000000000002",user);
+        nested.getJSONObject("legacy").put("in_reply_to_status_id_str","1800000000000000001");
+        JSONArray commentsEntries=new JSONArray().put(entry(new JSONObject().put("itemContent",nativeItem)))
+            .put(entry(new JSONObject().put("items",new JSONArray().put(new JSONObject().put("item",new JSONObject().put("itemContent",item("tweet_results",reply))))
+                .put(new JSONObject().put("item",new JSONObject().put("itemContent",item("tweet_results",nested)))))))
+            .put(entry(obj("cursorType","Bottom","value","more")));
+        JSONObject comments=new JSONObject().put("data",new JSONObject().put("threaded_conversation_with_injections_v2",new JSONObject().put("instructions",new JSONArray().put(obj("type","TimelineAddEntries").put("entries",commentsEntries)))));
+        XTimeline.Page replies=XTimeline.parseComments(comments,id);
+        check(replies.rows.size()==1&&replies.rows.get(0).url.endsWith("1800000000000000001")&&replies.cursor.equals("more"),"only direct public replies and pagination");
+        check(XTimeline.comments(id,"more").url().encodedPath().endsWith("/TweetDetail"),"direct comment operation");
+        try(XSource guest=new XSource(new OkHttpClient())){try{guest.comments(id,"");throw new AssertionError("guest comments accepted");}catch(IOException expected){}}
         List<String> operations=new ArrayList<>();
         OkHttpClient fake=new OkHttpClient.Builder().addInterceptor(chain->{
             Request r=chain.request();operations.add(r.url().encodedPath());
             check(r.url().host().equals("x.com")&&r.header("Cookie")!=null&&r.header("x-guest-token")==null,"session uses X only");
-            String body=r.url().encodedPath().endsWith("UserByScreenName")?profile.toString():r.url().encodedPath().endsWith("UserVideoTimeline")?profile.toString():home.toString();
+            String body=r.url().encodedPath().endsWith("UserByScreenName")?profile.toString():r.url().encodedPath().endsWith("UserVideoTimeline")?profile.toString():r.url().encodedPath().endsWith("TweetDetail")?comments.toString():home.toString();
             return new Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(ResponseBody.create(MediaType.parse("application/json"),body)).build();
         }).build();
         try(XSource source=new XSource(fake,session)){
             check(source.browse(XTimeline.Mode.PROFILE,"example","").rows.size()==1,"direct profile");
             check(source.browse(XTimeline.Mode.FOR_YOU,"","").rows.size()==1,"direct session home");
+            check(source.comments(id,"").rows.size()==1,"direct X session comment");
         }
-        check(operations.size()==3,"no intermediary or guest activation during session");
+        check(operations.size()==4,"no intermediary or guest activation during session");
         for(String url:new String[]{"https://evil.test/x-web/file.js","https://abs.twimg.com.evil.test/x-web/file.js","https://abs.twimg.com/other/file.js"}){
             try{XTransactionId.asset(url);throw new AssertionError("unsafe signing asset");}catch(IOException expected){}
         }

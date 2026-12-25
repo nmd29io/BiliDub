@@ -12,9 +12,20 @@ final class GesturePolicy {
     }
     // 6: portrait minimize, 8: enter fullscreen, 9: leave fullscreen.
     static int playerSwipe(float dx,float dy,float slop,boolean fullscreen){
+        return playerSwipe(dx,dy,slop,fullscreen,false);
+    }
+    static int playerSwipe(float dx,float dy,float slop,boolean fullscreen,boolean minimizePortraitFullscreen){
         if(Math.abs(dy)<=slop||Math.abs(dy)<=Math.abs(dx)*1.35f)return 0;
-        if(fullscreen)return dy>0?9:0;
+        if(fullscreen)return dy>0?(minimizePortraitFullscreen?6:9):0;
         return dy>0?6:8;
+    }
+    /** Up collapses the portrait video; down expands only from the top of the content. */
+    static int portraitContentResize(float dx,float dy,float threshold,boolean atTop){
+        if(Math.abs(dy)<=threshold||Math.abs(dy)<=Math.abs(dx)*1.35f)return 0;
+        return dy<0?1:atTop?-1:0;
+    }
+    static int portraitHeight(int width,int height,int minVideo,int reserved,boolean compact){
+        return Math.min(compact?width*9/16:width*16/9,Math.max(minVideo,height-reserved));
     }
     /** Keep the retained tab's top at the transformed video's bottom. */
     static float tabOffset(float videoTop,float videoHeight,float tabTop){return videoTop+videoHeight-tabTop;}

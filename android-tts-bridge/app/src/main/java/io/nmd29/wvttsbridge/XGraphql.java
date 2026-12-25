@@ -49,7 +49,7 @@ final class XGraphql {
     private static JSONObject at(JSONObject root,String... path){
         for(String key:path){if(root==null)return null;root=root.optJSONObject(key);}return root;
     }
-    private static JSONObject publicTweet(JSONObject tweet)throws IOException{
+    static JSONObject publicTweet(JSONObject tweet)throws IOException{
         if(tweet==null)throw new IOException("X · bài không khả dụng");
         // Visibility wrappers may include actual restriction information. Fail closed.
         if("TweetWithVisibilityResults".equals(tweet.optString("__typename"))){
@@ -100,7 +100,18 @@ final class XGraphql {
         JSONObject user=at(tweet,"core","user_results","result");
         JSONObject author=at(user,"core");if(author==null)author=at(user,"legacy");
         JSONObject size=selected.optJSONObject("original_info");
-        return XMetadata.result(id,part,info.optLong("duration_millis")/1000.0,legacy.optString("full_text"),author==null?"X":author.optString("name","X"),best,size==null?0:size.optInt("width"),size==null?0:size.optInt("height"));
+        JSONObject resolved=XMetadata.result(id,part,info.optLong("duration_millis")/1000.0,legacy.optString("full_text"),author==null?"X":author.optString("name","X"),best,size==null?0:size.optInt("width"),size==null?0:size.optInt("height"));
+        JSONObject metadata=resolved.getJSONObject("metadata").put("cover",XMetadata.cover(selected.optString("media_url_https")));
+        String handle=author==null?"":author.optString("screen_name");
+        if(handle.matches("[A-Za-z0-9_]{1,15}"))metadata.put("xHandle",handle);
+        JSONObject note=at(tweet,"note_tweet","note_tweet_results","result");
+        String text=note==null?legacy.optString("full_text"):note.optString("text",legacy.optString("full_text"));
+        metadata.put("xText",text.substring(0,Math.min(4000,text.length())));
+        JSONObject views=tweet.optJSONObject("views");
+        if(views!=null)metadata.put("views",Math.max(-1,views.optLong("count",-1)));
+        try{java.text.SimpleDateFormat date=new java.text.SimpleDateFormat("EEE MMM dd HH:mm:ss Z yyyy",Locale.US);date.setLenient(false);metadata.put("published",date.parse(legacy.optString("created_at")).getTime()/1000);}catch(Exception ignored){}
+        metadata.put("xLikes",legacy.optLong("favorite_count",-1)).put("xReplies",legacy.optLong("reply_count",-1)).put("xReposts",legacy.optLong("retweet_count",-1));
+        return resolved;
     }
     /** Timeline preview contains only public native X video posts; no stream URL is retained. */
     static List<XMetadata.Entry> preview(JSONObject candidate){
@@ -123,7 +134,7 @@ final class XGraphql {
                     if(item!=null&&"video/mp4".equals(item.optString("content_type")))try{XMetadata.mp4(item.getString("url"));valid=true;break;}catch(Exception ignored){}
                 }
                 double duration=info.optLong("duration_millis")/1000d;
-                if(valid&&duration>0&&duration<=86400)out.add(new XMetadata.Entry(id,i+1,new JSONObject().put("title",XMetadata.bounded(legacy.optString("full_text","Video X"),250)).put("author",XMetadata.bounded(name,100)).put("duration",duration)));
+                if(valid&&duration>0&&duration<=86400)out.add(new XMetadata.Entry(id,i+1,new JSONObject().put("title",XMetadata.bounded(legacy.optString("full_text","Video X"),250)).put("author",XMetadata.bounded(name,100)).put("duration",duration).put("cover",XMetadata.cover(v.optString("media_url_https")))));
             }catch(Exception ignored){}
             if(out.isEmpty()&&videos.isEmpty()){
                 JSONObject card=at(tweet,"card","legacy");
@@ -133,7 +144,7 @@ final class XGraphql {
                         String url=XMetadata.cdn(binding(card,cardName.endsWith("amplify")?"amplify_url_vmap":"player_stream_url"));
                         int seconds=number(binding(card,"content_duration_seconds"));
                         if(new java.net.URI(url).getPath().endsWith(".vmap")&&seconds>0&&seconds<=86400)
-                            out.add(new XMetadata.Entry(id,1,new JSONObject().put("title",XMetadata.bounded(legacy.optString("full_text","Video X"),250)).put("author",XMetadata.bounded(name,100)).put("duration",seconds)));
+                            out.add(new XMetadata.Entry(id,1,new JSONObject().put("title",XMetadata.bounded(legacy.optString("full_text","Video X"),250)).put("author",XMetadata.bounded(name,100)).put("duration",seconds).put("cover",cardCover(card))));
                     }
                 }
             }
@@ -164,6 +175,18 @@ final class XGraphql {
             break;
         }
     }
+    private static String cardCover(JSONObject card){
+        JSONArray bindings=card.optJSONArray("binding_values");
+        if(bindings==null)return "";
+        for(String name:new String[]{"player_image","player_image_small","player_image_large","player_image_original"})for(int i=0;i<Math.min(bindings.length(),64);i++){
+            JSONObject b=bindings.optJSONObject(i);
+            if(b==null||!name.equals(b.optString("key")))continue;
+            JSONObject image=at(b,"value","image_value");
+            String url=image==null?"":XMetadata.cover(image.optString("url"));
+            if(!url.isEmpty())return url;
+        }
+        return "";
+    }
     private static String binding(JSONObject card,String name){
         JSONArray bindings=card.optJSONArray("binding_values");
         if(bindings!=null)for(int i=0;i<Math.min(bindings.length(),64);i++){
@@ -186,7 +209,7 @@ final class XGraphql {
         int seconds=number(binding(card,"content_duration_seconds"));
         if(seconds<=0)return null;
         JSONArray variants=vmap(reader.read(url));
-        return new JSONObject().put("type","video").put("original_info",new JSONObject().put("width",number(binding(card,"player_width"))).put("height",number(binding(card,"player_height"))))
+        return new JSONObject().put("type","video").put("media_url_https",cardCover(card)).put("original_info",new JSONObject().put("width",number(binding(card,"player_width"))).put("height",number(binding(card,"player_height"))))
             .put("video_info",new JSONObject().put("duration_millis",seconds*1000L).put("variants",variants));
     }
     private static int number(String value){try{return Integer.parseInt(value);}catch(Exception e){return 0;}}

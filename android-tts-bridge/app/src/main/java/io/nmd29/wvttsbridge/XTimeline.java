@@ -40,6 +40,53 @@ final class XTimeline {
             default:throw new IOException("X · yêu cầu không hợp lệ");
         }
     }
+    // TweetDetail request shape and operation ID from QuaX recorded conversation fixture.
+    static Request comments(String id,String cursor)throws Exception{
+        if(!id.matches("[1-9][0-9]{0,19}")||cursor.length()>2048)throw new IOException("X · ID hoặc cursor không hợp lệ");
+        JSONObject v=new JSONObject().put("focalTweetId",id).put("with_rux_injections",false).put("rankingMode","Relevance")
+            .put("includePromotedContent",false).put("withCommunity",true).put("withQuickPromoteEligibilityTweetFields",true).put("withBirdwatchNotes",true).put("withVoice",true);
+        if(!cursor.isEmpty())v.put("cursor",cursor).put("referrer","tweet");
+        JSONObject toggles=new JSONObject().put("withPayments",false).put("withDmBlocks",false).put("withArticleRichContentState",true)
+            .put("withArticlePlainText",false).put("withArticleSummaryText",true).put("withArticleVoiceOver",true).put("withGrokAnalyze",false).put("withDisallowedReplyControls",false);
+        return build("lAupyVZsL-_LtGuRfwzAaQ","TweetDetail",v,TIMELINE_FEATURES,toggles,false);
+    }
+    static Page parseComments(JSONObject response,String id)throws Exception{
+        errors(response);
+        JSONObject timeline=at(response,"data","threaded_conversation_with_injections_v2");
+        JSONArray instructions=timeline==null?null:timeline.optJSONArray("instructions");
+        if(instructions==null)throw new IOException("X · không nhận được bình luận");
+        LinkedHashMap<String,Row> rows=new LinkedHashMap<>();String cursor="";
+        for(int i=0;i<Math.min(128,instructions.length());i++){
+            JSONObject ins=instructions.optJSONObject(i);if(ins==null)continue;
+            JSONArray entries=ins.optJSONArray("entries");
+            if("TimelineReplaceEntry".equals(ins.optString("type")))entries=new JSONArray().put(ins.optJSONObject("entry"));
+            if(entries==null&&"TimelineAddToModule".equals(ins.optString("type")))entries=ins.optJSONArray("moduleItems");
+            if(entries==null)continue;
+            for(int j=0;j<Math.min(256,entries.length());j++){
+                JSONObject e=entries.optJSONObject(j);if(e==null||e.optString("entryId").startsWith("promoted"))continue;
+                JSONObject c=e.optJSONObject("content");if(c==null)c=e.optJSONObject("item");if(c==null)continue;
+                if("Bottom".equals(c.optString("cursorType"))){String next=c.optString("value");if(next.length()<=2048)cursor=next;continue;}
+                comment(c.optJSONObject("itemContent"),id,rows);
+                JSONArray items=c.optJSONArray("items");
+                if(items!=null)for(int k=0;k<Math.min(128,items.length());k++)comment(at(items.optJSONObject(k),"item","itemContent"),id,rows);
+            }
+        }
+        return new Page(new ArrayList<>(rows.values()),cursor);
+    }
+    private static void comment(JSONObject item,String id,Map<String,Row> out){
+        if(item==null||out.size()>=100||item.has("promotedMetadata")||item.has("promoted_metadata"))return;
+        try{
+            JSONObject tweet=XGraphql.publicTweet(at(item,"tweet_results","result"));
+            JSONObject legacy=tweet.getJSONObject("legacy");
+            String reply=tweet.optString("rest_id");
+            if(!reply.matches("[1-9][0-9]{0,19}")||!reply.equals(legacy.optString("id_str"))||!id.equals(legacy.optString("in_reply_to_status_id_str")))return;
+            JSONObject user=at(tweet,"core","user_results","result");
+            JSONObject author=at(user,"core");if(author==null)author=at(user,"legacy");if(author==null)return;
+            String text=XMetadata.bounded(legacy.optString("full_text"),4000);if(text.isEmpty())return;
+            String label=XMetadata.bounded(author.optString("name"),100)+" · @"+XMetadata.bounded(author.optString("screen_name"),15)+"\n"+text;
+            out.putIfAbsent(reply,new Row(label,"https://x.com/i/status/"+reply,"",""));
+        }catch(Exception ignored){}
+    }
     private static Request build(String id,String operation,JSONObject vars,String features,JSONObject toggles,boolean post)throws Exception{
         HttpUrl.Builder u=HttpUrl.parse("https://x.com/i/api/graphql/"+id+"/"+operation).newBuilder();
         if(post){
@@ -63,10 +110,10 @@ final class XTimeline {
         return id;
     }
     static final class Row{
-        final String label,url,handle;
-        Row(String label,String url,String handle){this.label=label;this.url=url;this.handle=handle;}
-        static Row video(XMetadata.Entry e){return new Row(e.label(),e.url,"");}
-        static Row account(String name,String handle){return new Row(XMetadata.bounded(name,100)+"\n@"+handle,"",handle);}
+        final String label,url,handle,cover;
+        Row(String label,String url,String handle,String cover){this.label=label;this.url=url;this.handle=handle;this.cover=cover;}
+        static Row video(XMetadata.Entry e){return new Row(e.label(),e.url,"",e.cover);}
+        static Row account(String name,String handle){return new Row(XMetadata.bounded(name,100)+"\n@"+handle,"",handle,"");}
         String key(){return url.isEmpty()?"@"+handle.toLowerCase(Locale.ROOT):url;}
     }
     static final class Page{

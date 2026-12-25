@@ -18,13 +18,17 @@ final class CoverLoader {
     private static final LinkedHashMap<String,Long> failed=new LinkedHashMap<>();
     private static final Map<ImageView,Object> bindings=new WeakHashMap<>();
     // Request a small CDN variant; cache remains keyed by the validated original URL.
+    private static String validated(String raw){
+        String x=XMetadata.cover(raw);return x.isEmpty()?BiliFeed.cover(raw):x;
+    }
     static String thumbnailUrl(String url){
         HttpUrl u=HttpUrl.parse(url);
         if(u==null)return url;
+        if("pbs.twimg.com".equalsIgnoreCase(u.host()))return u.newBuilder().setQueryParameter("name","small").build().toString();
         return u.newBuilder().encodedPath(CoverPath.thumbnail(u.encodedPath())).build().toString();
     }
     static void bind(ImageView v,String raw,long epoch){
-        String url=BiliFeed.cover(raw),key=epoch+":"+url;
+        String url=validated(raw),key=epoch+":"+url;
         if(key.equals(v.getTag())&&(v.getDrawable()!=null||bindings.containsKey(v)))return;
         v.setTag(key);v.setImageDrawable(null);
         Object token=new Object();bindings.put(v,token);
@@ -44,7 +48,7 @@ final class CoverLoader {
     }
     /** Main-thread API: all callbacks are delivered on main, including cache hits. */
     static void load(Context context,String raw,long epoch,Consumer<Bitmap> result){
-        String url=BiliFeed.cover(raw),key=epoch+":"+url;
+        String url=validated(raw),key=epoch+":"+url;
         if(url.isEmpty()||!FeedCache.usable(epoch)){result.accept(null);return;}
         Bitmap hit=FeedCovers.get(url);if(hit!=null){result.accept(hit);return;}
         Long fail=failed.get(key);if(fail!=null&&SystemClock.elapsedRealtime()-fail<1000){result.accept(null);return;}
@@ -68,7 +72,9 @@ final class CoverLoader {
         });}catch(RejectedExecutionException e){pending.remove(key);result.accept(null);}
     }
     private static Bitmap fetch(Context app,String request,String key,long epoch){
-        try(Response r=HTTP.newCall(new Request.Builder().url(request).header("Referer","https://www.bilibili.com/").build()).execute()){
+        Request.Builder bld=new Request.Builder().url(request);
+        if(XMetadata.cover(key).isEmpty())bld.header("Referer","https://www.bilibili.com/");
+        try(Response r=HTTP.newCall(bld.build()).execute()){
             ResponseBody b=r.body();
             if(r.isSuccessful()&&b!=null&&!b.source().request(1048577L))return FeedCovers.store(app,key,b.bytes(),epoch);
         }catch(Exception ignored){}

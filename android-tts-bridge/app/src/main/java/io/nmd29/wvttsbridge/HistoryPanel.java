@@ -94,7 +94,7 @@ final class HistoryPanel implements AutoCloseable {
             long stableId(int i){return data.get(i).url.hashCode();}
             String title(int i){WatchEntry e=data.get(i);return TitleRepository.enabled(host)?saved.getOrDefault(e.url,e.title):e.title;}
             String detail(int i){return HistoryViewModel.summary(data.get(i));}
-            void cover(int i,ImageView image){String url=data.get(i).cover;if(cachedOnly)image.setImageBitmap(FeedCovers.get(BiliFeed.cover(url)));else CoverLoader.bind(image,url,FeedCache.epoch());}
+            void cover(int i,ImageView image){String url=data.get(i).cover;if(cachedOnly)image.setImageBitmap(FeedCovers.get(url));else CoverLoader.bind(image,url,FeedCache.epoch());}
         };
     }
     void inset(int px){if(footer.getLayoutParams().height!=Math.max(1,px)){

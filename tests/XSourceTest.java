@@ -18,16 +18,19 @@ final class XSourceTest {
         JSONObject data=new JSONObject().put("id_str",id).put("text","Example").put("mediaDetails",new JSONArray().put(new JSONObject().put("type","video").put("video_info",new JSONObject().put("duration_millis",3000).put("variants",new JSONArray().put(variants)))));
         boolean rejected=false;try{NativeMedia.xCdn("https://video.twimg.com.evil.test/a.mp4");}catch(Exception e){rejected=true;}check(rejected,"CDN boundary");
         JSONObject video=data.getJSONArray("mediaDetails").getJSONObject(0);
+        video.put("media_url_https","https://pbs.twimg.com/media/test.jpg");
         video.put("original_info",new JSONObject().put("width",720).put("height",1280));
         video.getJSONObject("video_info").getJSONArray("variants").put(new JSONObject().put("content_type","video/mp4").put("bitrate",999999).put("url","https://evil.test/private.mp4"));
-        JSONObject user=new JSONObject().put("__typename","User").put("legacy",new JSONObject().put("name","Public").put("protected",false));
+        JSONObject user=new JSONObject().put("__typename","User").put("legacy",new JSONObject().put("name","Public").put("screen_name","example").put("protected",false));
         JSONObject tweet=new JSONObject().put("__typename","Tweet").put("rest_id",id)
-            .put("legacy",new JSONObject().put("id_str",id).put("full_text","Example").put("extended_entities",new JSONObject().put("media",new JSONArray().put(video))))
+            .put("legacy",new JSONObject().put("id_str",id).put("full_text","Example").put("favorite_count",5).put("reply_count",2).put("retweet_count",1).put("created_at","Wed Oct 10 20:19:24 +0000 2018").put("extended_entities",new JSONObject().put("media",new JSONArray().put(video))))
             .put("core",new JSONObject().put("user_results",new JSONObject().put("result",user)));
         JSONObject gql=new JSONObject().put("data",new JSONObject().put("tweetResult",new JSONObject().put("result",tweet)));
         JSONObject parsed=XGraphql.parse(gql,id,1);
         NativeMedia nativeMedia=new NativeMedia("id",parsed.getString("route"),parsed.getJSONObject("metadata"),parsed.getJSONObject("media"));
         check(nativeMedia.isX&&nativeMedia.videoId.isX()&&nativeMedia.duration==3&&nativeMedia.cid.isEmpty(),"no fake Bili IDs");
+        check(nativeMedia.cover.equals("https://pbs.twimg.com/media/test.jpg")&&nativeMedia.xHandle.equals("example")&&nativeMedia.xLikes==5&&nativeMedia.xReplies==2&&nativeMedia.published>0,"X info and thumbnail");
+        check(WatchEntry.parse(new WatchEntry(nativeMedia.videoId.url(),"Example",3,1,1,nativeMedia.cover,"","").json()).cover.equals(nativeMedia.cover),"X history cover");
         check(!parsed.getBoolean("subtitlePending")&&parsed.getJSONArray("cues").length()==0,"ASR handoff");
         check(parsed.getJSONObject("metadata").getBoolean("portraitVideo"),"dimensions");
         check(parsed.getJSONObject("media").getString("video").equals("https://video.twimg.com/test.mp4"),"reject unsafe variant");

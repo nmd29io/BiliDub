@@ -14,6 +14,11 @@ final class XMetadataTest {
             try{XMetadata.mp4(bad);throw new AssertionError("accepted unsafe URL");}catch(IllegalArgumentException expected){}
         }
         XMetadata.Entry e=new XMetadata.Entry(id,1,meta);check(e.url.equals("https://x.com/i/status/"+id+"/video/1"),"preview ID");
+        String thumb="https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/test.jpg";
+        check(XMetadata.cover(thumb).equals(thumb),"X thumb");
+        check(new XMetadata.Entry(id,1,meta.put("cover",thumb)).cover.equals(thumb),"preview cover");
+        for(String bad:new String[]{"http://pbs.twimg.com/media/a.jpg","https://pbs.twimg.com.evil.test/media/a.jpg","https://a@pbs.twimg.com/media/a.jpg","https://pbs.twimg.com:444/media/a.jpg","https://pbs.twimg.com/other/a.jpg","https://pbs.twimg.com/media/../a.jpg","https://pbs.twimg.com/media/a.jpg#bad"})
+            check(XMetadata.cover(bad).isEmpty(),"reject unsafe cover");
         System.out.println("PASS X metadata identity, safe MP4, ASR handoff and preview");
     }
 }

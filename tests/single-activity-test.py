@@ -231,7 +231,7 @@ assert 'VideoRows cachedRows=rows(' in history and 'VideoRows cachedRows=rows(' 
 assert 'adapter.firstItem(list)' in feed and 'adapter.firstItem(list)' in history
 assert 'adapter.updateDetail(list,offset' in history and 'list.getHeaderViewsCount()+layout.row' in videoRows
 assert 'layout==VideoLayout.GRID&&click!=null' in videoRows and 'index>=size()' in videoRows
-assert 'if(cachedOnly)' in feed and 'if(cachedOnly)' in history and 'FeedCovers.get(BiliFeed.cover(url))' in history
+assert 'if(cachedOnly)' in feed and 'if(cachedOnly)' in history and 'FeedCovers.get(url)' in history
 assert 'android.content.Context c){super(c);}' in videoRows and 'width*9/16' in videoRows
 print('PASS review 106 independent layout preferences, shared previews, logical scroll and per-card actions')
 
@@ -364,3 +364,18 @@ assert 'new Thread(task,"bili-subtitles-prefetch").start()' in prefetch and 'tas
 assert 'JSONObject resolved=job.await()' in svc and 'nativeMedia!=expected||subtitleJob!=job' in svc
 assert 'job.sameAccount()' in svc and 'expected.cid.equals(track.cid)' in svc
 print("PASS parallel CID-first subtitle handoff, single owner, cache path and cancellation guards")
+
+# X thumbnails and portrait minimize retain the existing cover/session and drag pipelines.
+xp=(java/'XProfilePanel.java').read_text()
+assert 'private final BaseAdapter adapter' in xp and 'recycled instanceof VideoRow' in xp
+assert 'CoverLoader.bind(r.cover,item.cover,FeedCache.epoch())' in xp
+assert 'if(XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
+assert 'media.isX&&media.portraitVideo&&portraitFullscreen' in overlay
+assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),xPortraitFullscreen())' in overlay
+assert '(immersive()&&!xPortraitFullscreen())' in overlay
+print('PASS X cover recycling and portrait-only minimize wiring')
+assert 'xRelated.portraitCollapse(this::setXPortraitCompact)' in overlay
+assert 'xComments.portraitCollapse(this::setXPortraitCompact)' in overlay
+assert 'int vh=inlineVideoHeight(w,h)' in overlay
+assert 'xRelated.active(visible&&contentPage==0)' in overlay and 'xComments.active(visible&&contentPage==1)' in overlay
+print('PASS X inline portrait collapse, active-only community panels')

@@ -13,7 +13,16 @@ final class GesturePolicyTest {
         check(GesturePolicy.playerSwipe(0,60,8,false)==6);
         check(GesturePolicy.playerSwipe(0,-60,8,false)==8);
         check(GesturePolicy.playerSwipe(0,60,8,true)==9);
+        check(GesturePolicy.playerSwipe(0,60,8,true,true)==6);
+        check(GesturePolicy.playerSwipe(0,-60,8,true,true)==0);
+        check(GesturePolicy.playerSwipe(60,10,8,true,true)==0);
         check(GesturePolicy.playerSwipe(60,10,8,false)==0);
+        check(GesturePolicy.portraitContentResize(0,-40,36,true)==1);
+        check(GesturePolicy.portraitContentResize(0,40,36,true)==-1);
+        check(GesturePolicy.portraitContentResize(0,40,36,false)==0);
+        check(GesturePolicy.portraitContentResize(90,-40,36,true)==0);
+        check(GesturePolicy.portraitHeight(360,800,140,160,true)==202);
+        check(GesturePolicy.portraitHeight(360,800,140,160,false)==640);
         check(GesturePolicy.seekSensitivity(100,30)==.10f);
         check(GesturePolicy.seekSensitivity(40,30)==.25f);
         check(GesturePolicy.seekSensitivity(0,30)==1f);

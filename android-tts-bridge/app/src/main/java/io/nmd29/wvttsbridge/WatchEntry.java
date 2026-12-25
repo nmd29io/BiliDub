@@ -10,8 +10,8 @@ final class WatchEntry implements TitleRef {
         this(url,title,duration,position,at,"","","");
     }
     WatchEntry(String url,String title,double duration,double position,long at,String cover,String aid,String cid){
-        this.cover=BiliFeed.cover(cover);this.aid=aid.matches("[0-9]{1,20}")?aid:"";this.cid=cid.matches("[0-9]{1,20}")?cid:"";
-        this.videoId=VideoId.parse(url);this.url=videoId==null?url:videoId.url();this.title=TitleRef.normalize(title);
+        this.videoId=VideoId.parse(url);this.cover=videoId!=null&&videoId.isX()?XMetadata.cover(cover):BiliFeed.cover(cover);this.aid=aid.matches("[0-9]{1,20}")?aid:"";this.cid=cid.matches("[0-9]{1,20}")?cid:"";
+        this.url=videoId==null?url:videoId.url();this.title=TitleRef.normalize(title);
         this.duration=Double.isFinite(duration)?Math.max(0,duration):0;
         this.position=Double.isFinite(position)?Math.max(0,Math.min(this.duration,position)):0;this.at=at;
     }

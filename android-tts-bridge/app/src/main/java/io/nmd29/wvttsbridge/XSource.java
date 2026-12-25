@@ -91,6 +91,10 @@ final class XSource implements AutoCloseable {
         BridgeLog.add("X · "+mode.name()+" · "+(session==null?"guest":"session"));
         return XTimeline.parse(get(auth(XTimeline.timeline(mode,query,uid,cursor)),"X · "+mode.name()),mode);
     }
+    XTimeline.Page comments(String id,String cursor)throws Exception{
+        if(session==null)throw new IOException("X · cần đăng nhập để xem bình luận");
+        return XTimeline.parseComments(get(auth(XTimeline.comments(id,cursor)),"X · bình luận"),id);
+    }
     private String vmap(String url)throws Exception{
         BridgeLog.add("X · GraphQL · đang lấy VMAP");
         return body(new Request.Builder().url(XMetadata.cdn(url)).header("Accept","application/xml,text/xml").header("User-Agent","BiliDub").build(),"X · VMAP");
