@@ -80,7 +80,7 @@ final class HomePanel {
         group("Dữ liệu và bộ nhớ","Lịch sử, runtime, model, cache");
         row("Lịch sử xem",()->HistoryOptions.show(a)).setText("Quản lý");
         row("Quản lý runtime và model",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class))).setText("MPV · Piper · Sherpa");
-        row("Bộ nhớ cache",()->CacheOptions.show(a)).setText("Quản lý");
+        row("Quản lý bộ nhớ",()->CacheOptions.show(a)).setText("Quản lý");
 
         group("Chẩn đoán","Nhật ký, kiểm tra lỗi");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
@@ -209,3 +209,4 @@ final class HomePanel {
         ttsVolume.setProgress(dub);ttsLabel.setText("Âm lượng giọng đọc · "+dub+"%");
     }
 }
+

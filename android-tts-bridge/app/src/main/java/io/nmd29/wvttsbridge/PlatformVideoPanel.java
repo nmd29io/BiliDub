@@ -33,6 +33,11 @@ final class PlatformVideoPanel {
     private String query,cursor="",scope="";
     private boolean active,loaded,closed;
     private AutoCloseable job;
+    private long cacheEpoch=-1,updated,restoreTicket;
+    private boolean restoring;
+    private final AutoCloseable cacheEvents;
+    private final android.os.Handler ui=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable saveScroll=this::remember;
 
     PlatformVideoPanel(Activity host,XTimeline.Mode initial,Consumer<VideoListItem> select){
         this(host,null,null,null,initial,null,select);
@@ -64,6 +69,11 @@ final class PlatformVideoPanel {
         if(folderButton!=null){folderButton.setEnabled(false);view.addView(folderButton);}
         pull=related?null:new PullRefreshLayout(host,list,()->active&&!closed&&job==null,()->load(true));
         view.addView(pull==null?list:pull,new LinearLayout.LayoutParams(-1,0,1));
+        cacheEvents=AppEvents.observe(change->{if(!closed&&change==AppEvents.Change.FEED_CACHE){prepareScope();if(active){adapter.active(true);restoreOrLoad();}}});
+        list.setOnScrollListener(new AbsListView.OnScrollListener(){
+            public void onScrollStateChanged(AbsListView v,int state){if(state==SCROLL_STATE_IDLE){ui.removeCallbacks(saveScroll);ui.postDelayed(saveScroll,150);}}
+            public void onScroll(AbsListView v,int first,int visible,int total){}
+        });
     }
     private String accountScope(){return biliMode==null?XSessionStore.scope(host):BiliAccountStore.feedScope(host);}
     private boolean signedIn(){return biliMode==null?XSessionStore.present(host):BiliAccountStore.exists(host);}
@@ -79,7 +89,7 @@ final class PlatformVideoPanel {
         final List<BiliLibrary.Folder> choices=folders;final String session=scope;
         new android.app.AlertDialog.Builder(host).setTitle("Đã lưu").setSingleChoiceItems(names,selected,(dialog,i)->{
             dialog.dismiss();if(active&&session.equals(accountScope())&&choices==folders&&!folder.equals(choices.get(i).id)){
-                folder=choices.get(i).id;load(true);
+                remember();folder=choices.get(i).id;rememberFolder();clear();restoreOrLoad();
             }
         }).setNegativeButton("Đóng",null).show();
     }
@@ -88,8 +98,8 @@ final class PlatformVideoPanel {
     void inset(int px){list.setClipToPadding(false);list.setPadding(0,0,0,px);}
     void select(XTimeline.Mode value,String text){
         if(closed||related||biliMode!=null)return;
-        prepareScope();mode=value;query=text;updateLayout();
-        if(active)load(true);else clear();
+        prepareScope();remember();clear();mode=value;query=text;updateLayout();
+        if(active)restoreOrLoad();
     }
     private void updateLayout(){
         boolean accounts=mode==XTimeline.Mode.PEOPLE_SEARCH;
@@ -97,29 +107,67 @@ final class PlatformVideoPanel {
     }
     boolean prepareScope(){
         String next=accountScope();
-        if(next.equals(scope))return false;
-        scope=next;clear();message("");
-        if(!related){mode=initialMode;query="";folders=Collections.emptyList();folder="";updateLayout();updateFolder();}
-        return true;
+        long epoch=FeedCache.epoch();boolean changed=!next.equals(scope);
+        if(!changed&&cacheEpoch==epoch)return false;
+        scope=next;cacheEpoch=epoch;clear();message("");
+        if(changed&&!related){mode=initialMode;query="";folders=Collections.emptyList();folder=folderButton==null?"":nav().getString(folderKey(),"");updateLayout();updateFolder();}
+        return changed;
     }
     void active(boolean value){
         if(closed)return;
         prepareScope();
-        if(active==value&&(!value||loaded||job!=null))return;
+        if(active==value&&(!value||loaded||job!=null||restoring))return;
         active=value;adapter.active(value);
-        if(value){if(!loaded)load(true);else updateFolder();}
-        else {if(job!=null){cancel();message(rows.isEmpty()?"Đã dừng tải · chạm Làm mới":"Đã dừng tải thêm");}finish();}
+        if(value){if(!loaded&&!restoring)restoreOrLoad();else updateFolder();}
+        else {remember();stopRestore();if(job!=null){cancel();message(rows.isEmpty()?"Đã dừng tải · chạm Làm mới":"Đã dừng tải thêm");}finish();}
     }
-    private void clear(){cancel();rows.clear();seen.clear();cursor="";loaded=false;adapter.reset();buttons();}
+    private android.content.SharedPreferences nav(){return host.getSharedPreferences("platform_nav",0);}
+    private String folderKey(){return "folder-"+scope;}
+    private void rememberFolder(){if(folderButton!=null&&scope.equals(accountScope()))nav().edit().putString(folderKey(),folder).apply();}
+    private String cacheKey(){return PlatformSnapshot.key(biliMode==null?"x":"bili",scope,biliMode==null?mode.name():biliMode.name(),query,folder);}
+    private boolean cacheable(){return !related&&(signedIn()||mode==XTimeline.Mode.PROFILE)&&!(biliMode==null&&(mode==XTimeline.Mode.VIDEO_SEARCH||mode==XTimeline.Mode.PEOPLE_SEARCH||mode==XTimeline.Mode.PROFILE)&&query.isEmpty());}
+    private void remember(){
+        ui.removeCallbacks(saveScroll);
+        if(!loaded||updated<=0||!cacheable()||!scope.equals(accountScope())||!FeedCache.usable(cacheEpoch))return;
+        View child=list.getChildAt(0);int top=child==null?0:child.getTop();
+        rememberAt(adapter.firstItem(list),top);
+    }
+    private void rememberAt(int first,int top){
+        if(!loaded||updated<=0||!cacheable()||!scope.equals(accountScope())||!FeedCache.usable(cacheEpoch))return;
+        try{PlatformSnapshot snap=new PlatformSnapshot(rows,cursor,first,top,updated,folders,folder);
+            FeedCache.savePlatform(host,cacheKey(),snap.encode(),cacheEpoch);
+        }catch(Exception ignored){}
+    }
+    private void stopRestore(){restoreTicket++;restoring=false;}
+    private void restoreOrLoad(){
+        if(!active||closed||restoring)return;
+        if(!cacheable()){load(true);return;}
+        final long token=++restoreTicket,epoch=cacheEpoch;final String key=cacheKey(),session=scope;
+        restoring=true;message("Đang đọc cache…");
+        FeedCache.readPlatform(host,key,epoch,data->ui.post(()->{
+            if(closed||!active||token!=restoreTicket)return;restoring=false;
+            if(!scope.equals(session)||!session.equals(accountScope())||!FeedCache.usable(epoch)||!key.equals(cacheKey()))return;
+            try{
+                PlatformSnapshot snap=PlatformSnapshot.decode(data,biliMode==null, System.currentTimeMillis());
+                if(snap!=null&&snap.folder.equals(folder)){
+                    rows.clear();seen.clear();for(VideoListItem row:snap.rows)if(seen.add(row.key()))rows.add(row);
+                    cursor=snap.cursor;folders=snap.folders;folder=snap.folder;updated=snap.updated;loaded=true;
+                    message(rows.size()+" mục · đã lưu");adapter.rowsChanged();adapter.restore(list,snap.first,snap.top);finish();return;
+                }
+            }catch(Exception ignored){}
+            load(true);
+        }));
+    }
+    private void clear(){stopRestore();cancel();ui.removeCallbacks(saveScroll);rows.clear();seen.clear();cursor="";loaded=false;updated=0;adapter.reset();buttons();}
     private void cancel(){AutoCloseable previous=job;job=null;closeSource(previous);}
     private static void closeSource(AutoCloseable source){if(source!=null)try{source.close();}catch(Exception ignored){}}
     private void finish(){buttons();if(pull!=null)pull.finish();}
     private void buttons(){refresh.setEnabled(true);more.setEnabled(true);more.setVisibility(cursor.isEmpty()?View.GONE:View.VISIBLE);updateFolder();}
-    private boolean current(AutoCloseable source,String session){return !closed&&active&&job==source&&scope.equals(session)&&session.equals(accountScope());}
+    private boolean current(AutoCloseable source,String session){return !closed&&active&&job==source&&scope.equals(session)&&session.equals(accountScope())&&FeedCache.usable(cacheEpoch);}
     private void load(boolean reset){
         if(closed||!active||!reset&&(job!=null||cursor.isEmpty()))return;
         if(prepareScope()){reset=true;adapter.active(true);}
-        if(reset)clear();refresh.setVisibility(View.VISIBLE);layout.setVisibility(mode==XTimeline.Mode.PEOPLE_SEARCH?View.GONE:View.VISIBLE);
+        if(reset){stopRestore();cancel();}refresh.setVisibility(View.VISIBLE);layout.setVisibility(mode==XTimeline.Mode.PEOPLE_SEARCH?View.GONE:View.VISIBLE);
         if((mode==XTimeline.Mode.VIDEO_SEARCH||mode==XTimeline.Mode.PEOPLE_SEARCH)&&query.isEmpty()){
             loaded=true;message("");finish();refresh.setVisibility(View.GONE);layout.setVisibility(View.GONE);return;
         }
@@ -127,7 +175,7 @@ final class PlatformVideoPanel {
             loaded=true;message(biliMode!=null?"Đăng nhập Bilibili trong Cài đặt.":"Đăng nhập X trong Cài đặt để xem mục này.");finish();return;
         }
         if(mode==XTimeline.Mode.PROFILE&&query.isEmpty()){loaded=true;message("Chưa xác định được tác giả.");finish();return;}
-        final String next=cursor,sessionScope=scope,q=query;final XTimeline.Mode requestMode=mode;
+        final String next=reset?"":cursor,sessionScope=scope,q=query;final XTimeline.Mode requestMode=mode;
         final AutoCloseable source;
         try{source=biliMode==null?new XSource(XSessionStore.read(host)):new BiliSource(host);}
         catch(Exception e){message("Không đọc được phiên · đăng nhập lại");loaded=true;finish();return;}
@@ -146,8 +194,6 @@ final class PlatformVideoPanel {
                         available=bili.libraryFolders();boolean found=false;for(BiliLibrary.Folder f:available)if(f.id.equals(chosen))found=true;
                         if(!found&&!available.isEmpty())chosen=available.get(0).id;
                     }
-                    final List<BiliLibrary.Folder> loadedFolders=available;final String picked=chosen;
-                    if(biliMode==BiliLibrary.Mode.SAVED)host.runOnUiThread(()->{if(current(source,sessionScope)){folders=loadedFolders;folder=picked;updateFolder();}});
                     if(!sessionScope.equals(accountScope()))throw new java.io.IOException("Tài khoản đã đổi");
                     int page=next.isEmpty()?1:Integer.parseInt(next);
                     BiliFeed.Page data=bili.library(biliMode,chosen,page);result=data.items;nextCursor=data.more?String.valueOf(page+1):"";
@@ -156,7 +202,9 @@ final class PlatformVideoPanel {
                 final List<? extends VideoListItem> items=result;final String after=nextCursor;
                 host.runOnUiThread(()->{
                     if(!current(source,sessionScope))return;
-                    job=null;loaded=true;folders=newFolders;folder=newFolder;
+                    job=null;loaded=true;folders=newFolders;folder=newFolder;rememberFolder();
+                    if(reset){rows.clear();seen.clear();}
+                    updated=System.currentTimeMillis();
                     for(VideoListItem row:items){
                         if(rows.size()>=limit)break;
                         if(related){String[] id=XSource.identity(row.url());if(id!=null&&excludedStatus.equals(id[0]))continue;}
@@ -165,7 +213,7 @@ final class PlatformVideoPanel {
                     cursor=rows.size()>=limit||next.equals(after)?"":after;
                     message(rows.size()+(related?" video khác của @"+q:requestMode==XTimeline.Mode.PEOPLE_SEARCH?" tài khoản":biliMode==BiliLibrary.Mode.LIKES?" video thích gần đây":" video")+
                         (items.isEmpty()?" · trang này không có kết quả phù hợp":""));
-                    adapter.rowsChanged();finish();
+                    adapter.rowsChanged();if(reset)list.setSelection(0);finish();if(reset)rememberAt(0,0);else remember();
                 });
             }catch(Exception e){host.runOnUiThread(()->{
                 if(!current(source,sessionScope))return;
@@ -194,5 +242,6 @@ final class PlatformVideoPanel {
     }
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String label,Runnable run){Button b=new Button(host);b.setText(label);b.setAllCaps(false);b.setTextSize(13);b.setOnClickListener(v->run.run());return b;}
-    void close(){if(closed)return;closed=true;cancel();rows.clear();seen.clear();adapter.reset();adapter.close();finish();}
+    void close(){if(closed)return;remember();closed=true;AppEvents.forget(cacheEvents);stopRestore();ui.removeCallbacks(saveScroll);cancel();rows.clear();seen.clear();adapter.reset();adapter.close();finish();}
 }
+

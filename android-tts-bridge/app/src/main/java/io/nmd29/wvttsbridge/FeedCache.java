@@ -81,6 +81,18 @@ final class FeedCache {
             try{byte[] bytes=snapshot.json().toString().getBytes(StandardCharsets.UTF_8);synchronized(DISK){if(usable(epoch)&&bytes.length<=MAX_LIST_BYTES)writeBlob(dir(app,"lists"),key,bytes,LIST_QUOTA,32);}}catch(Exception ignored){}
         });
     }
+    // Reuse the same serialized I/O, atomic write, validation and LRU infrastructure.
+    static void readPlatform(Context c,String key,long epoch,java.util.function.Consumer<byte[]> done){
+        Context app=c.getApplicationContext();IO.execute(()->{
+            byte[] data=usable(epoch)?readBlob(dir(app,"platform-lists"),key,MAX_LIST_BYTES):null;
+            done.accept(usable(epoch)?data:null);
+        });
+    }
+    static void savePlatform(Context c,String key,byte[] data,long epoch){
+        Context app=c.getApplicationContext();IO.execute(()->{synchronized(DISK){
+            if(usable(epoch)&&data.length<=MAX_LIST_BYTES)writeBlob(dir(app,"platform-lists"),key,data,LIST_QUOTA,32);
+        }});
+    }
     private static File dir(Context c,String type){return new File(new File(c.getCacheDir(),"explore-v1"),type);}
     private static boolean validKey(String key){return key!=null&&key.matches("[a-f0-9]{64}");}
     static byte[] readBlob(File directory,String key,int max){
@@ -125,3 +137,4 @@ final class FeedCache {
         AppEvents.publish(AppEvents.Change.FEED_CACHE);
     }
 }
+

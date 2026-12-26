@@ -19,6 +19,7 @@ final class XProfilePanel {
     private final Switch translateTitles;
     private boolean syncingTitles,resumed,searching;
     private int page;
+    private String restoredScope="";
     XProfilePanel(Activity a,Consumer<String> open){
         host=a;view=new LinearLayout(a);view.setOrientation(1);view.setPadding(dp(12),0,dp(12),dp(4));view.setBackgroundColor(UiStyle.bg(a));
         LinearLayout options=new LinearLayout(a);options.setGravity(Gravity.CENTER_VERTICAL);
@@ -41,20 +42,45 @@ final class XProfilePanel {
     private Button button(String label,Runnable action){Button b=new Button(host);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setMinimumWidth(0);b.setMinWidth(0);b.setOnClickListener(v->action.run());return b;}
     private int current(){return searching?2:page;}
     void focus(){showSearch();handle.requestFocus();handle.post(()->((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).showSoftInput(handle,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));}
-    private void showSearch(){if(searching)return;tabs.cancel();videos[page].active(false);searching=true;tabs.setVisibility(View.GONE);searchArea.setVisibility(View.VISIBLE);style();if(resumed)videos[2].active(true);}
+    private void showSearch(){if(searching)return;tabs.cancel();videos[page].active(false);searching=true;rememberNavigation();tabs.setVisibility(View.GONE);searchArea.setVisibility(View.VISIBLE);style();if(resumed)videos[2].active(true);}
     private void hideKeyboard(){((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(handle.getWindowToken(),0);handle.clearFocus();}
     void inset(int px){for(PlatformVideoPanel panel:videos)panel.inset(px);}
     boolean handlesSwipe(int direction,float x,float y){return !searching&&tabs.handlesSwipe(direction,x,y);}
-    boolean back(){if(!searching)return false;hideKeyboard();videos[2].active(false);searching=false;searchArea.setVisibility(View.GONE);tabs.setVisibility(View.VISIBLE);style();if(resumed)videos[page].active(true);return true;}
+    boolean back(){if(!searching)return false;hideKeyboard();videos[2].active(false);searching=false;rememberNavigation();searchArea.setVisibility(View.GONE);tabs.setVisibility(View.VISIBLE);style();if(resumed)videos[page].active(true);return true;}
     private void style(){
         account.setVisibility(XSessionStore.present(host)?View.GONE:View.VISIBLE);
         translateTitles.setVisibility(videos[current()].mode()==XTimeline.Mode.PEOPLE_SEARCH?View.GONE:View.VISIBLE);
     }
     private void selectPage(int index){
-        videos[page].active(false);page=index;style();if(resumed&&!searching)videos[page].active(true);
+        videos[page].active(false);page=index;rememberNavigation();style();if(resumed&&!searching)videos[page].active(true);
     }
     /** Check cached data before a swipe preview; no request starts here. */
-    boolean prepareScope(){boolean changed=false;for(PlatformVideoPanel panel:videos)changed|=panel.prepareScope();if(changed){handle.setText("");style();}return changed;}
+    boolean prepareScope(){
+        boolean changed=false;for(PlatformVideoPanel panel:videos)changed|=panel.prepareScope();
+        String next=XSessionStore.scope(host);
+        if(!next.equals(restoredScope)){
+            restoredScope=next;
+            android.content.SharedPreferences prefs=nav();
+            int saved=Math.max(0,Math.min(1,prefs.getInt(next+"-x-page",0)));
+            boolean search=prefs.getBoolean(next+"-x-searching",false);
+            String q=prefs.getString(next+"-x-query","");
+            XTimeline.Mode mode=XTimeline.Mode.VIDEO_SEARCH;
+            try{mode=XTimeline.Mode.valueOf(prefs.getString(next+"-x-mode","VIDEO_SEARCH"));}catch(Exception ignored){}
+            if(mode!=XTimeline.Mode.VIDEO_SEARCH&&mode!=XTimeline.Mode.PEOPLE_SEARCH&&mode!=XTimeline.Mode.PROFILE)mode=XTimeline.Mode.VIDEO_SEARCH;
+            if(q.length()>300)q="";
+            boolean was=resumed;resumed=false;for(PlatformVideoPanel panel:videos)panel.active(false);
+            searching=search;tabs.selectPage(saved);page=saved;
+            tabs.setVisibility(search?View.GONE:View.VISIBLE);searchArea.setVisibility(search?View.VISIBLE:View.GONE);
+            handle.setText(mode==XTimeline.Mode.PROFILE&&!q.isEmpty()?"@"+q:q);
+            videos[2].select(mode,q);resumed=was;style();
+            // selectPage may have emitted an intermediate update; persist the restored values.
+            rememberNavigation(mode,q);return true;
+        }
+        return changed;
+    }
+    private android.content.SharedPreferences nav(){return host.getSharedPreferences("platform_nav",0);}
+    private void rememberNavigation(){if(!restoredScope.equals(XSessionStore.scope(host)))return;nav().edit().putInt(restoredScope+"-x-page",page).putBoolean(restoredScope+"-x-searching",searching).apply();}
+    private void rememberNavigation(XTimeline.Mode mode,String query){rememberNavigation();if(restoredScope.equals(XSessionStore.scope(host)))nav().edit().putString(restoredScope+"-x-mode",mode.name()).putString(restoredScope+"-x-query",query).apply();}
     void resume(){
         prepareScope();resumed=true;
         syncingTitles=true;translateTitles.setChecked(TitleRepository.enabled(host));syncingTitles=false;
@@ -64,7 +90,7 @@ final class XProfilePanel {
     void close(){suspend();for(PlatformVideoPanel panel:videos)panel.close();}
     private void account(){XAccountOptions.show(host,this::resume);}
     private void profile(String name){handle.setText("@"+name);select(XTimeline.Mode.PROFILE,name);}
-    private void select(XTimeline.Mode mode,String query){showSearch();videos[2].select(mode,query);style();}
+    private void select(XTimeline.Mode mode,String query){showSearch();videos[2].select(mode,query);rememberNavigation(mode,query);style();}
     private void search(){
         String q=handle.getText().toString().trim();
         if(q.isEmpty()||q.length()>300){handle.setError("Nhập từ khóa hoặc @tài khoản");return;}
@@ -74,3 +100,4 @@ final class XProfilePanel {
         new AlertDialog.Builder(host).setTitle("Tìm kiếm X").setItems(new String[]{"Video","Tài khoản"},(d,i)->select(i==0?XTimeline.Mode.VIDEO_SEARCH:XTimeline.Mode.PEOPLE_SEARCH,q)).setNegativeButton("Hủy",null).show();
     }
 }
+

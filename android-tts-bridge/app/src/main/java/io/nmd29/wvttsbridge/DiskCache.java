@@ -151,6 +151,15 @@ final class DiskCache extends SQLiteOpenHelper {
     private void trimAudio(){File[] all=files();Arrays.sort(all,Comparator.comparingLong(File::lastModified));for(boolean sample:new boolean[]{false,true}){long total=audioSize(sample),max=sample?sampleLimit():audioLimit();for(File f:all)if(sampleKeyName(f.getName())==sample&&(total>max||f.getName().endsWith(".tmp"))){long n=f.getName().endsWith(".wav")?f.length():0;deleteWav(f);if(!f.exists())total-=n;}}}
     synchronized long[] stats(){long t=0,n=0;try{SQLiteDatabase db=getReadableDatabase();t=translationSize(db);n=translationCount(db);}catch(Exception e){BridgeLog.add("Cache dịch · lỗi thống kê · "+e.getClass().getSimpleName());}return new long[]{t,audioSize(false),n,sampleSize()};}
     synchronized void trim(){try{trimTranslation(getWritableDatabase());}catch(Exception ignored){}trimAudio();}
+    synchronized boolean compactTranslation(){
+        if(PlaybackService.playbackInUse())return false;
+        try{
+            SQLiteDatabase db=getWritableDatabase();long size=StorageInventory.database(c,"translations-v1.db");
+            if(c.getFilesDir().getUsableSpace()<size*2+8*1048576L)return false;
+            db.execSQL("VACUUM");return true;
+        }catch(Exception e){BridgeLog.add("Cache dịch · không thu gọn được");return false;}
+    }
     synchronized void clearTranslation(){try{SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{db.delete("cues",null,null);db.delete("cue_items",null,null);db.setTransactionSuccessful();}finally{db.endTransaction();}db.execSQL("VACUUM");}catch(Exception ignored){}}
     synchronized void clearAudio(){for(File f:files())if(!sampleKeyName(f.getName()))f.delete();}
 }
+
