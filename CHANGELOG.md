@@ -2,6 +2,12 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.58
+- One X search screen, two retained Explore tabs; remove the redundant always-visible search row and signed-in account button.
+- Shared platform library: watched, liked, saved; X Likes/Bookmarks, Bilibili recent likes, favorite folders and Watch Later.
+- X watched videos use device history and a separate local per-account watch partition; no unsupported X remote history request.
+- [Release report](docs/releases/v0.12.58.md).
+
 ## v0.12.57
 - Fix X crash during tab changes and Activity pause: cancel requests and close TLS on the existing background network cleanup executor.
 - Reuse native video rows, title translation and community panels for X; keep separate retained feed/search pages with swipe transitions and pull-to-refresh.

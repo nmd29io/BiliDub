@@ -88,7 +88,7 @@ final class XSource implements AutoCloseable {
     }
     XTimeline.Page browse(XTimeline.Mode mode,String query,String cursor)throws Exception{
         if(session==null&&mode!=XTimeline.Mode.PROFILE)throw new IOException("X · cần đăng nhập để xem feed và tìm kiếm");
-        String uid="";
+        String uid=mode==XTimeline.Mode.LIKES?session.userId:"";
         if(mode==XTimeline.Mode.PROFILE)uid=XTimeline.userId(get(auth(XTimeline.profile(query)),"X · tài khoản"));
         BridgeLog.add("X · "+mode.name()+" · "+(session==null?"guest":"session"));
         return XTimeline.parse(get(auth(XTimeline.timeline(mode,query,uid,cursor)),"X · "+mode.name()),mode);

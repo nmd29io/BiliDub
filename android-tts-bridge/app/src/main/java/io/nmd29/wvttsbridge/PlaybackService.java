@@ -250,7 +250,7 @@ public final class PlaybackService extends Service {
                     Softsub old=softsub;softsub=translator(config);if(old!=null)old.stop();BridgeLog.add("Bộ dịch · "+config.translationLabel());
                 }
                 playback.setTrace(trace);playback.load(id,language,cues,metadata);
-                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.trace=trace;nativeMedia.historyScope=nativeMedia.isX?HistoryRepository.LOCAL:HistoryRepository.scope(this);nativeMedia.subtitlePending=pendingTrack;
+                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.trace=trace;nativeMedia.historyScope=HistoryRepository.mediaScope(this,nativeMedia.isX);nativeMedia.subtitlePending=pendingTrack;
             }catch(Exception e){
                 nativeMedia=null;playback.source(new JSONObject().put("state","close").put("id",id));throw e;
             }
@@ -529,5 +529,6 @@ public final class PlaybackService extends Service {
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
     }
 }
+
 
 

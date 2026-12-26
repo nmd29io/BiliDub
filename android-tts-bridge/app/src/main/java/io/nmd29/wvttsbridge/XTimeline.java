@@ -7,7 +7,7 @@ import java.util.*;
 
 /** Read-only X web operations. Request shape and timeline paths adapted from QuaX (MIT). */
 final class XTimeline {
-    enum Mode { FOR_YOU, FOLLOWING, VIDEO_SEARCH, PEOPLE_SEARCH, PROFILE }
+    enum Mode { FOR_YOU, FOLLOWING, VIDEO_SEARCH, PEOPLE_SEARCH, PROFILE, LIKES, BOOKMARKS }
     private static final String PROFILE_ID="AMIBMjtxEEATh4z8V9GtRg",PROFILE_VIDEO_ID="_p8I37DFdQ7nwUfwmjpu2Q";
     private static final String SEARCH_ID="sWZ1gDRWJeyq091NSuyu8A",HOME_ID="gAjp1FPX2H4BOg7InW6LUA";
     // Following uses the POST shape from tweetkit-x; operation id is versioned upstream.
@@ -32,6 +32,16 @@ final class XTimeline {
                 v.put("rawQuery",query).put("querySource","typed_query").put("product",mode==Mode.PEOPLE_SEARCH?"People":"Media")
                     .put("withGrokTranslatedBio",mode==Mode.PEOPLE_SEARCH).put("withQuickPromoteEligibilityTweetFields",false);
                 return build(SEARCH_ID,"SearchTimeline",v,TIMELINE_FEATURES,null,false);
+            case LIKES:case BOOKMARKS:
+                // Read-only session requests observed by tweetxvault in March 2026.
+                v.put("includePromotedContent",false).put("withBirdwatchNotes",false).put("withClientEventToken",false).put("withVoice",true).put("withV2Timeline",true);
+                if(mode==Mode.LIKES){
+                    if(!userId.matches("[1-9][0-9]{0,19}"))throw new IOException("X · tài khoản không hợp lệ");
+                    v.put("userId",userId);
+                }
+                toggles.put("withAuxiliaryUserLabels",true).put("withArticleRichContentState",true).put("withArticlePlainText",true).put("withArticleSummaryText",true).put("withArticleVoiceOver",false).put("withGrokAnalyze",false).put("withDisallowedReplyControls",false);
+                JSONObject features=new JSONObject(TIMELINE_FEATURES).put("tweet_awards_web_tipping_enabled",false).put("graphql_timeline_v2_bookmark_timeline",true);
+                return build(mode==Mode.LIKES?"a2vYKkx2AtoCmEIRO8Gfbw":"Fy0QMy4q_aZCpkO0PnyLYw",mode==Mode.LIKES?"Likes":"Bookmarks",v,features.toString(),toggles,false);
             case FOLLOWING:case FOR_YOU:
                 v.put("includePromotedContent",false).put("withCommunity",true);
                 if(mode==Mode.FOLLOWING){v.put("latestControlAvailable",true);return build(FOLLOWING_ID,"HomeLatestTimeline",v,TIMELINE_FEATURES,null,true);}
@@ -109,14 +119,17 @@ final class XTimeline {
         String id=u.optString("rest_id");if(!id.matches("[1-9][0-9]{0,19}"))throw new IOException("X · ID tài khoản không hợp lệ");
         return id;
     }
-    static final class Row implements TitleRef{
+    static final class Row implements VideoListItem{
         final String label,url,handle,cover;
         Row(String label,String url,String handle,String cover){this.label=label;this.url=url;this.handle=handle;this.cover=cover;}
         static Row video(XMetadata.Entry e){return new Row(e.label(),e.url,"",e.cover);}
         static Row account(String name,String handle){return new Row(XMetadata.bounded(name,100)+"\n@"+handle,"",handle,"");}
-        String key(){return url.isEmpty()?"@"+handle.toLowerCase(Locale.ROOT):url;}
-        String title(){int n=label.indexOf('\n');return n<0?label:label.substring(0,n);}
-        String detail(){int n=label.indexOf('\n');return n<0?"":label.substring(n+1);}
+        public String key(){return url.isEmpty()?"@"+handle.toLowerCase(Locale.ROOT):url;}
+        public String title(){int n=label.indexOf('\n');return n<0?label:label.substring(0,n);}
+        public String detail(){int n=label.indexOf('\n');return n<0?"":label.substring(n+1);}
+        public String url(){return url;}
+        public String cover(){return cover;}
+        public String handle(){return handle;}
         public String titleId(){return key();}
         public String originalTitle(){return url.isEmpty()?"":title();}
         public boolean multilingual(){return true;}
@@ -129,12 +142,18 @@ final class XTimeline {
         errors(response);
         JSONObject data=response.optJSONObject("data"),timeline=null;
         switch(mode){
-            case PROFILE:
+            case BOOKMARKS:
+                timeline=at(data,"bookmark_timeline_v2","timeline");
+                if(timeline==null)timeline=at(data,"bookmark_timeline","timeline");
+                if(timeline==null)timeline=at(data,"bookmark_timeline_v2");
+                break;
+            case LIKES:case PROFILE:
                 JSONObject user=at(data,"user","result");
                 if(user!=null){
                     timeline=at(user,"timeline","timeline");
                     if(timeline==null)timeline=at(user,"timeline_v2","timeline");
                     if(timeline==null)timeline=at(user,"video_timeline","timeline");
+                    if(timeline==null&&mode==Mode.LIKES)timeline=at(user,"likes_timeline","timeline");
                     if(timeline==null)timeline=at(user,"timeline");
                 }
                 break;

@@ -56,7 +56,7 @@ final class CommunityPanel {
     private String accountScope(){return isX?"x:"+XSessionStore.scope(a):BiliAccountStore.feedScope(a);}
     private static void closeJob(AutoCloseable source){if(source!=null)try{source.close();}catch(Exception ignored){}}
     private void cancel(){generation++;closeJob(job);job=null;loading=false;}
-    void portraitCollapse(Consumer<Boolean> resize){XVideoPanel.portraitCollapse(list,resize);}
+    void portraitCollapse(Consumer<Boolean> resize){PlatformVideoPanel.portraitCollapse(list,resize);}
     private void reset(){cancel();cancelTranslation();translated.clear();originals.clear();attempted.clear();loaded=false;rows.clear();seen.clear();page=0;cursor="";hasMore=true;retryReset=false;refresh.setEnabled(true);sort.setEnabled(true);more.setEnabled(true);adapter.notifyDataSetChanged();more.setVisibility(View.GONE);}
     void show(){
         if(closed)return;active=true;String next=accountScope();
@@ -164,3 +164,4 @@ final class CommunityPanel {
         }
     }
 }
+

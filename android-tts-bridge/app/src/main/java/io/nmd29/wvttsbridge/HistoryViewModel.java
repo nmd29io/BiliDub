@@ -8,6 +8,9 @@ final class HistoryViewModel {
         for(WatchEntry e:all)if(e.matches(q,titles.getOrDefault(e.url,e.title)))result.add(e);
         return result;
     }
+    static List<WatchEntry> platform(List<WatchEntry> rows,boolean x){
+        List<WatchEntry> out=new ArrayList<>();for(WatchEntry e:rows)if(e.videoId!=null&&e.videoId.isX()==x)out.add(e);return out;
+    }
     static boolean sameStructure(List<WatchEntry> before,List<WatchEntry> after){
         if(before.size()!=after.size())return false;
         for(int i=0;i<before.size();i++){
@@ -25,3 +28,4 @@ final class HistoryViewModel {
         return date+" · "+duration(e.position)+" / "+duration(e.duration);
     }
 }
+

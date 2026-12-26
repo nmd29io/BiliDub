@@ -369,17 +369,17 @@ print("PASS parallel CID-first subtitle handoff, single owner, cache path and ca
 
 # X thumbnails and portrait minimize retain the existing cover/session and drag pipelines.
 xp=(java/'XProfilePanel.java').read_text()
-x_rows=(java/'XVideoRows.java').read_text()
-x_panel=(java/'XVideoPanel.java').read_text()
-assert 'new XVideoPanel(a,XTimeline.Mode.FOR_YOU,select)' in xp and 'new XVideoPanel(a,XTimeline.Mode.FOLLOWING,select)' in xp and 'new XVideoPanel(host,media,about,relatedHeading,' in overlay
-assert 'new XVideoRows(host,list,rows,related?VideoRows.RELATED:VideoRows.EXPLORE' in x_panel
+x_rows=(java/'PlatformVideoRows.java').read_text()
+x_panel=(java/'PlatformVideoPanel.java').read_text()
+assert 'new PlatformVideoPanel(a,XTimeline.Mode.FOR_YOU,select)' in xp and 'new PlatformVideoPanel(a,XTimeline.Mode.FOLLOWING,select)' in xp and 'new PlatformVideoPanel(host,media,about,relatedHeading,' in overlay
+assert 'new PlatformVideoRows(host,list,rows,related?VideoRows.RELATED:' in x_panel
 assert 'new XSource(' not in xp and '.browse(' not in xp
-assert x_panel.count('new XSource(')==1 and x_panel.count('source.browse(')==1
-assert 'job==source&&scope.equals(session)&&session.equals(XSessionStore.scope(host))' in x_panel
-assert 'previous=job;job=null;if(previous!=null)previous.close()' in x_panel
+assert x_panel.count('new XSource(')==1 and x_panel.count('((XSource)source).browse(')==1
+assert 'job==source&&scope.equals(session)&&session.equals(accountScope())' in x_panel
+assert 'previous=job;job=null;closeSource(previous)' in x_panel
 assert 'boolean prepareScope(){' in x_panel and 'rows.clear();seen.clear();cursor="";loaded=false' in x_panel
-assert 'seen.add(row.key())' in x_panel and 'next.equals(page.cursor)' in x_panel
-assert 'if(active&&scope.equals(XSessionStore.scope(host))' in x_panel
+assert 'seen.add(row.key())' in x_panel and 'next.equals(after)' in x_panel
+assert 'if(active&&scope.equals(accountScope())' in x_panel
 assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
 assert 'CoverLoader.bind(target,url,FeedCache.epoch())' in x_rows and 'TitleRepository.Job' in x_rows
 assert 'if(XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
@@ -392,10 +392,10 @@ assert 'commentsPanel.portraitCollapse(this::setXPortraitCompact)' in overlay
 assert 'int vh=inlineVideoHeight(w,h)' in overlay
 assert 'xRelated.active(visible&&contentPage==0)' in overlay and 'commentsPanel.active(visible&&contentPage==1)' in overlay
 assert 'animateMini(previous,tabTop)' in overlay and 'transcript.animate().translationY(0)' in overlay
-assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view,videos[2].view}' in xp
+assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view}' in xp
 assert 'xFeed.handlesSwipe(direction,x,y)' in browse
 assert 'new PullRefreshLayout(host,list' in x_panel
-assert 'videos[page].active(false);page=index' in xp and 'if(resumed)videos[page].active(true)' in xp
+assert 'videos[page].active(false);page=index' in xp and 'if(resumed&&!searching)videos[page].active(true)' in xp
 x_source=(java/'XSource.java').read_text()
 assert 'NetworkCleanup.close(client,running)' in x_source and 'client.connectionPool().evictAll()' not in x_source
 assert 'if(closed)return;' in x_source.split('public synchronized void close(){',1)[1]
@@ -425,3 +425,17 @@ asr_options=(java/'AsrModelsActivity.java').read_text()
 assert 'compatible=AsrConfig.compatible(p,config.language)' in asr_options
 assert 'choose.setEnabled(compatible)' in asr_options
 print("PASS compact settings navigation and ASR model compatibility gate")
+
+# Shared account video library, device history separated by platform, read-only upstream calls.
+library=(java/'LibraryPanel.java').read_text()
+assert 'new String[]{"Đã xem","Đã thích","Đã lưu"}' in library
+assert 'new PlatformVideoPanel(host,XTimeline.Mode.LIKES,play)' in library and 'new PlatformVideoPanel(host,BiliLibrary.Mode.LIKES,play)' in library
+assert 'new PlatformVideoPanel(host,XTimeline.Mode.BOOKMARKS,play)' in library and 'new PlatformVideoPanel(host,BiliLibrary.Mode.SAVED,play)' in library
+assert 'if(target==HISTORY&&library()!=null)library().prepareScope()' in browse
+assert 'if(!searching)return false;hideKeyboard()' in xp and 'new String[]{"Dành cho bạn","Đang theo dõi"}' in xp
+assert 'HistoryViewModel.platform(HistoryRepository.entries(' in history and 'if(x||pulling||closed' in history
+assert 'HistoryRepository.mediaScope(this,nativeMedia.isX)' in service
+assert 'return "xuid:"+session.userId' in historyRepo and 'clearPlatform(Context c,String scope,boolean x)' in historyRepo
+assert 'if(media.isX||!HistoryRepository.syncEnabled' in sync
+assert 'mode==XTimeline.Mode.LIKES?session.userId' in x_source
+print('PASS account library, platform history separation, one X search screen and read-only session scope')

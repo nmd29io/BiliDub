@@ -26,6 +26,12 @@ final class HistoryRepository {
         try{String uid=BiliHistoryApi.cookieValue(BiliAccountStore.read(c),"DedeUserID");if(uid.matches("[0-9]{1,20}"))return "uid:"+uid;}catch(Exception ignored){}
         return BiliAccountStore.feedScope(c);
     }
+    /** X account history is local to BiliDub, never reported to X. Old device rows retain their original scope. */
+    static String xScope(Context c){
+        try{XSession session=XSessionStore.read(c);if(session!=null)return "xuid:"+session.userId;}catch(Exception ignored){}
+        return LOCAL;
+    }
+    static String mediaScope(Context c,boolean isX){return isX?xScope(c):scope(c);}
     private static void changed(Context c){prefs(c).edit().putLong("revision",prefs(c).getLong("revision",0)+1).apply();}
     private static SQLiteDatabase db(Context c){
         if(store==null)store=new Store(c.getApplicationContext());
@@ -52,7 +58,7 @@ final class HistoryRepository {
         }catch(Exception e){BridgeLog.add("Lịch sử · lỗi đọc");}return out;
     }
     static synchronized double resumePosition(Context context,NativeMedia media){
-        if(media==null||media.videoId==null||!enabled(context)||!media.historyScope.equals(media.isX?LOCAL:scope(context)))return 0;
+        if(media==null||media.videoId==null||!enabled(context)||!media.historyScope.equals(mediaScope(context,media.isX)))return 0;
         String url=media.videoId.url();
         String alias=media.videoId.key.startsWith("BV")&&!media.aid.isEmpty()
             ?"https://www.bilibili.com/video/av"+media.aid+"/?p="+media.videoId.part:url;
@@ -73,7 +79,7 @@ final class HistoryRepository {
     /** Save metadata before MPV opens, without overwriting an existing resume position. */
     static synchronized void opened(Context c,NativeMedia media,double position){
         if(media==null||media.videoId==null||!enabled(c)||PlaybackService.currentMedia()!=media)return;
-        String scope=media.isX?LOCAL:scope(c);if(!scope.equals(media.historyScope))return;
+        String scope=mediaScope(c,media.isX);if(!scope.equals(media.historyScope))return;
         WatchEntry entry=new WatchEntry(media.videoId.url(),media.title,media.duration,position,System.currentTimeMillis(),media.cover,media.aid,media.cid);
         try{SQLiteDatabase db=db(c);db.beginTransaction();try{
             writeScope(db,LOCAL,entry,true);if(!LOCAL.equals(scope))writeScope(db,scope,entry,true);db.setTransactionSuccessful();
@@ -82,7 +88,7 @@ final class HistoryRepository {
     }
     static synchronized WatchEntry save(Context c,NativeMedia media,double position){
         if(media==null||media.videoId==null||!enabled(c)||!Double.isFinite(position)||media.id.equals(suppressedSession))return null;
-        String scope=media.isX?LOCAL:scope(c);if(!scope.equals(media.historyScope))return null;
+        String scope=mediaScope(c,media.isX);if(!scope.equals(media.historyScope))return null;
         WatchEntry e=new WatchEntry(media.videoId.url(),media.title,media.duration,position,System.currentTimeMillis(),media.cover,media.aid,media.cid);
         try{SQLiteDatabase db=db(c);db.beginTransaction();try{writeScope(db,LOCAL,e,false);if(!LOCAL.equals(scope))writeScope(db,scope,e,false);db.setTransactionSuccessful();}finally{db.endTransaction();}changed(c);return e;}catch(Exception err){BridgeLog.add("Lịch sử · lỗi lưu tiến độ · "+err.getClass().getSimpleName());return null;}
     }
@@ -118,6 +124,15 @@ final class HistoryRepository {
         NativeMedia current=PlaybackService.currentMedia();if(current!=null&&(LOCAL.equals(scope)||scope.equals(current.historyScope)))suppressedSession=current.id;
         db(c).execSQL("INSERT OR REPLACE INTO hidden VALUES (?,?,?)",new Object[]{scope,"*",System.currentTimeMillis()});db(c).delete("watch","scope=?",new String[]{scope});changed(c);
     }
+    /** Clearing the device view removes only the selected platform, not the other platform's watch history. */
+    static synchronized void clearPlatform(Context c,String scope,boolean x){
+        if(!LOCAL.equals(scope)){clear(c,scope);return;}
+        NativeMedia current=PlaybackService.currentMedia();
+        if(current!=null&&current.isX==x)suppressedSession=current.id;
+        db(c).delete("watch","scope=? AND url "+(x?"LIKE":"NOT LIKE")+" ?",new String[]{LOCAL,"https://x.com/i/status/%"});
+        changed(c);
+    }
     static String stamp(double n){int s=(int)Math.max(0,n);return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
     static String date(long at){return at<=0?"":new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm",new Locale("vi","VN")).format(new Date(at));}
 }
+

@@ -45,6 +45,14 @@ final class XSessionTimelineTest{
         check(p.rows.get(0).cover.equals("https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/test.jpg"),"timeline cover");
         check(p.rows.get(0).multilingual()&&p.rows.get(0).originalTitle().equals("Example")&&p.rows.get(0).detail().contains("0:03"),"video text distinct from author/duration");
         check(XTimeline.parse(home,XTimeline.Mode.FOLLOWING).rows.size()==1,"following");
+        JSONObject likes=new JSONObject().put("data",new JSONObject().put("user",new JSONObject().put("result",new JSONObject().put("timeline_v2",new JSONObject().put("timeline",home.getJSONObject("data").getJSONObject("home").getJSONObject("home_timeline_urt"))))));
+        JSONObject bookmarks=wrap("bookmark_timeline_v2","timeline","",entries);
+        check(XTimeline.parse(likes,XTimeline.Mode.LIKES).rows.size()==1,"likes video timeline");
+        check(XTimeline.parse(bookmarks,XTimeline.Mode.BOOKMARKS).cursor.equals("next"),"bookmark cursor");
+        Request liked=XTimeline.timeline(XTimeline.Mode.LIKES,"",session.userId,"next");
+        check(liked.method().equals("GET")&&liked.url().encodedPath().endsWith("/Likes")&&new JSONObject(liked.url().queryParameter("variables")).getString("userId").equals("123456"),"read-only own likes");
+        Request saved=XTimeline.timeline(XTimeline.Mode.BOOKMARKS,"","","next");
+        check(saved.method().equals("GET")&&saved.url().encodedPath().endsWith("/Bookmarks")&&new JSONObject(saved.url().queryParameter("variables")).getString("cursor").equals("next"),"read-only bookmarks");
         JSONObject hidden=new JSONObject(user.toString());hidden.getJSONObject("legacy").put("protected",true);
         check(XGraphql.preview(result(id,hidden)).isEmpty(),"no protected post preview");
         JSONObject people=wrap("search_by_raw_query","search_timeline","timeline",new JSONArray().put(entry(new JSONObject().put("itemContent",item("user_results",user)))));
@@ -77,7 +85,8 @@ final class XSessionTimelineTest{
                 okio.Buffer payload=new okio.Buffer();r.body().writeTo(payload);
                 check(new JSONObject(payload.readUtf8()).getJSONObject("variables").optString("cursor").equals("next"),"following cursor body");
             }
-            String body=r.url().encodedPath().endsWith("UserByScreenName")?profile.toString():r.url().encodedPath().endsWith("UserVideoTimeline")?profile.toString():r.url().encodedPath().endsWith("TweetDetail")?comments.toString():home.toString();
+            if(r.url().encodedPath().endsWith("/Likes"))check(new JSONObject(r.url().queryParameter("variables")).getString("userId").equals(session.userId),"own session uid");
+            String body=r.url().encodedPath().endsWith("/Likes")?likes.toString():r.url().encodedPath().endsWith("/Bookmarks")?bookmarks.toString():r.url().encodedPath().endsWith("UserByScreenName")?profile.toString():r.url().encodedPath().endsWith("UserVideoTimeline")?profile.toString():r.url().encodedPath().endsWith("TweetDetail")?comments.toString():home.toString();
             return new Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(ResponseBody.create(MediaType.parse("application/json"),body)).build();
         }).build();
         try(XSource source=new XSource(fake,session)){
@@ -85,8 +94,10 @@ final class XSessionTimelineTest{
             check(source.browse(XTimeline.Mode.FOR_YOU,"","").rows.size()==1,"direct session home");
             check(source.browse(XTimeline.Mode.FOLLOWING,"","next").rows.size()==1,"direct following POST");
             check(source.comments(id,"").rows.size()==1,"direct X session comment");
+            check(source.browse(XTimeline.Mode.LIKES,"another-account","").rows.size()==1,"likes always own session");
+            check(source.browse(XTimeline.Mode.BOOKMARKS,"","next").rows.size()==1,"direct bookmarks");
         }
-        check(operations.size()==5,"no intermediary or guest activation during session");
+        check(operations.size()==7,"no intermediary or guest activation during session");
         // A disposable client must shut down on the existing network-cleanup worker, never the caller.
         java.util.concurrent.CountDownLatch cleaned=new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.atomic.AtomicReference<Thread> cleanupThread=new java.util.concurrent.atomic.AtomicReference<>();

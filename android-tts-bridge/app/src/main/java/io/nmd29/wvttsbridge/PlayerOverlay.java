@@ -79,7 +79,7 @@ final class PlayerOverlay {
     private LinearLayout miniBar,transcriptBody,seriesBody;
     private FrameLayout transcript;private PlayerContentTabs contentTabs;private boolean seriesActive;private SeriesTitles seriesTitles;private PlayerSheet sheet;private enum SheetMode{NONE,CHANNEL}private SheetMode sheetMode=SheetMode.NONE;
     private RelatedPanel relatedPanel;
-    private XVideoPanel xRelated;
+    private PlatformVideoPanel xRelated;
     private CommunityPanel commentsPanel,channelPanel;
     private FollowControl channelFollow;
     private int contentPage;
@@ -956,7 +956,7 @@ final class PlayerOverlay {
         TextView relatedLabel=new TextView(host);relatedLabel.setText(media.isX?"Video khác cùng tác giả":"Video liên quan");relatedLabel.setTextSize(13);relatedLabel.setAlpha(.75f);relatedLabel.setPadding(dp(2),dp(10),0,dp(4));LinearLayout relatedHeading=new LinearLayout(host);relatedHeading.setGravity(Gravity.CENTER_VERTICAL);relatedHeading.addView(relatedLabel,new LinearLayout.LayoutParams(0,-2,1));about.addView(relatedHeading);
         if(!media.isX)relatedPanel=new RelatedPanel(host,media.bvid,about,relatedHeading,raw->openOther(VideoOpenRequest.open(raw)));
         else{
-            xRelated=new XVideoPanel(host,media,about,relatedHeading,raw->openOther(VideoOpenRequest.open(raw)));commentsPanel=new CommunityPanel(host,media);
+            xRelated=new PlatformVideoPanel(host,media,about,relatedHeading,raw->openOther(VideoOpenRequest.open(raw)));commentsPanel=new CommunityPanel(host,media);
             if(media.portraitVideo){
                 xCompactButton=new Button(host);xCompactButton.setAllCaps(false);xCompactButton.setTextSize(12);xCompactButton.setText("Thu gọn video ↑");
                 xCompactButton.setOnClickListener(v->setXPortraitCompact(!xPortraitCompact));relatedHeading.addView(xCompactButton,new LinearLayout.LayoutParams(-2,dp(42)));
@@ -976,7 +976,7 @@ final class PlayerOverlay {
         transcriptHeader.addView(rules,new LinearLayout.LayoutParams(dp(40),dp(40)));transcriptBody.addView(transcriptHeader);
         transcriptNotice=new TextView(host);transcriptNotice.setTextSize(13);transcriptBody.addView(transcriptNotice);
         linesList=new ListView(host);linesList.setBackgroundColor(UiStyle.bg(host));linesList.setVerticalFadingEdgeEnabled(false);linesList.setOverScrollMode(View.OVER_SCROLL_NEVER);linesList.setDividerHeight(dp(1));linesAdapter=new TranscriptAdapter();linesList.setAdapter(linesAdapter);transcriptBody.addView(linesList,new LinearLayout.LayoutParams(-1,0,1));
-        if(media.isX&&media.portraitVideo){linesList.setNestedScrollingEnabled(true);XVideoPanel.portraitCollapse(linesList,this::setXPortraitCompact);}
+        if(media.isX&&media.portraitVideo){linesList.setNestedScrollingEnabled(true);PlatformVideoPanel.portraitCollapse(linesList,this::setXPortraitCompact);}
         linesList.setOnItemClickListener((parent,v,i,item)->{if(i<0||i>=linesAdapter.items.size())return;Playback.Row row=linesAdapter.items.get(i).row;if(row!=null)seekAbsolute(row.start);});
         contentTabs=new PlayerContentTabs(host,media.isX?xRelated.view:relatedPanel.view,commentsPanel.view,transcriptBody,hasSeries?seriesBody:null,seriesLabel,
             ()->{if(sheetMode!=SheetMode.NONE)closeSheet();},this::selectContentPage);

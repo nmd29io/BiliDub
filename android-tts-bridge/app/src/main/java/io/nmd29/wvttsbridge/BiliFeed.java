@@ -31,12 +31,16 @@ final class BiliFeed {
         }
         return b.build();
     }
-    static final class Item implements TitleRef {
+    static final class Item implements VideoListItem {
         final String id,title,author,cover,duration;
         Item(String id,String title,String author,String cover,String duration){this.id=id;this.title=title;this.author=author;this.cover=cover;this.duration=duration;}
         public String titleId(){return id;}
         public String originalTitle(){return title;}
-        String url(){return "https://www.bilibili.com/video/"+id+"/";}
+        public String key(){return id;}
+        public String title(){return title;}
+        public String detail(){return author+(duration.isEmpty()?"":" · "+duration);}
+        public String url(){return "https://www.bilibili.com/video/"+id+"/";}
+        public String cover(){return cover;}
     }
     static final class Page {
         final List<Item> items;final boolean more;final String cursor;
