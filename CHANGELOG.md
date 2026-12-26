@@ -3,6 +3,7 @@
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
 ## v0.12.56
+- Compact eight-entry general settings, grouped platform preferences and conditional TTS actions; remove the read-only adaptive buffer row, display ASR readiness and prevent incompatible model selection.
 - X account management in General settings, shared with Explore; independent next-video MP4 quality preference (best / lowest known).
 - Ignore punctuation-only or non-speech ASR results in the shared offline/API timeline before translation and TTS.
 - [Release report](docs/releases/v0.12.56.md).

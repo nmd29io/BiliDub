@@ -139,7 +139,7 @@ final class BrowsePanel {
         moveHighlight(false);
     }
     private void cancelPageSwipe(){if(dragMotion!=null){dragMotion.cancel();dragMotion=null;}if(dragPreview!=null||dragOffset!=0)finishPageSwipe(-1);}
-    boolean back(){if(page==EXPLORE)return !xPlatform&&feed!=null&&feed.back();select(EXPLORE);return true;}
+    boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==EXPLORE)return !xPlatform&&feed!=null&&feed.back();select(EXPLORE);return true;}
     void active(boolean visible){
         if(active==visible)return;active=visible;
         if(visible){attach();}

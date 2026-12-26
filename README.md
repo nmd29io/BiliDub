@@ -18,20 +18,20 @@ Native Android player for Bilibili and supported public X/Twitter videos with Vi
 ## Get started
 
 1. Install the signed Base APK from [Releases](https://github.com/nmd29io/BiliDub/releases).
-2. In Settings → **Quản lý runtime**, download or import the ARM64 MPV runtime. It is required for video playback.
+2. In Settings → **Dữ liệu và bộ nhớ → Quản lý runtime và model**, download or import the ARM64 MPV runtime. It is required for video playback.
 3. Open a video from Explore, paste a Bilibili/b23.tv link, or share a video to BiliDub. Regular videos, multipart videos and supported Bangumi episodes are accepted. Public X/Twitter video-post links use X guest or account-session GraphQL directly, then play a validated MP4. Tap the Explore title to switch to X. Sign in on the official X page for video-only For You/Following, keyword video/account search and @handle profile videos (subject to API availability). X session is encrypted locally, separate from Bilibili. No intermediary, posting, likes, comments or private-video support.
-4. If needed, sign in via **Tài khoản Bilibili**. Access and quality depend on the account and video; the app does not bypass restrictions.
-5. Select **Bộ dịch**, **Bộ máy TTS** and **Giọng đọc**. Use **Thử dịch** / **Thử TTS** to check them.
-6. For offline Piper narration, install the optional Piper runtime, then choose a compatible model in **Model Piper**. Android TTS remains an alternative.
-7. For videos without soft subtitles, open **Model ASR** and select an installed compatible model/language and the separate Sherpa runtime, or explicitly configure a transcription API. See [ASR/X scope and limits](docs/ASR-X.md).
+4. If needed, sign in via **Tài khoản và nền tảng** (Bilibili or X). Access and quality depend on the account and video; the app does not bypass restrictions.
+5. Select **Dịch thuật → Bộ dịch**, then **Giọng đọc → Bộ máy TTS / Giọng đọc**. Use **Thử dịch** / **Thử TTS** to check them.
+6. For offline Piper narration, install the optional Piper runtime, then choose a compatible model in **Giọng đọc** (Piper) or the runtime/model manager. Android TTS remains an alternative.
+7. For videos without soft subtitles, open **Nhận dạng âm thanh (ASR)** and select an installed compatible model/language and the separate Sherpa runtime, or explicitly configure a transcription API. See [ASR/X scope and limits](docs/ASR-X.md).
 
 Optional browser handoff: install [BiliDub.user.js](BiliDub.user.js) in a userscript manager. **Mở bằng BiliDub** opens the native app using the video URL, not a local bridge server.
 
 ## Troubleshooting
 
-- No accessible soft subtitles: the original video still plays. ASR is optional; configure it in **Model ASR**. If recognition falls behind or fails, expired cues are skipped rather than blocking playback. ASR timing is segment-level, not word alignment. OCR is not implemented.
-- Playback or subtitle failure: check **Settings → Nhật ký**; include video/part, account state, quality and error category when reporting.
-- To refresh stored subtitles, use **Bộ nhớ cache → Xóa cache phụ đề gốc**. Other caches have separate controls.
+- No accessible soft subtitles: the original video still plays. ASR is optional; configure it in **Nhận dạng âm thanh (ASR)**. If recognition falls behind or fails, expired cues are skipped rather than blocking playback. ASR timing is segment-level, not word alignment. OCR is not implemented.
+- Playback or subtitle failure: check **Settings → Chẩn đoán → Nhật ký**; include video/part, account state, quality and error category when reporting.
+- To refresh stored subtitles, use **Dữ liệu và bộ nhớ → Bộ nhớ cache → Xóa cache phụ đề gốc**. Other caches have separate controls.
 - Updates signed with the current release identity retain compatible runtime/model files and app data. Do not uninstall simply to resolve a signing mismatch; see [signing guidance](GITHUB-ACTIONS.md).
 
 ## Development

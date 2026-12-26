@@ -389,3 +389,18 @@ assert 'XMetadata.selectMp4(info.optJSONArray("variants"),low)' in (java/'XGraph
 assert 'Playback.cleanAsrText(engine.recognize(samples))' in (java/'AsrJob.java').read_text()
 assert 'String text=cleanAsrText(raw);int n=lines.length;' in (java/'Playback.java').read_text()
 print('PASS X shared settings routing and ASR non-speech cue gate')
+
+# Compact settings index reuses existing pages and preferences; back is local to Settings.
+for name in ('Tài khoản và nền tảng','Trình phát','Dịch thuật','Giọng đọc','Nhận dạng âm thanh (ASR)','Phụ đề','Dữ liệu và bộ nhớ','Chẩn đoán'):
+    assert name in general,name
+assert len(re.findall(r'\bgroup\("',general))==7
+assert 'category("Nhận dạng âm thanh (ASR)"' in general
+assert 'row("Buffer thích ứng"' not in general and 'row("Model Piper"' not in general
+assert 'PiperModels.ENGINE.equals(prefs.getString("ttsEngine",""))?View.GONE:View.VISIBLE' in general
+assert 'if(page==SETTINGS&&settings.back())return true;' in (java/'BrowsePanel.java').read_text()
+assert 'menu.setVisibility(View.GONE)' in general and 'menu.setVisibility(View.VISIBLE)' in general
+assert 'asrSummary.setText(AsrConfig.read(a).summary(a))' in general
+asr_options=(java/'AsrModelsActivity.java').read_text()
+assert 'compatible=AsrConfig.compatible(p,config.language)' in asr_options
+assert 'choose.setEnabled(compatible)' in asr_options
+print("PASS compact settings navigation and ASR model compatibility gate")

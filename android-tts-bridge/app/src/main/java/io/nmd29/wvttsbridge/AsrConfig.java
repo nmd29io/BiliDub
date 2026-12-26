@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 final class AsrConfig {
     static final String[] LANGUAGES={"zh","en","ja","ko","yue","vi"};
+    static final String[] LANGUAGE_LABELS={"Tiếng Trung","Tiếng Anh","Tiếng Nhật","Tiếng Hàn","Tiếng Quảng Đông","Tiếng Việt"};
     final String mode,model,language,url,apiModel;
     AsrConfig(SharedPreferences p,String defaultModel){
         mode=p.getString("asrMode","offline");model=p.getString("asrModel",defaultModel);
@@ -19,6 +20,20 @@ final class AsrConfig {
             }if(other!=null)fallback=other;
         }catch(Exception ignored){}
         return new AsrConfig(p,fallback);
+    }
+    String languageLabel(){
+        int i=java.util.Arrays.asList(LANGUAGES).indexOf(language);return i<0?language:LANGUAGE_LABELS[i];
+    }
+    String summary(Context c){
+        if("off".equals(mode))return "Tắt";
+        if("api".equals(mode))return "API · "+languageLabel()+" · "+(url.isEmpty()?"Chưa cấu hình":apiModel);
+        String label="Offline · "+languageLabel()+" · ";
+        if(!AsrRuntime.installed(c))return label+"Chưa cài runtime";
+        try{for(AsrModels.Pack p:AsrModels.list(c))if(p.id.equals(model)){
+            if(!compatible(p,language))return label+"Model không tương thích";
+            return label+(AsrModels.installed(AsrModels.root(c),p)?p.name+" · Đã cài":"Chưa tải model");
+        }}catch(Exception ignored){return label+"Lỗi danh mục model";}
+        return label+"Chưa chọn model";
     }
     static String endpoint(String url){
         String raw=url.trim();while(raw.endsWith("/"))raw=raw.substring(0,raw.length()-1);

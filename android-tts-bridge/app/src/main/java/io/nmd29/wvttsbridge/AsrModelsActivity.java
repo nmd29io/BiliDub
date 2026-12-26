@@ -20,11 +20,12 @@ public final class AsrModelsActivity extends Activity {
     private void render(String note){
         ScrollView scroll=new ScrollView(this);LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(16),dp(18),dp(16),dp(16));scroll.addView(body);setContentView(scroll);
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=text("Model ASR",24);title.setTypeface(null,android.graphics.Typeface.BOLD);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));head.addView(button("Đóng",this::finish));body.addView(head);
+        TextView title=text("Nhận dạng âm thanh",24);title.setTypeface(null,android.graphics.Typeface.BOLD);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));head.addView(button("Đóng",this::finish));body.addView(head);
         body.addView(text("Tự nhận dạng khi video không có phụ đề · cấu hình áp dụng từ video tiếp theo",14));
         AsrConfig config=AsrConfig.read(this);
         body.addView(button("ASR · "+("api".equals(config.mode)?"API tùy chỉnh":"offline".equals(config.mode)?"Sherpa-ONNX offline":"Tắt"),this::configure));
-        body.addView(button("Ngôn ngữ · "+config.language,this::chooseLanguage));
+        body.addView(button("Ngôn ngữ · "+config.languageLabel(),this::chooseLanguage));
+        body.addView(text(config.summary(this),14));
         boolean runtime=AsrRuntime.installed(this);
         body.addView(button("Runtime Sherpa "+AsrRuntime.VERSION+" · "+(runtime?"Đã cài":"Tải riêng (40 MiB)"),()->{if(runtime)new AlertDialog.Builder(this).setTitle("Runtime đã cài").setMessage("Xóa chỉ khi không phát video; Piper không bị ảnh hưởng.").setPositiveButton("Xóa",(d,w)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa runtime");return;}AsrRuntime.file(this).delete();render("Đã xóa runtime");}).setNegativeButton("Đóng",null).show();else downloadRuntime();}));
         message=text(note,14);body.addView(message);
@@ -33,11 +34,11 @@ public final class AsrModelsActivity extends Activity {
             for(AsrModels.Pack p:packs)if(AsrModels.installed(root,p)){used+=p.size;count++;}
             body.addView(text(count+" gói đã cài · "+(used/1048576)+" MiB",14));
             for(AsrModels.Pack p:packs){
-                boolean installed=AsrModels.installed(root,p);
+                boolean installed=AsrModels.installed(root,p),compatible=AsrConfig.compatible(p,config.language);
                 LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(12),0,dp(12));
                 LinearLayout info=new LinearLayout(this);info.setOrientation(1);TextView label=text(p.name,17);label.setTypeface(null,android.graphics.Typeface.BOLD);info.addView(label);
-                info.addView(text(p.languages+" · "+p.mode,14));info.addView(text((p.size/1048576)+" MiB · "+(installed?"Đã cài":"Chưa cài"),13));row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-                if(installed)row.addView(button(p.id.equals(config.model)?"Đang chọn":"Chọn",()->{TtsChoices.prefs(this).edit().putString("asrModel",p.id).apply();render("Đã chọn "+p.name);}));
+                info.addView(text(p.languages+" · "+p.mode,14));if(!compatible)info.addView(text("Không hỗ trợ ngôn ngữ đang chọn",13));info.addView(text((p.size/1048576)+" MiB · "+(installed?"Đã cài":"Chưa cài"),13));row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+                if(installed){Button choose=button(p.id.equals(config.model)?"Đang chọn":"Chọn",()->{TtsChoices.prefs(this).edit().putString("asrModel",p.id).apply();render("Đã chọn "+p.name);});choose.setEnabled(compatible);row.addView(choose); }
                 row.addView(button(installed?"Xóa":"Tải",()->{if(slot.busy())return;if(installed)new AlertDialog.Builder(this).setTitle("Xóa "+p.name+"?").setMessage("Chỉ xóa file ASR đã tải, không ảnh hưởng TTS.").setPositiveButton("Xóa",(d,i)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa model");return;}AsrModels.delete(root,p);render("Đã xóa "+p.name);}).setNegativeButton("Hủy",null).show();else confirm(p);}));
                 body.addView(row);View line=new View(this);line.setBackgroundColor(0x33777777);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
             }
@@ -52,7 +53,7 @@ public final class AsrModelsActivity extends Activity {
     }
     private void chooseLanguage(){
         String[] langs=AsrConfig.LANGUAGES;
-        new AlertDialog.Builder(this).setTitle("Ngôn ngữ âm thanh").setSingleChoiceItems(new String[]{"Trung","Anh","Nhật","Hàn","Quảng Đông","Việt"},java.util.Arrays.asList(langs).indexOf(AsrConfig.read(this).language),(d,i)->{
+        new AlertDialog.Builder(this).setTitle("Ngôn ngữ âm thanh").setSingleChoiceItems(AsrConfig.LANGUAGE_LABELS,java.util.Arrays.asList(langs).indexOf(AsrConfig.read(this).language),(d,i)->{
             TtsChoices.prefs(this).edit().putString("asrLanguage",langs[i]).apply();d.dismiss();render("");
         }).setNegativeButton("Đóng",null).show();
     }
