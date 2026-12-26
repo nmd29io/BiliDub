@@ -48,11 +48,11 @@ final class AsrPlaybackTest {
     }
     public static void main(String[] args)throws Exception{
         deferredTrack();xTimeline();
-        for(String noise:new String[]{null,"","   ",".","...","。","…","?!","\\u200b。","· - ♪"})
+        for(String noise:new String[]{null,"","   ",".","...","。","…","?!","\u200b。","· - ♪"})
             check(Playback.cleanAsrText(noise).isEmpty(),"reject non-speech ASR output");
         for(String speech:new String[]{"嗯。","好!","Yes.","Ừ.","1","あ","안녕!"})
             check(Playback.cleanAsrText(speech).equals(speech),"retain real short/multilingual speech");
-        check(Playback.cleanAsrText("  hello\\n  world. ").equals("hello world."),"normalize whitespace");
+        check(Playback.cleanAsrText("  hello\n  world. ").equals("hello world."),"normalize whitespace");
         check(AsrWindow.next(4,20,60,2)==23.5,"skip stale windows");
         check(AsrWindow.ready(14,0,60)&&!AsrWindow.ready(15,0,60),"bounded ahead");
         check(!AsrWindow.publish(4,4),"no expired cues");
