@@ -1,6 +1,6 @@
 # BiliDub architecture
 
-Module overview, updated through v0.12.68. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+Module overview, updated through v0.12.69. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
 
 ## Entry and lifecycle
 
@@ -125,3 +125,6 @@ Optional Silero V4 model from Sherpa's pinned upstream asset, 643854 bytes, SHA-
 - Unfiltered transcripts use indexed rows. Only bound rows request Han-Latin from a serial ICU worker (Android 10+, 32 pending, 128 cached). Search remains on the transcript worker. Word mark offsets include earlier lines. No playback caption or TTS changes.
 - Channel uploads use visible TitleRepository batches. Optional feed column 7 stores views (-1 if absent). A channel refresh requests public follower stats after delivering uploads, checking mid and generation.
 - Prefer zh within each verification tier. After the resolver exhausts WBI/DM or validated tracks, the configured ASR mode may run on the same media/account. Retry uses nativeLock and preserves an existing incremental track's profile. Model preload remains serialized. Unload and file mutation still require idle playback.
+
+### 0.12.69
+MainActivity forwards vertical portrait gestures to PlayerOverlay and cancels the original list stream once on takeover. GesturePolicy clamps the live height. Existing mini motion settles the bounds. VelocityTracker reads screen coordinates for floating mini edge selection. The default is floating only when the style preference is absent. Transcript follow responds to touch scrolling independently of playback. TextActions sends explicit plain-text selections to the clipboard or Android ACTION_PROCESS_TEXT. No overlay permission or dictionary SDK.

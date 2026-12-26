@@ -18,6 +18,7 @@ final class RelatedPanel {
     private final TextView status;
     private final Button retry;
     private final ListView list;
+    ListView contentList(){return list;}
     private final ArrayList<BiliFeed.Item> items=new ArrayList<>();
     private final Map<String,String> translations=new HashMap<>();
     private String cacheKey,scope,titleProfile="";private long cacheEpoch;

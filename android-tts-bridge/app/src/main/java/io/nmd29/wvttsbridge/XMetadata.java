@@ -56,6 +56,6 @@ final class XMetadata {
         Entry(String id,int part,JSONObject metadata)throws Exception{
             url="https://x.com/i/status/"+id+"/video/"+part;title=metadata.getString("title");author=metadata.getString("author");duration=metadata.getDouble("duration");cover=XMetadata.cover(metadata.optString("cover"));
         }
-        String label(){long seconds=(long)duration;return title+"\n"+author+" · "+String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60);}
+        String label(){long seconds=(long)duration;return title+"\n"+author+" · "+(seconds<3600?String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60):String.format(Locale.ROOT,"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60));}
     }
 }

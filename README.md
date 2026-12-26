@@ -9,6 +9,7 @@ Native Android player for Bilibili and supported public X/Twitter videos with Vi
 - Native MPV video playback, Explore, search, related videos, series and watch history.
 - Portrait/landscape fullscreen (hold the fullscreen button to choose), mini-player, picture-in-picture and background audio.
 - Video information and read-only comments tabs, uploader video list, and account follow/unfollow.
+- Long press titles, comments, captions or transcript words for copy and dictionary lookup. Install a dictionary supporting Android PROCESS_TEXT. Its app controls overlay behavior. Swipe the transcript to pause automatic following and tap Follow to resume. Drag up on portrait video info to collapse and down at the top to expand. Fling floating mini sideways to dock or swipe down to close.
 - In the transcript, toggle original, translation and Pinyin independently. Pinyin uses offline system ICU on Android 10+ and stays off the video. Tap an ASR error in the transcript to retry. Open a channel to see available follower counts and toggle translated upload titles.
 - Validated Bilibili soft subtitles (Chinese/Vietnamese, including available AI tracks), searchable transcript and word selection. Optional audio recognition when native subtitles are absent: Sherpa-ONNX offline or a manually selected OpenAI-compatible ASR API, processed in bounded windows ahead of playback.
 - Translation: editable built-in Index Translate (35B/9B), Sáng Tác Việt or a separate custom OpenAI-compatible endpoint. API profiles can fetch model IDs via GET /models or accept a manual ID.

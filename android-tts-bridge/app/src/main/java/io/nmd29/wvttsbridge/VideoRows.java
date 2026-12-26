@@ -71,7 +71,20 @@ abstract class VideoRows extends BaseAdapter {
         for(int c=0;c<layout.columns;c++){
             int index=layout.item(position)+c;Card card=(Card)row.getChildAt(c);
             if(index>=size()){card.setVisibility(View.INVISIBLE);card.setOnClickListener(null);card.setOnLongClickListener(null);card.image.setImageDrawable(null);card.image.setTag(null);continue;}
-            card.setVisibility(View.VISIBLE);card.title.setText(title(index));bindToggle(index,card.toggle);card.detail.setText(detail(index));card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index));
+            card.setVisibility(View.VISIBLE);card.title.setText(title(index));
+            if(click!=null){
+                TextActions.bind(host,card.title);card.title.setFocusable(false);
+                card.title.setOnClickListener(v->{if(index<size())click.accept(index);});
+            }
+            bindToggle(index,card.toggle);Object data=entry(index);
+            String duration=data instanceof BiliFeed.Item?((BiliFeed.Item)data).duration:"";
+            boolean badge=!duration.isEmpty()&&hasCoverSlot(index);
+            card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE);
+            card.durationBadge.setText(duration);
+            String metadata=detail(index);
+            if(badge&&metadata.endsWith(" · "+duration))metadata=metadata.substring(0,metadata.length()-duration.length()-3);
+            else if(badge&&metadata.equals(duration))metadata="";
+            card.detail.setText(metadata);card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index));
             boolean individual=layout==VideoLayout.GRID&&click!=null;
             card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
             card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);
@@ -95,15 +108,19 @@ abstract class VideoRows extends BaseAdapter {
         final VideoLayout mode;
         Row(VideoLayout mode){
             super(host);this.mode=mode;setGravity(Gravity.TOP);setOrientation(HORIZONTAL);
-            for(int i=0;i<mode.columns;i++){Card card=new Card(mode);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);if(i>0)params.leftMargin=dp(8);addView(card,params);}
+            for(int i=0;i<mode.columns;i++){Card card=new Card(mode);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);if(i>0)params.leftMargin=dp(8);if(mode==VideoLayout.GRID)params.bottomMargin=dp(8);addView(card,params);}
         }
     }
     private final class Card extends LinearLayout {
-        final ImageView image;final FrameLayout coverFrame;final TextView title,detail,subtitleBadge,toggle;
+        final ImageView image;final FrameLayout coverFrame;final TextView title,detail,subtitleBadge,toggle,durationBadge;
         Card(VideoLayout mode){
             super(host);boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
             setPadding(0,dp(history?6:8),0,dp(history?6:8));
+            if(mode==VideoLayout.GRID){
+                setBackground(UiStyle.ripple(host,UiStyle.surface(host),12));
+                setPadding(dp(5),dp(5),dp(5),dp(8));
+            }
             image=horizontal?new ImageView(host):new AspectCover(host);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);if(!history||!horizontal)UiStyle.thumb(image);
             coverFrame=new FrameLayout(host);
@@ -111,11 +128,15 @@ abstract class VideoRows extends BaseAdapter {
             subtitleBadge=new TextView(host);subtitleBadge.setTextSize(10);subtitleBadge.setTypeface(null,android.graphics.Typeface.BOLD);subtitleBadge.setGravity(Gravity.CENTER);
             subtitleBadge.setPadding(dp(5),dp(2),dp(5),dp(2));subtitleBadge.setBackground(UiStyle.rounded(host,0xc924292e,4));
             subtitleBadge.setVisibility(View.GONE);FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);badge.setMargins(dp(5),0,dp(5),dp(5));coverFrame.addView(subtitleBadge,badge);
+            durationBadge=new TextView(host);durationBadge.setTextSize(11);durationBadge.setTextColor(0xffffffff);
+            durationBadge.setPadding(dp(5),dp(2),dp(5),dp(2));durationBadge.setBackground(UiStyle.rounded(host,0xcc121416,4));
+            FrameLayout.LayoutParams durationLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
+            durationLayout.setMargins(dp(4),0,dp(5),dp(5));coverFrame.addView(durationBadge,durationLayout);
             addView(coverFrame,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
             LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(horizontal?dp(10):0,horizontal?0:dp(6),0,0);
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
-            title=new TextView(host);title.setTextSize(mode==VideoLayout.GRID?14:titleSize);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
-            detail=new TextView(host);detail.setTextSize(12);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(mode==VideoLayout.GRID?1:2);if(mode==VideoLayout.GRID)detail.setLines(1);detail.setEllipsize(TextUtils.TruncateAt.END);if(!history)detail.setAlpha(.75f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+            title=new TextView(host);title.setTextSize(mode==VideoLayout.GRID?14:titleSize);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:mode==VideoLayout.GRID?3:2);if(mode==VideoLayout.GRID)title.setLines(3);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
+            detail=new TextView(host);detail.setTextSize(12);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(2);if(mode==VideoLayout.GRID)detail.setLines(2);detail.setEllipsize(TextUtils.TruncateAt.END);if(!history)detail.setAlpha(.75f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
             toggle=new TextView(host);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(0,dp(5),dp(6),dp(5));meta.addView(toggle);
         }
         void subtitle(int state){

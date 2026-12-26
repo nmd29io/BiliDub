@@ -36,7 +36,16 @@ final class TranscriptWordPopup {
         button(box,"✓","Lưu thay thế",()->save(false,false));
         button(box,"⊘","Bỏ đọc",()->save(true,false));
         remove=button(box,"↶","Hủy quy tắc",()->save(mark!=null&&mark.omission,true));remove.setVisibility(mark==null?View.GONE:View.VISIBLE);
-        window=new PopupWindow(box,dp(265),dp(48),false);
+        LinearLayout panel=new LinearLayout(a);panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(UiStyle.rounded(a,UiStyle.bg(a),10));
+        LinearLayout actions=new LinearLayout(a);panel.addView(actions);panel.addView(box);
+        for(int i=0;i<2;i++){
+            final boolean copy=i==0;
+            Button b=new Button(a);b.setText(copy?"Sao chép":"Tra từ");b.setAllCaps(false);
+            b.setOnClickListener(v->{String text=selection.phrase();dismiss();if(copy)TextActions.copy(a,text);else TextActions.lookup(a,text);});
+            actions.addView(b,new LinearLayout.LayoutParams(0,dp(44),1));
+        }
+        window=new PopupWindow(panel,dp(280),dp(92),false);
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setElevation(dp(8));window.setClippingEnabled(true);
         window.setOutsideTouchable(false);window.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
@@ -55,7 +64,7 @@ final class TranscriptWordPopup {
     void dismiss(){window.dismiss();}
     private void refresh(){
         SpannableString span=new SpannableString(original);span.setSpan(new BackgroundColorSpan(0x9951C5AD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);anchor.setText(span);
-        if(mark==null){anchor.post(()->{if(window.isShowing()){position();window.update(x,y,width,dp(48));}});}
+        if(mark==null){anchor.post(()->{if(window.isShowing()){position();window.update(x,y,width,dp(92));}});}
     }
     private void handle(GradientDrawable d,Rect hit,int offset,boolean end){
         Layout l=anchor.getLayout();int line=l.getLineForOffset(Math.max(0,offset-(end?1:0)));
@@ -66,10 +75,10 @@ final class TranscriptWordPopup {
         Layout l=anchor.getLayout();if(l==null)return;
         Rect frame=new Rect();anchor.getWindowVisibleDisplayFrame(frame);int[] at=new int[2];anchor.getLocationOnScreen(at);
         int line=l.getLineForOffset(selection.start());float px=l.getPrimaryHorizontal(selection.start()),end=l.getPrimaryHorizontal(selection.end());
-        width=Math.max(dp(130),Math.min(dp(265),frame.width()-dp(16)));window.setWidth(width);
+        width=Math.max(dp(130),Math.min(dp(280),frame.width()-dp(16)));window.setWidth(width);
         x=Math.max(frame.left+dp(8),Math.min(frame.right-width-dp(8),at[0]+anchor.getTotalPaddingLeft()+Math.round((px+end)/2)-width/2));
-        y=at[1]+anchor.getTotalPaddingTop()+l.getLineTop(line)-dp(52);
-        if(y<frame.top)y=Math.min(frame.bottom-dp(48),at[1]+anchor.getTotalPaddingTop()+l.getLineBottom(line)+dp(4));
+        y=at[1]+anchor.getTotalPaddingTop()+l.getLineTop(line)-dp(96);
+        if(y<frame.top)y=Math.min(frame.bottom-dp(92),at[1]+anchor.getTotalPaddingTop()+l.getLineBottom(line)+dp(4));
         if(mark==null){handle(leftHandle,leftHit,selection.start(),false);handle(rightHandle,rightHit,selection.end(),true);}
     }
     /** Activity dispatch lets handles consume their drag without turning the transcript into an editable field. */
@@ -80,7 +89,7 @@ final class TranscriptWordPopup {
             dismiss();return false;
         }
         if(drag==0)return false;
-        if(a==MotionEvent.ACTION_MOVE){int offset=anchor.getOffsetForPosition(px,py);if(drag==1)selection.moveLeft(offset);else selection.moveRight(offset);refresh();position();window.update(x,y,width,dp(48));}
+        if(a==MotionEvent.ACTION_MOVE){int offset=anchor.getOffsetForPosition(px,py);if(drag==1)selection.moveLeft(offset);else selection.moveRight(offset);refresh();position();window.update(x,y,width,dp(92));}
         if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)drag=0;
         return true;
     }

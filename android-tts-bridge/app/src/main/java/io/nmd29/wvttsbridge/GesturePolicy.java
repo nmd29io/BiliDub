@@ -24,6 +24,12 @@ final class GesturePolicy {
         if(Math.abs(dy)<=threshold||Math.abs(dy)<=Math.abs(dx)*1.35f)return 0;
         return dy<0?1:atTop?-1:0;
     }
+    static int draggedHeight(int start,float dy,int compact,int expanded){
+        return Math.max(compact,Math.min(expanded,Math.round(start+dy)));
+    }
+    static boolean settleCompact(boolean initial,int start,int current,int threshold){
+        return Math.abs(current-start)<threshold?initial:current<start;
+    }
     static int portraitHeight(int width,int height,int minVideo,int reserved,boolean compact){
         return Math.min(compact?width*9/16:width*16/9,Math.max(minVideo,height-reserved));
     }
@@ -98,6 +104,13 @@ final class SeekDrag {
 final class FloatingMiniPolicy {
     static float clamp(float x,float min,float max){return Math.max(min,Math.min(Math.max(min,max),x));}
     static boolean right(float left,float width,float screen){return left+width/2>=screen/2;}
+    static boolean flingRight(float left,float width,float screen,float vx){
+        return right(left+clamp(vx*.18f,-screen,screen),width,screen);
+    }
+    static boolean dismissDown(float dx,float dy,float vx,float vy,float dp){
+        return dy>Math.abs(dx)*1.3f&&dy>16*dp&&
+            (dy>=92*dp&&vy>=0||vy>850*dp&&vy>Math.abs(vx)*1.2f);
+    }
     static boolean hide(float left,float width,float screen){return left<-.35f*width||left+width>screen+.35f*width;}
     static float fraction(float y,float travel){return travel<=0?0:clamp(y/travel,0,1);}
 }

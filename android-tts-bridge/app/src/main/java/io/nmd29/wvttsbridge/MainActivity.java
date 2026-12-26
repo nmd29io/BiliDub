@@ -100,7 +100,18 @@ public final class MainActivity extends Activity {
     private void lifecycleTrace(String event){
         if(TtsChoices.prefs(this).getBoolean(SessionTrace.PREF,false))BridgeLog.add("Perf · Activity #"+Integer.toHexString(System.identityHashCode(this))+" · "+event+" pip="+isInPictureInPictureMode());
     }
-    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){if(player!=null&&player.wordTouch(e))return true;return super.dispatchTouchEvent(e);}
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){if(player!=null&&player.wordTouch(e))return true;
+        if(player!=null){
+            int handled=player.portraitTouch(e);
+            if(handled==2){
+                android.view.MotionEvent cancel=android.view.MotionEvent.obtain(e);
+                cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);cancel.recycle();
+            }
+            if(handled!=0)return true;
+        }
+        return super.dispatchTouchEvent(e);
+    }
     @Override protected void onDestroy(){lifecycleTrace("destroy config="+isChangingConfigurations()+" finishing="+isFinishing());dismissUiDialogs();if(player!=null){player.onDestroy(!isFinishing()||player.retainOnAudioExit());player=null;}browse.close();if(voicePreview!=null)voicePreview.close();super.onDestroy();}
     @Override protected void onStart(){super.onStart();started=true;if(player!=null)player.onStart();}
     @Override protected void onResume(){super.onResume();resumed=true;home.refresh();if(player!=null)player.onResume();else browse.active(true);}
@@ -110,6 +121,11 @@ public final class MainActivity extends Activity {
     @Override public void onConfigurationChanged(android.content.res.Configuration cfg){super.onConfigurationChanged(cfg);if(player!=null)player.onConfigurationChanged(cfg);}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(player!=null)player.onWindowFocusChanged(focus);}
     @Override public void onPictureInPictureModeChanged(boolean pip,android.content.res.Configuration cfg){super.onPictureInPictureModeChanged(pip,cfg);if(pip)dismissUiDialogs();lifecycleTrace("PiP callback "+pip);if(player!=null)player.onPictureInPictureModeChanged(pip,cfg);}
-    @Override public void startActivity(Intent intent){if(player!=null)player.suspendAutoPip();if(intent.getComponent()!=null&&getPackageName().equals(intent.getComponent().getPackageName()))intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);super.startActivity(intent);}
+    @Override public void startActivity(Intent intent){if(player!=null)player.suspendAutoPip();if(intent.getComponent()!=null&&getPackageName().equals(intent.getComponent().getPackageName()))intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);try{super.startActivity(intent);}
+        catch(android.content.ActivityNotFoundException|SecurityException e){
+            if(player!=null)player.restorePipAfterLaunchFailure();
+            throw e;
+        }
+    }
 }
 

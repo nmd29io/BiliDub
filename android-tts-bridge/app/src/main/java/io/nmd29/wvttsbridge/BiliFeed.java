@@ -35,7 +35,7 @@ final class BiliFeed {
         final String id,title,author,cover,duration,aid,cid;final long views;
         Item(String id,String title,String author,String cover,String duration){this(id,title,author,cover,duration,"","");}
         Item(String id,String title,String author,String cover,String duration,String aid,String cid){this(id,title,author,cover,duration,aid,cid,-1);}
-        Item(String id,String title,String author,String cover,String duration,String aid,String cid,long views){this.views=views;this.id=id;this.title=title;this.author=author;this.cover=cover;this.duration=duration;this.aid=number(aid);this.cid=number(cid);}
+        Item(String id,String title,String author,String cover,String duration,String aid,String cid,long views){this.views=views;this.id=id;this.title=title;this.author=author;this.cover=cover;this.duration=normalizeDuration(duration);this.aid=number(aid);this.cid=number(cid);}
         private static String number(String raw){return raw!=null&&raw.matches("[1-9][0-9]{0,19}")?raw:"";}
         public String titleId(){return id;}
         public String originalTitle(){return title;}
@@ -61,10 +61,22 @@ final class BiliFeed {
         JSONObject stat=row.optJSONObject("stat");
         return stat==null?row.optLong("play",-1):stat.optLong("view",stat.optLong("play",-1));
     }
+    static String clock(long seconds){
+        long s=Math.max(0,seconds);
+        return s<3600?String.format(Locale.ROOT,"%d:%02d",s/60,s%60):
+            String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,s/60%60,s%60);
+    }
+    static String normalizeDuration(String value){
+        if(value!=null&&value.matches("[0-9]{2,5}:[0-5][0-9]")){
+            int minutes=Integer.parseInt(value.substring(0,value.indexOf(':')));
+            if(minutes>=60)return clock(minutes*60L+Integer.parseInt(value.substring(value.length()-2)));
+        }
+        return value;
+    }
     static String duration(JSONObject obj){
         Object raw=obj.opt("duration");
-        if(raw instanceof Number){long s=((Number)raw).longValue();if(s<0||s>1000000)return "";return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
-        String d=obj.optString("duration");return d.matches("[0-9]{1,4}:[0-9]{2}(:[0-9]{2})?")?d:"";
+        if(raw instanceof Number){long s=((Number)raw).longValue();if(s<0||s>1000000)return "";return clock(s);}
+        String d=obj.optString("duration");return d.matches("[0-9]{1,4}:[0-9]{2}(:[0-9]{2})?")?normalizeDuration(d):"";
     }
     static Page parse(Mode mode,JSONObject root,int page)throws Exception{
         int code=root.optInt("code",-999);

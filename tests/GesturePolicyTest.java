@@ -68,6 +68,19 @@ final class GesturePolicyTest {
         check(GesturePolicy.tabOffset(0,200,200)==0);
         check(GesturePolicy.tabOffset(300,120,200)==220);
         check(GesturePolicy.tabOffset(600,64,200)==464);
+        check(FloatingMiniPolicy.flingRight(20,120,400,1350));
+        check(!FloatingMiniPolicy.flingRight(250,120,400,-1400));
+        check(FloatingMiniPolicy.dismissDown(4,40,0,1200,1));
+        check(FloatingMiniPolicy.dismissDown(2,110,0,0,1));
+        check(!FloatingMiniPolicy.dismissDown(90,45,1200,900,1));
+        check(!FloatingMiniPolicy.dismissDown(2,10,0,1300,1));
+        check(!FloatingMiniPolicy.dismissDown(2,100,0,-950,1));
+        check(GesturePolicy.draggedHeight(600,-175,220,600)==425);
+        check(GesturePolicy.draggedHeight(600,-700,220,600)==220);
+        check(GesturePolicy.draggedHeight(220,800,220,600)==600);
+        check(GesturePolicy.settleCompact(false,600,520,32));
+        check(!GesturePolicy.settleCompact(true,220,340,32));
+        check(GesturePolicy.settleCompact(true,220,238,32));
         System.out.println("PASS gesture zones, seek bounds, hold speed, interactive page swipe");
     }
     private static void check(boolean pass){if(!pass)throw new AssertionError();}

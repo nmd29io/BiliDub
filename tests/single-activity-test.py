@@ -387,8 +387,11 @@ assert 'media.isX&&media.portraitVideo&&portraitFullscreen' in overlay
 assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),xPortraitFullscreen())' in overlay
 assert '(immersive()&&!xPortraitFullscreen())' in overlay
 print('PASS X cover recycling and portrait-only minimize wiring')
-assert 'xRelated.portraitCollapse(this::setXPortraitCompact)' in overlay
-assert 'commentsPanel.portraitCollapse(this::setXPortraitCompact)' in overlay
+assert 'xRelated.contentList()' in overlay and 'relatedPanel.contentList()' in overlay
+assert 'commentsPanel.contentList()' in overlay and 'GesturePolicy.draggedHeight(' in overlay
+assert 'player.portraitTouch(e)' in main and 'super.dispatchTouchEvent(cancel)' in main
+assert 'SCROLL_STATE_TOUCH_SCROLL&&follow' in overlay and 'smoothScrollToPositionFromTop' in overlay
+assert 'Intent.ACTION_PROCESS_TEXT' in (java/'TextActions.java').read_text() and 'TextActions.lookup' in popup
 assert 'int vh=inlineVideoHeight(w,h)' in overlay
 assert 'xRelated.active(visible&&contentPage==0)' in overlay and 'commentsPanel.active(visible&&contentPage==1)' in overlay
 assert 'animateMini(previous,tabTop)' in overlay and 'transcript.animate().translationY(0)' in overlay

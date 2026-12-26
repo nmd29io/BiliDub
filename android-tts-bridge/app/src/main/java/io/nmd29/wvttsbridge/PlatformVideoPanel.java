@@ -223,23 +223,7 @@ final class PlatformVideoPanel {
         },"platform-video-list").start();
     }
     /** The list keeps ownership of scrolling; one size change per vertical gesture. */
-    void portraitCollapse(Consumer<Boolean> resize){portraitCollapse(list,resize);}
-    static void portraitCollapse(ListView list,Consumer<Boolean> resize){
-        final float[] point=new float[2];final boolean[] state=new boolean[2];
-        list.setOnTouchListener((v,e)->{
-            switch(e.getActionMasked()){
-                case MotionEvent.ACTION_DOWN:point[0]=e.getRawX();point[1]=e.getRawY();state[0]=!list.canScrollVertically(-1);state[1]=false;break;
-                case MotionEvent.ACTION_POINTER_DOWN:state[1]=true;break;
-                case MotionEvent.ACTION_MOVE:
-                    float dx=e.getRawX()-point[0],dy=e.getRawY()-point[1];
-                    int direction=GesturePolicy.portraitContentResize(dx,dy,Math.round(36*list.getResources().getDisplayMetrics().density),state[0]);
-                    if(!state[1]&&direction!=0){state[1]=true;resize.accept(direction>0);}
-                    break;
-                case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:state[1]=true;break;
-            }
-            return false;
-        });
-    }
+    ListView contentList(){return list;}
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String label,Runnable run){Button b=new Button(host);b.setText(label);b.setAllCaps(false);b.setTextSize(13);b.setOnClickListener(v->run.run());return b;}
     void close(){if(closed)return;remember();closed=true;AppEvents.forget(cacheEvents);stopRestore();ui.removeCallbacks(saveScroll);cancel();rows.clear();seen.clear();adapter.reset();adapter.close();finish();}

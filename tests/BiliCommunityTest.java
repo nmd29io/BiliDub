@@ -11,6 +11,8 @@ final class BiliCommunityTest {
             .put("content",new JSONObject().put("message",text)).put("like",3).put("rcount",2);
     }
     public static void main(String[] args)throws Exception{
+        ok("59:59".equals(BiliFeed.clock(3599))&&"1:00:00".equals(BiliFeed.clock(3600)),"hour boundary");
+        ok("5:58:15".equals(BiliFeed.normalizeDuration("358:15")),"cached minutes");
         HttpUrl ch=BiliCommunity.channel("123",2);
         ok(BiliCookie.api(ch)&&"123".equals(ch.queryParameter("mid"))&&"2".equals(ch.queryParameter("pn")),"channel url");
         ok(BiliWbi.sign(ch,"ea1db124af3c7062474693fa704f4ff8",1700000000).queryParameter("w_rid").matches("[a-f0-9]{32}"),"channel WBI");

@@ -138,7 +138,7 @@ final class HomePanel {
         }).setNegativeButton("Hủy",null).show();
     }
     private void chooseMiniStyle(){
-        new PlayerDialogs.Builder(a).setTitle("Kiểu trình thu nhỏ").setSingleChoiceItems(MINI_STYLES,prefs.getBoolean("floatingMini",false)?1:0,(d,i)->{
+        new PlayerDialogs.Builder(a).setTitle("Kiểu trình thu nhỏ").setSingleChoiceItems(MINI_STYLES,prefs.getBoolean("floatingMini",true)?1:0,(d,i)->{
             prefs.edit().putBoolean("floatingMini",i==1).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
@@ -202,7 +202,7 @@ final class HomePanel {
         asrSummary.setText(AsrConfig.read(a).summary(a));
         defaultMode.setText(MediaMode.read(prefs.getString("mediaMode","VIDEO")).label);
         int qn=prefs.getInt("videoQuality",StreamQuality.AUTO);defaultQuality.setText(qn==StreamQuality.AUTO?"Tự động":StreamQuality.label(qn,0));
-        decoder.setText(DECODERS[decoderIndex()]);miniStyle.setText(MINI_STYLES[prefs.getBoolean("floatingMini",false)?1:0]);mergeStyle.setText(MERGE_STYLES[merge().mode]);
+        decoder.setText(DECODERS[decoderIndex()]);miniStyle.setText(MINI_STYLES[prefs.getBoolean("floatingMini",true)?1:0]);mergeStyle.setText(MERGE_STYLES[merge().mode]);
         adaptiveSlow.setChecked(prefs.getBoolean("adaptiveSlow",true));duckVideo.setChecked(prefs.getBoolean("duckVideo",false));defaultCaptions.setChecked(prefs.getBoolean("nativeCaptions",true));
         captionStyle.setText(prefs.getInt("captionSize",18)+" sp · "+prefs.getInt("captionOffset",5)+"%");
         int origin=prefs.getInt("originalVolume",100),dub=prefs.getInt("voiceVolume",100);

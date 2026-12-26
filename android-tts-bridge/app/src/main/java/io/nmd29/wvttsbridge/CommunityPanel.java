@@ -58,7 +58,7 @@ final class CommunityPanel {
     private String accountScope(){return isX?"x:"+XSessionStore.scope(a):BiliAccountStore.feedScope(a);}
     private static void closeJob(AutoCloseable source){if(source!=null)try{source.close();}catch(Exception ignored){}}
     private void cancel(){generation++;closeJob(job);job=null;loading=false;}
-    void portraitCollapse(Consumer<Boolean> resize){PlatformVideoPanel.portraitCollapse(list,resize);}
+    ListView contentList(){return list;}
     private void reset(){followers=-1;cancel();cancelTranslation();translated.clear();originals.clear();attempted.clear();loaded=false;rows.clear();seen.clear();page=0;cursor="";hasMore=true;retryReset=false;refresh.setEnabled(true);sort.setEnabled(true);more.setEnabled(true);adapter.notifyDataSetChanged();more.setVisibility(View.GONE);}
     void show(){
         if(closed)return;active=true;String next=accountScope();
@@ -177,7 +177,7 @@ final class CommunityPanel {
         public View getView(int i,View old,ViewGroup parent){
             if(comments){
                 LinearLayout row;
-                if(old==null){row=new LinearLayout(a);row.setOrientation(1);row.setPadding(dp(10),dp(10),dp(10),dp(10));for(int n=0;n<4;n++){TextView t=new TextView(a);t.setTextSize(n==1?14:12);if(n!=1)t.setAlpha(.72f);t.setPadding(0,n==0?0:dp(4),0,0);row.addView(t);}}else row=(LinearLayout)old;
+                if(old==null){row=new LinearLayout(a);row.setOrientation(1);row.setPadding(dp(10),dp(10),dp(10),dp(10));for(int n=0;n<4;n++){TextView t=new TextView(a);t.setTextSize(n==1?14:12);if(n!=1)t.setAlpha(.72f);if(n<2)TextActions.bind(a,t);t.setPadding(0,n==0?0:dp(4),0,0);row.addView(t);}}else row=(LinearLayout)old;
                 BiliCommunity.Comment r=(BiliCommunity.Comment)rows.get(i);
                 ((TextView)row.getChildAt(0)).setText(r.user);
                 String translatedText=autoTranslate?translated.get(r.id):null;boolean original=originals.contains(r.id);
@@ -188,7 +188,7 @@ final class CommunityPanel {
                 return row;
             }
             LinearLayout row;
-            if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(8),dp(8),dp(8));ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);row.addView(image,new LinearLayout.LayoutParams(dp(112),dp(63)));TextView text=new TextView(a);text.setTextSize(14);text.setPadding(dp(10),0,0,0);text.setMaxLines(4);LinearLayout meta=new LinearLayout(a);meta.setOrientation(1);meta.addView(text);
+            if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(8),dp(8),dp(8));ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);row.addView(image,new LinearLayout.LayoutParams(dp(112),dp(63)));TextView text=new TextView(a);text.setTextSize(14);text.setPadding(dp(10),0,0,0);text.setMaxLines(4);TextActions.inList(a,text,list);LinearLayout meta=new LinearLayout(a);meta.setOrientation(1);meta.addView(text);
                 TextView link=new TextView(a);link.setFocusable(false);link.setTextSize(12);link.setTextColor(UiStyle.accent(a));link.setPadding(dp(10),dp(6),0,dp(6));meta.addView(link);
                 row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));}else row=(LinearLayout)old;
             BiliFeed.Item r=(BiliFeed.Item)rows.get(i);LinearLayout meta=(LinearLayout)row.getChildAt(1);

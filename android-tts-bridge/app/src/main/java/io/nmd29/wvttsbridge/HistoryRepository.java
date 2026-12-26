@@ -132,7 +132,7 @@ final class HistoryRepository {
         db(c).delete("watch","scope=? AND url "+(x?"LIKE":"NOT LIKE")+" ?",new String[]{LOCAL,"https://x.com/i/status/%"});
         changed(c);
     }
-    static String stamp(double n){int s=(int)Math.max(0,n);return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
+    static String stamp(double n){return BiliFeed.clock((long)n);}
     static String date(long at){return at<=0?"":new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm",new Locale("vi","VN")).format(new Date(at));}
 }
 
