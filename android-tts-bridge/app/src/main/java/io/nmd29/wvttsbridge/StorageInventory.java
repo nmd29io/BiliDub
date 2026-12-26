@@ -102,7 +102,7 @@ final class StorageInventory {
             else if(name.endsWith(".wav"))tts+=n;
         }
         s.put("tts",tts);s.put("samples",samples);s.put("audioOther",Math.max(0,bytes(audio)-tts-samples));
-        s.put("biliLists",bytes(new File(explore,"lists")));s.put("platformLists",bytes(new File(explore,"platform-lists")));s.put("webLists",bytes(new File(explore,"web-lists")));
+        s.put("biliLists",bytes(new File(explore,"lists"))+bytes(new File(explore,"subtitle-status")));s.put("platformLists",bytes(new File(explore,"platform-lists")));s.put("webLists",bytes(new File(explore,"web-lists")));
         s.put("covers",bytes(new File(explore,"covers")));s.put("titles",bytes(new File(explore,"titles")));
         s.put("subtitles",bytes(new File(cache,"raw-subtitles")));s.put("asr",bytes(new File(cache,"asr-segments-v1")));s.put("mpvCache",bytes(new File(cache,"mpv")));
         s.put("otherCache",Math.max(0,s.cache-s.sum("tts","samples","audioOther","biliLists","platformLists","webLists","covers","titles","subtitles","asr","mpvCache")));

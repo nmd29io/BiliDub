@@ -38,6 +38,7 @@ final class FeedPanel {
     private final ArrayList<BiliFeed.Item> items=new ArrayList<>();
     private final HashSet<String> ids=new HashSet<>();
     private final VideoRows adapter;
+    private final SubtitleFeedChecks subtitleChecks;
     private final Handler ui=new Handler(Looper.getMainLooper());
 
     private BiliSource job;
@@ -87,15 +88,24 @@ final class FeedPanel {
         });
         pager.addView(pullRefresh,new FrameLayout.LayoutParams(-1,-1));root.addView(pager,new LinearLayout.LayoutParams(-1,0,1));
         more=button("Tải thêm",()->load(retryReset));list.addFooterView(more,null,false);
+        subtitleChecks=new SubtitleFeedChecks(a,()->adapter.refreshSubtitleBadges(list));
         list.setOnScrollListener(new AbsListView.OnScrollListener(){
-            int state;public void onScrollStateChanged(AbsListView v,int value){state=value;}
+            int state;public void onScrollStateChanged(AbsListView v,int value){state=value;checkVisibleSubtitles();}
             public void onScroll(AbsListView v,int first,int visible,int total){
+                checkVisibleSubtitles();
                 if(state!=SCROLL_STATE_IDLE&&visible>0&&first+visible>=total-4&&page>0&&hasMore&&!loading&&!retryReset&&!suspended&&preview==null)
                     ui.post(()->{if(!closed&&!suspended&&!loading&&!retryReset&&hasMore&&preview==null&&state!=SCROLL_STATE_IDLE)load(false);});
             }
         });
         titleEvents=AppEvents.observe(change->{if(change==AppEvents.Change.TITLES&&!closed&&!suspended&&validScope())refreshTitles();});
 
+    }
+    private void checkVisibleSubtitles(){
+        if(closed||suspended||preview!=null||!validScope())return;
+        int from=adapter.layout.item(Math.max(0,list.getFirstVisiblePosition()-list.getHeaderViewsCount()));
+        int to=adapter.layout.item(Math.max(0,list.getLastVisiblePosition()-list.getHeaderViewsCount()+1));
+        if(to<=from||from>=items.size())return;
+        subtitleChecks.visible(new ArrayList<>(items.subList(from,Math.min(Math.min(to,from+12),items.size()))));
     }
     private int modeIndex(){for(int i=0;i<SWIPE_MODES.length;i++)if(mode==SWIPE_MODES[i])return i;return 0;}
     private void rail(float dx){tabs.position(modeIndex()-dx/Math.max(1,pager.getWidth()),false);}
@@ -173,7 +183,7 @@ final class FeedPanel {
         remember();query=word;((InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);search.clearFocus();activate();
     }
     private void activate(){
-        cancel();cancelTitles();lastSaved=null;titleProfile=profile();translatedTitles.clear();titleStatus.setText("");items.clear();ids.clear();adapter.notifyDataSetChanged();
+        subtitleChecks.suspend();cancel();cancelTitles();lastSaved=null;titleProfile=profile();translatedTitles.clear();titleStatus.setText("");items.clear();ids.clear();adapter.notifyDataSetChanged();
         page=0;cursor="";updated=0;hasMore=true;retryReset=false;
         cacheKey=FeedCache.key(cacheScope,mode,query);
         android.content.SharedPreferences.Editor edit=nav().edit().putString(cacheScope+"-mode",mode.name());
@@ -197,7 +207,7 @@ final class FeedPanel {
         adapter.restore(list,hit.first,hit.top);
         status.setText(!hit.presentation.isEmpty()?hit.presentation:(items.isEmpty()?"Không có video phù hợp":items.size()+" video")+" · Cache"+(hit.stale(System.currentTimeMillis())?" · Làm mới để cập nhật":""));
         more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);
-        translateVisible();
+        translateVisible();list.post(this::checkVisibleSubtitles);
     }
     private void gestureRefresh(){load(true,true);}
     private void cancel(){cancel(false);}
@@ -224,7 +234,7 @@ final class FeedPanel {
                     hasMore=result.more&&items.size()<300&&(m!=BiliFeed.Mode.FOLLOWING||!result.cursor.equals(q));cursor=result.cursor;updated=System.currentTimeMillis();
                     adapter.notifyDataSetChanged();if(reset){list.setSelection(0);FeedCache.save(a,cacheKey,new FeedCache.Snapshot(items,cursor,page,hasMore,0,0,updated),cacheEpoch);}else remember();
                     status.setText(items.isEmpty()?"Không có video phù hợp":(mode==BiliFeed.Mode.FOLLOWING?"Đang theo dõi · ":mode==BiliFeed.Mode.RECOMMEND?(BiliAccountStore.exists(a)?"Theo phiên Bilibili":"Đề xuất khách")+" · ":"")+items.size()+" video"+(added==0&&n>1?" · Chưa có video mới":""));
-                    more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);translateVisible();
+                    more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);translateVisible();list.post(this::checkVisibleSubtitles);
                 });
             }catch(Exception e){ui.post(()->{if(closed||suspended||!validScope()||generation!=token)return;job=null;loading=false;pullRefresh.finish();retryReset=reset;String msg=e.getMessage();
                 if(msg==null)msg=e.getClass().getSimpleName();msg=msg.replaceAll("https?://\\S+","[URL]");
@@ -248,7 +258,7 @@ final class FeedPanel {
         if(closed||suspended)return;
         cancelFeedSwipe();
         if(loading&&page>0){status.setText(items.size()+" video");more.setEnabled(hasMore);}
-        remember();suspended=true;cancel();cancelTitles();
+        remember();suspended=true;subtitleChecks.suspend();cancel();cancelTitles();
     }
     void resume(){
         if(closed||!suspended||!validScope())return;
@@ -270,7 +280,7 @@ final class FeedPanel {
         }
         if(page==0){activate();return;}
         if(changed||profileChanged)adapter.notifyDataSetChanged();
-        if(enabled)translateVisible();else titleStatus.setText("");
+        if(enabled)translateVisible();else titleStatus.setText("");list.post(this::checkVisibleSubtitles);
     }
     private boolean sameRows(FeedCache.Snapshot hit){
         if(page!=hit.page||updated!=hit.updated||hasMore!=hit.more||!cursor.equals(hit.cursor)||items.size()!=hit.items.size())return false;
@@ -291,6 +301,7 @@ final class FeedPanel {
             long stableId(int i){return data.get(i).id.hashCode();}
             String title(int i){BiliFeed.Item item=data.get(i);return translateTitles.isChecked()?titles.getOrDefault(item.id,item.title):item.title;}
             String detail(int i){BiliFeed.Item item=data.get(i);return item.author+(item.duration.isEmpty()?"":" · "+item.duration);}
+            int subtitleState(int i){return SubtitleStatus.state(cacheScope,data.get(i));}
             void cover(int i,ImageView cover){String url=data.get(i).cover;if(cachedOnly)cover.setImageBitmap(FeedCovers.get(BiliFeed.cover(url)));else image(url,cover);}
         };
     }

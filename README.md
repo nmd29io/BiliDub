@@ -30,6 +30,7 @@ Optional browser handoff: install [BiliDub.user.js](BiliDub.user.js) in a usersc
 ## Troubleshooting
 
 - No accessible soft subtitles: the original video still plays. ASR is optional; configure it in **Nhận dạng âm thanh (ASR)**. If recognition falls behind or fails, expired cues are skipped rather than blocking playback. ASR timing is segment-level, not word alignment. OCR is not implemented.
+- Bilibili Explore shows CC availability on visible cards, reuses fresh account/video/part status and preloads up to two prioritized raw tracks.
 - Test subtitle APIs independently from a Bilibili video using **Cài đặt trình phát → Kiểm tra API phụ đề**; copy the safe latency/status/catalogue report, including actual CDN download and validated cue counts.
 - Playback or subtitle failure: check **Settings → Chẩn đoán → Nhật ký**; include video/part, account state, quality and error category when reporting.
 - To refresh stored subtitles, use **Dữ liệu và bộ nhớ → Bộ nhớ cache → Xóa cache phụ đề gốc**. Other caches have separate controls.

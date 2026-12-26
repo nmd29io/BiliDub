@@ -32,8 +32,10 @@ final class BiliFeed {
         return b.build();
     }
     static final class Item implements VideoListItem {
-        final String id,title,author,cover,duration;
-        Item(String id,String title,String author,String cover,String duration){this.id=id;this.title=title;this.author=author;this.cover=cover;this.duration=duration;}
+        final String id,title,author,cover,duration,aid,cid;
+        Item(String id,String title,String author,String cover,String duration){this(id,title,author,cover,duration,"","");}
+        Item(String id,String title,String author,String cover,String duration,String aid,String cid){this.id=id;this.title=title;this.author=author;this.cover=cover;this.duration=duration;this.aid=number(aid);this.cid=number(cid);}
+        private static String number(String raw){return raw!=null&&raw.matches("[1-9][0-9]{0,19}")?raw:"";}
         public String titleId(){return id;}
         public String originalTitle(){return title;}
         public String key(){return id;}
@@ -82,13 +84,13 @@ final class BiliFeed {
                 JSONObject author=modules.optJSONObject("module_author");String name=author==null?"":clean(author.optString("name"));
                 String duration=archive.optString("duration_text");
                 if(!duration.matches("[0-9]{1,4}:[0-9]{2}(:[0-9]{2})?"))duration="";
-                result.add(new Item(id,title,name,cover(archive.optString("cover")),duration));continue;
+                result.add(new Item(id,title,name,cover(archive.optString("cover")),duration,archive.optString("aid"),archive.optString("cid")));continue;
             }
             String id=o.optString("bvid");
             if(!id.matches("BV[0-9A-Za-z]{10}"))continue;
             String title=clean(o.optString("title"));if(title.isEmpty()||!ids.add(id))continue;
             JSONObject owner=o.optJSONObject("owner");String author=clean(owner==null?o.optString("author"):owner.optString("name"));
-            result.add(new Item(id,title,author,cover(o.optString("pic")),duration(o)));
+            result.add(new Item(id,title,author,cover(o.optString("pic")),duration(o),o.optString("aid",o.optString("id")),o.optString("cid")));
         }
         boolean more=mode!=Mode.RELATED&&page<100&&arr.length()>0;
         if(mode==Mode.POPULAR&&body.optBoolean("no_more"))more=false;

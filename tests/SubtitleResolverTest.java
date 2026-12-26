@@ -138,7 +138,31 @@ final class SubtitleResolverTest {
         ok(BiliSubtitle.NETWORK_BUDGET_MS==22000&&BiliSubtitle.API_TIMEOUT_MS==5000&&BiliSubtitle.CDN_TIMEOUT_MS==12000,"short network budget");
         System.out.println("PASS skip duplicate player catalogue, retain DM guest fallback, CDN cap and error semantics");
     }
+    static void precheckRegression()throws Exception{
+        JSONObject initial=media(1,"456");List<String> calls=new ArrayList<>();
+        BiliSubtitle.Availability found=BiliSubtitle.availability(initial,(u,max)->{
+            calls.add(u.encodedPath());if(u.encodedPath().endsWith("/nav"))return nav();
+            if(u.encodedPath().equals("/x/player/wbi/v2"))return catalogue(true);
+            if(u.encodedPath().equals("/x/v2/dm/view"))return catalogue(false,track("ai-zh","https://aisubtitle.hdslb.com/fixture.json"));
+            throw new AssertionError("must not download CDN during metadata check");
+        },"",x->{});
+        ok(found.state==BiliSubtitle.Availability.HAS&&calls.size()==3,"metadata only with DM fallback");
+        calls.clear();JSONObject ready=BiliSubtitle.resolve(initial,(u,max)->{calls.add(u.encodedPath());return body();},x->{},"",found);
+        ok(calls.equals(Arrays.asList("/fixture.json"))&&ready.getString("source").equals("zh"),"fresh URL skips API calls");
+        BiliSubtitle.Availability none=BiliSubtitle.availability(initial,(u,max)->u.encodedPath().endsWith("/nav")?nav():catalogue(false),"",x->{});
+        ok(none.state==BiliSubtitle.Availability.NONE,"explicit absence both catalogues");
+        ok(BiliSubtitle.resolve(initial,(u,max)->{throw new AssertionError("no network for fresh absence");},x->{},"",none).getString("source").equals("none"),"immediate ASR eligible");
+        BiliSubtitle.Availability unknown=BiliSubtitle.availability(initial,(u,max)->{
+            if(u.encodedPath().endsWith("/nav"))return nav();
+            if(u.encodedPath().contains("/wbi/"))return catalogue(true);
+            return catalogue(false);
+        },"",x->{});
+        ok(unknown.state==BiliSubtitle.Availability.UNKNOWN,"login restriction is unknown");
+        fails(initial,(u,max)->{if(u.encodedPath().endsWith("/nav"))return nav();if(u.encodedPath().contains("/wbi/"))return catalogue(false);throw new SocketTimeoutException();},"empty WBI plus failed DM is unknown");
+        System.out.println("PASS metadata-only precheck, direct CDN hint, confirmed absence and unknown");
+    }
     public static void main(String[] args)throws Exception{
+        precheckRegression();
         fastFallbackRegression();
         JSONObject alt=track("zh","https://aisubtitle.hdslb.com/main.json").put("subtitle_url_v2","//aisubtitle.hdslb.com/alternate.json");
         List<String> paths=new ArrayList<>(),diagnostics=new ArrayList<>();
@@ -170,11 +194,11 @@ final class SubtitleResolverTest {
         JSONObject legacy=BiliSubtitle.resolve(initial,(u,max)->{
             if(u.encodedPath().endsWith("/nav"))return nav();
             if(u.encodedPath().equals("/x/player/wbi/v2"))return new JSONObject().put("code",-400);
-            if(u.encodedPath().equals("/x/player/v2"))return catalogue(false,track("zh-CN","https://aisubtitle.hdslb.com/zh.json"));
+            if(u.encodedPath().equals("/x/v2/dm/view"))return catalogue(false,track("zh-CN","https://aisubtitle.hdslb.com/zh.json"));
             if(u.encodedPath().equals("/zh.json"))return body();
             throw new AssertionError("unexpected "+u.encodedPath());
         },x->{});
-        ok(legacy.getJSONObject("metadata").getString("method").equals("player"),"legacy player");
+        ok(legacy.getJSONObject("metadata").getString("method").equals("dm"),"DM replaces legacy player");
         JSONObject dm=BiliSubtitle.resolve(initial,(u,max)->{
             if(u.encodedPath().endsWith("/nav"))return nav();
             if(u.encodedPath().equals("/x/v2/dm/view")){ok("456".equals(u.queryParameter("oid")),"DM CID");return catalogue(false,track("zh","//aisubtitle.hdslb.com/zh.json"));}

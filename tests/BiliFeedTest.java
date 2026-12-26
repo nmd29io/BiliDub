@@ -12,13 +12,14 @@ class BiliFeedTest {
         HttpUrl search=BiliFeed.endpoint(BiliFeed.Mode.SEARCH,"中文 & test",1);
         check("中文 & test".equals(search.queryParameter("keyword"))&&BiliWbi.sign(search,"ea1db124af3c7062474693fa704f4ff8",1700000000).encodedPath().equals(BiliFeed.SEARCH),"search");
         try{BiliWbi.sign(HttpUrl.parse("https://api.bilibili.com/unapproved"),"ea1db124af3c7062474693fa704f4ff8",1);throw new AssertionError("unapproved sign");}catch(IllegalArgumentException expected){}
-        JSONObject card=new JSONObject().put("goto","av").put("bvid",valid).put("title","<em>测试</em> &amp; title").put("pic","//i0.hdslb.com/bfs/a.jpg").put("duration",68).put("owner",new JSONObject().put("name","author"));
+        JSONObject card=new JSONObject().put("goto","av").put("bvid",valid).put("id",123L).put("cid",456L).put("title","<em>测试</em> &amp; title").put("pic","//i0.hdslb.com/bfs/a.jpg").put("duration",68).put("owner",new JSONObject().put("name","author"));
         JSONObject live=new JSONObject(card.toString()).put("goto","live");
         JSONArray items=new JSONArray().put(card).put(card).put(live).put(new JSONObject().put("goto","av").put("bvid","https://evil.test"));
         BiliFeed.Page p=BiliFeed.parse(BiliFeed.Mode.RECOMMEND,new JSONObject().put("code",0).put("data",new JSONObject().put("item",items)),1);
         check(p.items.size()==1&&p.more,"duplicate and nonvideo filter");
         BiliFeed.Item item=p.items.get(0);
         check(item.title.equals("测试 & title")&&item.duration.equals("1:08")&&item.author.equals("author")&&item.url().equals("https://www.bilibili.com/video/"+valid+"/"),"metadata");
+        check(item.aid.equals("123")&&item.cid.equals("456"),"feed identity retained");
         check(BiliFeed.cover("http://evil.test/a.jpg").isEmpty()&&BiliFeed.cover("https://hdslb.com.evil.test/a.jpg").isEmpty()&&BiliFeed.cover("https://user@i0.hdslb.com/a.jpg").isEmpty(),"image scope");
         check(!BiliFeed.parse(BiliFeed.Mode.RELATED,new JSONObject().put("code",0).put("data",new JSONArray().put(card)),1).more,"related one page");
         check(!BiliFeed.parse(BiliFeed.Mode.POPULAR,new JSONObject().put("code",0).put("data",new JSONObject().put("list",new JSONArray().put(card)).put("no_more",true)),1).more,"popular last page");

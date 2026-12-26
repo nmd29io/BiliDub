@@ -26,6 +26,7 @@ abstract class VideoRows extends BaseAdapter {
     abstract String detail(int i);
     abstract void cover(int i,ImageView image);
     boolean hasCoverSlot(int i){return true;}
+    int subtitleState(int i){return -1;}
     static VideoLayout preference(Activity a,String key){return VideoLayout.parse(a.getSharedPreferences("video_layouts",0).getString(key,"LIST"));}
     static void save(Activity a,String key,VideoLayout value){a.getSharedPreferences("video_layouts",0).edit().putString(key,value.name()).apply();}
     static PlayerIconButton chooser(Activity a,String label,java.util.function.Supplier<VideoLayout> selected,java.util.function.Consumer<VideoLayout> apply){
@@ -59,7 +60,7 @@ abstract class VideoRows extends BaseAdapter {
         for(int c=0;c<layout.columns;c++){
             int index=layout.item(position)+c;Card card=(Card)row.getChildAt(c);
             if(index>=size()){card.setVisibility(View.INVISIBLE);card.setOnClickListener(null);card.setOnLongClickListener(null);card.image.setImageDrawable(null);card.image.setTag(null);continue;}
-            card.setVisibility(View.VISIBLE);card.title.setText(title(index));card.detail.setText(detail(index));card.image.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);
+            card.setVisibility(View.VISIBLE);card.title.setText(title(index));card.detail.setText(detail(index));card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index));
             boolean individual=layout==VideoLayout.GRID&&click!=null;
             card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
             card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);
@@ -72,6 +73,13 @@ abstract class VideoRows extends BaseAdapter {
         View row=list.getChildAt(rowIndex);
         if(row instanceof Row){Card card=(Card)((Row)row).getChildAt(logical%layout.columns);card.detail.setText(text);}
     }
+    void refreshSubtitleBadges(ListView list){
+        int first=list.getFirstVisiblePosition()-list.getHeaderViewsCount();
+        for(int p=0;p<list.getChildCount();p++){
+            View row=list.getChildAt(p);if(!(row instanceof Row)||first+p<0)continue;
+            for(int c=0;c<layout.columns;c++){int i=layout.item(first+p)+c;if(i<size())((Card)((Row)row).getChildAt(c)).subtitle(subtitleState(i));}
+        }
+    }
     private final class Row extends LinearLayout {
         final VideoLayout mode;
         Row(VideoLayout mode){
@@ -80,18 +88,29 @@ abstract class VideoRows extends BaseAdapter {
         }
     }
     private final class Card extends LinearLayout {
-        final ImageView image;final TextView title,detail;
+        final ImageView image;final FrameLayout coverFrame;final TextView title,detail,subtitleBadge;
         Card(VideoLayout mode){
             super(host);boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
             setPadding(0,dp(history?6:8),0,dp(history?6:8));
             image=horizontal?new ImageView(host):new AspectCover(host);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);if(!history||!horizontal)UiStyle.thumb(image);
-            addView(image,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
+            coverFrame=new FrameLayout(host);
+            coverFrame.addView(image,new FrameLayout.LayoutParams(-1,horizontal?-1:-2));
+            subtitleBadge=new TextView(host);subtitleBadge.setTextSize(10);subtitleBadge.setTypeface(null,android.graphics.Typeface.BOLD);subtitleBadge.setGravity(Gravity.CENTER);
+            subtitleBadge.setPadding(dp(5),dp(2),dp(5),dp(2));subtitleBadge.setBackground(UiStyle.rounded(host,0xc924292e,4));
+            subtitleBadge.setVisibility(View.GONE);FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);badge.setMargins(dp(5),0,dp(5),dp(5));coverFrame.addView(subtitleBadge,badge);
+            addView(coverFrame,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
             LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(horizontal?dp(10):0,horizontal?0:dp(6),0,0);
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
             title=new TextView(host);title.setTextSize(mode==VideoLayout.GRID?14:titleSize);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
             detail=new TextView(host);detail.setTextSize(12);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(mode==VideoLayout.GRID?1:2);if(mode==VideoLayout.GRID)detail.setLines(1);detail.setEllipsize(TextUtils.TruncateAt.END);if(!history)detail.setAlpha(.75f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+        }
+        void subtitle(int state){
+            subtitleBadge.setVisibility(state<0?View.GONE:View.VISIBLE);
+            subtitleBadge.setText(state==2?"CC ×":"CC");
+            subtitleBadge.setTextColor(state==1?0xffbbfff0:state==2?0xffeeeeee:0xff929ca3);
+            subtitleBadge.setContentDescription(state==1?"Có phụ đề tiếng Trung hoặc tiếng Việt":state==2?"Không có phụ đề khả dụng":"Chưa xác định phụ đề");
         }
     }
     private static final class AspectCover extends ImageView{

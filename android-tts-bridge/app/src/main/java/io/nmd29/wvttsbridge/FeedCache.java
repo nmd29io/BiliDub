@@ -43,7 +43,7 @@ final class FeedCache {
         boolean stale(long now){return now-updated>15*60*1000;}
         JSONObject json()throws Exception{
             JSONArray rows=new JSONArray();
-            for(BiliFeed.Item i:items)rows.put(new JSONArray().put(i.id).put(i.title).put(i.author).put(i.cover).put(i.duration));
+            for(BiliFeed.Item i:items)rows.put(new JSONArray().put(i.id).put(i.title).put(i.author).put(i.cover).put(i.duration).put(i.aid).put(i.cid));
             return new JSONObject().put("items",rows).put("cursor",cursor).put("page",page).put("more",more).put("first",first).put("top",top).put("updated",updated);
         }
         static Snapshot parse(JSONObject j)throws Exception{
@@ -52,7 +52,7 @@ final class FeedCache {
             List<BiliFeed.Item> items=new ArrayList<>();Set<String> ids=new HashSet<>();
             for(int i=0;i<rows.length();i++){JSONArray r=rows.getJSONArray(i);String id=r.getString(0),title=r.getString(1),author=r.getString(2),url=r.getString(3),duration=r.getString(4);
                 if(!id.matches("BV[0-9A-Za-z]{10}")||title.isEmpty()||title.length()>250||author.length()>250||!ids.add(id)||(!duration.isEmpty()&&!duration.matches("[0-9]{1,5}:[0-9]{2}(:[0-9]{2})?")))throw new IOException("Invalid feed row");
-                items.add(new BiliFeed.Item(id,title,author,BiliFeed.cover(url),duration));
+                items.add(new BiliFeed.Item(id,title,author,BiliFeed.cover(url),duration,r.optString(5),r.optString(6)));
             }
             int first=Math.max(0,Math.min(j.optInt("first"),Math.max(0,items.size()-1))),top=Math.max(-10000,Math.min(10000,j.optInt("top")));
             return new Snapshot(items,cursor,page,j.optBoolean("more")&&items.size()<300,first,top,j.getLong("updated"));
@@ -123,6 +123,8 @@ final class FeedCache {
             for(File f:files){if(total<=quota&&count<=maxFiles)break;long len=f.length();if(f.delete()){total-=len;count--;}}
         }catch(Exception ignored){}finally{if(tmp!=null)tmp.delete();}}
     }
+    static byte[] subtitleStatus(Context c,String key){return readBlob(dir(c,"subtitle-status"),key,4096);}
+    static void subtitleStatus(Context c,String key,byte[] bytes,long epoch){synchronized(DISK){if(usable(epoch))writeBlob(dir(c,"subtitle-status"),key,bytes,512*1024,2048);}}
     static byte[] cover(Context c,String url){return readBlob(dir(c,"covers"),CueContext.hash("cover-v1",url),1024*1024);}
     static void cover(Context c,String url,byte[] bytes,long epoch){synchronized(DISK){if(usable(epoch)&&bytes.length<=1024*1024)writeBlob(dir(c,"covers"),CueContext.hash("cover-v1",url),bytes,COVER_QUOTA,512);}}
     static String title(Context c,String key){byte[] bytes=readBlob(dir(c,"titles"),key,4096);return bytes==null?null:new String(bytes,StandardCharsets.UTF_8);}
@@ -134,7 +136,7 @@ final class FeedCache {
         StreamCache.clear();
         Context app=c.getApplicationContext();synchronized(memory){generation++;memory.clear();}
         app.getSharedPreferences("feed_nav",0).edit().clear().apply();
-        IO.execute(()->{synchronized(DISK){erase(dir(app,"lists"));}});AppEvents.publish(AppEvents.Change.FEED_CACHE);
+        IO.execute(()->{synchronized(DISK){erase(dir(app,"lists"));erase(dir(app,"subtitle-status"));}});AppEvents.publish(AppEvents.Change.FEED_CACHE);
     }
     static synchronized void clearAll(Context c){
         StreamCache.clear();

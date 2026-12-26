@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.67
+- Check subtitle availability for visible Bilibili cards using bounded WBI/DM requests; show available, unavailable and unknown CC indicators without downloading subtitle bodies for every card.
+- Reuse scoped cached status and fresh in-memory URL hints; prefetch up to two validated raw tracks, skip redundant lookup for confirmed absence, and preserve ASR fallback on actual resolution failure.
+- Keep legacy player API in diagnostics only; keep existing runtime/model, playback, signing and user data contracts. [Release review](docs/releases/v0.12.67.md).
+
 ## v0.12.66
 - Preload selected installed Piper, offline ASR and enabled VAD in the background when opening the app.
 - Retain one ASR recognizer and VAD across video switches; release or replace safely on the serial worker, keeping decoding and remote ASR job-scoped.

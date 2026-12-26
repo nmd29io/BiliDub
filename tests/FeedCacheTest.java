@@ -13,12 +13,14 @@ final class FeedCacheTest {
    check(!guest.equals(account),"isolate account");
    check(!account.equals(FeedCache.key(scope,BiliFeed.Mode.SEARCH,"another")),"query isolation");
    check(!account.equals(FeedCache.key(scope,BiliFeed.Mode.FOLLOWING,query)),"mode isolation");
-   List<BiliFeed.Item> items=Arrays.asList(new BiliFeed.Item("BV1hLUhzVEgE","中文","author","https://i0.hdslb.com/a.jpg","1:05"),
+   List<BiliFeed.Item> items=Arrays.asList(new BiliFeed.Item("BV1hLUhzVEgE","中文","author","https://i0.hdslb.com/a.jpg","1:05","123","456"),
      new BiliFeed.Item("BV1v3y6zAEnF","video","author","https://i0.hdslb.com/b.jpg",""));
    long now=System.currentTimeMillis();
    FeedCache.Snapshot snapshot=new FeedCache.Snapshot(items,"cursor_123",3,true,1,-15,now);
    FeedCache.Snapshot restored=FeedCache.Snapshot.parse(snapshot.json());
    check(restored.items.size()==2&&restored.page==3&&restored.more&&restored.cursor.equals("cursor_123"),"pagination restored");
+   check(restored.items.get(0).cid.equals("456")&&restored.items.get(0).aid.equals("123"),"CID roundtrip");
+   JSONObject legacy=snapshot.json();JSONArray old=legacy.getJSONArray("items").getJSONArray(0);old.remove(6);old.remove(5);check(FeedCache.Snapshot.parse(legacy).items.get(0).cid.isEmpty(),"legacy feed remains readable");
    check(restored.first==1&&restored.top==-15&&restored.updated==now,"scroll and timestamp preserved");
    check(restored.stale(now+16*60*1000)&&!restored.expired(now+16*60*1000),"stale is available");
    check(restored.expired(now+8L*24*3600*1000),"expired snapshots rejected");

@@ -115,6 +115,7 @@ final class BiliSubtitle {
         if(!ep.isEmpty())b.addQueryParameter("aid",info.aid).addQueryParameter("ep_id",ep);
         HttpUrl url=b.build();
         if(method.equals("wbi")){
+            if(knownKey==null)throw new Status("thiếu khóa WBI");
             String key=knownKey.length()==32?knownKey:BiliWbi.key(fetch.get(api("web-interface/nav"),1024*1024));
             url=BiliWbi.sign(url,key,System.currentTimeMillis()/1000);
         }
@@ -170,57 +171,75 @@ final class BiliSubtitle {
             log.accept("Hoàn tất · đã thử tải CDN (tối đa 3 URL) · không ghi cache.");
         }else log.accept("Hoàn tất · chỉ kiểm tra API và URL phụ đề, chưa tải nội dung CDN.");
     }
-    static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log)throws Exception{return resolve(media,fetch,log,"");}
-    static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log,String knownKey)throws Exception{
+    static final class Availability {
+        static final int UNKNOWN=0,HAS=1,NONE=2;
+        final int state;final String method;final List<Track> tracks;
+        Availability(int state,String method,List<Track> tracks){this.state=state;this.method=method;this.tracks=Collections.unmodifiableList(new ArrayList<>(tracks));}
+    }
+    private static Availability check(String method,TrackInfo info,JSONObject meta,Fetcher fetch,String key,Consumer<String> log)throws Exception{
+        JSONObject player=data(fetch.get(catalogueUrl(method,info,meta,fetch,key),2*1024*1024));
+        for(String field:new String[]{"bvid","aid","cid"}){
+            String expected=field.equals("bvid")?info.bvid:field.equals("aid")?info.aid:info.cid;
+            if(player.has(field)&&!player.isNull(field)&&!expected.equals(player.optString(field)))throw new Status("catalogue không khớp video");
+        }
+        JSONArray catalog=catalogue(player);
+        boolean present=player.optJSONObject("subtitle")!=null&&player.getJSONObject("subtitle").optJSONArray("subtitles")!=null;
+        boolean login=player.optBoolean("need_login_subtitle",false)||player.optInt("need_login_subtitle",0)==1;
+        List<Track> candidates=tracks(catalog,info.aid,info.cid);
+        if(!candidates.isEmpty())return new Availability(Availability.HAS,method,candidates);
+        boolean invalid=false;
+        for(int i=0;i<catalog.length();i++){JSONObject t=catalog.optJSONObject(i);if(t==null||t.optString("lan").isEmpty()||Arrays.asList("vi","zh").contains(lang(t.optString("lan"))))invalid=true;}
+        return new Availability(present&&!login&&!invalid?Availability.NONE:Availability.UNKNOWN,method,Collections.emptyList());
+    }
+    /** Only catalogue metadata, no CDN requests. Both APIs must explicitly confirm absence. */
+    static Availability availability(JSONObject media,Fetcher fetch,String key,Consumer<String> log)throws Exception{
+        JSONObject meta=media.getJSONObject("metadata");TrackInfo info=new TrackInfo(meta,media.getString("route"));
+        boolean empty=true;
+        for(String method:new String[]{"wbi","dm"})try{
+            Availability a=check(method,info,meta,fetch,key,log);
+            if(a.state==Availability.HAS)return a;
+            empty&=a.state==Availability.NONE;
+        }catch(Exception e){empty=false;log.accept("Phụ đề "+method+" · "+error(e));}
+        return new Availability(empty?Availability.NONE:Availability.UNKNOWN,"",Collections.emptyList());
+    }
+    static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log)throws Exception{return resolve(media,fetch,log,"",null);}
+    static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log,String knownKey)throws Exception{return resolve(media,fetch,log,knownKey,null);}
+    static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log,String knownKey,Availability hint)throws Exception{
         JSONObject meta=new JSONObject(media.getJSONObject("metadata").toString());
         TrackInfo info=new TrackInfo(meta,media.getString("route"));
         log.accept("Phụ đề · CID "+info.cid+" · P"+info.part);
-        boolean empty=false,login=false,failedTrack=false,wbiCatalogue=false;
-        String failure="không có catalogue hợp lệ",trackFailure="track không khả dụng";
-        Set<String> tried=new HashSet<>();
-        int downloads=0;
-        for(String method:new String[]{"wbi","player","dm"}){
-            // Legacy player is a compatibility path for WBI API/schema errors, not a second
-            // copy of an already valid catalogue. Public DM can expose additional AI tracks.
-            if(method.equals("player")&&wbiCatalogue){log.accept("Phụ đề player · bỏ qua (WBI đã có catalogue)");continue;}
-            long start=System.nanoTime();
-            try{
-                HttpUrl url=catalogueUrl(method,info,meta,fetch,knownKey);
-                JSONObject player=data(fetch.get(url,2*1024*1024));
-                JSONArray catalog=catalogue(player);
-                boolean needsLogin=player.optBoolean("need_login_subtitle",false)||player.optInt("need_login_subtitle",0)==1;
-                login|=needsLogin;
-                List<Track> candidates=tracks(catalog,info.aid,info.cid);
-                boolean present=player.optJSONObject("subtitle")!=null&&player.getJSONObject("subtitle").optJSONArray("subtitles")!=null;
-                if(method.equals("wbi"))wbiCatalogue=present;
-                log.accept("Phụ đề "+method+" · API 0 · "+catalog.length()+" track / "+candidates.size()+" vi/zh · "+ms(start)+" ms"+(needsLogin?" · cần đăng nhập":""));
-                if(candidates.isEmpty()){
-                    // An advertised vi/zh track with an unusable URL is not authoritative absence.
-                    boolean advertised=false;
-                    for(int i=0;i<catalog.length();i++){JSONObject t=catalog.optJSONObject(i);if(t!=null&&Arrays.asList("vi","zh").contains(lang(t.optString("lan"))))advertised=true;}
-                    if(advertised){failedTrack=true;trackFailure="track vi/zh thiếu URL hợp lệ";}
-                    else if(!needsLogin&&present)empty=true;
-                }
-                for(Track t:candidates){
-                    // Limit worst-case requests; don't retry exactly the same failed signed URL from another catalogue.
-                    if(downloads>=MAX_DOWNLOADS||!tried.add(t.url.toString()))continue;
-                    downloads++;long dl=System.nanoTime();
-                    try{
-                        JSONObject json=fetch.get(t.url,MAX_BODY);
-                        JSONArray body=json.optJSONArray("body");
-                        if(body==null&&json.optJSONObject("data")!=null)body=json.getJSONObject("data").optJSONArray("body");
-                        JSONArray lines=cues(body,info.duration,log);
-                        meta.put("track",t.name).put("method",method).put("verification",t.verification).put("objectPath",t.url.encodedPath());
-                        JSONObject result=result(media,meta,t.language,lines);
-                        log.accept("Phụ đề CDN · "+t.language+" · "+lines.length()+" cue · "+ms(dl)+" ms");
-                        return result;
-                    }catch(Exception e){failedTrack=true;trackFailure=error(e);log.accept("Phụ đề CDN · "+t.language+" · "+trackFailure+" · "+ms(dl)+" ms");}
-                }
-            }catch(Exception e){failure=error(e);log.accept("Phụ đề "+method+" · "+failure+" · "+ms(start)+" ms");}
+        if(hint!=null&&hint.state==Availability.NONE){
+            log.accept("Phụ đề · cache xác nhận không có track vi/zh");
+            return result(media,meta,"none",new JSONArray());
         }
-        if(failedTrack||login||!empty)throw new Status(login?"cần đăng nhập hoặc track không khả dụng":failedTrack?trackFailure:failure);
+        Set<String> tried=new HashSet<>();boolean empty=true;String failure="không có catalogue hợp lệ";
+        // Reuse a fresh URL hint first. A stale URL falls back to fresh WBI/DM, never ASR.
+        for(String method:new String[]{"hint","wbi","dm"}){
+            if(method.equals("hint")&&(hint==null||hint.state!=Availability.HAS||hint.tracks.isEmpty()))continue;
+            Availability a;
+            try{a=method.equals("hint")?hint:check(method,info,meta,fetch,knownKey,log);}
+            catch(Exception e){empty=false;failure=error(e);log.accept("Phụ đề "+method+" · "+failure);continue;}
+            empty&=a.state==Availability.NONE;
+            log.accept("Phụ đề "+a.method+" · "+a.tracks.size()+" URL vi/zh · "+(a.state==Availability.HAS?"có track":a.state==Availability.NONE?"không có track":"chưa xác định"));
+            int hintAttempts=0;
+            for(Track t:a.tracks){
+                if(method.equals("hint")&&hintAttempts++>=1)break;
+                if(tried.size()>=MAX_DOWNLOADS||!tried.add(t.url.toString()))continue;
+                long dl=System.nanoTime();
+                try{
+                    JSONObject json=fetch.get(t.url,MAX_BODY);
+                    JSONArray body=json.optJSONArray("body");
+                    if(body==null&&json.optJSONObject("data")!=null)body=json.getJSONObject("data").optJSONArray("body");
+                    JSONArray lines=cues(body,info.duration,log);
+                    meta.put("track",t.name).put("method",a.method).put("verification",t.verification).put("objectPath",t.url.encodedPath());
+                    log.accept("Phụ đề CDN · "+t.language+" · "+lines.length()+" cue · "+ms(dl)+" ms");
+                    return result(media,meta,t.language,lines);
+                }catch(Exception e){failure=error(e);log.accept("Phụ đề CDN · "+t.language+" · "+failure);}
+            }
+        }
+        if(!empty)throw new Status(failure);
         log.accept("Không có phụ đề vi/zh · phát nguyên bản");
-        return result(media,media.getJSONObject("metadata"),"none",new JSONArray());
+        return result(media,meta,"none",new JSONArray());
     }
     private static long ms(long start){return (System.nanoTime()-start)/1000000;}
 }

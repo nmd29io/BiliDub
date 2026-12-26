@@ -499,3 +499,11 @@ assert 'if(engine!=null&&!"offline".equals(config.mode))engine.close()' in vad_j
 assert 'catch(InterruptedException e){throw e;} // A canceled stream' in vad_job
 assert 'release("thủ công")' in piper and 'Giải phóng tất cả' in memory
 print('PASS model startup warmup, serial retention, idle manual unload and playback gate')
+
+checks=(java/'SubtitleFeedChecks.java').read_text();status=(java/'SubtitleStatus.java').read_text();feed=(java/'FeedPanel.java').read_text()
+assert 'newFixedThreadPool(2' in checks and 'active.size()>=2' in checks
+assert 'checkVisibleSubtitles()' in feed and 'subtitleChecks.suspend()' in feed
+assert 'prefetched.size()<2' in checks and 'feedIdentity(item,true)' in bili
+assert 'SubtitleStatus.read(accountContext,scope,info.bvid,info.aid,info.cid,info.part)' in bili
+assert 'URL_TTL=2*60*1000L' in status and 'put("time",r.time)' in status and 'put("url"' not in status
+print('PASS visible-card subtitle probing, bounded raw prefetch, account/part hints and no persisted URLs')
