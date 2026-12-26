@@ -130,14 +130,15 @@ jobs:
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{XMetadata,TrackInfo}.java tests/XMetadataTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.XMetadataTest
-      - name: Test X session, timeline and title language policy
+      - name: Test X session, timeline and title language policy (standalone)
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar:$RUNNER_TEMP/bilidub-tests"
-          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliFeed,TitleRef,XGraphql,XTimeline,XSession,XSource,XTransactionId,VideoId,NativeMedia,SeriesInfo,StreamQuality}.java tests/{XSessionTimelineTest,XSourceTest,TitleLanguageTest}.java
-          for name in XSessionTimelineTest XSourceTest TitleLanguageTest; do
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{TitleRef,XGraphql,XTimeline,XSession,XSource,XTransactionId}.java tests/{XSessionTimelineTest,TitleLanguageTest}.java
+          for name in XSessionTimelineTest TitleLanguageTest; do
             java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
           done
+      # XSourceTest depends on the full application graph; build-compact-base.sh compiles and runs it against the actual app classes, alongside XSessionTimelineTest and TitleLanguageTest, before creating the APK.
       - name: Build compact unsigned Base
         shell: bash
         run: |
