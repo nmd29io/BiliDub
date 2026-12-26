@@ -14,7 +14,7 @@ final class PiperNativePack {
     static File directory(Context c){return new File(c.getFilesDir(),ID);}
     static File data(Context c){return new File(directory(c),DATA);}
     static boolean available(Context c){
-        File d=directory(c);return MpvRuntime.supported()&&new File(d,"verified").isFile()&&new File(d,LIB+"libonnxruntime.so").length()==34208672L&&new File(d,LIB+"libpiper_jni.so").length()==3194600L&&new File(d,DATA+"phontab").isFile()&&new File(d,DATA+"vi_dict").isFile();
+        File d=directory(c);return MpvRuntime.supported()&&new File(d,"verified").isFile()&&new File(d,DATA+"phontab").isFile()&&new File(d,DATA+"vi_dict").isFile();
     }
     static long size(File f){if(f.isFile())return f.length();long n=0;File[] files=f.listFiles();if(files!=null)for(File x:files)n+=size(x);return n;}
     static Map<String,Entry> manifest(Context c)throws IOException{try(InputStream in=c.getAssets().open(MANIFEST)){return manifest(in);}}
@@ -35,7 +35,10 @@ final class PiperNativePack {
             try(InputStream in=new FileInputStream(f)){copy(in,null,e,()->{});}
         }
     }
-    static void verify(Context c)throws Exception{verify(directory(c),manifest(c));}
+    static Map<String,Entry> dictionaries(Context c)throws IOException{
+        Map<String,Entry> files=manifest(c);files.keySet().removeIf(k->k.startsWith(LIB));return files;
+    }
+    static void verify(Context c)throws Exception{verify(directory(c),dictionaries(c));}
     static void install(Context c,InputStream in,PiperCatalog.Job job)throws Exception{
         install(in,directory(c),manifest(c),job);
     }

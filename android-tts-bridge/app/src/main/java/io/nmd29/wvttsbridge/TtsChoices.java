@@ -14,13 +14,13 @@ final class TtsChoices {
     static String engineLabel(Context c){
         String pkg=prefs(c).getString("ttsEngine","");
         if(pkg.isEmpty())return "Hệ thống";
-        if(PiperModels.ENGINE.equals(pkg))return PiperRuntime.available(c)?"Piper Native · offline":"Piper · chưa cài runtime";
+        if(PiperModels.ENGINE.equals(pkg))return PiperRuntime.available(c)?"Sherpa · Piper · offline":"Piper · chưa cài runtime";
         try{return c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg,0)).toString();}
         catch(Exception e){return pkg;}
     }
     static String voiceLabel(Context c){if(PiperModels.ENGINE.equals(prefs(c).getString("ttsEngine","")))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=prefs(c).getString("ttsVoice","");return v.isEmpty()?"Mặc định":v;}
     static void engines(Activity a,Runnable changed){
-        List<String> keys=new ArrayList<>(),labels=new ArrayList<>();keys.add("");labels.add("Mặc định hệ thống");if(PiperRuntime.available(a)){keys.add(PiperModels.ENGINE);labels.add("Piper Native (runtime)");}
+        List<String> keys=new ArrayList<>(),labels=new ArrayList<>();keys.add("");labels.add("Mặc định hệ thống");if(PiperRuntime.available(a)){keys.add(PiperModels.ENGINE);labels.add("Sherpa · Piper (runtime)");}
         PackageManager pm=a.getPackageManager();
         List<ResolveInfo> services=pm.queryIntentServices(new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE),0);
         for(ResolveInfo r:services){
@@ -32,7 +32,7 @@ final class TtsChoices {
             if(!keys.get(i).equals(prefs(a).getString("ttsEngine","")))prefs(a).edit().putString("ttsEngine",keys.get(i)).remove("ttsVoice").apply();
             changed.run();d.dismiss();
             if(PiperModels.ENGINE.equals(keys.get(i)))piperModels(a);else PiperRuntime.releaseMemory();
-        }).setNeutralButton("Piper Runtime",(d,i)->a.startActivity(RuntimeManagerActivity.piperIntent(a))).setNegativeButton("Hủy",null).show();
+        }).setNeutralButton("Sherpa và eSpeak",(d,i)->a.startActivity(RuntimeManagerActivity.piperIntent(a))).setNegativeButton("Hủy",null).show();
     }
     static void installPiper(Activity a){
         new PlayerDialogs.Builder(a).setTitle("Cài Piper riêng").setMessage("Tải APK chính thức, xác nhận cài đặt Android, chọn model trong Piper rồi quay lại chọn bộ máy TTS. BiliDub không cần bản Full.").setPositiveButton("Mở trang tải",(d,i)->{try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/piper-tts-apps/piper-app-android/releases/tag/latest")));}catch(Exception e){Toast.makeText(a,"Không mở được trang tải Piper",Toast.LENGTH_LONG).show();}}).setNegativeButton("Hủy",null).show();

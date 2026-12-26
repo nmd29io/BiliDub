@@ -1,7 +1,6 @@
 package io.nmd29.wvttsbridge;
 import android.content.Context;
-import android.content.res.AssetManager;
-import dev.ihorshevchuk.piper.engine.PiperEngine;
+import com.k2fsa.sherpa.onnx.*;
 import java.io.*;
 import java.util.concurrent.*;
 
@@ -9,24 +8,22 @@ import java.util.concurrent.*;
 final class PiperRuntime {
     private static final ExecutorService WORK=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"BiliDub-Piper");t.setDaemon(true);return t;});
     private final Context context;
-    private PiperEngine engine;private long handle;private volatile String loaded="";
+    private OfflineTts engine;private String phonemeVoice="";private volatile String loaded="";
     private volatile long lastUse;private long lastTrimLog;
     private final java.util.concurrent.atomic.AtomicBoolean trimPending=new java.util.concurrent.atomic.AtomicBoolean(false);
     private static PiperRuntime shared;
     private final java.util.concurrent.atomic.AtomicBoolean warming=new java.util.concurrent.atomic.AtomicBoolean(false);
     private PiperRuntime(Context context){this.context=context.getApplicationContext();}
     static synchronized PiperRuntime get(Context c){if(shared==null)shared=new PiperRuntime(c);return shared;}
-    static boolean bundled(Context c){return new File(c.getApplicationInfo().nativeLibraryDir,"libpiper_jni.so").isFile();}
-    static boolean available(Context c){return bundled(c)||PiperNativePack.available(c);}
-    private static boolean verifiedNative;
-    private static synchronized void loadNative(Context c)throws Exception{
-        if(bundled(c)){PiperEngine.load(null);return;}
-        if(!verifiedNative){PiperNativePack.verify(c);PiperEngine.load(new File(PiperNativePack.directory(c),PiperNativePack.LIB));verifiedNative=true;}
+    static boolean available(Context c){return AsrRuntime.installed(c)&&PiperNativePack.available(c);}
+    static String spoken(PiperModels.Model model,String text){
+        String lang=model.info.phonemeVoice.isEmpty()?model.info.language:model.info.phonemeVoice;
+        return lang.startsWith("vi")?ViSpeech.normalize(text):text;
     }
     static void deleteDownloaded(Context c)throws Exception{
         if(PlaybackService.currentMedia()!=null)throw new IOException("Đóng video trước khi xóa Piper runtime");
         if(PiperModels.ENGINE.equals(TtsChoices.prefs(c).getString("ttsEngine","")))TtsChoices.prefs(c).edit().putString("ttsEngine","").remove("ttsVoice").apply();
-        Future<?> task=WORK.submit(()->{PiperRuntime current; synchronized(PiperRuntime.class){current=shared;}if(current!=null)current.release("xóa runtime");PiperNativePack.delete(c);synchronized(PiperRuntime.class){verifiedNative=false;}return null;});
+        Future<?> task=WORK.submit(()->{PiperRuntime current; synchronized(PiperRuntime.class){current=shared;}if(current!=null)current.release("xóa runtime");PiperNativePack.delete(c);return null;});
         task.get();
     }
     static void warmSelected(Context c){if(available(c))get(c).warm();}
@@ -43,7 +40,7 @@ final class PiperRuntime {
     private void requestTrim(String reason){
         if(!trimPending.compareAndSet(false,true))return;
         WORK.execute(()->{try{
-            if(handle==0)return;
+            if(engine==null)return;
             long now=android.os.SystemClock.elapsedRealtime();
             if(PiperRetention.canTrim(PlaybackService.playbackInUse(),warming.get(),now-lastUse)){
                 release("bộ nhớ · "+reason);
@@ -66,61 +63,71 @@ final class PiperRuntime {
         
         PiperModels.Model model=PiperModels.selected(context);
         int speaker=TtsChoices.prefs(context).getInt("piperSpeaker",0);
-        return synthesize(model,text,speaker);
+        return synthesize(model,spoken(model,text),speaker);
     }
     byte[] synthesize(PiperModels.Model model,String text,int speaker)throws Exception{
         touch();
         Future<byte[]> task=WORK.submit(()->{touch();try{return run(model,text,speaker);}finally{touch();}});
         try{return task.get();}
         catch(InterruptedException e){task.cancel(true);throw e;}
-        catch(ExecutionException e){Throwable cause=e.getCause();if(cause instanceof Exception)throw (Exception)cause;throw new IOException("Piper native · "+cause,cause);}
+        catch(ExecutionException e){Throwable cause=e.getCause();if(cause instanceof Exception)throw (Exception)cause;throw new IOException("Sherpa TTS · "+cause,cause);}
     }
     private byte[] run(PiperModels.Model model,String text,int speaker)throws Exception{
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();
         if(text==null||text.trim().isEmpty()||text.length()>4096)throw new IOException("Văn bản Piper không hợp lệ");
         ensure(model);
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-        ByteArrayOutputStream pcm=new ByteArrayOutputStream();int sampleRate=0;
-        try{
-            float[] options=engine.nativeDefaultOptions(handle);
-            if(options==null||options.length<4)throw new IOException("Piper không trả cấu hình");
-            int rc=engine.nativeSynthesizeStart(handle,text,Math.max(0,Math.min(model.info.speakers-1,speaker)),options[1],options[2],options[3]);
-            if(rc!=0)throw new IOException("Piper lỗi tổng hợp · "+rc);
-            for(int i=0;i<1024;i++){
-                if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-                float[] samples=engine.nativeSynthesizeNext(handle);if(samples==null)break;
-                if(samples.length==0)continue;
-                int rate=engine.nativeLastChunkSampleRate(handle);
-                if(rate<8000||rate>96000||(sampleRate!=0&&sampleRate!=rate))throw new IOException("Piper trả sample rate lỗi");
-                sampleRate=rate;
-                if((long)pcm.size()+samples.length*2L>8*1024*1024-44)throw new IOException("Âm thanh Piper quá dài");
-                byte[] b=new byte[samples.length*2];
-                for(int k=0;k<samples.length;k++){
-                    float v=samples[k];int x=Float.isNaN(v)?0:Math.round(Math.max(-1f,Math.min(1f,v))*32767f);
-                    b[k*2]=(byte)x;b[k*2+1]=(byte)(x>>>8);
-                }
-                pcm.write(b);
-                if(i==1023)throw new IOException("Quá nhiều đoạn âm thanh Piper");
-            }
-        }finally{engine.nativeEndSession(handle);}
-        if(pcm.size()==0)throw new IOException("Piper không trả âm thanh");
-        return wav(pcm.toByteArray(),sampleRate);
+        GenerationConfig cfg=new GenerationConfig();
+        cfg.setSid(Math.max(0,Math.min(model.info.speakers-1,speaker)));
+        int[][] phones=phonemeVoice.isEmpty()?new int[][]{java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFD).codePoints().toArray()}:
+            PiperPhones.convert(stageEspeak(context),phonemeVoice,text);
+        cfg.setPhonemeCodepoints(phones);
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        GeneratedAudio audio=engine.generateWithConfig("",cfg);
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        float[] samples=audio.getSamples();
+        if(samples==null||samples.length==0||samples.length>(8*1024*1024-44)/2||audio.getSampleRate()!=model.info.sampleRate)
+            throw new IOException("Sherpa TTS trả âm thanh không hợp lệ");
+        byte[] pcm=new byte[samples.length*2];
+        for(int i=0;i<samples.length;i++){
+            int x=Math.round(Math.max(-1f,Math.min(1f,samples[i]))*32767f);
+            pcm[2*i]=(byte)x;pcm[2*i+1]=(byte)(x>>>8);
+        }
+        return wav(pcm,audio.getSampleRate());
     }
     private void ensure(PiperModels.Model model)throws Exception{
-        if(!available(context))throw new IOException("Piper Runtime chưa cài");
-        loadNative(context);
-        if(handle!=0&&loaded.equals(model.id))return;
-        long start=android.os.SystemClock.elapsedRealtime();
-        if(handle==0||!loaded.equals(model.id)){
-            release("đổi model");
+        if(!AsrRuntime.installed(context))throw new IOException("Cài runtime Sherpa dùng chung TTS và ASR");
+        if(engine!=null&&loaded.equals(model.id))return;
+        release("đổi model");
+        SherpaLoader.prepare(AsrRuntime.file(context));
+        String voice=model.info.phonemeVoice;
+        if(!voice.isEmpty()){
             File data=stageEspeak(context);
-            if(!PiperLexicons.missing(data,model.info.phonemeVoice).isEmpty())throw new IOException("Thiếu từ điển eSpeak · nhập gói bổ sung trong Piper Native");
-            try{engine=new PiperEngine();handle=engine.nativeCreate(model.model.getAbsolutePath(),model.config.getAbsolutePath(),data.getAbsolutePath(),null,null,Math.max(1,Math.min(2,Runtime.getRuntime().availableProcessors())));}
-            catch(LinkageError e){throw new IOException("Không nạp được Piper native",e);}
-            if(handle==0)throw new IOException("Piper không mở được model ONNX/JSON");
-            loaded=model.id;touch();BridgeLog.add("Piper "+engine.nativeVersion()+" · "+model.label);
+            if(!PiperLexicons.missing(data,voice).isEmpty())throw new IOException("Thiếu từ điển eSpeak");
         }
-        BridgeLog.add("Piper · nạp model "+(android.os.SystemClock.elapsedRealtime()-start)+" ms");
+        try(SherpaPiperFiles files=new SherpaPiperFiles(context.getCacheDir(),model)){
+            OfflineTtsConfig cfg=new OfflineTtsConfig();
+            cfg.getModel().setNumThreads(2);
+            OfflineTtsVitsModelConfig vits=cfg.getModel().getVits();
+            vits.setModel(files.model.getAbsolutePath());vits.setTokens(files.tokens.getAbsolutePath());
+            org.json.JSONObject inf=files.config.optJSONObject("inference");
+            if(inf!=null){
+                vits.setNoiseScale(scale(inf,"noise_scale",.667f));
+                vits.setNoiseScaleW(scale(inf,"noise_w",.8f));
+                vits.setLengthScale(scale(inf,"length_scale",1f));
+            }
+            OfflineTts candidate=new OfflineTts(null,cfg);
+            try{
+                if(candidate.sampleRate()!=model.info.sampleRate||candidate.numSpeakers()!=model.info.speakers)
+                    throw new IOException("Sherpa TTS không khớp giọng Piper");
+                engine=candidate;loaded=model.id;phonemeVoice=voice;touch();
+            }finally{if(engine!=candidate)candidate.release();}
+        }catch(LinkageError e){throw new IOException("Lỗi JNI Sherpa TTS",e);}
+        BridgeLog.add("Sherpa "+AsrRuntime.VERSION+" · Piper VITS · "+model.label);
+    }
+    private static float scale(org.json.JSONObject o,String key,float fallback){
+        double n=o.optDouble(key,fallback);
+        return n>=0&&n<=5&&(n>0||!"length_scale".equals(key))?(float)n:fallback;
     }
     void importLexicons(android.net.Uri uri)throws Exception{
         Future<?> task=WORK.submit(()->{
@@ -134,7 +141,7 @@ final class PiperRuntime {
         try{task.get();}catch(InterruptedException e){task.cancel(true);throw e;}
         catch(ExecutionException e){Throwable cause=e.getCause();if(cause instanceof Exception)throw (Exception)cause;throw new IOException("Lỗi từ điển",cause);}
     }
-    static boolean lexiconsInstalled(Context c){return PiperLexicons.complete(PiperNativePack.available(c)?PiperNativePack.data(c):new File(c.getFilesDir(),"piper-espeak-0295dce"));}
+    static boolean lexiconsInstalled(Context c){return PiperLexicons.complete(PiperNativePack.data(c));}
     static byte[] wav(byte[] pcm,int rate)throws IOException{
         ByteArrayOutputStream out=new ByteArrayOutputStream(44+pcm.length);
         out.write(new byte[]{'R','I','F','F'});le32(out,36+pcm.length);out.write(new byte[]{'W','A','V','E','f','m','t',' '});le32(out,16);
@@ -142,25 +149,14 @@ final class PiperRuntime {
     }
     private static void le32(OutputStream out,int x)throws IOException{for(int i=0;i<4;i++)out.write(x>>>(i*8));}
     private static void le16(OutputStream out,int x)throws IOException{out.write(x);out.write(x>>>8);}
-    private void release(String reason){if(handle!=0){try{engine.nativeDestroy(handle);}finally{handle=0;loaded="";BridgeLog.add("Piper · giải phóng model · "+reason);}}engine=null;}
+    private void release(String reason){
+        OfflineTts old=engine;engine=null;loaded="";phonemeVoice="";
+        if(old!=null){old.release();BridgeLog.add("Piper · giải phóng model · "+reason);}
+    }
     void unload(){WORK.execute(()->{if(!PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))release("đổi bộ máy TTS");});}
     // Process-owned session survives normal service shutdown.
     private static File stageEspeak(Context c)throws IOException{
         if(PiperNativePack.available(c))return PiperNativePack.data(c);
-        File dir=new File(c.getFilesDir(),"piper-espeak-0295dce");
-        if(new File(dir,".complete").isFile()&&new File(dir,"phontab").isFile()&&new File(dir,"vi_dict").isFile())return dir;
-        File temp=new File(c.getFilesDir(),"piper-espeak-stage");PiperModels.erase(temp);PiperModels.erase(dir);
-        if(!temp.mkdirs())throw new IOException("Không tạo được dữ liệu eSpeak");
-        try{
-            copyAssets(c.getAssets(),"espeak-ng-data",temp);
-            if(!new File(temp,"phontab").isFile()||!new File(temp,"vi_dict").isFile())throw new IOException("Thiếu dữ liệu eSpeak");
-            if(!new File(temp,".complete").createNewFile()||!temp.renameTo(dir))throw new IOException("Không lưu được eSpeak");
-            return dir;
-        }finally{PiperModels.erase(temp);}
-    }
-    private static void copyAssets(AssetManager assets,String path,File out)throws IOException{
-        String[] children=assets.list(path);
-        if(children!=null&&children.length>0){if(!out.isDirectory()&&!out.mkdirs())throw new IOException("Không tạo được eSpeak");for(String child:children)copyAssets(assets,path+"/"+child,new File(out,child));}
-        else try(InputStream in=assets.open(path);OutputStream dst=new FileOutputStream(out)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)dst.write(b,0,n);}
+        throw new IOException("Cần cài dữ liệu phát âm eSpeak");
     }
 }

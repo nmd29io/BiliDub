@@ -13,7 +13,7 @@ Native Android player for Bilibili and supported public X/Twitter videos with Vi
 - In the transcript, toggle original, translation and Pinyin independently. Pinyin uses offline system ICU on Android 10+ and stays off the video. Tap an ASR error in the transcript to retry. Open a channel to see available follower counts and toggle translated upload titles.
 - Validated Bilibili soft subtitles (Chinese/Vietnamese, including available AI tracks), searchable transcript and word selection. Optional audio recognition when native subtitles are absent: Sherpa-ONNX offline or a manually selected OpenAI-compatible ASR API, processed in bounded windows ahead of playback.
 - Translation: editable built-in Index Translate (35B/9B), Sáng Tác Việt or a separate custom OpenAI-compatible endpoint. API profiles can fetch model IDs via GET /models or accept a manual ID.
-- Android system TTS or optional offline Piper Native runtime and imported/downloaded voice models.
+- Android system TTS or optional offline Sherpa-ONNX with Piper voices and imported/downloaded voice models.
 - Adaptive dubbing, independent original/narration volume, optional ducking and text rules. General settings own persistent options; quick player controls keep mode, speed, quality and volume.
 - Independent subtitle, translation, audio and browsing caches. Selected installed Piper/ASR/VAD models warm in the background, remain resident between videos and can be released from Settings → Data and storage → Models in RAM.
 
@@ -24,7 +24,7 @@ Native Android player for Bilibili and supported public X/Twitter videos with Vi
 3. Open a video from Explore, paste a Bilibili/b23.tv link, or share a video to BiliDub. Regular videos, multipart videos and supported Bangumi episodes are accepted. Public X/Twitter video-post links use X guest or account-session GraphQL directly, then play a validated MP4. Tap the Explore title to switch to X. Sign in on the official X page for video-only For You/Following, keyword video/account search and @handle profile videos (subject to API availability). X session is encrypted locally, separate from Bilibili. No intermediary, posting, likes, comments or private-video support.
 4. If needed, sign in via **Tài khoản và nền tảng** (Bilibili or X). Access and quality depend on the account and video; the app does not bypass restrictions.
 5. Select **Dịch thuật → Bộ dịch**, then **Giọng đọc → Bộ máy TTS / Giọng đọc**. Use **Thử dịch** / **Thử TTS** to check them.
-6. For offline Piper narration, install the optional Piper runtime, then choose a compatible model in **Giọng đọc** (Piper) or the runtime/model manager. Android TTS remains an alternative.
+6. For offline Piper narration, install Sherpa-ONNX 2.0.4 and eSpeak pronunciation data from the runtime manager, then choose a compatible model in **Giọng đọc** (Piper) or the runtime/model manager. Android TTS remains an alternative.
 7. For videos without soft subtitles, open **Nhận dạng âm thanh (ASR)** and select an installed compatible model/language and the separate Sherpa runtime, or explicitly configure a transcription API. See [ASR/X scope and limits](docs/ASR-X.md).
 
 Optional browser handoff: install [BiliDub.user.js](BiliDub.user.js) in a userscript manager. **Mở bằng BiliDub** opens the native app using the video URL, not a local bridge server.
@@ -45,7 +45,7 @@ Optional browser handoff: install [BiliDub.user.js](BiliDub.user.js) in a usersc
 - [Build and signing](GITHUB-ACTIONS.md) — compact Base CI and release identity.
 - [Changelog](CHANGELOG.md) · [Release reports](docs/releases/).
 
-MPV, Piper and Sherpa-ONNX native binaries and model weights are not bundled in the compact Base. The current Gradle version is authoritative; the release workflow uses the compact build script.
+Base includes a small ARM64 eSpeak phonemizer. MPV, Sherpa inference and model weights stay separate. The current Gradle version is authoritative; the release workflow uses the compact build script.
 
 ## Upstream and notices
 
@@ -63,3 +63,7 @@ Chạm tên hoặc ảnh tác giả trong player để xem hồ sơ, video, đan
 
 ### VAD offline (0.12.63)
 Trong Cài đặt → Nhận dạng âm thanh / ASR, tải Silero VAD (629 KiB) và giữ bật tùy chọn VAD. Dùng runtime Sherpa hiện có, một luồng CPU; áp dụng từ video tiếp theo, cả ASR offline lẫn API nếu runtime đã cài. Bỏ cửa sổ không phát hiện tiếng nói, giữ mốc thời gian và khoảng nghỉ trong lời thoại. Khi thiếu model/runtime hoặc VAD lỗi, dùng ASR như cũ. Không lọc âm thanh MPV, không tách nhạc hoặc bảo đảm phân biệt hát/nói.
+
+### Piper migration (0.12.70)
+Keep installed voice files and pronunciation data. If only Piper 1.1 was installed, also install Sherpa in the shared runtime manager. The first load requires temporary free space approximately equal to the model size. Standard VITS pairs with one ID per phoneme are supported. Choose an English model for English narration. A Vietnamese voice cannot reliably pronounce arbitrary English words. For short mixed passages, use text replacements for names.
+The eSpeak NG phoneme helper is built from [1.52.0 source](https://github.com/espeak-ng/espeak-ng/tree/4870adfa25b1a32b4361592f1be8a40337c58d6c) with [build instructions](tools/phones/build.sh) and [JNI source](tools/phones/bridge.c). The APK includes the upstream GPLv3 license at assets/espeak-ng-COPYING.txt.

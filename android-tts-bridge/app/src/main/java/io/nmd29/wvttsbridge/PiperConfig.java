@@ -3,7 +3,7 @@ import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 
-/** Original Piper configuration; no Sherpa metadata or token conversion. */
+/** Original Piper configuration. Sherpa metadata is generated only when loading. */
 final class PiperConfig {
     final String name,language,phonemeVoice;
     final int sampleRate,speakers;

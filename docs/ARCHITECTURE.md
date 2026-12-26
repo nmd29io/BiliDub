@@ -128,3 +128,6 @@ Optional Silero V4 model from Sherpa's pinned upstream asset, 643854 bytes, SHA-
 
 ### 0.12.69
 MainActivity forwards vertical portrait gestures to PlayerOverlay and cancels the original list stream once on takeover. GesturePolicy clamps the live height. Existing mini motion settles the bounds. VelocityTracker reads screen coordinates for floating mini edge selection. The default is floating only when the style preference is absent. Transcript follow responds to touch scrolling independently of playback. TextActions sends explicit plain-text selections to the clipboard or Android ACTION_PROCESS_TEXT. No overlay permission or dictionary SDK.
+
+### 0.12.70
+PiperRuntime uses the same verified SherpaLoader and 2.0.4 library as AsrRecognizer and AsrVad. Independent serialized TTS and ASR workers own their handles. The TTS worker streams the ModelProto graph and patches only metadata in temporary cache files. Token conversion rejects incompatible maps. eSpeak NG converts speech text to IPA through a pinned, source-built ARM64 JNI helper. No old Piper or ORT library is loaded. Shared runtime removal drains both workers. PlaybackService derives a new disk namespace from model, speaker and normalized spoken text. Original subtitles, imported voice pairs and old cache files stay untouched.

@@ -41,7 +41,7 @@ public final class PiperModelsActivity extends Activity {
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView h=text("Model Piper",24);h.setTypeface(null,android.graphics.Typeface.BOLD);header.addView(h,new LinearLayout.LayoutParams(0,-2,1));header.addView(button("Đóng",this::finish));body.addView(header);
         body.addView(text("Model offline · ONNX + JSON gốc",14));
-        if(!nativeMode()){body.addView(text("Tải model ở đây. Cài Piper Runtime để dùng trực tiếp trong BiliDub, hoặc nhập vào Piper riêng.",14));body.addView(button("Cài Piper Runtime",()->startActivity(RuntimeManagerActivity.piperIntent(this))));body.addView(button("Mở Piper · nhập model",this::openPiper));}
+        if(!nativeMode()){body.addView(text("Tải model ở đây. Cài Sherpa và dữ liệu eSpeak để dùng trực tiếp trong BiliDub, hoặc nhập vào Piper riêng.",14));body.addView(button("Cài Piper Runtime",()->startActivity(RuntimeManagerActivity.piperIntent(this))));body.addView(button("Mở Piper · nhập model",this::openPiper));}
         LinearLayout sources=new LinearLayout(this);
         sources.addView(button("PiperHub",()->catalog(PiperCatalog.HUB)),new LinearLayout.LayoutParams(0,-2,1));
         sources.addView(button("NghiTTS",()->catalog(PiperCatalog.NGHI)),new LinearLayout.LayoutParams(0,-2,1));
@@ -124,7 +124,7 @@ public final class PiperModelsActivity extends Activity {
         if(importing)return;importing=true;refreshButtons();message.setText("Đang thử "+model.label+"…");
         Context context=getApplicationContext();worker.execute(()->{
             try{long start=android.os.SystemClock.elapsedRealtime();int speaker=model.id.equals(TtsChoices.prefs(context).getString("ttsVoice",""))?TtsChoices.prefs(context).getInt("piperSpeaker",0):0;
-                byte[] wav=PiperRuntime.get(context).synthesize(model,"Xin chào, đây là bản thử giọng đọc tiếng Việt.",speaker);long ms=android.os.SystemClock.elapsedRealtime()-start;
+                byte[] wav=PiperRuntime.get(context).synthesize(model,"Xin chào, đây là giọng đọc tiếng Việt. Hello, welcome to BiliDub!",speaker);long ms=android.os.SystemClock.elapsedRealtime()-start;
                 runOnUiThread(()->{if(isDestroyed()||isFinishing())return;importing=false;refreshButtons();try{if(!foreground)return;if(preview!=null)preview.close();preview=new AudioOutput(this);preview.setVolume(TtsChoices.prefs(this).getInt("voiceVolume",100)/100f);preview.play(wav,30,1);message.setText("TTS · "+ms+" ms");}catch(Exception e){message.setText("Không phát được bản thử");}});
             }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()){importing=false;refreshButtons();message.setText("Lỗi thử TTS · "+e.getMessage());}});}
             finally{if(PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))PiperRuntime.warmSelected(context);else PiperRuntime.get(context).unload();}

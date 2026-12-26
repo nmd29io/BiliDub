@@ -48,7 +48,11 @@ if len(sys.argv)>1:
     with zipfile.ZipFile(sys.argv[1]) as z:
         assert z.testzip() is None
         names=z.namelist()
-        assert not any(n.startswith('lib/') or n.endswith(('.so','.onnx','.tflite')) for n in names)
+        native=[n for n in names if n.startswith('lib/') or n.endswith(('.so','.onnx','.tflite'))]
+        assert native==['lib/arm64-v8a/libbilidub_g2p.so'],native
+        helper=z.read(native[0])
+        assert helper[:4]==b'\x7fELF' and len(helper)<2*1024*1024 and b'Java_io_nmd29_wvttsbridge_PiperPhones_ipa' in helper
+        assert b'onnxruntime' not in helper and b'GNU GENERAL PUBLIC LICENSE' in z.read('assets/espeak-ng-COPYING.txt')
         for n in ['classes.dex','AndroidManifest.xml','resources.arsc','assets/cacert.pem','okhttp3/internal/publicsuffix/publicsuffixes.gz','kotlin/kotlin.kotlin_builtins','META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory']:
             assert n in names,n
         for f in (app/'src/main/assets').iterdir():
@@ -490,11 +494,12 @@ assert vad_job.index('boolean skip=quiet||window.silent()') < vad_job.index('eng
 assert 'AsrSegmentCache.scope(app,media,config,false)' in vad_job and 'return vad?CueContext.hash(base,AsrVad.PROFILE):base;' in vad_cache
 assert 'SherpaLoader.prepare(AsrRuntime.file(c))' in vad_runtime and 'config.setNumThreads(1)' in vad_runtime
 assert 'vad.reset()' in vad_runtime and 'vad.flush()' in vad_runtime and 'SHA.equals(PiperModels.sha(model))' in vad_runtime
-assert '"OnlineStream", "Vad"' in (root/'tools/prepare-sherpa.py').read_text()
+assert '"OnlineStream", "Vad", "OfflineTts"' in (root/'tools/prepare-sherpa.py').read_text()
 print('PASS VAD before ASR inference, fallback, separate ASR cache and pinned Sherpa loader')
 
 memory=(java/'ModelMemory.java').read_text();resident=(java/'ResidentModel.java').read_text()
 assert 'ModelMemory.startup(getApplicationContext())' in (java/'MainActivity.java').read_text()
+assert 'SherpaLoader.prepare(AsrRuntime.file(context))' in piper and 'new OfflineTts(null,cfg)' in piper and 'PiperEngine' not in piper
 assert 'PiperRuntime.afterWork' in memory and 'AsrJob.preload' in memory
 assert 'RuntimeAccess.beginMutation(PlaybackService.playbackInUse())' in memory
 assert 'ResidentModel<AsrRecognizer>' in vad_job and 'ResidentModel<AsrVad>' in vad_job

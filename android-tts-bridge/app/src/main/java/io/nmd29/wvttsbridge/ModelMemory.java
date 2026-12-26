@@ -41,6 +41,17 @@ final class ModelMemory {
         AsrJob.unload(true,true,()->{try{change.run();}finally{RuntimeAccess.endMutation();MAIN.post(complete);}});
         return true;
     }
+    static boolean removeSherpa(Context c,java.util.function.Consumer<Boolean> complete){
+        if(!RuntimeAccess.beginMutation(PlaybackService.playbackInUse()))return false;
+        Context app=c.getApplicationContext();
+        asrGeneration.incrementAndGet();vadGeneration.incrementAndGet();
+        PiperRuntime.unloadSelected(()->AsrJob.unload(true,true,()->{
+            boolean deleted;
+            try{deleted=AsrRuntime.file(app).delete();}finally{RuntimeAccess.endMutation();}
+            MAIN.post(()->complete.accept(deleted));
+        }));
+        return true;
+    }
     static void trimIdle(){if(!PlaybackService.playbackInUse()){asrGeneration.incrementAndGet();vadGeneration.incrementAndGet();AsrJob.trimIdle();}}
     static void show(Activity a){
         LinearLayout box=new LinearLayout(a);box.setOrientation(LinearLayout.VERTICAL);int p=Math.round(20*a.getResources().getDisplayMetrics().density);box.setPadding(p,p/2,p,p/2);

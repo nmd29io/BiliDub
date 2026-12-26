@@ -15,9 +15,9 @@ enum RuntimeModule {
         void install(Context c,InputStream in,PiperCatalog.Job j)throws Exception{MpvRuntimePack.install(in,directory(c),false,j::check);MpvRuntime.changed();}
         void remove(Context c)throws Exception{MpvRuntimePack.delete(directory(c));MpvRuntime.changed();}
     },
-    PIPER("Piper","1.1 · ARM64 · ONNX / eSpeak","41,53 MiB"){
-        boolean installed(Context c){return PiperRuntime.available(c);}
-        boolean bundled(Context c){return PiperRuntime.bundled(c);}
+    PIPER("Âm vị Piper","eSpeak · dữ liệu phát âm","5,86 MiB"){
+        boolean installed(Context c){return PiperNativePack.available(c);}
+        boolean bundled(Context c){return false;}
         File directory(Context c){return PiperNativePack.directory(c);}
         long bytes(Context c){return PiperNativePack.size(directory(c));}
         void verify(Context c)throws Exception{PiperNativePack.verify(c);}

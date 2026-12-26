@@ -2,7 +2,6 @@
 -dontoptimize
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keep class io.nmd29.wvttsbridge.** { *; }
--keep class dev.ihorshevchuk.piper.** { *; }
 -keep class is.xyz.mpv.MPV { *; }
 -keep class is.xyz.mpv.MPV$* { *; }
 -keep class is.xyz.mpv.MPVNode* { *; }

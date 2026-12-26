@@ -415,13 +415,14 @@ public final class PlaybackService extends Service {
         SessionTrace trace=ctx==null?SessionTrace.OFF:ctx.trace;
         long start;
         boolean nativePiper=usingPiper();
-        String provider=nativePiper?"Piper Native":"Android TTS";
+        String provider=nativePiper?"Sherpa · Piper":"Android TTS";
         start=SystemClock.elapsedRealtime();
         try{
             byte[] audio;
             if(nativePiper){
                 PiperModels.Model model=PiperModels.selected(this);int speaker=preferences.getInt("piperSpeaker",0);
-                String key=CueContext.hash("piper-pcm16-v1",model.id,String.valueOf(speaker),text);
+                text=PiperRuntime.spoken(model,text);
+                String key=CueContext.hash("sherpa-piper-v1",model.id,String.valueOf(speaker),text);
                 audio=ctx!=null&&ctx.force?null:disk.audio(key);
                 if(audio==null){trace.inc(SessionTrace.Count.TTS_SYNTH);audio=piper.synthesize(model,text,speaker);if(!Thread.currentThread().isInterrupted()&&disk.audio(key,audio))trace.inc(SessionTrace.Count.TTS_WRITE);}
                 else{trace.inc(SessionTrace.Count.TTS_HIT);BridgeLog.add("Cache TTS · Piper");}
@@ -503,8 +504,8 @@ public final class PlaybackService extends Service {
         Pending p=pending;if(p!=null)p.done.countDown();
         if(old!=null){old.stop();old.shutdown();}
         enginePackage=preferences.getString("ttsEngine","");
-        if(PiperModels.ENGINE.equals(enginePackage)&&!PiperRuntime.available(this)){status="Piper Runtime chưa cài · mở Quản lý runtime";BridgeLog.add(status);engineInit.countDown();return;}
-        if(PiperModels.ENGINE.equals(enginePackage)){ready=true;engineInit.countDown();status="Piper Native · offline";BridgeLog.add(status);piper.warm();return;}
+        if(PiperModels.ENGINE.equals(enginePackage)&&!PiperRuntime.available(this)){status="Thiếu Sherpa hoặc dữ liệu eSpeak · mở Quản lý runtime";BridgeLog.add(status);engineInit.countDown();return;}
+        if(PiperModels.ENGINE.equals(enginePackage)){ready=true;engineInit.countDown();status="Sherpa · Piper · offline";BridgeLog.add(status);piper.warm();return;}
         // Piper is process-owned; an explicit engine switch releases it in TtsChoices.
         TextToSpeech.OnInitListener listener=result->mainHandler.post(()->{
             if(!running||gen!=engineGeneration||engine==null)return;

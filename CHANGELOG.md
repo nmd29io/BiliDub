@@ -2,6 +2,10 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.70
+- Share the verified Sherpa-ONNX 2.0.4 runtime across offline Piper VITS, ASR and VAD. Generate temporary metadata and tokens from installed ONNX/JSON pairs. Keep old voice IDs and original files.
+- Add eSpeak phonemization and Vietnamese speech-only date, time, decimal, percentage and abbreviation handling. New dictionary downloads omit both old inference libraries.
+
 ## v0.12.69
 - Long press content to copy or look up text with Android. Select Chinese characters individually in transcripts. Manual scrolling suspends follow.
 - Drag portrait video height from the info panel. Fling floating mini sideways or swipe down to dismiss. Use hour timestamps and thumbnail duration badges.

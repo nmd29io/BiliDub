@@ -37,7 +37,7 @@ public final class RuntimeManagerActivity extends Activity {
             divider(root);cards.put(module,new Card(root,module));
             if(module==RuntimeModule.PIPER)models=button(root,"Quản lý model Piper",()->TtsChoices.piperModels(this),false);
         }
-        divider(root);label(root,"ASR",18);asr=button(root,"Quản lý model ASR",()->startActivity(new Intent(this,AsrModelsActivity.class)),false);
+        divider(root);label(root,"Sherpa-ONNX · TTS / ASR / VAD",18);asr=button(root,"Runtime dùng chung và model ASR",()->startActivity(new Intent(this,AsrModelsActivity.class)),false);
         continueButton=button(root,"Mở video",this::continueVideo,false);
         button(root,"Quay lại",this::onBackPressed,false);refresh();
         if("PIPER".equals(getIntent().getStringExtra("module")))scroll.post(()->scroll.smoothScrollTo(0,cards.get(RuntimeModule.PIPER).heading.getTop()));

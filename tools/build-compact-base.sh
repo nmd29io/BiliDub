@@ -13,6 +13,7 @@ VERSION_CODE="$(awk '$1=="versionCode"{print $2; exit}' "$APP/build.gradle")"
 VERSION_NAME="$(awk '$1=="versionName"{gsub(/\047/,"",$2);print $2;exit}' "$APP/build.gradle")"
 [[ "$VERSION_CODE" =~ ^[0-9]+$ && "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 mkdir -p "$BUILD/classes" "$BUILD/dex"
+bash "$ROOT/tools/phones/build.sh" "$BUILD"
 unzip -p "$DEPS/mpv.aar" classes.jar > "$BUILD/mpv.jar"
 python3 - "$BUILD" <<'PY'
 import zipfile,sys
@@ -42,8 +43,8 @@ java -jar "$DEPS/ecj.jar" -1.8 -proc:none -nowarn -bootclasspath "$ANDROID_JAR:$
 if [[ -n "${BILI_TEST_JSON_JAR:-}" ]]; then
   TEST_CP="$BILI_TEST_JSON_JAR:$BUILD/classes:$CP:$ANDROID_JAR"
   mkdir -p "$BUILD/testclasses"
-  javac -cp "$TEST_CP" -d "$BUILD/testclasses" "$ROOT/tests/BiliPlaySessionTest.java" "$ROOT/tests/BiliAccountTest.java" "$ROOT/tests/BiliSourceTest.java" "$ROOT/tests/SeriesInfoTest.java" "$ROOT/tests/BiliCommunityTest.java" "$ROOT/tests/XSourceTest.java" "$ROOT/tests/XSessionTimelineTest.java" "$ROOT/tests/XActionsTest.java" "$ROOT/tests/TitleLanguageTest.java" "$ROOT/tests/BiliLibraryTest.java" "$ROOT/tests/AsrApiTest.java" "$ROOT/tests/WebSourceTest.java" "$ROOT/tests/WebStreamResolverTest.java" "$ROOT/tests/VadWindowTest.java"
-  for test in BiliPlaySessionTest BiliAccountTest BiliSourceTest SeriesInfoTest BiliCommunityTest XSourceTest XSessionTimelineTest XActionsTest TitleLanguageTest BiliLibraryTest AsrApiTest WebSourceTest WebStreamResolverTest VadWindowTest; do
+  javac -cp "$TEST_CP" -d "$BUILD/testclasses" "$ROOT/tests/BiliPlaySessionTest.java" "$ROOT/tests/BiliAccountTest.java" "$ROOT/tests/BiliSourceTest.java" "$ROOT/tests/SeriesInfoTest.java" "$ROOT/tests/BiliCommunityTest.java" "$ROOT/tests/XSourceTest.java" "$ROOT/tests/XSessionTimelineTest.java" "$ROOT/tests/XActionsTest.java" "$ROOT/tests/TitleLanguageTest.java" "$ROOT/tests/BiliLibraryTest.java" "$ROOT/tests/AsrApiTest.java" "$ROOT/tests/WebSourceTest.java" "$ROOT/tests/WebStreamResolverTest.java" "$ROOT/tests/VadWindowTest.java" "$ROOT/tests/PiperOnnxTest.java" "$ROOT/tests/ViSpeechTest.java" "$ROOT/tests/PiperTokensTest.java"
+  for test in BiliPlaySessionTest BiliAccountTest BiliSourceTest SeriesInfoTest BiliCommunityTest XSourceTest XSessionTimelineTest XActionsTest TitleLanguageTest BiliLibraryTest AsrApiTest WebSourceTest WebStreamResolverTest VadWindowTest PiperOnnxTest ViSpeechTest PiperTokensTest; do
     java -cp "$BUILD/testclasses:$TEST_CP" "io.nmd29.wvttsbridge.$test"
   done
 fi
@@ -56,6 +57,8 @@ b,d=map(Path,sys.argv[1:])
 shutil.copy(b/'base.apk',b/'unaligned.apk')
 with zipfile.ZipFile(b/'unaligned.apk','a',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as out:
  out.write(b/'dex/classes.dex','classes.dex')
+ out.write(b/'libbilidub_g2p.so','lib/arm64-v8a/libbilidub_g2p.so')
+ out.write(b/'espeak/COPYING','assets/espeak-ng-COPYING.txt')
  with zipfile.ZipFile(d/'mpv.aar') as aar: out.writestr('assets/cacert.pem',aar.read('assets/cacert.pem'))
  for prefix in ('kotlin','okhttp3','META-INF/services'):
   for f in (b/'dex'/prefix).rglob('*'):
