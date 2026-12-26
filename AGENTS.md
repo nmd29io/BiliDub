@@ -9,6 +9,14 @@ Read first; then read only task-relevant source and docs. Current code is author
 - [CI/signing](GITHUB-ACTIONS.md): compact build, signature and workflow.
 - [Changelog](CHANGELOG.md) / [release reports](docs/releases/): consult only as needed.
 
+## Token-efficient workflow
+
+- Read only task-relevant code, docs and logs; search for relevant symbols before opening large files. Avoid repeated repository-wide scans or rereading unchanged context.
+- Reuse existing implementations, caches, fixtures and verified results when their inputs and scope still match. Do not rerun unrelated tests or skip required regression, security, compatibility or signing gates.
+- Use concise tool output, progress updates and final reports. Summarize results rather than dumping full files or logs; inspect additional detail only when needed.
+- While waiting for GitHub Actions, poll approximately every 60 seconds unless a failure or explicit user request warrants earlier inspection. Prefer workflow/job status and targeted log excerpts; fetch full logs only when necessary for diagnosis.
+- Do not start redundant builds, retries, broad refactors or unrelated changes. Keep the approved scope and follow the verification and release requirements below.
+
 ## Invariants
 
 - Prefer Android SDK gestures, nested scrolling, ListView recycling and native animators. Evaluate AndroidX/Material only after checking compact packaging and transitive resources. No new dependencies without checking APK size.
