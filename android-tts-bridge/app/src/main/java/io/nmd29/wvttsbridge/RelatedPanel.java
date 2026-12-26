@@ -39,8 +39,10 @@ final class RelatedPanel {
             int size(){return items.size();}
             Object entry(int i){return items.get(i);}
             long stableId(int i){return items.get(i).id.hashCode();}
-            String title(int i){BiliFeed.Item e=items.get(i);return TitleRepository.enabled(a)?translations.getOrDefault(e.id,e.title):e.title;}
-            String detail(int i){BiliFeed.Item e=items.get(i);return e.author+(e.duration.isEmpty()?"":" · "+e.duration);}
+            String translation(int i){return TitleRepository.enabled(a)?translations.get(items.get(i).id):null;}
+            void bindToggle(int i,TextView link){titleAction(link,items.get(i),translation(i));}
+            String title(int i){return shownTitle(items.get(i),translation(i));}
+            String detail(int i){return items.get(i).detail();}
             void cover(int i,ImageView target){image(items.get(i).cover,target);}
         };
         list=new ListView(a);list.setDividerHeight(dp(1));list.addHeaderView(about,null,false);list.addFooterView(bar,null,false);list.setAdapter(adapter);view.addView(list,new LinearLayout.LayoutParams(-1,0,1));

@@ -20,7 +20,7 @@ final class NativeMedia implements TitleRef {
     public boolean multilingual(){return isX||isWeb;}
     final java.util.List<StreamQuality> qualities;
     final int apiQuality;
-    volatile boolean hasSubtitles,subtitlePending;
+    volatile boolean hasSubtitles,subtitlePending,asrRetryable;
     volatile String subtitleError="";
     String subtitleLabel(){return subtitlePending?"Đang tải phụ đề…":!subtitleError.isEmpty()?subtitleError:hasSubtitles?"":"Không có phụ đề";}
     volatile double duration;

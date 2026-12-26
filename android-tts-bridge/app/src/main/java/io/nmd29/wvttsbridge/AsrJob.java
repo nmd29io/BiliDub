@@ -40,7 +40,14 @@ final class AsrJob implements Runnable,AutoCloseable {
     private final NativeMedia media;
     private final Playback playback;
     private final AsrConfig config;
-    private volatile boolean stopped;
+    private volatile boolean stopped,failed;
+    boolean failed(){return failed&&!stopped;}
+    AsrJob restart(){return new AsrJob(app,media,playback,config);}
+    private void fail(String stage,Throwable e){
+        String label="ASR · "+stage+" · "+AsrAudio.error(e);
+        media.subtitleError=label;failed=true;media.asrRetryable=true;media.subtitlePending=false;
+        BridgeLog.add(label);
+    }
     private volatile AsrRecognizer recognizer;
     private volatile AsrHttpDataSource audioRange;
     private volatile java.util.concurrent.Future<?> future;
@@ -113,10 +120,9 @@ final class AsrJob implements Runnable,AutoCloseable {
                     double elapsed=(SystemClock.elapsedRealtime()-started)/1000.0;cost=cost==0?elapsed:.75*cost+.25*elapsed;
                     media.subtitlePending=false;cursor=end;
                 }
-        }catch(InterruptedException e){Thread.currentThread().interrupt();}
+        }catch(InterruptedException e){if(valid())fail(stage,e);Thread.currentThread().interrupt();}
         catch(Exception|LinkageError e){if(e instanceof LinkageError&&"offline".equals(config.mode))LOCAL.clear();if(valid()){
-            media.subtitlePending=false;media.subtitleError="ASR · lỗi "+stage+" · video vẫn phát";
-            BridgeLog.add("ASR · lỗi "+stage+" · "+AsrAudio.error(e));
+            fail(stage,e);
         }}finally{recognizer=null;audioRange=null;try{if(audio!=null)audio.close();}finally{if(engine!=null&&!"offline".equals(config.mode))engine.close();}}
     }
 }

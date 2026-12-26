@@ -300,6 +300,8 @@ public final class PlaybackService extends Service {
                         expected.subtitleError="Lỗi tải phụ đề · video vẫn phát";
                         expected.subtitlePending=false;
                         BridgeLog.add("Phụ đề · "+BiliSubtitle.error(e));
+                        if(running&&job.sameAccount()&&e instanceof BiliSubtitle.Status&&!expected.hasSubtitles)
+                            startAsr(expected);
                     }
                 }
             }finally{
@@ -315,23 +317,45 @@ public final class PlaybackService extends Service {
         // Only unencrypted progressive media gets the existing extractor fallback; manifests may not be supported by MediaExtractor.
         if("file".equals(media.webFormat))new Thread(()->{synchronized(service.nativeLock){if(service.nativeMedia==media&&service.asrJob==null)service.startAsr(media);}},"web-asr-ready").start();
     }
+    static void retryAsr(NativeMedia media){
+        PlaybackService s=activeService;
+        if(s==null||media.isWeb&&!"file".equals(media.webFormat))return;
+        new Thread(()->{
+            synchronized(s.nativeLock){
+                if(!s.running||s.nativeMedia!=media||s.subtitleJob!=null||media.subtitlePending)return;
+                AsrJob old=s.asrJob;
+                if(old==null){
+                    if(!media.hasSubtitles&&media.asrRetryable)s.startAsr(media);
+                }else if(old.failed()){
+                    old.close();
+                    if(!media.hasSubtitles){s.asrJob=null;s.startAsr(media);}
+                    else{
+                        // Retain the language/cache identity of cues already attached.
+                        media.asrRetryable=false;media.subtitlePending=true;media.subtitleError="";
+                        s.asrJob=old.restart();s.asrJob.start();
+                    }
+                }
+            }
+        },"asr-retry").start();
+    }
     private void startAsr(NativeMedia expected){
         AsrConfig cfg=AsrConfig.read(this);
-        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles){if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
+        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles){if(expected.asrRetryable){expected.asrRetryable=false;expected.subtitleError="ASR · đang tắt hoặc ngôn ngữ không hợp lệ";}if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
+        expected.asrRetryable=true;
         if("offline".equals(cfg.mode)&&!AsrRuntime.installed(this)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";BridgeLog.add("ASR · chưa cài runtime");return;}
         try{
             if("offline".equals(cfg.mode)){
                 boolean installed=false;for(AsrModels.Pack p:AsrModels.list(this))if(p.id.equals(cfg.model)&&AsrConfig.compatible(p,cfg.language)&&AsrModels.installed(AsrModels.root(this),p))installed=true;
                 if(!installed){expected.subtitleError="Chưa chọn model ASR phù hợp · video vẫn phát";BridgeLog.add("ASR · chưa cài/chọn model phù hợp");return;}
-            }else if(!"api".equals(cfg.mode)||cfg.url.isEmpty())return;
+            }else if(!"api".equals(cfg.mode)||cfg.url.isEmpty()){expected.subtitleError="ASR · thiếu URL API";return;}
             Settings config=Settings.load(getFilesDir());config.language(cfg.language);
             if(config.translate&&!config.translates(cfg.language)&&!"vi".equals(cfg.language))BridgeLog.add("ASR · ngôn ngữ này cần bộ dịch API đa ngôn ngữ");
             synchronized(playback){
                 if(!playback.beginAsr(expected.id,cfg.language,"offline".equals(cfg.mode)?cfg.model:AsrConfig.endpoint(cfg.url)+":"+cfg.apiModel))return;
                 if(softsub==null||!config.same(softsub.settings)){Softsub old=softsub;softsub=translator(config);if(old!=null)old.stop();}
             }
-            expected.subtitlePending=true;asrJob=new AsrJob(this,expected,playback,cfg);asrJob.start();
-        }catch(Exception e){expected.subtitlePending=false;BridgeLog.add("ASR · cấu hình không hợp lệ");}
+            expected.asrRetryable=false;expected.subtitleError="";expected.subtitlePending=true;asrJob=new AsrJob(this,expected,playback,cfg);asrJob.start();
+        }catch(Exception e){expected.subtitlePending=false;expected.subtitleError="ASR · cấu hình không hợp lệ";BridgeLog.add(expected.subtitleError);}
     }
     private Softsub translator(Settings config){
         String key="";if(config.isApi())try{key=ApiSecret.read(this,config);}catch(Exception e){BridgeLog.add("API key không đọc được · nhập lại trong Bộ dịch");}

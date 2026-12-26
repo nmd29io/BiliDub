@@ -15,10 +15,15 @@ final class BiliCommunityTest {
         ok(BiliCookie.api(ch)&&"123".equals(ch.queryParameter("mid"))&&"2".equals(ch.queryParameter("pn")),"channel url");
         ok(BiliWbi.sign(ch,"ea1db124af3c7062474693fa704f4ff8",1700000000).queryParameter("w_rid").matches("[a-f0-9]{32}"),"channel WBI");
         try{BiliCommunity.channel("123&mid=9",1);throw new AssertionError("invalid channel");}catch(IllegalArgumentException expected){}
-        JSONArray vids=new JSONArray().put(new JSONObject().put("bvid","BV1hLUhzVEgE").put("title","video").put("mid",123).put("length","1:20"))
+        JSONArray vids=new JSONArray().put(new JSONObject().put("bvid","BV1hLUhzVEgE").put("title","video").put("mid",123).put("length","1:20").put("play",12345))
             .put(new JSONObject().put("bvid","BV1Qu4m1g7SL").put("title","wrong owner").put("mid",999));
         BiliFeed.Page uploads=BiliCommunity.channelPage(body(new JSONObject().put("list",new JSONObject().put("vlist",vids)).put("page",new JSONObject().put("count",40))),1,"123");
         ok(uploads.items.size()==1&&uploads.more&&uploads.items.get(0).duration.equals("1:20"),"channel identity and pagination");
+        ok(uploads.items.get(0).views==12345,"channel views");
+        JSONObject stats=body(new JSONObject().put("mid",123).put("follower",12000));
+        ok(BiliCommunity.followers(stats,"123")==12000&&BiliCommunity.followers(stats,"124")==-1,"scoped followers");
+        ok(BiliFeed.views(new JSONObject().put("stat",new JSONObject().put("view",0)))==0,"zero views");
+        ok(BiliFeed.views(new JSONObject())==-1,"unknown views");
         String offset="{\"type\":1,\"data\":\"xy&z\"}";
         HttpUrl guest=BiliCommunity.comments("456",2,offset,false,false);
         ok(guest.encodedPath().equals("/x/v2/reply/main")&&new JSONObject(guest.queryParameter("pagination_str")).getString("offset").equals(offset),"opaque offset");

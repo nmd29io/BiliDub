@@ -22,6 +22,8 @@ final class CommunityPanel {
     private final Set<String> seen=new HashSet<>();
     private final Adapter adapter=new Adapter();
     private AutoCloseable job;
+    private TitleRepository.Job titles;
+    private long followers=-1;
     private String scope="",cursor="";
     private int generation,page;
     private boolean loaded,loading,closed,hasMore=true,newest,retryReset;
@@ -45,7 +47,7 @@ final class CommunityPanel {
         list=new ListView(a);if(isX)list.setNestedScrollingEnabled(true);list.setDividerHeight(dp(1));more=button("Tải thêm",()->load(retryReset));
         list.addFooterView(more,null,false);list.setAdapter(adapter);
         view.addView(list,new LinearLayout.LayoutParams(-1,0,1));more.setVisibility(View.GONE);
-        if(comments)list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int state){if(state==SCROLL_STATE_IDLE)scheduleTranslation();}public void onScroll(AbsListView v,int first,int count,int total){scheduleTranslation();}});
+        list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int state){if(state==SCROLL_STATE_IDLE)scheduleTranslation();}public void onScroll(AbsListView v,int first,int count,int total){scheduleTranslation();}});
         if(!comments)list.setOnItemClickListener((parent,v,pos,item)->{
             if(!closed&&pos>=0&&pos<rows.size())open.accept(((BiliFeed.Item)rows.get(pos)).url());
         });
@@ -57,7 +59,7 @@ final class CommunityPanel {
     private static void closeJob(AutoCloseable source){if(source!=null)try{source.close();}catch(Exception ignored){}}
     private void cancel(){generation++;closeJob(job);job=null;loading=false;}
     void portraitCollapse(Consumer<Boolean> resize){PlatformVideoPanel.portraitCollapse(list,resize);}
-    private void reset(){cancel();cancelTranslation();translated.clear();originals.clear();attempted.clear();loaded=false;rows.clear();seen.clear();page=0;cursor="";hasMore=true;retryReset=false;refresh.setEnabled(true);sort.setEnabled(true);more.setEnabled(true);adapter.notifyDataSetChanged();more.setVisibility(View.GONE);}
+    private void reset(){followers=-1;cancel();cancelTranslation();translated.clear();originals.clear();attempted.clear();loaded=false;rows.clear();seen.clear();page=0;cursor="";hasMore=true;retryReset=false;refresh.setEnabled(true);sort.setEnabled(true);more.setEnabled(true);adapter.notifyDataSetChanged();more.setVisibility(View.GONE);}
     void show(){
         if(closed)return;active=true;String next=accountScope();
         if(!scope.equals(next)){scope=next;reset();}
@@ -90,16 +92,24 @@ final class CommunityPanel {
                     if(reset){rows.clear();seen.clear();}
                     for(Object r:result){String key=comments?((BiliCommunity.Comment)r).id:((BiliFeed.Item)r).id;if(rows.size()<400&&seen.add(key))rows.add(r);}
                     page=next;cursor=nextCursor;hasMore=morePages&&rows.size()<400;loaded=true;retryReset=false;finish();
-                    status.setText(rows.isEmpty()?(comments?"Chưa có bình luận":"Chưa có video"):rows.size()+(comments?" bình luận":" video"));
+                    renderCount();
                     more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);adapter.notifyDataSetChanged();
                     if(reset)list.setSelection(0);scheduleTranslation();
                 });
+                if(!comments&&reset)try{
+                    long count=((BiliSource)source).followers(id);
+                    ui.post(()->{if(!closed&&token==generation&&scope.equals(accountScope())){followers=count;renderCount();}});
+                }catch(Exception ignored){}
             }catch(Exception ex){a.runOnUiThread(()->{
                 if(!accept(token))return;
                 finish();retryReset=reset;status.setText("Không tải được · thử lại");more.setText("Thử lại");more.setVisibility(View.VISIBLE);more.setEnabled(true);
                 BridgeLog.add((comments?"Bình luận":"Kênh")+" · "+ex.getClass().getSimpleName());
             });}finally{closeJob(source);}
         },comments?"bilidub-comments":"bilidub-channel").start();
+    }
+    private void renderCount(){
+        String label=rows.isEmpty()?(comments?"Chưa có bình luận":"Chưa có video"):rows.size()+(comments?" bình luận":" video");
+        status.setText(label+(followers<0?"":String.format(Locale.getDefault()," · %,d người theo dõi",followers)));
     }
     private boolean accept(int token){
         if(closed||token!=generation)return false;
@@ -109,19 +119,19 @@ final class CommunityPanel {
     private void finish(){loading=false;job=null;refresh.setEnabled(true);sort.setEnabled(true);}
     void setTranslationAllowed(java.util.function.BooleanSupplier allowed){translationAllowed=allowed;}
     void active(boolean value){
-        if(!comments)return;
         if(isX&&!scope.equals(accountScope())){scope=accountScope();reset();active=false;}
         if(active==value)return;
         active=value;
         if(value){if(isX)show();else scheduleTranslation();}
         else {cancelTranslation();if(isX&&loading){cancel();finish();retryReset=!loaded;more.setText("Thử lại");more.setEnabled(true);more.setVisibility(View.VISIBLE);}}
     }
-    private void cancelTranslation(){translationGeneration++;ui.removeCallbacks(translationTick);Softsub s=commentSource;if(s!=null)s.stop();commentSource=null;translating=false;if(!pendingComment.isEmpty())attempted.remove(pendingComment);pendingComment="";}
-    private void scheduleTranslation(){if(comments&&active&&autoTranslate&&!closed){ui.removeCallbacks(translationTick);ui.postDelayed(translationTick,350);}}
+    private void cancelTranslation(){if(titles!=null){titles.cancel();titles=null;attempted.clear();}translationGeneration++;ui.removeCallbacks(translationTick);Softsub s=commentSource;if(s!=null)s.stop();commentSource=null;translating=false;if(!pendingComment.isEmpty())attempted.remove(pendingComment);pendingComment="";}
+    private void scheduleTranslation(){if(active&&autoTranslate&&!closed){ui.removeCallbacks(translationTick);ui.postDelayed(translationTick,350);}}
     private void translateVisible(){
-        if(!comments||closed||!active||!autoTranslate||!view.isShown()||translating||isX&&!scope.equals(accountScope()))return;
+        if(closed||!active||!autoTranslate||!view.isShown()||translating||isX&&!scope.equals(accountScope()))return;
         if(!translationAllowed.getAsBoolean()){ui.postDelayed(translationTick,750);return;}
         String profile=TitleRepository.profile(a);if(!profile.equals(translationProfile)){translationProfile=profile;translated.clear();attempted.clear();originals.clear();adapter.notifyDataSetChanged();}
+        if(!comments){translateUploads();return;}
         BiliCommunity.Comment target=null;
         for(int i=Math.max(0,list.getFirstVisiblePosition());i<=list.getLastVisiblePosition()&&i<rows.size();i++){
             BiliCommunity.Comment r=(BiliCommunity.Comment)rows.get(i);if(!attempted.contains(r.id)&&!translated.containsKey(r.id)&&TitleRepository.needsTranslation(r.message,isX)&&r.message.length()<=1800){target=r;break;}
@@ -139,6 +149,25 @@ final class CommunityPanel {
             finally{if(source!=null)source.stop();final String value=result;ui.post(()->{if(token!=translationGeneration||closed)return;commentSource=null;translating=false;pendingComment="";
                 if(value!=null&&scope.equals(scoped)&&(!isX||scope.equals(accountScope()))&&FeedCache.usable(epoch)&&profileKey.equals(TitleRepository.profile(a))){translated.put(row.id,value);adapter.notifyDataSetChanged();}scheduleTranslation();});}
         },"bilidub-comment-translation").start();
+    }
+    private void translateUploads(){
+        if(!TitleRepository.enabled(a)||titles!=null)return;
+        List<BiliFeed.Item> batch=new ArrayList<>();
+        for(int i=Math.max(0,list.getFirstVisiblePosition());i<=list.getLastVisiblePosition()&&i<rows.size();i++){
+            BiliFeed.Item item=(BiliFeed.Item)rows.get(i);
+            if(!translated.containsKey(item.id)&&TitleRepository.needsTranslation(item)&&attempted.add(item.id))batch.add(item);
+        }
+        if(batch.isEmpty())return;
+        TitleRepository.Job current=new TitleRepository.Job();titles=current;
+        long epoch=FeedCache.epoch();String profile=translationProfile;
+        new Thread(()->current.run(a.getApplicationContext(),batch,new TitleRepository.Result(){
+            public void batch(Map<String,String> values){ui.post(()->{
+                if(current==titles&&active&&!closed&&FeedCache.usable(epoch)&&scope.equals(accountScope())&&TitleRepository.enabled(a)&&profile.equals(TitleRepository.profile(a))){
+                    translated.putAll(values);adapter.notifyDataSetChanged();
+                }
+            });}
+            public void done(String error){ui.post(()->{if(current==titles){titles=null;scheduleTranslation();}});}
+        }),"channel-titles").start();
     }
     void close(){closed=true;cancel();cancelTranslation();}
     private final class Adapter extends BaseAdapter {
@@ -159,8 +188,15 @@ final class CommunityPanel {
                 return row;
             }
             LinearLayout row;
-            if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(8),dp(8),dp(8));ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);row.addView(image,new LinearLayout.LayoutParams(dp(112),dp(63)));TextView text=new TextView(a);text.setTextSize(14);text.setPadding(dp(10),0,0,0);text.setMaxLines(4);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));}else row=(LinearLayout)old;
-            BiliFeed.Item r=(BiliFeed.Item)rows.get(i);((TextView)row.getChildAt(1)).setText(r.title+(r.duration.isEmpty()?"":"\n"+r.duration));CoverLoader.bind((ImageView)row.getChildAt(0),r.cover,FeedCache.epoch());return row;
+            if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(8),dp(8),dp(8));ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);row.addView(image,new LinearLayout.LayoutParams(dp(112),dp(63)));TextView text=new TextView(a);text.setTextSize(14);text.setPadding(dp(10),0,0,0);text.setMaxLines(4);LinearLayout meta=new LinearLayout(a);meta.setOrientation(1);meta.addView(text);
+                TextView link=new TextView(a);link.setFocusable(false);link.setTextSize(12);link.setTextColor(UiStyle.accent(a));link.setPadding(dp(10),dp(6),0,dp(6));meta.addView(link);
+                row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));}else row=(LinearLayout)old;
+            BiliFeed.Item r=(BiliFeed.Item)rows.get(i);LinearLayout meta=(LinearLayout)row.getChildAt(1);
+            String translation=TitleRepository.enabled(a)?translated.get(r.id):null;boolean original=originals.contains(r.id);
+            ((TextView)meta.getChildAt(0)).setText((translation!=null&&!original?translation:r.title)+"\n"+r.detail());
+            TextView link=(TextView)meta.getChildAt(1);link.setVisibility(translation==null?View.GONE:View.VISIBLE);
+            link.setText(original?"Xem bản dịch":"Xem bản gốc");link.setOnClickListener(v->{if(!originals.add(r.id))originals.remove(r.id);notifyDataSetChanged();});
+            CoverLoader.bind((ImageView)row.getChildAt(0),r.cover,FeedCache.epoch());return row;
         }
     }
 }

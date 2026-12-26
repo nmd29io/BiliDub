@@ -183,14 +183,21 @@ final class SubtitleResolverTest {
             if(u.encodedPath().endsWith("/nav"))return nav();
             if(u.encodedPath().equals("/x/player/wbi/v2")){
                 ok("456".equals(u.queryParameter("cid"))&&u.queryParameter("w_rid").matches("[0-9a-f]{32}"),"WBI selected part");
-                return catalogue(false,track("vi","//aisubtitle.hdslb.com/vi.json?secret=xyz"),track("ai-zh","//aisubtitle.hdslb.com/zh.json"));
+                return catalogue(false,track("zh","//aisubtitle.hdslb.com/first.json?secret=xyz"),track("ai-zh","//aisubtitle.hdslb.com/zh.json"));
             }
-            if(u.encodedPath().equals("/vi.json"))throw new UnknownHostException("secret=xyz");
+            if(u.encodedPath().equals("/first.json"))throw new UnknownHostException("secret=xyz");
             if(u.encodedPath().equals("/zh.json"))return new JSONObject().put("data",body());
             throw new AssertionError("unexpected "+u.encodedPath());
         },logs::add);
         ok(result.getString("source").equals("zh")&&result.getJSONArray("cues").length()==1,"next AI track after CDN failure");
         ok(logs.toString().contains("DNS")&&!logs.toString().contains("secret"),"safe log");
+        JSONObject preferred=BiliSubtitle.resolve(initial,(u,max)->{
+            if(u.encodedPath().endsWith("/nav"))return nav();
+            if(u.encodedPath().equals("/x/player/wbi/v2"))return catalogue(false,track("vi","//aisubtitle.hdslb.com/v.json"),track("zh","//aisubtitle.hdslb.com/c.json"));
+            ok(u.encodedPath().equals("/c.json"),"prefer original Chinese");
+            return new JSONObject().put("data",body());
+        },x->{});
+        ok("zh".equals(preferred.getString("source")),"original track");
         JSONObject legacy=BiliSubtitle.resolve(initial,(u,max)->{
             if(u.encodedPath().endsWith("/nav"))return nav();
             if(u.encodedPath().equals("/x/player/wbi/v2"))return new JSONObject().put("code",-400);

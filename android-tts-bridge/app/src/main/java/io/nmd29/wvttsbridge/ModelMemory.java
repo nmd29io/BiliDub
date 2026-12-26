@@ -57,7 +57,8 @@ final class ModelMemory {
         Runnable poll=new Runnable(){public void run(){
             if(!dialog.isShowing())return;
             status.setText("Piper · "+PiperRuntime.memoryStatus()+"\nASR offline · "+AsrJob.status()+"\nVAD · "+AsrJob.vadStatus());
-            boolean idle=!PlaybackService.playbackInUse();for(Button b:new Button[]{load,piper,asr,vad,all})b.setEnabled(idle);
+            load.setEnabled(!RuntimeAccess.busy());
+            boolean idle=!PlaybackService.playbackInUse();for(Button b:new Button[]{piper,asr,vad,all})b.setEnabled(idle);
             MAIN.postDelayed(this,400);
         }};
         dialog.setOnDismissListener(d->MAIN.removeCallbacks(poll));poll.run();

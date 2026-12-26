@@ -97,7 +97,7 @@ final class BiliSource implements AutoCloseable {
         if(closed)throw new IOException("Đã hủy");
         if(!BiliCookie.api(url))auth="";
         boolean space=BiliCookie.api(url)&&"/x/space/wbi/arc/search".equals(url.encodedPath());
-        boolean community=space||BiliLibrary.isEndpoint(url)||BiliCookie.api(url)&&(url.encodedPath().equals("/x/relation")||url.encodedPath().startsWith("/x/v2/reply"));
+        boolean community=space||BiliLibrary.isEndpoint(url)||BiliCookie.api(url)&&(url.encodedPath().equals("/x/relation")||url.encodedPath().equals("/x/relation/stat")||url.encodedPath().startsWith("/x/v2/reply"));
         Request.Builder req=new Request.Builder().url(url).header("User-Agent",community?WEB_UA:BiliCookie.api(url)?BiliPlaySession.API_UA:BiliLogin.UA)
             .header("Referer",referer).header("Accept",BiliCookie.api(url)?"*/*":shortHost(url)?"text/html":"application/json");
         if(space){req.header("Origin","https://space.bilibili.com");req.header("Referer","https://space.bilibili.com/"+BiliCommunity.mid(url.queryParameter("mid"))+"/");}
@@ -173,6 +173,10 @@ final class BiliSource implements AutoCloseable {
     }
     BiliFeed.Page library(BiliLibrary.Mode mode,String folder,int page)throws Exception{
         return BiliLibrary.parse(mode,folder,rawJson(BiliLibrary.videos(mode,libraryUid(),folder,page),2*1024*1024),page);
+    }
+    long followers(String mid)throws Exception{
+        HttpUrl url=BiliCommunity.api("/x/relation/stat").addQueryParameter("vmid",BiliCommunity.mid(mid)).build();
+        return BiliCommunity.followers(rawJson(url,65536,"",BiliPlaySession.REFERER),mid);
     }
     BiliFeed.Page channelVideos(String mid,int page)throws Exception{
         HttpUrl url=BiliCommunity.channel(mid,page);

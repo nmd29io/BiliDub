@@ -2,6 +2,10 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.68
+- Independent transcript layers for source, translation and offline Pinyin (Android 10+). Toggle translated titles in Bilibili lists, channel and player details. Show available views and channel followers.
+- Prefer Chinese at equal verification, allow configured ASR after subtitle resolution fails, show audio stages and support retry. Permit model warmup with a mini player.
+
 ## v0.12.67
 - Check subtitle availability for visible Bilibili cards using bounded WBI/DM requests; show available, unavailable and unknown CC indicators without downloading subtitle bodies for every card.
 - Reuse scoped cached status and fresh in-memory URL hints; prefetch up to two validated raw tracks, skip redundant lookup for confirmed absence, and preserve ASR fallback on actual resolution failure.

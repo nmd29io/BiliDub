@@ -22,6 +22,17 @@ abstract class VideoRows extends BaseAdapter {
     abstract int size();
     abstract Object entry(int i);
     abstract long stableId(int i);
+    private final java.util.Set<String> originals=new java.util.HashSet<>();
+    void bindToggle(int i,TextView link){}
+    final void titleAction(TextView link,BiliFeed.Item item,String translated){
+        boolean show=translated!=null&&!item.title.equals(translated);
+        link.setVisibility(show?View.VISIBLE:View.GONE);
+        link.setText(originals.contains(item.id)?"Xem bản dịch":"Xem bản gốc");
+        link.setOnClickListener(v->{if(!originals.add(item.id))originals.remove(item.id);notifyDataSetChanged();});
+    }
+    final String shownTitle(BiliFeed.Item item,String translation){
+        return translation==null||originals.contains(item.id)?item.title:translation;
+    }
     abstract String title(int i);
     abstract String detail(int i);
     abstract void cover(int i,ImageView image);
@@ -60,7 +71,7 @@ abstract class VideoRows extends BaseAdapter {
         for(int c=0;c<layout.columns;c++){
             int index=layout.item(position)+c;Card card=(Card)row.getChildAt(c);
             if(index>=size()){card.setVisibility(View.INVISIBLE);card.setOnClickListener(null);card.setOnLongClickListener(null);card.image.setImageDrawable(null);card.image.setTag(null);continue;}
-            card.setVisibility(View.VISIBLE);card.title.setText(title(index));card.detail.setText(detail(index));card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index));
+            card.setVisibility(View.VISIBLE);card.title.setText(title(index));bindToggle(index,card.toggle);card.detail.setText(detail(index));card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index));
             boolean individual=layout==VideoLayout.GRID&&click!=null;
             card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
             card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);
@@ -88,7 +99,7 @@ abstract class VideoRows extends BaseAdapter {
         }
     }
     private final class Card extends LinearLayout {
-        final ImageView image;final FrameLayout coverFrame;final TextView title,detail,subtitleBadge;
+        final ImageView image;final FrameLayout coverFrame;final TextView title,detail,subtitleBadge,toggle;
         Card(VideoLayout mode){
             super(host);boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
@@ -105,6 +116,7 @@ abstract class VideoRows extends BaseAdapter {
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
             title=new TextView(host);title.setTextSize(mode==VideoLayout.GRID?14:titleSize);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
             detail=new TextView(host);detail.setTextSize(12);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(mode==VideoLayout.GRID?1:2);if(mode==VideoLayout.GRID)detail.setLines(1);detail.setEllipsize(TextUtils.TruncateAt.END);if(!history)detail.setAlpha(.75f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+            toggle=new TextView(host);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(0,dp(5),dp(6),dp(5));meta.addView(toggle);
         }
         void subtitle(int state){
             subtitleBadge.setVisibility(state<0?View.GONE:View.VISIBLE);

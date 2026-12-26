@@ -1,6 +1,6 @@
 # BiliDub architecture
 
-Current implementation at v0.12.56. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+Module overview, updated through v0.12.68. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
 
 ## Entry and lifecycle
 
@@ -120,3 +120,8 @@ XAccountPanel reuses PlatformVideoPanel, PlayerSheet and account-scoped Platform
 
 ### Local VAD before ASR (0.12.63)
 Optional Silero V4 model from Sherpa's pinned upstream asset, 643854 bytes, SHA-256 9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6. Stored under existing files/asr-models, verified and atomically installed on explicit request. Reuses Sherpa 2.0.4 and verified SherpaLoader (Vad JVM wrapper loadLibrary redirected). One CPU thread; 16 kHz, 512-sample frames, 0.40 threshold, 0.128 s minimum speech, 0.20 s minimum silence. Reset independently for each bounded 4 s ASR window, trim outer non-speech with 0.20 s padding; keep internal pauses and absolute timestamps. Short windows (<0.5 s) pass through. Skip no-speech windows before expensive recognizer allocation/inference/API request. Existing ASR cache keys remain unchanged when VAD unavailable/off; VAD-active scope is versioned separately. On error close detector and use old ASR path, never change native player audio or TTS. No music classifier or source separation; singing can trigger VAD, quiet speech can be missed. Device/native benchmarks not yet performed.
+
+### 0.12.68
+- Unfiltered transcripts use indexed rows. Only bound rows request Han-Latin from a serial ICU worker (Android 10+, 32 pending, 128 cached). Search remains on the transcript worker. Word mark offsets include earlier lines. No playback caption or TTS changes.
+- Channel uploads use visible TitleRepository batches. Optional feed column 7 stores views (-1 if absent). A channel refresh requests public follower stats after delivering uploads, checking mid and generation.
+- Prefer zh within each verification tier. After the resolver exhausts WBI/DM or validated tracks, the configured ASR mode may run on the same media/account. Retry uses nativeLock and preserves an existing incremental track's profile. Model preload remains serialized. Unload and file mutation still require idle playback.

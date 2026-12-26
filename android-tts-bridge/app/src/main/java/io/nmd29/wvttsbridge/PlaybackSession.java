@@ -670,11 +670,22 @@ final class PlaybackSession implements AutoCloseable {
     void transcript(String query,Consumer<List<TranscriptItem>> done){
         if(closed||playback==null)return;
         try{transcriptWorker.execute(()->{
+            Playback owner=playback;String sessionId=id;
+            if(owner==null||closed)return;
+            int count=owner.rowCount(sessionId);
+            if(query.isEmpty()){
+                // A revision need not mark and copy every cue just to show a few visible lines.
+                List<TranscriptItem> visible=new java.util.AbstractList<TranscriptItem>(){
+                    public int size(){return count;}
+                    public TranscriptItem get(int i){return new TranscriptItem(i,owner.rowForSearch(sessionId,i));}
+                };
+                ui.post(()->{if(!closed&&owner==playback)done.accept(visible);});
+                return;
+            }
             List<TranscriptItem> rows=new ArrayList<>();
-            int count=playback.rowCount(id);
             for(int i=0;i<count&&!closed&&!Thread.currentThread().isInterrupted();i++){
-                Playback.Row row=playback.rowForSearch(id,i);if(row==null)continue;
-                if(query.isEmpty()||row.original.toLowerCase(Locale.ROOT).contains(query)||
+                Playback.Row row=owner.rowForSearch(sessionId,i);if(row==null)continue;
+                if(row.original.toLowerCase(Locale.ROOT).contains(query)||
                    row.text!=null&&row.text.toLowerCase(Locale.ROOT).contains(query)||HistoryRepository.stamp(row.start).contains(query))
                     rows.add(new TranscriptItem(i,row));
             }

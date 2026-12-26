@@ -56,7 +56,7 @@ final class BiliSubtitle {
             if(name.length()<=100&&u.encodedPath().length()<=1000&&seen.add(name+"\n"+u))found.add(new Track(u,name,verified?"url":"query"));
         }
         }
-        found.sort(Comparator.comparingInt((Track t)->(t.verification.equals("url")?10:0)+("vi".equals(t.language)?2:1)).reversed());
+        found.sort(Comparator.comparingInt((Track t)->(t.verification.equals("url")?10:0)+("zh".equals(t.language)?2:1)).reversed());
         return found;
     }
     static JSONArray cues(JSONArray body,double duration)throws Exception{
@@ -213,7 +213,7 @@ final class BiliSubtitle {
             return result(media,meta,"none",new JSONArray());
         }
         Set<String> tried=new HashSet<>();boolean empty=true;String failure="không có catalogue hợp lệ";
-        // Reuse a fresh URL hint first. A stale URL falls back to fresh WBI/DM, never ASR.
+        // Refresh stale hints through WBI/DM before reporting resolution failure to the service.
         for(String method:new String[]{"hint","wbi","dm"}){
             if(method.equals("hint")&&(hint==null||hint.state!=Availability.HAS||hint.tracks.isEmpty()))continue;
             Availability a;

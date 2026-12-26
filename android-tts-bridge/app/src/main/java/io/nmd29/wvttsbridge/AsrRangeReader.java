@@ -7,7 +7,7 @@ import java.util.regex.*;
 /** Bounded random access for an extractor. No complete download or disk cache. */
 final class AsrRangeReader {
     static final int BLOCK=256*1024, BLOCKS=4;
-    private static final Pattern RANGE=Pattern.compile("bytes ([0-9]+)-([0-9]+)/([0-9]+)");
+    private static final Pattern RANGE=Pattern.compile("bytes +([0-9]+)-([0-9]+)/([0-9]+)",Pattern.CASE_INSENSITIVE);
     interface Fetcher { Part get(long first,long last)throws IOException; }
     static final class Part {
         final int status;final String range;final byte[] data;
@@ -36,7 +36,7 @@ final class AsrRangeReader {
         if(total>=0)last=Math.min(last,total-1);
         Part p=fetch.get(first,last);
         if(p.status!=206)throw new BiliRangeException("HTTP "+p.status+" (cần 206)");
-        Matcher m=RANGE.matcher(p.range==null?"":p.range);
+        Matcher m=RANGE.matcher(p.range==null?"":p.range.trim());
         if(!m.matches())throw new BiliRangeException("Content-Range thiếu/sai");
         long a,b,t;
         try{a=Long.parseLong(m.group(1));b=Long.parseLong(m.group(2));t=Long.parseLong(m.group(3));}

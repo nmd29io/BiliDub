@@ -11,7 +11,13 @@ final class AsrAudio implements AutoCloseable {
     private MediaCodec decoder;
     private AsrHttpDataSource range;
     static final class Failure extends IOException {Failure(String label,Throwable e){super(label,e);}}
-    static String error(Throwable e){return e instanceof Failure?e.getMessage():e instanceof AsrRangeReader.BiliRangeException?e.getMessage():BiliSubtitle.error(e);}
+    static String error(Throwable e){
+        if("Runtime ASR sai SHA-256".equals(e.getMessage()))return "runtime Sherpa sai SHA-256";
+        if(e instanceof LinkageError)return "JNI Sherpa · "+e.getClass().getSimpleName();
+        if(e instanceof EOFException)return "audio bị ngắt";
+        if(e instanceof java.net.SocketException)return "kết nối bị ngắt";
+        if(e instanceof IOException&&String.valueOf(e.getMessage()).matches("ASR API · HTTP [0-9]{3}"))return e.getMessage();
+        return e instanceof Failure?e.getMessage():e instanceof AsrRangeReader.BiliRangeException?e.getMessage():BiliSubtitle.error(e);}
     private boolean inputEnd,outputEnd;
     private int rate,channels,encoding=AudioFormat.ENCODING_PCM_16BIT;
     private float[] frame;
@@ -26,7 +32,7 @@ final class AsrAudio implements AutoCloseable {
             String url=media.audio.isEmpty()?media.video:media.audio;
             if(!media.isX&&!media.isWeb){
                 stage="HTTP Range";range=new AsrHttpDataSource(url);onRange.accept(range);range.getSize();
-                stage="MediaExtractor";extractor.setDataSource(range);range.check();
+                stage="MediaExtractor sau HTTP 206";extractor.setDataSource(range);range.check();
                 BridgeLog.add("ASR · Bilibili Range 206 · "+(media.audio.isEmpty()?"audio trong video":"audio riêng"));
             }else extractor.setDataSource(url,headers);
             stage="track audio";
@@ -35,7 +41,7 @@ final class AsrAudio implements AutoCloseable {
                 MediaFormat f=extractor.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);
                 if(mime!=null&&mime.startsWith("audio/")){extractor.selectTrack(i);format=f;break;}
             }
-            if(format==null)throw new IOException("Không có luồng âm thanh");
+            if(format==null)throw new Failure("không có luồng âm thanh",null);
             rate=format.getInteger(MediaFormat.KEY_SAMPLE_RATE);channels=format.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
             stage="MediaCodec";decoder=MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME));
             format.setInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_16BIT);
@@ -54,7 +60,7 @@ final class AsrAudio implements AutoCloseable {
         long deadline=android.os.SystemClock.elapsedRealtime()+15000;
         while(!outputEnd||frame!=null){
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-            if(android.os.SystemClock.elapsedRealtime()>deadline)throw new IOException("Timeout giải mã âm thanh");
+            if(android.os.SystemClock.elapsedRealtime()>deadline)throw new Failure("timeout giải mã PCM",null);
             if(frame==null){pump();continue;}
             double a=frameUs/1000000.0,b=a+(double)frame.length/rate;
             if(a>=end)break;

@@ -285,7 +285,7 @@ final class FeedPanel {
     private boolean sameRows(FeedCache.Snapshot hit){
         if(page!=hit.page||updated!=hit.updated||hasMore!=hit.more||!cursor.equals(hit.cursor)||items.size()!=hit.items.size())return false;
         for(int i=0;i<items.size();i++){BiliFeed.Item a=items.get(i),b=hit.items.get(i);
-            if(!a.id.equals(b.id)||!a.title.equals(b.title)||!a.author.equals(b.author)||!a.cover.equals(b.cover)||!a.duration.equals(b.duration))return false;}
+            if(!a.id.equals(b.id)||!a.title.equals(b.title)||!a.author.equals(b.author)||!a.cover.equals(b.cover)||a.views!=b.views||!a.duration.equals(b.duration))return false;}
         return true;
     }
     void close(){if(closed)return;suspend();closed=true;AppEvents.forget(titleEvents);}
@@ -299,8 +299,10 @@ final class FeedPanel {
             int size(){return data.size();}
             Object entry(int i){return data.get(i);}
             long stableId(int i){return data.get(i).id.hashCode();}
-            String title(int i){BiliFeed.Item item=data.get(i);return translateTitles.isChecked()?titles.getOrDefault(item.id,item.title):item.title;}
-            String detail(int i){BiliFeed.Item item=data.get(i);return item.author+(item.duration.isEmpty()?"":" · "+item.duration);}
+            String translation(int i){return translateTitles.isChecked()?titles.get(data.get(i).id):null;}
+            void bindToggle(int i,TextView link){titleAction(link,data.get(i),translation(i));}
+            String title(int i){return shownTitle(data.get(i),translation(i));}
+            String detail(int i){return data.get(i).detail();}
             int subtitleState(int i){return SubtitleStatus.state(cacheScope,data.get(i));}
             void cover(int i,ImageView cover){String url=data.get(i).cover;if(cachedOnly)cover.setImageBitmap(FeedCovers.get(BiliFeed.cover(url)));else image(url,cover);}
         };
