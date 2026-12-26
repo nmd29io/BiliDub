@@ -28,6 +28,15 @@ public final class AsrModelsActivity extends Activity {
         body.addView(text(config.summary(this),14));
         boolean runtime=AsrRuntime.installed(this);
         body.addView(button("Runtime Sherpa "+AsrRuntime.VERSION+" · "+(runtime?"Đã cài":"Tải riêng (40 MiB)"),()->{if(runtime)new AlertDialog.Builder(this).setTitle("Runtime đã cài").setMessage("Xóa chỉ khi không phát video; Piper không bị ảnh hưởng.").setPositiveButton("Xóa",(d,w)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa runtime");return;}AsrRuntime.file(this).delete();render("Đã xóa runtime");}).setNegativeButton("Đóng",null).show();else downloadRuntime();}));
+        Switch vad=new Switch(this);vad.setText("VAD · chỉ nhận dạng đoạn có tiếng nói");vad.setChecked(config.vad);body.addView(vad);
+        vad.setOnCheckedChangeListener((v,on)->{TtsChoices.prefs(this).edit().putBoolean("asrVad",on).apply();});
+        boolean vadInstalled=AsrVad.installed(this);
+        body.addView(button("Silero VAD · "+(vadInstalled?"Đã cài":"Tải model (629 KiB)"),()->{
+            if(slot.busy())return;
+            if(vadInstalled)new AlertDialog.Builder(this).setTitle("Model Silero VAD").setMessage("Xóa riêng model VAD, giữ ASR và Piper.").setPositiveButton("Xóa",(d,i)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa model");return;}AsrVad.file(this).delete();render("Đã xóa model VAD");}).setNegativeButton("Đóng",null).show();
+            else new AlertDialog.Builder(this).setTitle("Tải Silero VAD?").setMessage("Model 629 KiB, chạy offline bằng Sherpa đã cài. Không tách nhạc khỏi lời thoại.").setPositiveButton("Tải",(d,i)->downloadVad()).setNegativeButton("Hủy",null).show();
+        }));
+        body.addView(text(vadInstalled?(runtime?"VAD dùng khi bật · áp dụng từ video tiếp theo":"Cần cài Sherpa runtime để dùng VAD"):"Chưa tải VAD · nhận dạng như trước, không chặn phát video.",13));
         message=text(note,14);body.addView(message);
         try{
             List<AsrModels.Pack> packs=AsrModels.list(this);File root=AsrModels.root(this);long used=0;int count=0;
@@ -71,6 +80,11 @@ public final class AsrModelsActivity extends Activity {
             ApiSecret.saveAsr(this,u,key.getText().toString().trim());
             TtsChoices.prefs(this).edit().putString("asrMode","api").putString("asrUrl",u).putString("asrApiModel",m).apply();d.dismiss();render("Đã lưu API ASR");
         }catch(Exception e){url.setError("Kiểm tra URL, model và key");}});
+    }
+    private void downloadVad(){
+        if(slot.busy())return;PiperCatalog.Job task=slot.begin();
+        ProgressDialog d=new ProgressDialog(this);d.setTitle("Silero VAD");d.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);d.setMax(1000);d.setCancelable(false);d.setButton(DialogInterface.BUTTON_NEGATIVE,"Hủy",(x,i)->task.cancel());loading=d;d.show();
+        worker.execute(()->{String result;try{AsrVad.install(getApplicationContext(),task,(bytes,total)->runOnUiThread(()->{if(d.isShowing())d.setProgress((int)(bytes*1000/AsrVad.SIZE));}));result="Đã cài Silero VAD · có thể dùng từ video tiếp theo";}catch(Exception e){result=task.canceled?"Đã hủy tải":"Lỗi tải model VAD";}final String note=result;runOnUiThread(()->{if(!slot.complete(task)||isDestroyed())return;d.dismiss();loading=null;render(note);});});
     }
     private void downloadRuntime(){
         if(slot.busy())return;PiperCatalog.Job task=slot.begin();

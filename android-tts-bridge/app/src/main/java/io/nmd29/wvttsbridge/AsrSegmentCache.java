@@ -12,14 +12,15 @@ final class AsrSegmentCache {
     private static long generation;
     static synchronized long epoch(){return generation;}
     private static File dir(Context c){return new File(c.getCacheDir(),"asr-segments-v1");}
-    static String scope(Context c,NativeMedia media,AsrConfig cfg)throws Exception{
+    static String scope(Context c,NativeMedia media,AsrConfig cfg,boolean vad)throws Exception{
         String profile;
         if("offline".equals(cfg.mode)){
             profile=cfg.model;
             for(AsrModels.Pack pack:AsrModels.list(c))if(pack.id.equals(cfg.model)){profile+=":"+pack.revision;break;}
         }else profile=AsrConfig.endpoint(cfg.url)+":"+cfg.apiModel;
-        return CueContext.hash("asr-segment-v1",media.route,media.cid,Double.toString(media.duration),
+        String base=CueContext.hash("asr-segment-v1",media.route,media.cid,Double.toString(media.duration),
             media.isWeb?"web-public":media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c),cfg.mode,profile,cfg.language);
+        return vad?CueContext.hash(base,AsrVad.PROFILE):base;
     }
     private static String key(String scope,double start,double end){return CueContext.hash("asr-window-v1",scope,Long.toString(Math.round(start*1000)),Long.toString(Math.round(end*1000)));}
     static final class Segment {

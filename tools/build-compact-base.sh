@@ -42,8 +42,8 @@ java -jar "$DEPS/ecj.jar" -1.8 -proc:none -nowarn -bootclasspath "$ANDROID_JAR:$
 if [[ -n "${BILI_TEST_JSON_JAR:-}" ]]; then
   TEST_CP="$BILI_TEST_JSON_JAR:$BUILD/classes:$CP:$ANDROID_JAR"
   mkdir -p "$BUILD/testclasses"
-  javac -cp "$TEST_CP" -d "$BUILD/testclasses" "$ROOT/tests/BiliPlaySessionTest.java" "$ROOT/tests/BiliAccountTest.java" "$ROOT/tests/BiliSourceTest.java" "$ROOT/tests/SeriesInfoTest.java" "$ROOT/tests/BiliCommunityTest.java" "$ROOT/tests/XSourceTest.java" "$ROOT/tests/XSessionTimelineTest.java" "$ROOT/tests/TitleLanguageTest.java" "$ROOT/tests/BiliLibraryTest.java" "$ROOT/tests/AsrApiTest.java" "$ROOT/tests/WebSourceTest.java" "$ROOT/tests/WebStreamResolverTest.java"
-  for test in BiliPlaySessionTest BiliAccountTest BiliSourceTest SeriesInfoTest BiliCommunityTest XSourceTest XSessionTimelineTest TitleLanguageTest BiliLibraryTest AsrApiTest WebSourceTest WebStreamResolverTest; do
+  javac -cp "$TEST_CP" -d "$BUILD/testclasses" "$ROOT/tests/BiliPlaySessionTest.java" "$ROOT/tests/BiliAccountTest.java" "$ROOT/tests/BiliSourceTest.java" "$ROOT/tests/SeriesInfoTest.java" "$ROOT/tests/BiliCommunityTest.java" "$ROOT/tests/XSourceTest.java" "$ROOT/tests/XSessionTimelineTest.java" "$ROOT/tests/XActionsTest.java" "$ROOT/tests/TitleLanguageTest.java" "$ROOT/tests/BiliLibraryTest.java" "$ROOT/tests/AsrApiTest.java" "$ROOT/tests/WebSourceTest.java" "$ROOT/tests/WebStreamResolverTest.java" "$ROOT/tests/VadWindowTest.java"
+  for test in BiliPlaySessionTest BiliAccountTest BiliSourceTest SeriesInfoTest BiliCommunityTest XSourceTest XSessionTimelineTest XActionsTest TitleLanguageTest BiliLibraryTest AsrApiTest WebSourceTest WebStreamResolverTest VadWindowTest; do
     java -cp "$BUILD/testclasses:$TEST_CP" "io.nmd29.wvttsbridge.$test"
   done
 fi

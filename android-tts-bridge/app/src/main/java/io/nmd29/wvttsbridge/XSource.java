@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.*;
 
-/** Direct X guest/session GraphQL; all metadata and browsing requests are read-only. */
+/** Direct X guest/session GraphQL; mutations are separate explicit account actions. */
 final class XSource implements AutoCloseable {
     private static final Pattern URL=Pattern.compile("https?://[^\\s<>]+",Pattern.CASE_INSENSITIVE);
     private static final Pattern STATUS=Pattern.compile("/(?:[A-Za-z0-9_]{1,50}|i/web|i)/status/([1-9][0-9]{0,19})(?:/video/([1-4]))?/?");
@@ -89,9 +89,33 @@ final class XSource implements AutoCloseable {
     XTimeline.Page browse(XTimeline.Mode mode,String query,String cursor)throws Exception{
         if(session==null&&mode!=XTimeline.Mode.PROFILE)throw new IOException("X · cần đăng nhập để xem feed và tìm kiếm");
         String uid=mode==XTimeline.Mode.LIKES?session.userId:"";
+        if(XTimeline.peopleList(mode))uid=query.isEmpty()?session.userId:profile(query).id;
         if(mode==XTimeline.Mode.PROFILE)uid=XTimeline.userId(get(auth(XTimeline.profile(query)),"X · tài khoản"));
         BridgeLog.add("X · "+mode.name()+" · "+(session==null?"guest":"session"));
         return XTimeline.parse(get(auth(XTimeline.timeline(mode,query,uid,cursor)),"X · "+mode.name()),mode);
+    }
+    XActions.Profile profile(String handle)throws Exception{return new XActions.Profile(get(auth(XTimeline.profile(handle)),"X · hồ sơ"),handle);}
+    XActions.TweetState tweetState(String id)throws Exception{
+        if(session==null)throw new IOException("X · cần đăng nhập");
+        return new XActions.TweetState(get(auth(XGraphql.tweet(XActions.id(id),"")),"X · trạng thái"),id);
+    }
+    boolean changeTweet(XActions.Kind kind,String id,boolean on)throws Exception{
+        if(session==null||kind==XActions.Kind.FOLLOW)throw new IOException("X · cần đăng nhập");
+        Boolean before=tweetState(id).value(kind);if(before==null)throw new IOException("X · không đọc được trạng thái");
+        if(before==on)return on;
+        XActions.accepted(get(auth(XActions.mutation(kind,id,on)),"X · tương tác"),kind,id);
+        Boolean after=tweetState(id).value(kind);if(after==null||after!=on)throw new IOException("X · chưa xác nhận tương tác, hãy làm mới");
+        return after;
+    }
+    boolean changeFollow(String handle,String expected,boolean on)throws Exception{
+        if(session==null)throw new IOException("X · cần đăng nhập");
+        XActions.Profile p=profile(handle);
+        if(!p.id.equals(expected)||p.id.equals(session.userId)||p.restricted||p.following==null)throw new IOException("X · chưa xác minh quan hệ");
+        if(p.following==on)return on;
+        XActions.accepted(get(auth(XActions.mutation(XActions.Kind.FOLLOW,p.id,on)),"X · theo dõi"),XActions.Kind.FOLLOW,p.id);
+        XActions.Profile after=profile(handle);
+        if(!after.id.equals(expected)||after.following==null||after.following!=on)throw new IOException("X · chưa xác nhận theo dõi, hãy làm mới");
+        return after.following;
     }
     XTimeline.Page comments(String id,String cursor)throws Exception{
         if(session==null)throw new IOException("X · cần đăng nhập để xem bình luận");

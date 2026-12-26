@@ -97,6 +97,8 @@ final class XGraphql {
         JSONObject size=selected.optJSONObject("original_info");
         JSONObject resolved=XMetadata.result(id,part,info.optLong("duration_millis")/1000.0,legacy.optString("full_text"),author==null?"X":author.optString("name","X"),best,size==null?0:size.optInt("width"),size==null?0:size.optInt("height"));
         JSONObject metadata=resolved.getJSONObject("metadata").put("cover",XMetadata.cover(selected.optString("media_url_https")));
+        JSONObject av=user.optJSONObject("avatar"),oldUser=user.optJSONObject("legacy");
+        metadata.put("xAvatar",XMetadata.cover(av==null?(oldUser==null?"":oldUser.optString("profile_image_url_https")):av.optString("image_url")));
         String handle=author==null?"":author.optString("screen_name");
         if(handle.matches("[A-Za-z0-9_]{1,15}"))metadata.put("xHandle",handle);
         JSONObject note=at(tweet,"note_tweet","note_tweet_results","result");

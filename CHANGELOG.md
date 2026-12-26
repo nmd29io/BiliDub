@@ -2,6 +2,13 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.63
+- Tap X author/avatar for a native profile with videos, following and followers; reuse existing paginated account/video panels and cache.
+- Add like/unlike, bookmark/unbookmark and follow/unfollow for signed-in X accounts. Confirm the server state after an explicit tap; no automatic mutation retries.
+- Invalidate only the affected X account list snapshots; preserve existing Bilibili, Web, MPV and Piper behavior.
+- Optional offline Silero VAD using the existing Sherpa runtime: skip non-speech ASR windows, trim outer silence with padding, preserve original timestamps and legacy cache when disabled/unavailable. Model download is separate (~629 KiB).
+- [Release review](docs/releases/v0.12.63.md).
+
 ## v0.12.62
 - Resolve generic public HTTPS video candidates, same-origin HTML players and episode/watch links; reuse native MPV playback and series UI.
 - Optional user-driven WebView request observation, then validate selected progressive MP4/WebM or bounded unencrypted HLS/DASH VOD before MPV handoff.

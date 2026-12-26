@@ -12,7 +12,7 @@ final class XProfilePanel {
     final LinearLayout view;
     private final Activity host;
     private final EditText handle;
-    private final Button account;
+    private final Button account;private final Consumer<String> open;
     private final LinearLayout searchArea;
     private final PlatformVideoPanel[] videos;
     private final PlayerContentTabs tabs;
@@ -21,7 +21,7 @@ final class XProfilePanel {
     private int page;
     private String restoredScope="";
     XProfilePanel(Activity a,Consumer<String> open){
-        host=a;view=new LinearLayout(a);view.setOrientation(1);view.setPadding(dp(12),0,dp(12),dp(4));view.setBackgroundColor(UiStyle.bg(a));
+        host=a;this.open=open;view=new LinearLayout(a);view.setOrientation(1);view.setPadding(dp(12),0,dp(12),dp(4));view.setBackgroundColor(UiStyle.bg(a));
         LinearLayout options=new LinearLayout(a);options.setGravity(Gravity.CENTER_VERTICAL);
         translateTitles=new Switch(a);translateTitles.setText("Dịch tiêu đề");translateTitles.setTextSize(14);translateTitles.setChecked(TitleRepository.enabled(a));options.addView(translateTitles,new LinearLayout.LayoutParams(0,dp(44),1));
         translateTitles.setOnCheckedChangeListener((v,on)->{if(!syncingTitles)TitleRepository.setEnabled(a,on);});
@@ -48,7 +48,7 @@ final class XProfilePanel {
     boolean handlesSwipe(int direction,float x,float y){return !searching&&tabs.handlesSwipe(direction,x,y);}
     boolean back(){if(!searching)return false;hideKeyboard();videos[2].active(false);searching=false;rememberNavigation();searchArea.setVisibility(View.GONE);tabs.setVisibility(View.VISIBLE);style();if(resumed)videos[page].active(true);return true;}
     private void style(){
-        account.setVisibility(XSessionStore.present(host)?View.GONE:View.VISIBLE);
+        account.setVisibility(View.VISIBLE);account.setText(XSessionStore.present(host)?"Tài khoản":"Đăng nhập");
         translateTitles.setVisibility(videos[current()].mode()==XTimeline.Mode.PEOPLE_SEARCH?View.GONE:View.VISIBLE);
     }
     private void selectPage(int index){
@@ -88,8 +88,8 @@ final class XProfilePanel {
     }
     void suspend(){resumed=false;tabs.cancel();for(PlatformVideoPanel panel:videos)panel.active(false);}
     void close(){suspend();for(PlatformVideoPanel panel:videos)panel.close();}
-    private void account(){XAccountOptions.show(host,this::resume);}
-    private void profile(String name){handle.setText("@"+name);select(XTimeline.Mode.PROFILE,name);}
+    private void account(){if(!XSessionStore.present(host)){XAccountOptions.show(host,this::resume);return;}new AlertDialog.Builder(host).setTitle("Tài khoản X").setItems(new String[]{"Đang theo dõi / Người theo dõi","Quản lý phiên đăng nhập"},(d,i)->{if(i==0)XAccountPanel.show(host,"",open);else XAccountOptions.show(host,this::resume);}).setNegativeButton("Đóng",null).show();}
+    private void profile(String name){hideKeyboard();XAccountPanel.show(host,name,open);}
     private void select(XTimeline.Mode mode,String query){showSearch();videos[2].select(mode,query);rememberNavigation(mode,query);style();}
     private void search(){
         String q=handle.getText().toString().trim();

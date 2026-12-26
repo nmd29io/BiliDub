@@ -53,3 +53,9 @@ MPV, Piper and Sherpa-ONNX native binaries and model weights are not bundled in 
 ### Nguồn web (0.12.62)
 
 Trong Khám phá, chạm tên nền tảng → Web · RSS / HTML → Thêm. Nhập tên nguồn và URL HTTPS công khai; tùy chọn CSS selector cho mục video, tiêu đề, liên kết và ảnh. Để trống selector mục để tự đọc RSS/Atom/Media RSS hoặc metadata HTML. Danh sách và vị trí cuộn được lưu trong cache Android. Chạm video Bilibili/X để phát như cũ; với website khác, chọn tập hoặc luồng media công khai → Phát MPV. Nếu chưa tìm thấy, chọn Phát hiện media qua WebView, chạm phát trên trang và chọn luồng được nhận diện. Chỉ hỗ trợ HTTPS công khai, MP4/WebM và HLS/DASH VOD không mã hóa trong phạm vi xác minh; không hỗ trợ đăng nhập, DRM, blob hay mọi website.
+
+### X · Tương tác (0.12.63)
+Chạm tên hoặc ảnh tác giả trong player để xem hồ sơ, video, đang theo dõi và người theo dõi. Tài khoản X đã đăng nhập có nút Thích, Lưu, Theo dõi; trạng thái được xác nhận lại từ máy chủ. Khi chưa xác nhận được, chạm kiểm tra lại. Nút Tài khoản trong Khám phá mở danh sách tài khoản và quản lý phiên. API web X có thể đổi; không tự gửi lại thao tác hoặc chuyển cookie sang CDN.
+
+### VAD offline (0.12.63)
+Trong Cài đặt → Nhận dạng âm thanh / ASR, tải Silero VAD (629 KiB) và giữ bật tùy chọn VAD. Dùng runtime Sherpa hiện có, một luồng CPU; áp dụng từ video tiếp theo, cả ASR offline lẫn API nếu runtime đã cài. Bỏ cửa sổ không phát hiện tiếng nói, giữ mốc thời gian và khoảng nghỉ trong lời thoại. Khi thiếu model/runtime hoặc VAD lỗi, dùng ASR như cũ. Không lọc âm thanh MPV, không tách nhạc hoặc bảo đảm phân biệt hát/nói.

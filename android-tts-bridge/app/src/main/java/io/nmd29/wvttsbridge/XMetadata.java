@@ -36,7 +36,7 @@ final class XMetadata {
             URI u=new URI(raw);
             if(raw.length()>2048||!"https".equalsIgnoreCase(u.getScheme())||!"pbs.twimg.com".equalsIgnoreCase(u.getHost())||u.getUserInfo()!=null||u.getFragment()!=null||(u.getPort()!=-1&&u.getPort()!=443))return "";
             String path=u.getPath();
-            if(path==null||!path.matches("/(?:media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)/[A-Za-z0-9_./-]+")||path.contains(".."))return "";
+            if(path==null||!path.matches("/(?:media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb|profile_images)/[A-Za-z0-9_./-]+")||path.contains(".."))return "";
             return raw;
         }catch(Exception e){return "";}
     }

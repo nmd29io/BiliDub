@@ -7,7 +7,9 @@ import java.util.*;
 
 /** Read-only X web operations. Request shape and timeline paths adapted from QuaX (MIT). */
 final class XTimeline {
-    enum Mode { FOR_YOU, FOLLOWING, VIDEO_SEARCH, PEOPLE_SEARCH, PROFILE, LIKES, BOOKMARKS }
+    enum Mode { FOR_YOU, FOLLOWING, VIDEO_SEARCH, PEOPLE_SEARCH, PROFILE, LIKES, BOOKMARKS, FOLLOWED_USERS, FOLLOWERS }
+    static boolean peopleList(Mode mode){return mode==Mode.FOLLOWED_USERS||mode==Mode.FOLLOWERS;}
+    static boolean accounts(Mode mode){return mode==Mode.PEOPLE_SEARCH||peopleList(mode);}
     private static final String PROFILE_ID="AMIBMjtxEEATh4z8V9GtRg",PROFILE_VIDEO_ID="_p8I37DFdQ7nwUfwmjpu2Q";
     private static final String SEARCH_ID="sWZ1gDRWJeyq091NSuyu8A",HOME_ID="gAjp1FPX2H4BOg7InW6LUA";
     // Following uses the POST shape from tweetkit-x; operation id is versioned upstream.
@@ -27,6 +29,10 @@ final class XTimeline {
                 if(!userId.matches("[1-9][0-9]{0,19}"))throw new IOException("X · tài khoản không hợp lệ");
                 v.put("userId",userId).put("includePromotedContent",false).put("withClientEventToken",false).put("withBirdwatchNotes",false).put("withVoice",true);
                 return build(PROFILE_VIDEO_ID,"UserVideoTimeline",v,TIMELINE_FEATURES,toggles.put("withArticlePlainText",false),false);
+            case FOLLOWED_USERS:case FOLLOWERS:
+                if(!userId.matches("[1-9][0-9]{0,19}"))throw new IOException("X · tài khoản không hợp lệ");
+                v.put("userId",userId).put("includePromotedContent",false);
+                return build(mode==Mode.FOLLOWED_USERS?"C1qZ6bs-L3oc_TKSZyxkXQ":"kuFUYP9eV1FPoEy4N-pi7w",mode==Mode.FOLLOWED_USERS?"Following":"Followers",v,TIMELINE_FEATURES,null,false);
             case VIDEO_SEARCH:case PEOPLE_SEARCH:
                 if(query.trim().isEmpty())throw new IOException("X · nhập từ khóa");
                 v.put("rawQuery",query).put("querySource","typed_query").put("product",mode==Mode.PEOPLE_SEARCH?"People":"Media")
@@ -147,7 +153,7 @@ final class XTimeline {
                 if(timeline==null)timeline=at(data,"bookmark_timeline","timeline");
                 if(timeline==null)timeline=at(data,"bookmark_timeline_v2");
                 break;
-            case LIKES:case PROFILE:
+            case FOLLOWED_USERS:case FOLLOWERS:case LIKES:case PROFILE:
                 JSONObject user=at(data,"user","result");
                 if(user!=null){
                     timeline=at(user,"timeline","timeline");
@@ -165,7 +171,7 @@ final class XTimeline {
         }
         JSONArray instructions=timeline==null?null:timeline.optJSONArray("instructions");
         if(instructions==null)throw new IOException("X · không nhận được timeline (endpoint hoặc quyền truy cập thay đổi)");
-        Parser parser=new Parser(mode==Mode.PEOPLE_SEARCH);
+        Parser parser=new Parser(accounts(mode));
         for(int i=0;i<Math.min(128,instructions.length());i++){
             JSONObject ins=instructions.optJSONObject(i);if(ins==null)continue;
             String kind=ins.optString("type");

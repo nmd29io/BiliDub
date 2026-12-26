@@ -69,7 +69,7 @@ final class PlatformVideoPanel {
         if(folderButton!=null){folderButton.setEnabled(false);view.addView(folderButton);}
         pull=related?null:new PullRefreshLayout(host,list,()->active&&!closed&&job==null,()->load(true));
         view.addView(pull==null?list:pull,new LinearLayout.LayoutParams(-1,0,1));
-        cacheEvents=AppEvents.observe(change->{if(!closed&&change==AppEvents.Change.FEED_CACHE){prepareScope();if(active){adapter.active(true);restoreOrLoad();}}});
+        cacheEvents=AppEvents.observe(change->{if(!closed&&change==AppEvents.Change.FEED_CACHE){prepareScope();if(active){adapter.active(true);restoreOrLoad();}}else if(!closed&&biliMode==null&&XSocialRefresh.relevant(mode,change)&&scope.equals(accountScope())){stopRestore();cancel();updated=0;loaded=false;FeedCache.removePlatform(host,cacheKey());if(active)load(true);}});
         list.setOnScrollListener(new AbsListView.OnScrollListener(){
             public void onScrollStateChanged(AbsListView v,int state){if(state==SCROLL_STATE_IDLE){ui.removeCallbacks(saveScroll);ui.postDelayed(saveScroll,150);}}
             public void onScroll(AbsListView v,int first,int visible,int total){}
@@ -102,7 +102,7 @@ final class PlatformVideoPanel {
         if(active)restoreOrLoad();
     }
     private void updateLayout(){
-        boolean accounts=mode==XTimeline.Mode.PEOPLE_SEARCH;
+        boolean accounts=XTimeline.accounts(mode);
         layout.setVisibility(accounts?View.GONE:View.VISIBLE);adapter.accounts(accounts);
     }
     boolean prepareScope(){
@@ -167,7 +167,7 @@ final class PlatformVideoPanel {
     private void load(boolean reset){
         if(closed||!active||!reset&&(job!=null||cursor.isEmpty()))return;
         if(prepareScope()){reset=true;adapter.active(true);}
-        if(reset){stopRestore();cancel();}refresh.setVisibility(View.VISIBLE);layout.setVisibility(mode==XTimeline.Mode.PEOPLE_SEARCH?View.GONE:View.VISIBLE);
+        if(reset){stopRestore();cancel();}refresh.setVisibility(View.VISIBLE);layout.setVisibility(XTimeline.accounts(mode)?View.GONE:View.VISIBLE);
         if((mode==XTimeline.Mode.VIDEO_SEARCH||mode==XTimeline.Mode.PEOPLE_SEARCH)&&query.isEmpty()){
             loaded=true;message("");finish();refresh.setVisibility(View.GONE);layout.setVisibility(View.GONE);return;
         }
@@ -211,7 +211,7 @@ final class PlatformVideoPanel {
                         if(seen.add(row.key()))rows.add(row);
                     }
                     cursor=rows.size()>=limit||next.equals(after)?"":after;
-                    message(rows.size()+(related?" video khác của @"+q:requestMode==XTimeline.Mode.PEOPLE_SEARCH?" tài khoản":biliMode==BiliLibrary.Mode.LIKES?" video thích gần đây":" video")+
+                    message(rows.size()+(related?" video khác của @"+q:XTimeline.accounts(requestMode)?" tài khoản":biliMode==BiliLibrary.Mode.LIKES?" video thích gần đây":" video")+
                         (items.isEmpty()?" · trang này không có kết quả phù hợp":""));
                     adapter.rowsChanged();if(firstPage)list.setSelection(0);finish();if(firstPage)rememberAt(0,0);else remember();
                 });

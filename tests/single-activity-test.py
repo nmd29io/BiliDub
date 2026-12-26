@@ -407,7 +407,7 @@ assert 'XAccountOptions.show(a,this::refresh)' in general and 'XAccountOptions.s
 assert 'XSessionStore.clear(host)' in x_options and 'XLoginActivity.class' in x_options
 assert 'getBoolean("xLowQuality",false)' in opening and 'xs.resolve(raw,xLowQuality)' in opening
 assert 'XMetadata.selectMp4(info.optJSONArray("variants"),low)' in (java/'XGraphql.java').read_text()
-assert 'Playback.cleanAsrText(engine.recognize(samples))' in (java/'AsrJob.java').read_text()
+assert 'Playback.cleanAsrText(engine.recognize(window.audio(samples)))' in (java/'AsrJob.java').read_text()
 assert 'String text=cleanAsrText(raw);int n=lines.length;' in (java/'Playback.java').read_text()
 print('PASS X shared settings routing and ASR non-speech cue gate')
 
@@ -466,3 +466,26 @@ assert 'WebVideoMetadata.mediaLink(r.page)' in web_cache and '.put(r.media)' not
 assert 'if(!web&&XMetadata.cover(key).isEmpty())' in covers and 'CoverLoader.bindWeb' in (java/'PlatformVideoRows.java').read_text()
 assert 'WebSource' not in (java/'MediaOpenCoordinator.java').read_text()
 print('PASS isolated web source list/cache, cancellation, public URL policy and unchanged media resolution')
+
+# X profile and explicit social actions: separate account scope and playback.
+x_actions=(java/'XActions.java').read_text()
+x_controls=(java/'XInteractionControls.java').read_text()
+x_account=(java/'XAccountPanel.java').read_text()
+x_social=(java/'XSocialRefresh.java').read_text()
+assert 'new XAccountPanel(host,media.xHandle' in overlay and 'new XInteractionControls(host,identity[0]' in overlay
+assert 'XTimeline.Mode.FOLLOWED_USERS' in x_account and 'XTimeline.Mode.FOLLOWERS' in x_account
+assert 'changeTweet(kind,post,on)' in x_controls and 'changeFollow(handle,expected,on)' in x_controls
+assert 'tweetState(id).value(kind)' in x_source and 'XActions.accepted' in x_source
+assert 'session==null' in x_source and 'expectedScope.equals(XSessionStore.scope(host))' in x_controls
+assert 'FeedCache.removePlatform' in x_social and 'clearAll' not in x_social and 'clearLists' not in x_social
+print('PASS native X profile/interaction UI, account-scope refresh and confirmed action wiring')
+
+# VAD changes only ASR input and preserves existing cache identities when unavailable/off.
+vad_job=(java/'AsrJob.java').read_text();vad_runtime=(java/'AsrVad.java').read_text();vad_cache=(java/'AsrSegmentCache.java').read_text()
+assert 'vad.select(samples)' in vad_job and 'boolean skip=quiet||window.silent()' in vad_job and 'if(skip){text=""' in vad_job
+assert vad_job.index('boolean skip=quiet||window.silent()') < vad_job.index('engine=AsrRecognizer.open(app,config)')
+assert 'AsrSegmentCache.scope(app,media,config,false)' in vad_job and 'return vad?CueContext.hash(base,AsrVad.PROFILE):base;' in vad_cache
+assert 'SherpaLoader.prepare(AsrRuntime.file(c))' in vad_runtime and 'config.setNumThreads(1)' in vad_runtime
+assert 'vad.reset()' in vad_runtime and 'vad.flush()' in vad_runtime and 'SHA.equals(PiperModels.sha(model))' in vad_runtime
+assert '"OnlineStream", "Vad"' in (root/'tools/prepare-sherpa.py').read_text()
+print('PASS VAD before ASR inference, fallback, separate ASR cache and pinned Sherpa loader')

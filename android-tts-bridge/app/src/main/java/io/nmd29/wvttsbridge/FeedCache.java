@@ -93,6 +93,7 @@ final class FeedCache {
             if(usable(epoch)&&data.length<=MAX_LIST_BYTES)writeBlob(dir(app,"platform-lists"),key,data,LIST_QUOTA,32);
         }});
     }
+    static void removePlatform(Context c,String key){Context app=c.getApplicationContext();IO.execute(()->{synchronized(DISK){if(validKey(key))new File(dir(app,"platform-lists"),key).delete();}});}
     static void readWeb(Context c,String key,long epoch,java.util.function.Consumer<byte[]> done){
         Context app=c.getApplicationContext();IO.execute(()->{byte[] data=usable(epoch)?readBlob(dir(app,"web-lists"),key,MAX_LIST_BYTES):null;done.accept(usable(epoch)?data:null);});
     }

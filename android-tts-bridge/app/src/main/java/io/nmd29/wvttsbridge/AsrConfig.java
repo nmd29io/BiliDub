@@ -6,9 +6,9 @@ import android.content.SharedPreferences;
 final class AsrConfig {
     static final String[] LANGUAGES={"zh","en","ja","ko","yue","vi"};
     static final String[] LANGUAGE_LABELS={"Tiếng Trung","Tiếng Anh","Tiếng Nhật","Tiếng Hàn","Tiếng Quảng Đông","Tiếng Việt"};
-    final String mode,model,language,url,apiModel;
+    final String mode,model,language,url,apiModel;final boolean vad;
     AsrConfig(SharedPreferences p,String defaultModel){
-        mode=p.getString("asrMode","offline");model=p.getString("asrModel",defaultModel);
+        vad=p.getBoolean("asrVad",true);mode=p.getString("asrMode","offline");model=p.getString("asrModel",defaultModel);
         language=p.getString("asrLanguage","zh");url=p.getString("asrUrl","");apiModel=p.getString("asrApiModel","whisper-1");
     }
     static AsrConfig read(Context c){

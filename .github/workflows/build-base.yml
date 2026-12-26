@@ -124,6 +124,10 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.AdaptivePlaybackTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.SeekFeedbackTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.TextRulePlaybackTest
+      - name: Test VAD window envelope and timeline
+        run: |
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/VadWindow.java tests/VadWindowTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VadWindowTest
       - name: Test bounded ASR timeline and seek cancellation
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
@@ -138,8 +142,8 @@ jobs:
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar:$RUNNER_TEMP/bilidub-tests"
-          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliFeed,BiliLibrary,VideoListItem,TitleRef,XGraphql,XTimeline,XSession,XSource,XTransactionId,PlatformSnapshot}.java tests/{XSessionTimelineTest,TitleLanguageTest,BiliLibraryTest,PlatformSnapshotTest}.java
-          for name in XSessionTimelineTest TitleLanguageTest BiliLibraryTest PlatformSnapshotTest; do
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliFeed,BiliLibrary,VideoListItem,TitleRef,XGraphql,XTimeline,XSession,XSource,XActions,XTransactionId,PlatformSnapshot}.java tests/{XSessionTimelineTest,XActionsTest,TitleLanguageTest,BiliLibraryTest,PlatformSnapshotTest}.java
+          for name in XSessionTimelineTest XActionsTest TitleLanguageTest BiliLibraryTest PlatformSnapshotTest; do
             java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
           done
       # XSourceTest depends on the full application graph; build-compact-base.sh compiles and runs it against the actual app classes, alongside XSessionTimelineTest and TitleLanguageTest, before creating the APK.

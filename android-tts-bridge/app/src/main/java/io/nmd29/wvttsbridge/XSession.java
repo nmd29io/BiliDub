@@ -32,7 +32,7 @@ final class XSession {
     }
     Request attach(Request request){
         HttpUrl u=request.url();
-        if(!u.isHttps()||!"x.com".equals(u.host())||u.port()!=443||!u.username().isEmpty()||!u.password().isEmpty()||!u.encodedPath().startsWith("/i/api/graphql/"))
+        if(!u.isHttps()||!"x.com".equals(u.host())||u.port()!=443||!u.username().isEmpty()||!u.password().isEmpty()||!(u.encodedPath().startsWith("/i/api/graphql/")||"POST".equals(request.method())&&u.encodedPath().matches("/i/api/1\\.1/friendships/(?:create|destroy)\\.json")&&request.body() instanceof FormBody))
             throw new IllegalArgumentException("X session host");
         return request.newBuilder().header("Cookie",cookie).header("x-csrf-token",csrf)
             .header("x-twitter-auth-type","OAuth2Session").header("x-twitter-active-user","yes")

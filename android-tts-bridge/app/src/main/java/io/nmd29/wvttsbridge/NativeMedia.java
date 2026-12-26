@@ -12,7 +12,7 @@ final class NativeMedia implements TitleRef {
     final VideoId videoId;
     final boolean isX,isWeb;
     final String webFormat,description;
-    final String xHandle,xText;final long xLikes,xReplies,xReposts;
+    final String xHandle,xText,xAvatar;final long xLikes,xReplies,xReposts;
     final SeriesInfo series; final String author,ownerMid; final boolean portraitVideo; final long views,published;
     volatile String displayTitle;
     public String titleId(){return id;}
@@ -28,7 +28,7 @@ final class NativeMedia implements TitleRef {
         TrackInfo info=new TrackInfo(metadata,route);
         this.id=id;this.route=route;isX="x".equals(metadata.optString("platform"));isWeb="web".equals(metadata.optString("platform"));videoId=isWeb?VideoId.web(metadata.getString("page")):VideoId.fromRoute(route);if(isWeb&&!route.equals(videoId.route()))throw new IllegalArgumentException("Web identity mismatch");webFormat=isWeb?stream.optString("format"):"";if(isWeb&&!java.util.Arrays.asList("file","HLS","DASH").contains(webFormat))throw new IllegalArgumentException("Invalid web format");description=isWeb?TrackInfo.bounded(metadata.optString("description"),1800):"";title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);
         cover=isWeb?WebStreamResolver.clean(metadata.optString("cover","")):isX?XMetadata.cover(metadata.optString("cover","")):BiliFeed.cover(metadata.optString("cover",""));
-        xHandle=isX?metadata.optString("xHandle"):"";xText=isX?metadata.optString("xText"):"";
+        xAvatar=isX?XMetadata.cover(metadata.optString("xAvatar")):"";xHandle=isX?metadata.optString("xHandle"):"";xText=isX?metadata.optString("xText"):"";
         xLikes=metadata.optLong("xLikes",-1);xReplies=metadata.optLong("xReplies",-1);xReposts=metadata.optLong("xReposts",-1);
         series=new SeriesInfo(metadata);author=metadata.optString("author");
         String mid=metadata.optString("ownerMid");ownerMid=mid.matches("[1-9][0-9]{0,19}")?mid:"";
