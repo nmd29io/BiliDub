@@ -444,7 +444,7 @@ print('PASS account library, platform history separation, one X search screen an
 # Persistent platform cache and exact storage accounting.
 assert 'putBoolean("browseX",xPlatform)' in browse and 'getBoolean("browseX",false)' in browse
 assert 'FeedCache.readPlatform(' in x_panel and 'FeedCache.savePlatform(' in x_panel
-assert 'if(reset){rows.clear();seen.clear();}' in x_panel and 'if(reset){stopRestore();cancel();}' in x_panel
+assert 'if(firstPage){rows.clear();seen.clear();}' in x_panel and 'if(reset){stopRestore();cancel();}' in x_panel
 assert 'FeedCache.usable(cacheEpoch)' in x_panel and 'scope.equals(accountScope())' in x_panel
 assert 'getSharedPreferences("platform_nav",0)' in xp and 'getSharedPreferences("platform_nav",0)' in library
 assert 'AsrSegmentCache.read(' in (java/'AsrJob.java').read_text() and 'AsrSegmentCache.save(' in (java/'AsrJob.java').read_text()

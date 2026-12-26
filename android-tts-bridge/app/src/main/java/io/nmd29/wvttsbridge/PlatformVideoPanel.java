@@ -203,7 +203,7 @@ final class PlatformVideoPanel {
                 host.runOnUiThread(()->{
                     if(!current(source,sessionScope))return;
                     job=null;loaded=true;folders=newFolders;folder=newFolder;rememberFolder();
-                    if(reset){rows.clear();seen.clear();}
+                    if(firstPage){rows.clear();seen.clear();}
                     updated=System.currentTimeMillis();
                     for(VideoListItem row:items){
                         if(rows.size()>=limit)break;
@@ -213,7 +213,7 @@ final class PlatformVideoPanel {
                     cursor=rows.size()>=limit||next.equals(after)?"":after;
                     message(rows.size()+(related?" video khác của @"+q:requestMode==XTimeline.Mode.PEOPLE_SEARCH?" tài khoản":biliMode==BiliLibrary.Mode.LIKES?" video thích gần đây":" video")+
                         (items.isEmpty()?" · trang này không có kết quả phù hợp":""));
-                    adapter.rowsChanged();if(reset)list.setSelection(0);finish();if(reset)rememberAt(0,0);else remember();
+                    adapter.rowsChanged();if(firstPage)list.setSelection(0);finish();if(firstPage)rememberAt(0,0);else remember();
                 });
             }catch(Exception e){host.runOnUiThread(()->{
                 if(!current(source,sessionScope))return;
