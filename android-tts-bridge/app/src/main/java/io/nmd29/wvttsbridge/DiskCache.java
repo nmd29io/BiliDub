@@ -97,6 +97,9 @@ final class DiskCache extends SQLiteOpenHelper {
         }catch(Exception e){BridgeLog.add("Cache dịch · lỗi đọc/chuyển · "+e.getClass().getSimpleName()+" · "+e.getMessage());}
         return result;
     }
+    synchronized String cueOrLegacy(String scope,String key,String legacy,int index){
+        String hit=cue(scope,key);return hit==null?translation(legacy,index):hit;
+    }
     synchronized String cue(String scope,String key){
         if(translationLimit()==0)return null;
         try{SQLiteDatabase db=getWritableDatabase();String[] args={scope,key};String text;

@@ -13,7 +13,7 @@
 
 ## Timeline
 
-ASR đọc audio track trực tiếp qua MediaExtractor/MediaCodec (DASH audio nếu có, MP4 muxed nếu không), không thu microphone và không lấy âm thanh TTS. Mỗi cửa sổ tối đa 4 giây, PCM 16k mono; trần lookahead 18 giây. Một worker, một request hoặc inference, không lưu WAV trên đĩa. Cắt im lặng đầu/cuối bằng năng lượng bảo thủ; loại kết quả chỉ gồm dấu câu/ký hiệu/định dạng trước khi đưa vào timeline, giữ câu ngắn có chữ/số; timestamp ở mức đoạn, không phải word alignment. Cửa sổ có thể cắt từ ở biên. Không phải streaming word-level.
+ASR đọc audio track trực tiếp qua MediaExtractor/MediaCodec (DASH audio nếu có, MP4 muxed nếu không), không thu microphone và không lấy âm thanh TTS. Bilibili dùng MediaDataSource với HTTP Range 206, kiểm tra Content-Range, bộ đệm RAM tối đa 4 × 256 KiB và header nguồn hiện có; X/Web giữ đường mở cũ. Mỗi cửa sổ tối đa 4 giây, PCM 16k mono; trần lookahead 18 giây. Một worker, một request hoặc inference, không lưu WAV trên đĩa. Cắt im lặng đầu/cuối bằng năng lượng bảo thủ; loại kết quả chỉ gồm dấu câu/ký hiệu/định dạng trước khi đưa vào timeline, giữ câu ngắn có chữ/số; timestamp ở mức đoạn, không phải word alignment. Cửa sổ có thể cắt từ ở biên. Không phải streaming word-level.
 
 Cue append vào cùng Playback, giữ TTS/translation đang hoạt động và cache key theo nguồn/route/CID/model/ngôn ngữ. Khi seek, tăng generation, loại cue và kết quả cũ ngay, hủy HTTP ASR đang đợi. Khi bị chậm, bỏ cue hết hạn và nhảy trước 2–8 giây theo thời gian xử lý đo được thay vì đọc lại kéo dài; không chặn phát video chờ ASR. Khởi tạo lạnh và đoạn đầu có thể trễ. Không cam kết realtime đến khi đo trên Android.
 

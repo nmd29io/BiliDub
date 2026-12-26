@@ -14,8 +14,9 @@ final class BiliSubtitle {
     interface Fetcher { JSONObject get(HttpUrl url,int max)throws Exception; }
     static final int MAX_BODY=8*1024*1024;
     static final int MAX_DOWNLOADS=3;
-    static final long NETWORK_BUDGET_MS=15000, API_TIMEOUT_MS=5000, CDN_TIMEOUT_MS=5000;
+    static final long NETWORK_BUDGET_MS=22000, API_TIMEOUT_MS=5000, CDN_TIMEOUT_MS=12000;
     private static final Pattern SUB_ID=Pattern.compile("/ai_subtitle/prod/([0-9]+)[a-fA-F0-9]{32}(?:\\.json)?$");
+    private static final Pattern TAGS=Pattern.compile("<[^>]*>"), SPACE=Pattern.compile("\\s+");
     static String lang(String name){return name.toLowerCase(Locale.ROOT).replaceFirst("^ai-","").split("[-_]",2)[0];}
     static boolean cdn(HttpUrl u){return u!=null&&u.isHttps()&&u.port()==443&&u.username().isEmpty()&&u.password().isEmpty()&&
         (u.host().endsWith(".hdslb.com")||"subtitle.bilibili.com".equals(u.host()));}
@@ -39,18 +40,21 @@ final class BiliSubtitle {
         Track(HttpUrl url,String name,String verification){this.url=url;this.name=name;this.language=lang(name);this.verification=verification;}
     }
     static List<Track> tracks(JSONArray tracks,String aid,String cid)throws Exception{
-        List<Track> found=new ArrayList<>();
+        List<Track> found=new ArrayList<>();Set<String> seen=new HashSet<>();
         for(int i=0;i<tracks.length();i++){
             JSONObject t=tracks.optJSONObject(i);if(t==null)continue;
-            String name=t.optString("lan"),language=lang(name),raw=t.optString("subtitle_url");
-            if(!"vi".equals(language)&&!"zh".equals(language)||raw.isEmpty())continue;
+            String name=t.optString("lan"),language=lang(name);
+            if(!"vi".equals(language)&&!"zh".equals(language))continue;
+            for(String field:new String[]{"subtitle_url","subtitle_url_v2"}){
+            String raw=t.optString(field);if(raw.isEmpty())continue;
             HttpUrl u=HttpUrl.parse(raw.startsWith("//")?"https:"+raw:raw);
             if(u==null||!u.username().isEmpty()||!u.password().isEmpty()||u.port()!=(u.isHttps()?443:80)||
                 !(u.host().endsWith(".hdslb.com")||"subtitle.bilibili.com".equals(u.host())))continue;
             u=u.newBuilder().scheme("https").port(443).fragment(null).build();
             Matcher match=SUB_ID.matcher(u.encodedPath());boolean verified=match.find();
             if(verified&&!match.group(1).equals(aid+cid))continue;
-            if(name.length()<=100&&u.encodedPath().length()<=1000)found.add(new Track(u,name,verified?"url":"query"));
+            if(name.length()<=100&&u.encodedPath().length()<=1000&&seen.add(name+"\n"+u))found.add(new Track(u,name,verified?"url":"query"));
+        }
         }
         found.sort(Comparator.comparingInt((Track t)->(t.verification.equals("url")?10:0)+("vi".equals(t.language)?2:1)).reversed());
         return found;
@@ -67,7 +71,7 @@ final class BiliSubtitle {
             JSONObject cue=body.optJSONObject(i);if(cue==null){dropped++;continue;}
             double a=cue.optDouble("from",Double.NaN),b=cue.optDouble("to",Double.NaN);
             Object content=cue.opt("content");if(!(content instanceof String)){dropped++;continue;}
-            String text=((String)content).replaceAll("<[^>]*>","").replaceAll("\\s+"," ").trim();
+            String text=SPACE.matcher(TAGS.matcher((String)content).replaceAll("")).replaceAll(" ").trim();
             if(!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||text.isEmpty()||text.length()>3995){dropped++;continue;}
             if(a>=duration){dropped++;outside++;continue;}
             if(b>duration){b=duration;clamped++;}
@@ -116,8 +120,10 @@ final class BiliSubtitle {
         }
         return url;
     }
-    /** Explicit diagnostics only: every catalogue tested independently, no CDN download or cache write. */
-    static void probe(JSONObject media,Fetcher fetch,Consumer<String> log)throws Exception{
+    /** Explicit diagnostics: every catalogue tested independently; never writes cache. */
+    static void probe(JSONObject media,Fetcher fetch,Consumer<String> log)throws Exception{probe(media,fetch,log,false);}
+    static void probe(JSONObject media,Fetcher fetch,Consumer<String> log,boolean download)throws Exception{
+        Map<String,Track> urls=new LinkedHashMap<>();
         JSONObject meta=media.getJSONObject("metadata");
         TrackInfo info=new TrackInfo(meta,media.getString("route"));
         log.accept(info.bvid+" · P"+info.part+" · CID "+info.cid);
@@ -142,13 +148,27 @@ final class BiliSubtitle {
                 boolean present=player.optJSONObject("subtitle")!=null&&player.getJSONObject("subtitle").optJSONArray("subtitles")!=null;
                 List<Track> valid=tracks(catalog,info.aid,info.cid);
                 Set<String> languages=new TreeSet<>();
-                for(Track track:valid)languages.add(track.language);
+                for(Track track:valid){languages.add(track.language);urls.putIfAbsent(track.url.toString(),track);}
                 log.accept(name+" · API 0 · "+ms(start)+" ms\n"+
                     (present?catalog.length()+" track · "+valid.size()+" URL vi/zh hợp lệ"+(languages.isEmpty()?"":" ("+String.join(", ",languages)+")"):"Thiếu catalogue phụ đề")+
                     (login?" · cần đăng nhập":""));
             }catch(Exception e){log.accept(name+" · "+error(e)+" · "+ms(start)+" ms");}
         }
-        log.accept("Hoàn tất · chỉ kiểm tra API và URL phụ đề, chưa tải nội dung CDN.");
+        if(download){
+            int count=0;
+            for(Track t:urls.values()){
+                if(count++>=MAX_DOWNLOADS)break;
+                start=System.nanoTime();
+                try{
+                    JSONObject json=fetch.get(t.url,MAX_BODY);
+                    JSONArray body=json.optJSONArray("body");
+                    if(body==null&&json.optJSONObject("data")!=null)body=json.getJSONObject("data").optJSONArray("body");
+                    JSONArray lines=cues(body,info.duration);
+                    log.accept("CDN · "+t.language+" · "+lines.length()+" cue hợp lệ · "+ms(start)+" ms");
+                }catch(Exception e){log.accept("CDN · "+t.language+" · "+error(e)+" · "+ms(start)+" ms");}
+            }
+            log.accept("Hoàn tất · đã thử tải CDN (tối đa 3 URL) · không ghi cache.");
+        }else log.accept("Hoàn tất · chỉ kiểm tra API và URL phụ đề, chưa tải nội dung CDN.");
     }
     static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log)throws Exception{return resolve(media,fetch,log,"");}
     static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log,String knownKey)throws Exception{

@@ -352,11 +352,11 @@ public final class PlaybackService extends Service {
                 String legacy=DiskCache.scope(config,ctx.track);
                 String scope=DiskCache.cueScope(config,ctx.group);
                 boolean stable=ctx.keys.length>0&&!ctx.group.isEmpty();
-                String hit=ctx.force?null:ctx.existing!=null?ctx.existing:stable?disk.cue(scope,ctx.keys[0]):disk.translation(legacy,ctx.index);
+                String hit=ctx.force?null:ctx.existing!=null?ctx.existing:stable?disk.cueOrLegacy(scope,ctx.keys[0],legacy,ctx.index):disk.translation(legacy,ctx.index);
                 if(hit!=null){trace.inc(SessionTrace.Count.TRANSLATE_HIT);BridgeLog.add("Cache dịch · cue "+(ctx.index+1));return hit;}
                 JSONArray batch=new JSONArray();int remaining=4000;
                 for(int i=0;i<Math.min(ctx.force?1:config.batch,items.length());i++){
-                    if(i>0&&(stable?disk.cue(scope,ctx.keys[i]):disk.translation(legacy,ctx.index+i))!=null)break;
+                    if(i>0&&(stable?disk.cueOrLegacy(scope,ctx.keys[i],legacy,ctx.index+i):disk.translation(legacy,ctx.index+i))!=null)break;
                     String row=items.getString(i).trim();remaining-=row.length()+6;
                     if(remaining<0&&batch.length()>0)break;
                     batch.put(row);
@@ -435,6 +435,7 @@ public final class PlaybackService extends Service {
             public byte[] renderContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{return PlaybackService.this.render(source,items,ctx,translated,speechRules);}
             public byte[] renderContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated,SpeechTextRules rules)throws Exception{return PlaybackService.this.render(source,items,ctx,translated,rules);}
             public void translateContext(String source,JSONArray items,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{translated.accept(translateCue(softsub,source,items,ctx));}
+            public boolean deferRestore(){return true;}
             public int batchSize(){Softsub s=softsub;return s==null?8:s.settings.batch;}
             public boolean supportsMergedSpeech(){return true;}
             public byte[] synthesizeSpoken(String source,String spoken,CueContext ctx)throws Exception{return PlaybackService.this.synthesizeSpoken(source,spoken,ctx,softsub.settings);}

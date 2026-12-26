@@ -32,6 +32,35 @@ final class AsrPlaybackTest {
             try{p.attachDeferred(id,"zh",cues,track);throw new AssertionError("duplicate track accepted");}catch(IllegalArgumentException expected){}
         }finally{p.close();}
     }
+    static void lazyRestore()throws Exception{
+        java.util.concurrent.CountDownLatch rendering=new java.util.concurrent.CountDownLatch(1),releaseRender=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean restored=new java.util.concurrent.atomic.AtomicBoolean();
+        Playback p=new Playback(new Playback.Renderer(){
+            public boolean deferRestore(){return true;}
+            public java.util.Map<Integer,String> restore(String track,String lang,String group,String[] keys){
+                if(keys.length==0)return java.util.Collections.emptyMap();
+                restored.set(true);return java.util.Map.of(0,"stale",1,"cached later");
+            }
+            public byte[] render(String lang,JSONArray items,java.util.function.Consumer<String> cb)throws Exception{
+                rendering.countDown();releaseRender.await(2,java.util.concurrent.TimeUnit.SECONDS);cb.accept("first fresh");return SpeechSyncTest.wav(100);
+            }
+        },new AdaptivePlaybackTest.Output(),()->10L,null);
+        try{
+            String route="/video/BV1234567890/?p=1";
+            JSONObject pending=new JSONObject().put("bvid","BV1234567890").put("aid","1").put("cid","2").put("part",1)
+                .put("duration",60).put("expected",60).put("title","test").put("track","").put("method","none").put("verification","none").put("objectPath","");
+            JSONObject track=new JSONObject(pending.toString()).put("track","zh").put("method","wbi").put("verification","query").put("objectPath","/test.json");
+            String id=p.source(new JSONObject().put("state","searching").put("route",route)).getString("id");
+            p.load(id,"none",new JSONArray(),pending);
+            p.attachDeferred(id,"zh",new JSONArray("[[0,3,\"first\"],[40,45,\"later\"]]"),track);
+            check(!restored.get(),"attach must not hydrate whole DB");
+            p.sync(state(id,1,0,false));
+            check(rendering.await(2,java.util.concurrent.TimeUnit.SECONDS)&&!restored.get(),"priority current cue");
+            releaseRender.countDown();
+            AdaptivePlaybackTest.waitFor(()->"cached later".equals(p.row(id,1).text));
+            check("first fresh".equals(p.row(id,0).text),"late restore cannot replace fresh translation");
+        }finally{releaseRender.countDown();p.close();}
+    }
     static void xTimeline()throws Exception{
         AtomicLong now=new AtomicLong(10);
         AdaptivePlaybackTest.Output out=new AdaptivePlaybackTest.Output();
@@ -47,7 +76,7 @@ final class AsrPlaybackTest {
         }finally{p.close();}
     }
     public static void main(String[] args)throws Exception{
-        deferredTrack();xTimeline();
+        deferredTrack();lazyRestore();xTimeline();
         for(String noise:new String[]{null,"","   ",".","...","。","…","?!","\u200b。","· - ♪"})
             check(Playback.cleanAsrText(noise).isEmpty(),"reject non-speech ASR output");
         for(String speech:new String[]{"嗯。","好!","Yes.","Ừ.","1","あ","안녕!"})

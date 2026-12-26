@@ -12,10 +12,11 @@ final class AsrJob implements Runnable,AutoCloseable {
     private final AsrConfig config;
     private volatile boolean stopped;
     private volatile AsrRecognizer recognizer;
+    private volatile AsrHttpDataSource audioRange;
     private volatile java.util.concurrent.Future<?> future;
     AsrJob(Context c,NativeMedia m,Playback p,AsrConfig cfg){app=c.getApplicationContext();media=m;playback=p;config=cfg;}
     void start(){playback.onAsrSeek(media.id,()->{AsrRecognizer r=recognizer;if(r!=null)r.cancelRequest();});future=WORK.submit(this);}
-    public void close(){stopped=true;AsrRecognizer r=recognizer;if(r!=null)r.cancel();java.util.concurrent.Future<?> f=future;if(f!=null)f.cancel(true);}
+    public void close(){stopped=true;AsrHttpDataSource source=audioRange;if(source!=null)source.close();AsrRecognizer r=recognizer;if(r!=null)r.cancel();java.util.concurrent.Future<?> f=future;if(f!=null)f.cancel(true);}
     private boolean valid(){return !stopped&&!Thread.currentThread().isInterrupted()&&playback.asrGeneration(media.id)>=0;}
     public void run(){
         if(!valid())return;
@@ -48,7 +49,7 @@ final class AsrJob implements Runnable,AutoCloseable {
                         text=cached.text;bounds=new double[]{cached.a,cached.b};
                         if(first){BridgeLog.add("ASR · khôi phục đoạn đã lưu");first=false;}
                     }else{
-                        if(audio==null){stage="mở audio nguồn";audio=new AsrAudio(media);}
+                        if(audio==null){stage="mở audio nguồn";audio=new AsrAudio(media,source->{audioRange=source;if(stopped)source.close();});}
                         stage="giải mã PCM";float[] samples=audio.read(start,end);
                         if(!valid()||generation!=playback.asrGeneration(media.id))continue;
                         boolean quiet=AsrWindow.quiet(samples);
@@ -81,8 +82,8 @@ final class AsrJob implements Runnable,AutoCloseable {
         }catch(InterruptedException e){Thread.currentThread().interrupt();}
         catch(Exception|LinkageError e){if(valid()){
             media.subtitlePending=false;media.subtitleError="ASR · lỗi "+stage+" · video vẫn phát";
-            BridgeLog.add("ASR · lỗi "+stage+" · "+e.getClass().getSimpleName());
-        }}finally{recognizer=null;try{if(audio!=null)audio.close();}finally{try{if(engine!=null)engine.close();}finally{if(vad!=null)vad.close();}}}
+            BridgeLog.add("ASR · lỗi "+stage+" · "+AsrAudio.error(e));
+        }}finally{recognizer=null;audioRange=null;try{if(audio!=null)audio.close();}finally{try{if(engine!=null)engine.close();}finally{if(vad!=null)vad.close();}}}
     }
 }
 

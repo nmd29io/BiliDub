@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.65
+- Reuse Bilibili HTTP connections, accept alternate subtitle URL v2, distinguish API and CDN timeout budgets; log response stages and test actual CDN bodies from the player diagnostic.
+- Attach raw subtitles without waiting for whole translation-cache hydration; prioritize current cue and reuse exact legacy/stable cache keys.
+- Read Bilibili ASR audio via bounded HTTPS Range transport with explicit audio source headers, validation and safe error stages. Preserve MPV, Piper, existing models, cache identities and user data. [Release review](docs/releases/v0.12.65.md).
+
 ## v0.12.64
 - Classify music/lyrics lazily near narration or visible transcript rows; reuse text-processing settings, metadata flags and existing caches.
 - Add an on-demand subtitle API diagnostic for the current Bilibili video using the existing account; test nav, WBI, legacy player and DM independently and copy safe results.

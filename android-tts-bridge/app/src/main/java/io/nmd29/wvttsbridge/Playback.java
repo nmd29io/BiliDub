@@ -18,6 +18,7 @@ final class Playback {
         default void translateContext(String source,JSONArray lines,CueContext ctx,java.util.function.Consumer<String> translated)throws Exception{translateOnly(source,lines,translated);}
         default Map<Integer,String> restore(String track,String source){return Collections.emptyMap();}
         default Map<Integer,String> restore(String track,String source,String group,String[] keys){return restore(track,source);}
+        default boolean deferRestore(){return false;}
         default int batchSize(){return 8;}
         default boolean supportsMergedSpeech(){return false;}
         default byte[] synthesizeSpoken(String source,String spoken,CueContext ctx)throws Exception{throw new UnsupportedOperationException();}
@@ -65,7 +66,10 @@ final class Playback {
     private boolean skipMusic;
     private long retryAt;
     private int retryCue=-1,retryCount;
-    private Future<?> renderTask;
+    private Future<?> renderTask,restoreTask;
+    private final ExecutorService restoreWorker=Executors.newSingleThreadExecutor();
+    private boolean restorePending;
+    private long restoreGeneration;
     private SessionTrace trace=SessionTrace.OFF;
     synchronized void setTrace(SessionTrace value){trace=value;}
     private String renderError="",manualRetryStatus="";
@@ -80,7 +84,7 @@ final class Playback {
         double t=seq<0?0:time(clock.getAsLong());
         boolean allowed=prepareAllowed;
         reset();clearCache();
-        if(!keepTranslations){Arrays.fill(translated,null);restoreTranslations();}Arrays.fill(failed,false);revision++;
+        if(!keepTranslations){cancelRestore();Arrays.fill(translated,null);restoreTranslations();}Arrays.fill(failed,false);revision++;
         prepareAllowed=allowed;index=0;
         while(index<ends.length&&startDeadline(index)<=t)index++;
         tick();
@@ -142,6 +146,7 @@ final class Playback {
             +(pendingAction!=null?" · Chờ trình duyệt xác nhận":"")+(renderError.isEmpty()?"":"\n"+renderError);
     }
     private void clearTrack(){
+        cancelRestore();
         reset();clearCache();id=null;lines=translated=null;starts=ends=cueEnds=null;failed=null;music=null;
         metadata=null;incrementalAsr=false;asrSeekListener=null;asrGeneration++;trackKey=cacheGroup="";cueKeys=new String[0];manualRetryCue=-1;manualRetryStatus="";seq=-1;route="";setPlaying(false);desiredPlaying=false;estimated=localPause=nativeMode=false;browserVisible=true;pendingCue=-1;pendingAction=null;resetRetry();renderError="";revision++;
     }
@@ -396,12 +401,35 @@ final class Playback {
                 throw new IllegalArgumentException("Invalid cue");
 
         }
-        reset();clearCache();incrementalAsr=false;asrSeekListener=null;asrGeneration++;manualRetryCue=-1;manualRetryStatus="";cueEnds=b.clone();translated=new String[n];failed=new boolean[n];music=marked;revision++;resetRetry();renderError="";pendingCue=-1;pendingAction=null;metadata=next;
+        cancelRestore();reset();clearCache();incrementalAsr=false;asrSeekListener=null;asrGeneration++;manualRetryCue=-1;manualRetryStatus="";cueEnds=b.clone();translated=new String[n];failed=new boolean[n];music=marked;revision++;resetRetry();renderError="";pendingCue=-1;pendingAction=null;metadata=next;
         for(int i=1;i<n;i++)b[i-1]=a[i];
-        source=language;lines=text;starts=a;ends=b;trackKey=CueContext.track(route,language,next,lines,starts,cueEnds);cacheGroup=CueContext.group(route,language,next);cueKeys=CueContext.keys(lines,starts);restoreTranslations();seq=-1;index=0;setPlaying(false);desiredPlaying=false;estimated=localPause=nativeMode=false;browserVisible=true;
+        source=language;lines=text;starts=a;ends=b;trackKey=CueContext.track(route,language,next,lines,starts,cueEnds);cacheGroup=CueContext.group(route,language,next);cueKeys=CueContext.keys(lines,starts);if(deferred&&renderer.deferRestore())restorePending=true;else restoreTranslations();seq=-1;index=0;setPlaying(false);desiredPlaying=false;estimated=localPause=nativeMode=false;browserVisible=true;
         log.accept("Track · "+language+" · "+n+" cue");
         sourceStatus=next==null?"Đã có phụ đề · "+n+" cue · "+language+" (chưa xác minh nguồn)":next.summary(language,n);
         return id=session==null?UUID.randomUUID().toString():session;
+    }
+    private void cancelRestore(){
+        restoreGeneration++;restorePending=false;
+        if(restoreTask!=null){restoreTask.cancel(true);restoreTask=null;}
+    }
+    /** Avoid reading/migrating an entire translation DB before the first visible cue. */
+    private void scheduleRestore(){
+        if(!restorePending||closed)return;
+        restorePending=false;
+        final long generation=restoreGeneration;
+        final String track=trackKey,lang=source,group=cacheGroup;
+        final String[] keys=cueKeys,target=translated;
+        restoreTask=restoreWorker.submit(()->{
+            Map<Integer,String> rows;
+            try{rows=renderer.restore(track,lang,group,keys);}catch(Exception e){return;}
+            synchronized(Playback.this){
+                if(closed||generation!=restoreGeneration||target!=translated||rows==null)return;
+                for(Map.Entry<Integer,String> row:rows.entrySet()){
+                    int at=row.getKey();if(at>=0&&at<target.length&&target[at]==null&&row.getValue()!=null)target[at]=row.getValue();
+                }
+                revision++;
+            }
+        });
     }
     private void restoreTranslations(){
         if(lines==null||lines.length==0||trackKey.isEmpty())return;
@@ -602,10 +630,11 @@ final class Playback {
                             log.accept((silent?"Dịch nhạc (không TTS) ":result==SILENT_AUDIO?"Lọc văn bản (không TTS) ":"Ready ")+(at+1)+" · "+elapsed+" ms");
                         }
                     }
-                    tick();
+                    scheduleRestore();tick();
                 }
             });
         }
+        if(!busy)scheduleRestore();
         if(!playing){
             if(!estimated||retryAt>now)alarm=timer.schedule(this::tick,Math.max(1,estimated?retryAt-now:retryAt>now?Math.min(untilStale,retryAt-now):untilStale),TimeUnit.MILLISECONDS);
             return;
@@ -623,5 +652,5 @@ final class Playback {
     private byte[] discard(int i){
         byte[] data=audio.remove(i);if(data!=null)bytes-=data.length;return data;
     }
-    synchronized void close(){closed=true;setPlaying(false);reset();timer.shutdownNow();worker.shutdownNow();}
+    synchronized void close(){closed=true;cancelRestore();setPlaying(false);reset();timer.shutdownNow();worker.shutdownNow();restoreWorker.shutdownNow();}
 }

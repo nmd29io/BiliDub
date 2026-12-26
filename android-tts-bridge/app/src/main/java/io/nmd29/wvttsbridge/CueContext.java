@@ -40,9 +40,10 @@ final class CueContext {
         return info==null?hash("cue-group-v1",route,lang):hash("cue-group-v1",info.bvid,info.cid,lang);
     }
     /** Keep repeated text at different positions separate. Quantization tolerates small rounding changes. */
+    private static final java.util.regex.Pattern SPACES=java.util.regex.Pattern.compile("\\s+");
     static String[] keys(String[] lines,double[] starts){
         String[] result=new String[lines.length];
-        for(int i=0;i<result.length;i++)result[i]=hash("cue-key-v1",Long.toString(Math.round(starts[i]*5)),lines[i].replaceAll("\\s+"," ").trim());
+        for(int i=0;i<result.length;i++)result[i]=hash("cue-key-v1",Long.toString(Math.round(starts[i]*5)),SPACES.matcher(lines[i]).replaceAll(" ").trim());
         return result;
     }
     CueContext withKeys(String group,String[] all,int count){

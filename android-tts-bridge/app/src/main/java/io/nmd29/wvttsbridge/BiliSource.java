@@ -21,7 +21,8 @@ final class BiliSource implements AutoCloseable {
     private final long deadline;
     private long subtitleDeadline;
     private boolean subtitleProbe;
-    private static OkHttpClient client(boolean bounded){return new OkHttpClient.Builder().connectTimeout(bounded?2500:12000,TimeUnit.MILLISECONDS)
+    private static final OkHttpClient POOL_CLIENT=new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
+    private static OkHttpClient client(boolean bounded){return POOL_CLIENT.newBuilder().dispatcher(new Dispatcher()).connectTimeout(bounded?2500:12000,TimeUnit.MILLISECONDS)
         .readTimeout(bounded?2500:15000,TimeUnit.MILLISECONDS).callTimeout(bounded?5000:25000,TimeUnit.MILLISECONDS)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();}
     private volatile boolean closed;
@@ -418,8 +419,8 @@ final class BiliSource implements AutoCloseable {
         if(media.isX||media.isWeb)throw new IOException("Chỉ kiểm tra video Bilibili");
         JSONObject meta=emptyMeta(media.bvid,media.aid,media.cid,media.videoId.part,media.duration,media.title);
         if(media.route.startsWith("/bangumi/play/ep"))meta.put("ep",media.route.substring("/bangumi/play/ep".length()));
-        subtitleProbe=true;subtitleDeadline=android.os.SystemClock.elapsedRealtime()+35000;
-        BiliSubtitle.probe(subtitleIdentity(media.route,meta),this::subtitleJson,progress);
+        subtitleProbe=true;subtitleDeadline=android.os.SystemClock.elapsedRealtime()+65000;
+        BiliSubtitle.probe(subtitleIdentity(media.route,meta),this::subtitleJson,progress,true);
     }
     JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress)throws Exception{return resolveSubtitles(media,progress,"");}
     JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress,String key)throws Exception{
@@ -459,30 +460,37 @@ final class BiliSource implements AutoCloseable {
         }
         for(int i=0;i<3;i++){
             if(!BiliSubtitle.cdn(url))throw new BiliSubtitle.Status("CDN không hợp lệ");
+            long started=System.nanoTime();
             try(Response r=request(url,"",BiliPlaySession.REFERER)){
                 if(r.code()>=300&&r.code()<400){
                     String location=r.header("Location");url=location==null?null:url.resolve(location);continue;
                 }
                 if(!r.isSuccessful())throw new BiliSubtitle.Status("HTTP "+r.code());
+                long headers=(System.nanoTime()-started)/1000000;
                 ResponseBody b=r.body();
                 if(b==null||b.contentLength()>max||b.source().request((long)max+1))throw new BiliSubtitle.Status("CDN quá lớn/rỗng");
-                return new JSONObject(b.string());
+                long bytes=b.source().buffer().size();
+                JSONObject result=new JSONObject(b.string());
+                BridgeLog.add("Phụ đề CDN · HTTP "+r.code()+" · header "+headers+" ms · body/JSON "+((System.nanoTime()-started)/1000000-headers)+" ms · "+bytes+" B");
+                return result;
             }
         }
         throw new BiliSubtitle.Status("CDN chuyển hướng quá nhiều");
     }
     private Response execute(Request req)throws IOException{
-        Call call=client.newCall(req);activeCall=call;
+        boolean cdn=subtitleDeadline>0&&!BiliCookie.api(req.url());
+        OkHttpClient transport=cdn?client.newBuilder().connectTimeout(8,TimeUnit.SECONDS).readTimeout(10,TimeUnit.SECONDS).build():client;
+        Call call=transport.newCall(req);activeCall=call;
         long limit=deadline>0?(subtitleDeadline>0?Math.min(deadline,subtitleDeadline):deadline):subtitleDeadline;
         if(limit>0){
             long remaining=limit-android.os.SystemClock.elapsedRealtime();
             if(remaining<=0)throw new java.io.InterruptedIOException("API fallback quá hạn");
-            long timeout=deadline>0?5000:subtitleDeadline>0?(subtitleProbe?6000:(BiliCookie.api(req.url())?BiliSubtitle.API_TIMEOUT_MS:BiliSubtitle.CDN_TIMEOUT_MS)):25000;
+            long timeout=deadline>0?5000:subtitleDeadline>0?(cdn?BiliSubtitle.CDN_TIMEOUT_MS:subtitleProbe?6000:BiliSubtitle.API_TIMEOUT_MS):25000;
             call.timeout().timeout(Math.min(remaining,timeout),TimeUnit.MILLISECONDS);
         }
         if(closed){call.cancel();throw new IOException("Đã hủy");}
         return call.execute();
     }
-    @Override public synchronized void close(){if(closed)return;closed=true;NetworkCleanup.close(client,activeCall);}
+    @Override public synchronized void close(){if(closed)return;closed=true;NetworkCleanup.closeRetainingPool(client,activeCall);}
 }
 

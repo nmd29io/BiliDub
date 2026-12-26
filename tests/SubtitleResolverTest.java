@@ -135,11 +135,23 @@ final class SubtitleResolverTest {
             calls.add(u.encodedPath());throw new SocketTimeoutException();
         },"CDN timeouts remain errors, not absence");
         ok(calls.size()==BiliSubtitle.MAX_DOWNLOADS&&BiliSubtitle.MAX_DOWNLOADS==3,"bounded unique downloads");
-        ok(BiliSubtitle.NETWORK_BUDGET_MS==15000&&BiliSubtitle.API_TIMEOUT_MS==5000&&BiliSubtitle.CDN_TIMEOUT_MS==5000,"short network budget");
+        ok(BiliSubtitle.NETWORK_BUDGET_MS==22000&&BiliSubtitle.API_TIMEOUT_MS==5000&&BiliSubtitle.CDN_TIMEOUT_MS==12000,"short network budget");
         System.out.println("PASS skip duplicate player catalogue, retain DM guest fallback, CDN cap and error semantics");
     }
     public static void main(String[] args)throws Exception{
         fastFallbackRegression();
+        JSONObject alt=track("zh","https://aisubtitle.hdslb.com/main.json").put("subtitle_url_v2","//aisubtitle.hdslb.com/alternate.json");
+        List<String> paths=new ArrayList<>(),diagnostics=new ArrayList<>();
+        BiliSubtitle.Fetcher alternate=(u,max)->{
+            paths.add(u.encodedPath());
+            if(u.encodedPath().endsWith("/nav"))return nav();
+            if(u.host().equals("api.bilibili.com"))return catalogue(false,alt);
+            if(u.encodedPath().equals("/main.json"))throw new SocketTimeoutException();
+            return body();
+        };
+        ok(BiliSubtitle.resolve(media(1,"456"),alternate,x->{}).getString("source").equals("zh"),"v2 CDN fallback");
+        paths.clear();BiliSubtitle.probe(media(1,"456"),alternate,diagnostics::add,true);
+        ok(Collections.frequency(paths,"/main.json")==1&&Collections.frequency(paths,"/alternate.json")==1&&diagnostics.toString().contains("1 cue hợp lệ"),"probe CDN dedup and validation");
         probeRegression();
         timelineRegression();
         JSONObject initial=media(2,"456");List<String> logs=new ArrayList<>();

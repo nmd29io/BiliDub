@@ -26,5 +26,9 @@ final class NetworkCleanup {
             safe(()->client.dispatcher().executorService().shutdown());
         });
     }
+    /** A BiliSource owns its dispatcher, but idle TLS connections belong to the shared pool. */
+    static void closeRetainingPool(OkHttpClient client,Call tracked){
+        run(()->{if(tracked!=null)safe(tracked::cancel);safe(()->client.dispatcher().cancelAll());safe(()->client.dispatcher().executorService().shutdown());});
+    }
     static void close(OkHttpClient client,Call tracked){close(client,tracked==null?Collections.emptyList():Collections.singletonList(tracked));}
 }
