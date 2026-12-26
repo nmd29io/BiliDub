@@ -76,10 +76,13 @@ final class PiperModels {
         return value instanceof String?org.json.JSONObject.quote((String)value):String.valueOf(value);
     }
     static String configKey(File f)throws Exception{return canonical(new org.json.JSONObject(PiperConfig.read(f)));}
-    static String hash(Model m)throws Exception{
+    static synchronized String hash(Model m)throws Exception{
         File f=new File(m.model.getParentFile(),"sha256.txt");
         if(f.isFile()){String h=PiperConfig.read(f).trim();if(h.matches("[a-f0-9]{64}"))return h;}
-        String h=sha(m.model);write(f,h);return h;
+        String h=sha(m.model);
+        File stage=new File(f.getParentFile(),".sha256.tmp");
+        try{write(stage,h);VoiceCommit.replace(stage,f);}finally{stage.delete();}
+        return h;
     }
     private static void write(File f,String s)throws IOException{try(Writer w=new OutputStreamWriter(new FileOutputStream(f),"UTF-8")){w.write(s);}}
     static Set<String> sourceKeys(Model m){
@@ -106,7 +109,9 @@ final class PiperModels {
         write(new File(tmp,"name.txt"),name);write(new File(tmp,"sha256.txt"),h);
         if(!source.isEmpty())write(new File(tmp,"sources.json"),new org.json.JSONArray().put(source).toString());
         if(!tmp.renameTo(target))throw new IOException("Không lưu được model");
-        return new Model(target);
+        Model installed=new Model(target);
+        PiperRuntime.installed(c,installed);
+        return installed;
     }
     static Model download(Context c,PiperCatalog.Voice v,PiperCatalog.Job job,PiperCatalog.Progress progress)throws Exception{
         for(Model m:list(c))if(hasSource(m,v))return m;

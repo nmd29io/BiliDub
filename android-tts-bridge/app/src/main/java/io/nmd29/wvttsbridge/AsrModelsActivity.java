@@ -92,7 +92,7 @@ public final class AsrModelsActivity extends Activity {
     private void downloadRuntime(){
         if(slot.busy())return;PiperCatalog.Job task=slot.begin();
         ProgressDialog d=new ProgressDialog(this);d.setTitle("Runtime Sherpa-ONNX");d.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);d.setMax(1000);d.setCancelable(false);d.setButton(DialogInterface.BUTTON_NEGATIVE,"Hủy",(x,i)->task.cancel());loading=d;d.show();
-        worker.execute(()->{String result;try{AsrRuntime.install(getApplicationContext(),task,(bytes,total)->runOnUiThread(()->{if(d.isShowing())d.setProgress((int)(bytes*1000/AsrRuntime.AAR_SIZE));}));result="Đã cài runtime";ModelMemory.preload(getApplicationContext());}catch(Exception e){result=task.canceled?"Đã hủy tải":"Lỗi cài runtime";}final String note=result;runOnUiThread(()->{if(!slot.complete(task)||isDestroyed())return;d.dismiss();loading=null;render(note);});});
+        worker.execute(()->{String result;try{AsrRuntime.install(getApplicationContext(),task,(bytes,total)->runOnUiThread(()->{if(d.isShowing())d.setProgress((int)(bytes*1000/AsrRuntime.AAR_SIZE));}));result="Đã cài runtime";ModelMemory.preload(getApplicationContext());PiperRuntime.migrateInstalled(getApplicationContext());}catch(Exception e){result=task.canceled?"Đã hủy tải":"Lỗi cài runtime";}final String note=result;runOnUiThread(()->{if(!slot.complete(task)||isDestroyed())return;d.dismiss();loading=null;render(note);});});
     }
     private void confirm(AsrModels.Pack p){
         new AlertDialog.Builder(this).setTitle("Tải "+p.name+"?").setMessage(p.languages+"\n"+p.parts.size()+" file · "+(p.size/1048576)+" MiB. Chỉ lưu trên máy, dùng khi chọn Sherpa offline.").setPositiveButton("Tải",(d,i)->download(p)).setNegativeButton("Hủy",null).show();

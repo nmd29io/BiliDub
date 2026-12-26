@@ -100,6 +100,7 @@ public final class RuntimeManagerActivity extends Activity {
             try{j.check();work.run(j);ok=true;result=success;}catch(Exception|LinkageError e){result=j.canceled?"Đã hủy":"Lỗi: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage().replaceAll("https?://\\S+","[URL]"));}
             if(ok)c.module.setDamaged(false);else if(verification&&!j.canceled)c.module.setDamaged(true);
             if(mutation)RuntimeAccess.endMutation();
+            if(ok&&mutation&&c.module==RuntimeModule.PIPER&&PiperRuntime.available(this))PiperRuntime.migrateInstalled(this);
             final boolean done=ok;final String note=result;
             runOnUiThread(()->{if(isDestroyed()||isFinishing()||task!=j)return;
                 task=null;

@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
+import java.io.File;
 
 public final class PiperModelsActivity extends Activity {
     private static final int MODEL=70,CONFIG=71,LEXICONS=72;
@@ -52,13 +53,14 @@ public final class PiperModelsActivity extends Activity {
         message=text("",14);body.addView(message);refreshButtons();
         TextView installed=text(nativeMode()?"Giọng đã cài":"Model đã tải trong BiliDub",19);installed.setPadding(0,dp(20),0,dp(8));installed.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(installed);
         List<PiperModels.Model> list=PiperModels.list(this);
-        long total=0;for(PiperModels.Model m:list)total+=m.model.length()+m.config.length();
+        long total=0;for(PiperModels.Model m:list)total+=m.model.length()+m.config.length()+new File(m.model.getParentFile(),"tokens.txt").length();
         body.addView(text(list.size()+" model · "+(total/1048576)+" MB",14));
         if(list.isEmpty())body.addView(text("Chưa có model. Chọn kho giọng ở trên hoặc nhập file.",14));
         for(PiperModels.Model model:list){
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
             boolean chosen=PiperModels.ENGINE.equals(TtsChoices.prefs(this).getString("ttsEngine",""))&&model.id.equals(TtsChoices.prefs(this).getString("ttsVoice",""));
-            TextView label=text((chosen?"✓  ":"")+model.display(),16);label.setPadding(0,dp(12),0,dp(12));row.addView(label,new LinearLayout.LayoutParams(0,-2,1));label.setOnClickListener(v->{if(!importing)chooseModel(model);});
+            boolean interrupted=new File(model.model.getParentFile(),".sherpa-probe").isFile();
+            TextView label=text((chosen?"✓  ":"")+model.display()+(interrupted?" · Nghe thử để tiếp tục chuyển giọng":""),16);label.setPadding(0,dp(12),0,dp(12));row.addView(label,new LinearLayout.LayoutParams(0,-2,1));label.setOnClickListener(v->{if(!importing)chooseModel(model);});
             row.addView(button("⋮",()->modelActions(model)));body.addView(row);
             View line=new View(this);line.setBackgroundColor(0x33777777);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         }

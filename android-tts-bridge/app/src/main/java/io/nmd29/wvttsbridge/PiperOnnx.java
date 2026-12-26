@@ -6,6 +6,29 @@ import java.util.Map;
 
 /** Stream ModelProto without parsing weights. Only replace named metadata_props (field 14). */
 final class PiperOnnx {
+    // Appended last, so the commit marker and graph are published by the same rename.
+    private static final String FORMAT="bilidub.voice.format";
+    private static final String VERSION="sherpa-vits-1";
+    private static byte[] marker()throws IOException{
+        ByteArrayOutputStream pair=new ByteArrayOutputStream(),field=new ByteArrayOutputStream();
+        field(pair,1,FORMAT.getBytes(StandardCharsets.UTF_8));
+        field(pair,2,VERSION.getBytes(StandardCharsets.UTF_8));
+        field(field,14,pair.toByteArray());return field.toByteArray();
+    }
+    static boolean ready(File file)throws IOException{
+        byte[] suffix=marker(),actual=new byte[suffix.length];
+        try(RandomAccessFile f=new RandomAccessFile(file,"r")){
+            if(f.length()<suffix.length)return false;
+            f.seek(f.length()-suffix.length);f.readFully(actual);
+            return java.util.Arrays.equals(actual,suffix);
+        }
+    }
+    static void stage(File source,File target,Map<String,String> fields)throws IOException{
+        if(ready(source))throw new IOException("Model đã chuyển");
+        Map<String,String> all=new java.util.LinkedHashMap<>(fields);
+        all.put(FORMAT,VERSION);
+        convert(source,target,all);
+    }
     private static long read(RandomAccessFile f)throws IOException{
         long x=0;
         for(int shift=0;shift<64;shift+=7){

@@ -6,7 +6,7 @@ import java.security.MessageDigest;
 import java.util.*;
 import java.util.zip.*;
 
-/** Exact original Piper ARM64 libraries and compact eSpeak data. */
+/** Retain the original eSpeak directory. Legacy ZIP libraries are verified and discarded. */
 final class PiperNativePack {
     static final String ID="piper-1.1-0295dce-arm64-r1",NAME="BiliDub-Piper-1.1-ARM64-runtime.zip";
     static final String MANIFEST="piper-runtime-0295dce.tsv";
@@ -15,6 +15,13 @@ final class PiperNativePack {
     static File data(Context c){return new File(directory(c),DATA);}
     static boolean available(Context c){
         File d=directory(c);return MpvRuntime.supported()&&new File(d,"verified").isFile()&&new File(d,DATA+"phontab").isFile()&&new File(d,DATA+"vi_dict").isFile();
+    }
+    static void removeLegacy(Context c){
+        File root=directory(c);
+        try{VoiceCommit.removeLegacy(root);}
+        catch(IOException e){BridgeLog.add("eSpeak · chưa dọn được thư viện cũ");}
+        File stale=new File(c.getCacheDir(),"sherpa-piper-stage");
+        new File(stale,"voice.onnx").delete();new File(stale,"tokens.txt").delete();stale.delete();
     }
     static long size(File f){if(f.isFile())return f.length();long n=0;File[] files=f.listFiles();if(files!=null)for(File x:files)n+=size(x);return n;}
     static Map<String,Entry> manifest(Context c)throws IOException{try(InputStream in=c.getAssets().open(MANIFEST)){return manifest(in);}}
@@ -40,16 +47,17 @@ final class PiperNativePack {
     }
     static void verify(Context c)throws Exception{verify(directory(c),dictionaries(c));}
     static void install(Context c,InputStream in,PiperCatalog.Job job)throws Exception{
-        install(in,directory(c),manifest(c),job);
-    }
-    static void install(InputStream in,File target,Map<String,Entry> entries,PiperCatalog.Job job)throws Exception{
-        if(valid(target,entries))return;
-        try(Installer installer=new Installer(target,entries)){installer.add(in,job::check);job.check();installer.commit();}
+        Map<String,Entry> data=dictionaries(c);
+        if(valid(directory(c),data))return;
+        try(Installer installer=new Installer(directory(c),data)){
+            installer.legacy=manifest(c);
+            installer.add(in,job::check);job.check();installer.commit();
+        }
     }
     static boolean valid(File target,Map<String,Entry> entries){try{if(!new File(target,"verified").isFile())return false;verify(target,entries);return true;}catch(Exception e){return false;}}
     interface Check{void run()throws IOException;}
     static final class Installer implements Closeable {
-        final File target,stage;final Map<String,Entry> pending;
+        final File target,stage;final Map<String,Entry> pending;private Map<String,Entry> legacy;
         Installer(File target,Map<String,Entry> entries)throws IOException{
             this.target=target;pending=new LinkedHashMap<>(entries);File parent=target.getParentFile();
             if(!parent.isDirectory()&&!parent.mkdirs())throw new IOException("Không tạo được thư mục Piper");
@@ -57,10 +65,16 @@ final class PiperNativePack {
         }
         void add(InputStream source,Check check)throws Exception{
             try(ZipInputStream zip=new ZipInputStream(source)){ZipEntry item;while((item=zip.getNextEntry())!=null){
-                check.run();Entry e=pending.remove(item.getName());if(e==null||item.isDirectory())throw new IOException("Gói Piper có tệp không hợp lệ");
+                check.run();
+                if(item.getName().startsWith(LIB)&&legacy!=null){
+                    Entry skip=legacy.remove(item.getName());
+                    if(skip==null||item.isDirectory())throw new IOException("Thư viện ngoài danh mục");
+                    copy(zip,null,skip,check);zip.closeEntry();continue;
+                }
+                Entry e=pending.remove(item.getName());if(e==null||item.isDirectory())throw new IOException("Gói Piper có tệp không hợp lệ");
                 File f=new File(stage,e.path);if(!f.getParentFile().isDirectory()&&!f.getParentFile().mkdirs())throw new IOException("Không tạo thư mục");
                 try(FileOutputStream out=new FileOutputStream(f)){copy(zip,out,e,check);out.getFD().sync();}
-                if(e.path.startsWith(LIB)&&!f.setReadOnly())throw new IOException("Không khóa được thư viện");zip.closeEntry();
+                zip.closeEntry();
             }}
         }
         void commit()throws IOException{

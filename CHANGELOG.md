@@ -2,6 +2,10 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.71
+- Convert installed, downloaded and imported Piper voices once for Sherpa. Validate synthesis before atomic replacement. Reuse converted weights and tokens across restarts.
+- Remove the old JNI adapter and retire only the two legacy Piper libraries. Preserve eSpeak, PiperHub source hashes, selected voices and speaker IDs.
+
 ## v0.12.70
 - Share the verified Sherpa-ONNX 2.0.4 runtime across offline Piper VITS, ASR and VAD. Generate temporary metadata and tokens from installed ONNX/JSON pairs. Keep old voice IDs and original files.
 - Add eSpeak phonemization and Vietnamese speech-only date, time, decimal, percentage and abbreviation handling. New dictionary downloads omit both old inference libraries.

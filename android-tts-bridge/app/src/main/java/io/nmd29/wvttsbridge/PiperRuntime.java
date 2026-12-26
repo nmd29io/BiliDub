@@ -26,6 +26,53 @@ final class PiperRuntime {
         Future<?> task=WORK.submit(()->{PiperRuntime current; synchronized(PiperRuntime.class){current=shared;}if(current!=null)current.release("xóa runtime");PiperNativePack.delete(c);return null;});
         task.get();
     }
+    private static final java.util.concurrent.atomic.AtomicBoolean deferred=new java.util.concurrent.atomic.AtomicBoolean();
+    static void resumeMigration(Context c){if(deferred.getAndSet(false))migrateInstalled(c);}
+    private static boolean busy(){
+        if(!PlaybackService.playbackInUse())return false;
+        deferred.set(true);return true;
+    }
+    /** Backfill one voice per worker turn. Playback and manual preview keep priority. */
+    static void migrateInstalled(Context c){
+        Context app=c.getApplicationContext();
+        WORK.execute(()->{
+            PiperNativePack.removeLegacy(app);
+            if(!available(app))return;
+            migrateNext(app,PiperModels.list(app).iterator());
+        });
+    }
+    private static void migrateNext(Context app,java.util.Iterator<PiperModels.Model> queue){
+        while(queue.hasNext()){
+            PiperModels.Model model=queue.next();
+            if(!model.model.isFile())continue;
+            try{if(PiperOnnx.ready(model.model)&&new File(model.model.getParentFile(),"tokens.txt").length()>0)continue;}
+            catch(IOException e){continue;}
+            WORK.execute(()->{
+                if(busy()||!available(app))return;
+                migrateOne(app,model);migrateNext(app,queue);
+            });
+            break;
+        }
+    }
+    private static void migrateOne(Context app,PiperModels.Model model){
+        if(!model.model.isFile()||!available(app))return;
+        // A process killed in native initialization must not continuously reopen the same voice at startup.
+        File guard=new File(model.model.getParentFile(),".sherpa-probe");
+        if(guard.exists()){
+            new File(guard.getParentFile(),".voice-vits.tmp.onnx").delete();
+            return;
+        }
+        PiperRuntime probe=new PiperRuntime(app);
+        try{
+            if(PiperOnnx.ready(model.model)&&new File(model.model.getParentFile(),"tokens.txt").length()>0)return;
+            probe.ensure(model,true);
+        }catch(Exception|LinkageError e){BridgeLog.add("Sherpa · giữ model gốc · "+model.label+" · "+e.getClass().getSimpleName());}
+        finally{probe.release("xong kiểm tra");}
+    }
+    static void installed(Context c,PiperModels.Model model){
+        Context app=c.getApplicationContext();
+        WORK.execute(()->{if(!busy())migrateOne(app,model);});
+    }
     static void warmSelected(Context c){if(available(c))get(c).warm();}
     static void afterWork(Runnable done){WORK.execute(done);}
     static synchronized String memoryStatus(){return shared==null?"Chưa nạp":shared.warming.get()?"Đang nạp…":shared.loaded.isEmpty()?"Chưa nạp":"Đã nạp";}
@@ -54,7 +101,7 @@ final class PiperRuntime {
         final String requested=TtsChoices.prefs(context).getString("ttsVoice","");
         if(requested.isEmpty()||requested.equals(loaded)||!warming.compareAndSet(false,true))return;
         WORK.execute(()->{try{
-            if(PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))ensure(PiperModels.selected(context));
+            if(PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))ensure(PiperModels.selected(context),true);
         }catch(Exception|LinkageError e){BridgeLog.add("Piper · nạp trước chưa thành công · "+e.getMessage());}
         finally{warming.set(false);if(!requested.equals(TtsChoices.prefs(context).getString("ttsVoice","")))warm();}});
 
@@ -77,17 +124,8 @@ final class PiperRuntime {
         if(text==null||text.trim().isEmpty()||text.length()>4096)throw new IOException("Văn bản Piper không hợp lệ");
         ensure(model);
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-        GenerationConfig cfg=new GenerationConfig();
-        cfg.setSid(Math.max(0,Math.min(model.info.speakers-1,speaker)));
-        int[][] phones=phonemeVoice.isEmpty()?new int[][]{java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFD).codePoints().toArray()}:
-            PiperPhones.convert(stageEspeak(context),phonemeVoice,text);
-        cfg.setPhonemeCodepoints(phones);
-        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-        GeneratedAudio audio=engine.generateWithConfig("",cfg);
-        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        GeneratedAudio audio=generate(engine,model,phonemeVoice,text,speaker);
         float[] samples=audio.getSamples();
-        if(samples==null||samples.length==0||samples.length>(8*1024*1024-44)/2||audio.getSampleRate()!=model.info.sampleRate)
-            throw new IOException("Sherpa TTS trả âm thanh không hợp lệ");
         byte[] pcm=new byte[samples.length*2];
         for(int i=0;i<samples.length;i++){
             int x=Math.round(Math.max(-1f,Math.min(1f,samples[i]))*32767f);
@@ -95,7 +133,22 @@ final class PiperRuntime {
         }
         return wav(pcm,audio.getSampleRate());
     }
-    private void ensure(PiperModels.Model model)throws Exception{
+    private GeneratedAudio generate(OfflineTts tts,PiperModels.Model model,String voice,String text,int speaker)throws Exception{
+        GenerationConfig cfg=new GenerationConfig();
+        cfg.setSid(Math.max(0,Math.min(model.info.speakers-1,speaker)));
+        int[][] phones=voice.isEmpty()?new int[][]{java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFD).codePoints().toArray()}:
+            PiperPhones.convert(stageEspeak(context),voice,text);
+        cfg.setPhonemeCodepoints(phones);
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        GeneratedAudio audio=tts.generateWithConfig("",cfg);
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        float[] samples=audio.getSamples();
+        if(samples==null||samples.length==0||samples.length>(8*1024*1024-44)/2||audio.getSampleRate()!=model.info.sampleRate)
+            throw new IOException("Sherpa TTS trả âm thanh không hợp lệ");
+        return audio;
+    }
+    private void ensure(PiperModels.Model model)throws Exception{ensure(model,false);}
+    private void ensure(PiperModels.Model model,boolean automatic)throws Exception{
         if(!AsrRuntime.installed(context))throw new IOException("Cài runtime Sherpa dùng chung TTS và ASR");
         if(engine!=null&&loaded.equals(model.id))return;
         release("đổi model");
@@ -105,7 +158,9 @@ final class PiperRuntime {
             File data=stageEspeak(context);
             if(!PiperLexicons.missing(data,voice).isEmpty())throw new IOException("Thiếu từ điển eSpeak");
         }
-        try(SherpaPiperFiles files=new SherpaPiperFiles(context.getCacheDir(),model)){
+        File guard=new File(model.model.getParentFile(),".sherpa-probe");
+        if(automatic&&guard.isFile()&&!PiperOnnx.ready(model.model))throw new IOException("Lần thử trước bị gián đoạn. Hãy nghe thử giọng để tiếp tục.");
+        try(SherpaPiperFiles files=new SherpaPiperFiles(model)){
             OfflineTtsConfig cfg=new OfflineTtsConfig();
             cfg.getModel().setNumThreads(2);
             OfflineTtsVitsModelConfig vits=cfg.getModel().getVits();
@@ -116,13 +171,20 @@ final class PiperRuntime {
                 vits.setNoiseScaleW(scale(inf,"noise_w",.8f));
                 vits.setLengthScale(scale(inf,"length_scale",1f));
             }
+            if(files.pending&&!guard.exists()&&!guard.createNewFile())throw new IOException("Không thể đánh dấu thử giọng");
             OfflineTts candidate=new OfflineTts(null,cfg);
             try{
                 if(candidate.sampleRate()!=model.info.sampleRate||candidate.numSpeakers()!=model.info.speakers)
                     throw new IOException("Sherpa TTS không khớp giọng Piper");
+                if(files.pending){
+                    String sample=voice.startsWith("vi")||model.info.language.startsWith("vi")?"Xin chào.":"Hello.";
+                    GeneratedAudio probe=generate(candidate,model,voice,sample,0);
+                    files.publish(probe.getSamples(),probe.getSampleRate(),model.info.sampleRate);
+                    BridgeLog.add("Sherpa · đã chuyển và thử giọng "+model.label);
+                }
                 engine=candidate;loaded=model.id;phonemeVoice=voice;touch();
             }finally{if(engine!=candidate)candidate.release();}
-        }catch(LinkageError e){throw new IOException("Lỗi JNI Sherpa TTS",e);}
+        }catch(LinkageError e){throw new IOException("Lỗi JNI Sherpa TTS",e);}finally{guard.delete();}
         BridgeLog.add("Sherpa "+AsrRuntime.VERSION+" · Piper VITS · "+model.label);
     }
     private static float scale(org.json.JSONObject o,String key,float fallback){

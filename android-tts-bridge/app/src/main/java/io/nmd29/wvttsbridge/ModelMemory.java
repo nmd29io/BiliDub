@@ -13,7 +13,7 @@ final class ModelMemory {
     private static final AtomicBoolean started=new AtomicBoolean();
     private static final AtomicLong asrGeneration=new AtomicLong(),vadGeneration=new AtomicLong();
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
-    static void startup(Context c){if(started.compareAndSet(false,true))preload(c);}
+    static void startup(Context c){if(started.compareAndSet(false,true)){preload(c);PiperRuntime.migrateInstalled(c);}}
     static void preload(Context c){
         Context app=c.getApplicationContext();long ag=asrGeneration.incrementAndGet(),vg=vadGeneration.incrementAndGet();
         PiperRuntime.warmSelected(app);

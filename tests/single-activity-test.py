@@ -499,6 +499,8 @@ print('PASS VAD before ASR inference, fallback, separate ASR cache and pinned Sh
 
 memory=(java/'ModelMemory.java').read_text();resident=(java/'ResidentModel.java').read_text()
 assert 'ModelMemory.startup(getApplicationContext())' in (java/'MainActivity.java').read_text()
+assert not (app/'src/main/java/dev/ihorshevchuk/piper/engine/PiperEngine.java').exists()
+assert 'files.publish(probe.getSamples()' in piper and 'PiperRuntime.migrateInstalled(c)' in memory
 assert 'SherpaLoader.prepare(AsrRuntime.file(context))' in piper and 'new OfflineTts(null,cfg)' in piper and 'PiperEngine' not in piper
 assert 'PiperRuntime.afterWork' in memory and 'AsrJob.preload' in memory
 assert 'RuntimeAccess.beginMutation(PlaybackService.playbackInUse())' in memory

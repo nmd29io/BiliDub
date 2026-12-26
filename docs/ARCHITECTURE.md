@@ -1,6 +1,6 @@
 # BiliDub architecture
 
-Module overview, updated through v0.12.69. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
+Module overview, updated through v0.12.71. For historical changes see [CHANGELOG](../CHANGELOG.md); source takes precedence over this map. Java files below are in `android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/`.
 
 ## Entry and lifecycle
 
@@ -131,3 +131,6 @@ MainActivity forwards vertical portrait gestures to PlayerOverlay and cancels th
 
 ### 0.12.70
 PiperRuntime uses the same verified SherpaLoader and 2.0.4 library as AsrRecognizer and AsrVad. Independent serialized TTS and ASR workers own their handles. The TTS worker streams the ModelProto graph and patches only metadata in temporary cache files. Token conversion rejects incompatible maps. eSpeak NG converts speech text to IPA through a pinned, source-built ARM64 JNI helper. No old Piper or ORT library is loaded. Shared runtime removal drains both workers. PlaybackService derives a new disk namespace from model, speaker and normalized spoken text. Original subtitles, imported voice pairs and old cache files stay untouched.
+
+### 0.12.71
+The TTS worker migrates installed voices at startup and after dependency installation, and schedules new voices after PiperModels.commit. Active playback defers background work. Direct loads also migrate on demand. SherpaPiperFiles preserves the source digest and publishes tokens before probing a staged ONNX beside the original. VoiceCommit requires matching rate, finite non-silent audio and a complete version marker, syncs the file, then atomically replaces voice.onnx. A tail check skips future conversions. Missing tokens are rebuilt from voice.onnx.json. Legacy ZIP libraries are validated and discarded. Only the two old private inference libraries and known obsolete scratch files are targeted for cleanup.

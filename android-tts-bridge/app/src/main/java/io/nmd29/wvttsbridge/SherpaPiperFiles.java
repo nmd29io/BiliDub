@@ -5,28 +5,45 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.json.*;
 
-/** Scratch files belong to the serial TTS worker. Never modify the Piper catalogue or the imported pair. */
+/** Owned by the serial TTS worker. A failed probe never replaces the installed voice. */
 final class SherpaPiperFiles implements AutoCloseable {
     final File model,tokens;
     final JSONObject config;
-    SherpaPiperFiles(File cache,PiperModels.Model source)throws Exception{
+    final boolean pending;
+    private final File original,stage,tokenStage;
+    SherpaPiperFiles(PiperModels.Model source)throws Exception{
         config=new JSONObject(PiperConfig.read(source.config));
-        File dir=new File(cache,"sherpa-piper-stage");
-        if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Không tạo được thư mục chuyển model");
-        model=new File(dir,"voice.onnx");tokens=new File(dir,"tokens.txt");
+        original=source.model;
+        File dir=original.getParentFile();
+        stage=new File(dir,".voice-vits.tmp.onnx");
+        tokenStage=new File(dir,".tokens.tmp");
+        tokens=new File(dir,"tokens.txt");
         close();
-        if(dir.getUsableSpace()<source.model.length()+8L*1024*1024)throw new IOException("Thiếu bộ nhớ tạm để chuyển giọng Piper");
-        Map<String,String> metadata=new LinkedHashMap<>();
-        metadata.put("model_type","vits");metadata.put("comment","piper");
-        metadata.put("sample_rate",String.valueOf(source.info.sampleRate));
-        metadata.put("n_speakers",String.valueOf(source.info.speakers));
-        metadata.put("language",source.info.language.isEmpty()?"und":source.info.language);
-        metadata.put("voice",source.info.phonemeVoice);
-        metadata.put("add_blank","0");
+        pending=!PiperOnnx.ready(original);
+        model=pending?stage:original;
+        if(!pending&&tokens.length()>0)return;
         try{
-            writeTokens(config.getJSONObject("phoneme_id_map"),tokens);
-            PiperOnnx.convert(source.model,model,metadata);
+            if(pending){
+                if(dir.getUsableSpace()<original.length()+8L*1024*1024)
+                    throw new IOException("Thiếu dung lượng chuyển model. Giữ nguyên giọng gốc.");
+                // Keep PiperHub identity even on installations predating sha256.txt.
+                PiperModels.hash(source);
+            }
+            writeTokens(config.getJSONObject("phoneme_id_map"),tokenStage);
+            VoiceCommit.replace(tokenStage,tokens);
+            if(!pending)return;
+            Map<String,String> metadata=new LinkedHashMap<>();
+            metadata.put("model_type","vits");metadata.put("comment","piper");
+            metadata.put("sample_rate",String.valueOf(source.info.sampleRate));
+            metadata.put("n_speakers",String.valueOf(source.info.speakers));
+            metadata.put("language",source.info.language.isEmpty()?"und":source.info.language);
+            metadata.put("voice",source.info.phonemeVoice);
+            metadata.put("add_blank","0");
+            PiperOnnx.stage(original,stage,metadata);
         }catch(Exception e){close();throw e;}
+    }
+    void publish(float[] samples,int rate,int expected)throws IOException{
+        if(pending)VoiceCommit.publish(stage,original,samples,rate,expected);
     }
     static void writeTokens(JSONObject map,File file)throws Exception{
         if(!map.has("_")||!map.has("^")||!map.has("$"))throw new IOException("Thiếu ký hiệu Piper _ ^ $");
@@ -41,5 +58,5 @@ final class SherpaPiperFiles implements AutoCloseable {
             }
         }
     }
-    public void close(){model.delete();tokens.delete();}
+    public void close(){stage.delete();tokenStage.delete();}
 }

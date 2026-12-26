@@ -36,7 +36,7 @@ public final class PlaybackService extends Service {
         PlaybackService s=activeService;if(s!=null)s.mainHandler.post(s::stopIfIdle);
     }
     private void stopIfIdle(){
-        if(running&&uses.get()==0&&nativeMedia==null)stopSelf();
+        if(running&&uses.get()==0&&nativeMedia==null){PiperRuntime.resumeMigration(this);stopSelf();}
     }
     static void refreshSettings(android.content.Context c)throws Exception{
         Settings cfg=Settings.load(c.getFilesDir());
