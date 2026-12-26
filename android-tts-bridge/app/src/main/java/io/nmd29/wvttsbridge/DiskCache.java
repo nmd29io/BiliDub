@@ -9,8 +9,21 @@ import java.util.*;
 final class DiskCache extends SQLiteOpenHelper {
     private static DiskCache instance;
     static synchronized DiskCache get(Context c){if(instance==null)instance=new DiskCache(c.getApplicationContext());return instance;}
-    private final Context c;private final File audioDir;
-    private DiskCache(Context c){super(c,"translations-v1.db",null,2);this.c=c;audioDir=new File(c.getFilesDir(),"tts-cache-v1");}
+    private final Context c;private final File audioDir,legacyAudioDir;
+    private DiskCache(Context c){super(c,"translations-v1.db",null,2);this.c=c;audioDir=new File(c.getCacheDir(),AudioCacheMigration.DIRECTORY);legacyAudioDir=new File(c.getFilesDir(),AudioCacheMigration.DIRECTORY);}
+    synchronized long migrateAudio(){return AudioCacheMigration.migrate(legacyAudioDir,audioDir);}
+    private File audioFile(String key){
+        File current=new File(audioDir,key+".wav"),old=new File(legacyAudioDir,key+".wav");
+        return !old.isFile()||AudioCacheMigration.valid(current)||!AudioCacheMigration.valid(old)?current:old;
+    }
+    private File[] audioFiles(java.io.FilenameFilter filter){
+        ArrayList<File> result=new ArrayList<>();
+        for(File dir:new File[]{audioDir,legacyAudioDir}){
+            if(java.nio.file.Files.isSymbolicLink(dir.toPath()))continue;
+            File[] found=dir.listFiles(filter);if(found!=null)for(File f:found)if(f.isFile()&&!java.nio.file.Files.isSymbolicLink(f.toPath()))result.add(f);
+        }
+        return result.toArray(new File[0]);
+    }
     @Override public void onCreate(SQLiteDatabase db){db.execSQL("CREATE TABLE cues (scope TEXT NOT NULL, idx INTEGER NOT NULL, text TEXT NOT NULL, size INTEGER NOT NULL, touched INTEGER NOT NULL, PRIMARY KEY(scope,idx))");db.execSQL("CREATE INDEX cue_lru ON cues(touched)");createItems(db);}
     private static void createItems(SQLiteDatabase db){
         db.execSQL("CREATE TABLE IF NOT EXISTS cue_items (scope TEXT NOT NULL, cue_key TEXT NOT NULL, text TEXT NOT NULL, size INTEGER NOT NULL, touched INTEGER NOT NULL, PRIMARY KEY(scope,cue_key))");
@@ -125,19 +138,19 @@ final class DiskCache extends SQLiteOpenHelper {
     }
     synchronized byte[] audio(String key){
         if(wavLimit(key)==0)return null;
-        File f=new File(audioDir,key+".wav");if(!f.isFile()||f.length()<44||f.length()>8*1024*1024)return null;
+        File f=audioFile(key);if(!f.isFile()||f.length()<44||f.length()>8*1024*1024)return null;
         try{byte[] bytes=new byte[(int)f.length()];try(DataInputStream in=new DataInputStream(new FileInputStream(f))){in.readFully(bytes);}
             if(!wav(bytes)){f.delete();return null;}f.setLastModified(System.currentTimeMillis());return bytes;
         }catch(IOException e){f.delete();return null;}
     }
     static String sampleKey(String url){return "piper-sample-"+CueContext.hash("piper-sample-v1",url);}
     private long sampleSize(){return audioSize(true);}
-    synchronized boolean hasSample(String url){File f=new File(audioDir,sampleKey(url)+".wav");return sampleLimit()>0&&f.isFile()&&f.length()>=44;}
-    synchronized void deleteSample(String url){deleteWav(new File(audioDir,sampleKey(url)+".wav"));}
-    private void deleteWav(File f){f.delete();if(sampleKeyName(f.getName())&&f.getName().endsWith(".wav"))new File(audioDir,f.getName()+".json").delete();}
-    synchronized void clearSamples(){for(File f:files())if(sampleKeyName(f.getName()))deleteWav(f);File[] meta=audioDir.listFiles((dir,name)->sampleKeyName(name)&&name.endsWith(".json"));if(meta!=null)for(File f:meta)f.delete();}
-    synchronized void rememberSample(PiperCatalog.Voice v){if(!hasSample(v.sample))return;File meta=new File(audioDir,sampleKey(v.sample)+".wav.json");File tmp=new File(audioDir,meta.getName()+".new");try{org.json.JSONObject j=new org.json.JSONObject().put("name",v.name).put("source",v.source).put("model",v.model).put("config",v.config).put("detail",v.detail).put("sample",v.sample);try(FileOutputStream out=new FileOutputStream(tmp)){out.write(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}tmp.renameTo(meta);}catch(Exception ignored){}finally{tmp.delete();}}
-    synchronized java.util.List<PiperCatalog.Voice> knownSamples(){java.util.List<PiperCatalog.Voice> out=new ArrayList<>();File[] meta=audioDir.listFiles((dir,name)->sampleKeyName(name)&&name.endsWith(".wav.json"));if(meta!=null)for(File f:meta)try{org.json.JSONObject j=new org.json.JSONObject(PiperCatalog.read(new FileInputStream(f),16384));String url=j.getString("sample");if(!f.getName().equals(sampleKey(url)+".wav.json")||!hasSample(url)){f.delete();continue;}out.add(new PiperCatalog.Voice(j.getString("name"),j.getString("source"),j.getString("model"),j.getString("config"),j.getString("detail"),url));}catch(Exception ignored){}return out;}
+    synchronized boolean hasSample(String url){return sampleLimit()>0&&AudioCacheMigration.valid(audioFile(sampleKey(url)));}
+    synchronized void deleteSample(String url){for(File dir:new File[]{audioDir,legacyAudioDir})deleteWav(new File(dir,sampleKey(url)+".wav"));}
+    private void deleteWav(File f){f.delete();if(sampleKeyName(f.getName())&&f.getName().endsWith(".wav"))new File(f.getParentFile(),f.getName()+".json").delete();}
+    synchronized void clearSamples(){for(File f:files())if(sampleKeyName(f.getName()))deleteWav(f);File[] meta=audioFiles((dir,name)->sampleKeyName(name)&&name.endsWith(".json"));if(meta!=null)for(File f:meta)f.delete();}
+    synchronized void rememberSample(PiperCatalog.Voice v){if(!hasSample(v.sample))return;File meta=new File(audioFile(sampleKey(v.sample)).getParentFile(),sampleKey(v.sample)+".wav.json");File tmp=new File(meta.getParentFile(),meta.getName()+".new");try{org.json.JSONObject j=new org.json.JSONObject().put("name",v.name).put("source",v.source).put("model",v.model).put("config",v.config).put("detail",v.detail).put("sample",v.sample);try(FileOutputStream out=new FileOutputStream(tmp)){out.write(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}tmp.renameTo(meta);}catch(Exception ignored){}finally{tmp.delete();}}
+    synchronized java.util.List<PiperCatalog.Voice> knownSamples(){java.util.List<PiperCatalog.Voice> out=new ArrayList<>();Set<String> seen=new HashSet<>();File[] meta=audioFiles((dir,name)->sampleKeyName(name)&&name.endsWith(".wav.json"));if(meta!=null)for(File f:meta)try{org.json.JSONObject j=new org.json.JSONObject(PiperCatalog.read(new FileInputStream(f),16384));String url=j.getString("sample");if(!f.getName().equals(sampleKey(url)+".wav.json")||!hasSample(url)){f.delete();continue;}PiperCatalog.Voice voice=new PiperCatalog.Voice(j.getString("name"),j.getString("source"),j.getString("model"),j.getString("config"),j.getString("detail"),url);if(seen.add(url))out.add(voice);}catch(Exception ignored){}return out;}
     static boolean wav(byte[] b){return b!=null&&b.length>=44&&b[0]=='R'&&b[1]=='I'&&b[2]=='F'&&b[3]=='F'&&b[8]=='W'&&b[9]=='A'&&b[10]=='V'&&b[11]=='E';}
     synchronized boolean audio(String key,byte[] data){
         if(wavLimit(key)==0||data.length>wavLimit(key)||!wav(data))return false;
@@ -146,7 +159,7 @@ final class DiskCache extends SQLiteOpenHelper {
         try{try(FileOutputStream out=new FileOutputStream(tmp)){out.write(data);}if(!tmp.renameTo(f))throw new IOException();trimAudio();return f.isFile();}
         catch(IOException e){tmp.delete();return false;}
     }
-    private File[] files(){File[] x=audioDir.listFiles((d,n)->n.endsWith(".wav")||n.endsWith(".tmp"));return x==null?new File[0]:x;}
+    private File[] files(){return audioFiles((d,n)->n.endsWith(".wav")||n.endsWith(".tmp"));}
     private long audioSize(boolean sample){long n=0;for(File f:files())if(sampleKeyName(f.getName())==sample&&f.getName().endsWith(".wav"))n+=f.length();return n;}
     private void trimAudio(){File[] all=files();Arrays.sort(all,Comparator.comparingLong(File::lastModified));for(boolean sample:new boolean[]{false,true}){long total=audioSize(sample),max=sample?sampleLimit():audioLimit();for(File f:all)if(sampleKeyName(f.getName())==sample&&(total>max||f.getName().endsWith(".tmp"))){long n=f.getName().endsWith(".wav")?f.length():0;deleteWav(f);if(!f.exists())total-=n;}}}
     synchronized long[] stats(){long t=0,n=0;try{SQLiteDatabase db=getReadableDatabase();t=translationSize(db);n=translationCount(db);}catch(Exception e){BridgeLog.add("Cache dịch · lỗi thống kê · "+e.getClass().getSimpleName());}return new long[]{t,audioSize(false),n,sampleSize()};}

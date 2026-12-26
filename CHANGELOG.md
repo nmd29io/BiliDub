@@ -2,6 +2,12 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.60
+- Move generated TTS WAVs and Piper preview WAV/metadata from filesDir to Android cacheDir; preserve cache identities, timestamps and legacy read fallback on migration failure.
+- Group storage overview into runtime, offline models, Android cache and persistent data; show actual bytes and explicit cache-only clear actions.
+- Preserve installed MPV/Piper/ASR, accounts, history, translation database and platform-cache behavior.
+- [Release report](docs/releases/v0.12.60.md).
+
 ## v0.12.59
 - Persist Bilibili/X platform, main tab, X feed/search and library tab; restore scoped list snapshots, scroll and cursors before network loading. Refresh failures preserve the visible list.
 - Shared bounded list cache, thumbnail and title infrastructure; separate read-only X/Bilibili library snapshots, no credentials/stream URLs.

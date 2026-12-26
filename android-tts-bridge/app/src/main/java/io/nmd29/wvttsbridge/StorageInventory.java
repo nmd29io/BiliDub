@@ -25,13 +25,13 @@ final class StorageInventory {
         if(files.equals(parent))return runtimeTemp(n,MpvRuntimePack.ID)||runtimeTemp(n,PiperNativePack.ID)||"piper-espeak-stage".equals(n)||"settings.tmp".equals(n)||"piperhub-vi.json.tmp".equals(n)||"nghitts-vi.json.tmp".equals(n);
         if(new File(files,"piper-models").equals(parent)||new File(files,"asr-models").equals(parent))return n.matches("tmp-"+UUID);
         if(new File(files,"asr-runtime-"+AsrRuntime.VERSION).equals(parent))return n.matches("sherpa-[0-9]+\\.(?:aar|so)");
-        if(new File(files,"tts-cache-v1").equals(parent))return n.endsWith(".tmp")||n.endsWith(".new");
+        if(new File(files,AudioCacheMigration.DIRECTORY).equals(parent)||new File(cache,AudioCacheMigration.DIRECTORY).equals(parent))return n.endsWith(".tmp")||n.endsWith(".new");
         if(cache.equals(parent))return n.matches("(?:mpv-arm64-|piper-range-)[0-9]+\\.part")||n.matches("(?:tts-|tts-preview-|piper-sample-)[0-9]+\\.wav");
         return false;
     }
     private static List<File> candidates(Context c){
         File files=c.getFilesDir(),cache=c.getCacheDir();List<File> out=new ArrayList<>();
-        for(File dir:new File[]{files,cache,new File(files,"asr-models"),new File(files,"piper-models"),new File(files,"asr-runtime-"+AsrRuntime.VERSION),new File(files,"tts-cache-v1")}){
+        for(File dir:new File[]{files,cache,new File(files,"asr-models"),new File(files,"piper-models"),new File(files,"asr-runtime-"+AsrRuntime.VERSION),new File(files,AudioCacheMigration.DIRECTORY),new File(cache,AudioCacheMigration.DIRECTORY)}){
             if(Files.isSymbolicLink(dir.toPath()))continue;
             for(File f:children(dir))if(!Files.isSymbolicLink(f.toPath())&&temp(f,files,cache))out.add(f);
         }
@@ -61,42 +61,53 @@ final class StorageInventory {
         for(String suffix:new String[]{"-wal","-shm","-journal"})n+=bytes(new File(db.getPath()+suffix));
         return n;
     }
-    static String report(Context c){
+    /** Each category is a disjoint byte count; temporary files are a separate subset, not added twice. */
+    static final class Snapshot {
+        long data,cache,temporary;
+        int duplicateModels;
+        final Map<String,Long> amounts=new LinkedHashMap<>(),directories=new LinkedHashMap<>();
+        long get(String name){return amounts.getOrDefault(name,0L);}
+        long sum(String... keys){long n=0;for(String key:keys)n+=get(key);return n;}
+        void put(String name,long size){amounts.put(name,Math.max(0,size));}
+        long models(){return sum("asrModels","piperModels");}
+        long runtime(){return sum("mpv","piper","sherpa","espeak");}
+    }
+    static Snapshot snapshot(Context c){
         File files=c.getFilesDir(),cache=c.getCacheDir(),root=c.getDataDir();
-        StringBuilder b=new StringBuilder();
-        long total=bytes(root),cacheTotal=bytes(cache)+bytes(c.getCodeCacheDir());
-        add(b,"Dữ liệu nội bộ (không gồm cache)",Math.max(0,total-cacheTotal));add(b,"Cache Android (gồm code cache)",cacheTotal);
-        b.append("\nDữ liệu lâu dài\n");
-        add(b,"MPV runtime",bytes(MpvRuntime.directory(c)));add(b,"Piper runtime",bytes(PiperNativePack.directory(c)));
-        add(b,"Sherpa runtime",bytes(new File(files,"asr-runtime-"+AsrRuntime.VERSION)));
-        add(b,"Model ASR (gồm cả tải dở)",bytes(new File(files,"asr-models")));add(b,"Model Piper (gồm cả tải dở)",bytes(new File(files,"piper-models")));
-        // Only compare hashes already recorded by the existing Piper installer. No rehash of large ONNX files on UI.
-        Map<String,String> seen=new HashMap<>();int duplicate=0;
+        Snapshot s=new Snapshot();
+        long total=bytes(root);s.cache=bytes(cache)+bytes(c.getCodeCacheDir());s.data=Math.max(0,total-s.cache);
+        s.put("mpv",bytes(MpvRuntime.directory(c)));s.put("piper",bytes(PiperNativePack.directory(c)));
+        s.put("sherpa",bytes(new File(files,"asr-runtime-"+AsrRuntime.VERSION)));s.put("espeak",bytes(new File(files,"piper-espeak-0295dce")));
+        s.put("asrModels",bytes(new File(files,"asr-models")));s.put("piperModels",bytes(new File(files,"piper-models")));
+        Map<String,String> seen=new HashMap<>();
         for(PiperModels.Model model:PiperModels.list(c))try{
             File sha=new File(model.model.getParentFile(),"sha256.txt");
             if(!sha.isFile()||sha.length()>128)continue;
             String hash=PiperConfig.read(sha).trim();if(!hash.matches("[a-f0-9]{64}"))continue;
-            String key=CueContext.hash(hash,PiperModels.configKey(model.config));
-            if(seen.putIfAbsent(key,model.id)!=null)duplicate++;
+            if(seen.putIfAbsent(CueContext.hash(hash,PiperModels.configKey(model.config)),model.id)!=null)s.duplicateModels++;
         }catch(Exception ignored){}
-        if(duplicate>0)b.append("Model Piper có hash/config trùng: ").append(duplicate).append(" (giữ nguyên, không tự xóa)\n");
-        add(b,"eSpeak riêng",bytes(new File(files,"piper-espeak-0295dce")));
-        add(b,"TTS và mẫu Piper (file thực)",bytes(new File(files,"tts-cache-v1")));
-        add(b,"Bản dịch (DB + journal/WAL)",database(c,"translations-v1.db"));
-        add(b,"Lịch sử (DB + journal/WAL)",database(c,"watch-history-v2.db"));
-        add(b,"Cài đặt, phiên đăng nhập",bytes(new File(root,"shared_prefs"))+bytes(new File(files,"settings.json")));
-        add(b,"Nhật ký",bytes(new File(files,"bridge-log-v1.txt"))+bytes(new File(files,"previous-java-crash.txt")));
-        b.append("\nCache\n");
-        File explore=new File(cache,"explore-v1");
-        add(b,"Bilibili · danh sách",bytes(new File(explore,"lists")));add(b,"X / thư viện · danh sách",bytes(new File(explore,"platform-lists")));
-        add(b,"Thumbnail dùng chung",bytes(new File(explore,"covers")));add(b,"Dịch tiêu đề",bytes(new File(explore,"titles")));
-        add(b,"Phụ đề gốc",bytes(new File(cache,"raw-subtitles")));add(b,"Kết quả ASR",bytes(new File(cache,"asr-segments-v1")));add(b,"MPV cache",bytes(new File(cache,"mpv")));
-        add(b,"WebView (nếu có)",bytes(new File(root,"app_webview")));
-        b.append("\nFile tạm nhận diện được (đã tính trong tổng)\n");add(b,"Tải dở / runtime cũ / file tạm",temporaryBytes(c));
-        b.append("\nChi tiết thư mục cấp đầu\n");
-        for(File f:children(root))if(f.isDirectory()&&!Files.isSymbolicLink(f.toPath()))add(b,f.getName()+"/",bytes(f));
-        b.append("Dung lượng tính theo chiều dài file, có thể khác số Android do block filesystem và dữ liệu hệ thống.");
-        return b.toString();
+        s.put("legacyAudio",bytes(new File(files,AudioCacheMigration.DIRECTORY)));
+        s.put("translation",database(c,"translations-v1.db"));s.put("history",database(c,"watch-history-v2.db"));
+        s.put("settings",bytes(new File(root,"shared_prefs"))+bytes(new File(files,"settings.json")));
+        s.put("log",bytes(new File(files,"bridge-log-v1.txt"))+bytes(new File(files,"previous-java-crash.txt")));
+        s.put("webview",bytes(new File(root,"app_webview")));
+        long dataKnown=s.models()+s.runtime()+s.sum("legacyAudio","translation","history","settings","log","webview");
+        s.put("otherData",Math.max(0,s.data-dataKnown));
+
+        File audio=new File(cache,AudioCacheMigration.DIRECTORY),explore=new File(cache,"explore-v1");
+        long samples=0,tts=0;
+        for(File f:children(audio)){
+            long n=bytes(f);String name=f.getName();
+            if(name.startsWith("piper-sample-")&&(name.endsWith(".wav")||name.endsWith(".wav.json")))samples+=n;
+            else if(name.endsWith(".wav"))tts+=n;
+        }
+        s.put("tts",tts);s.put("samples",samples);s.put("audioOther",Math.max(0,bytes(audio)-tts-samples));
+        s.put("biliLists",bytes(new File(explore,"lists")));s.put("platformLists",bytes(new File(explore,"platform-lists")));
+        s.put("covers",bytes(new File(explore,"covers")));s.put("titles",bytes(new File(explore,"titles")));
+        s.put("subtitles",bytes(new File(cache,"raw-subtitles")));s.put("asr",bytes(new File(cache,"asr-segments-v1")));s.put("mpvCache",bytes(new File(cache,"mpv")));
+        s.put("otherCache",Math.max(0,s.cache-s.sum("tts","samples","audioOther","biliLists","platformLists","covers","titles","subtitles","asr","mpvCache")));
+        s.temporary=temporaryBytes(c);
+        for(File f:children(root))if(f.isDirectory()&&!Files.isSymbolicLink(f.toPath()))s.directories.put(f.getName()+"/",bytes(f));
+        return s;
     }
-    private static void add(StringBuilder b,String name,long n){b.append(name).append(": ").append(CacheOptions.size(n)).append('\n');}
 }

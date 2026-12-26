@@ -216,7 +216,7 @@ covers=(java/'CoverLoader.java').read_text();cache=(java/'CacheOptions.java').re
 assert 'CoverPath.thumbnail(u.encodedPath())' in covers and 'fetch(app,thumb,url,epoch)' in covers
 assert 'bindings.get(img)!=token' in covers and 'bindAttempt(ref,url,key,epoch,token,1)' in covers
 assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
-assert 'Spinner audio=' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
+assert 'Spinner audio;' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
 assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
 assert 'rules.setOnClickListener' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
 assert 'setHeadingAction(null)' in overlay and 'animate().translationY(0).setDuration(220)' in sheet
@@ -448,6 +448,11 @@ assert 'if(firstPage){rows.clear();seen.clear();}' in x_panel and 'if(reset){sto
 assert 'FeedCache.usable(cacheEpoch)' in x_panel and 'scope.equals(accountScope())' in x_panel
 assert 'getSharedPreferences("platform_nav",0)' in xp and 'getSharedPreferences("platform_nav",0)' in library
 assert 'AsrSegmentCache.read(' in (java/'AsrJob.java').read_text() and 'AsrSegmentCache.save(' in (java/'AsrJob.java').read_text()
-assert 'StorageInventory.report(a)' in cache and 'compactTranslation()' in cache
+assert 'StorageInventory.snapshot(a)' in cache and 'compactTranslation()' in cache
 assert 'StorageInventory.clean(this)' in (java/'BiliApplication.java').read_text()
 print("PASS persistent platform navigation, snapshot guards, ASR cache and storage inventory wiring")
+# v0.12.60: disposable audio is physically in Android cache, with legacy migration and separate accounting.
+disk=(java/"DiskCache.java").read_text()
+assert 'new File(c.getCacheDir(),AudioCacheMigration.DIRECTORY)' in disk
+assert 'new File(c.getFilesDir(),AudioCacheMigration.DIRECTORY)' in disk
+assert 'migrateAudio()' in cache and 'StorageInventory.snapshot(a)' in cache

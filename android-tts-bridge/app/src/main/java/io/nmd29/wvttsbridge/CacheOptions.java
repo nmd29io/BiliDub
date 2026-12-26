@@ -1,50 +1,131 @@
 package io.nmd29.wvttsbridge;
+
 import android.app.*;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.view.*;
 import android.widget.*;
 import java.util.Locale;
 
+/** Native storage overview, collapsible categories and explicit per-cache actions. */
 final class CacheOptions {
     static String size(long bytes){if(bytes<1024)return bytes+" B";if(bytes<1048576)return String.format(Locale.ROOT,"%.1f KiB",bytes/1024.0);return String.format(Locale.ROOT,"%.2f MiB",bytes/1048576.0);}
-    static void show(Activity a){
-        DiskCache disk=DiskCache.get(a);android.content.SharedPreferences prefs=TtsChoices.prefs(a);
-        LinearLayout box=new LinearLayout(a);box.setOrientation(LinearLayout.VERTICAL);int p=(int)(20*a.getResources().getDisplayMetrics().density);box.setPadding(p,p,p,0);
-        TextView status=new TextView(a);status.setText("Đang đọc cache…");box.addView(status);
-        int[] audioLimits={0,64,128,256,512,1024};
-        Spinner audio=spinner(a,box,"Giới hạn cache audio TTS",audioLimits,prefs.getInt("audioCacheMB",128));
-        SubtitleCache subtitles=new SubtitleCache(new java.io.File(a.getCacheDir(),"raw-subtitles"));
-        TextView video=new TextView(a);video.setText("Video/audio gốc: dùng bộ đệm mặc định của MPV, không lưu range giữa phiên.");box.addView(video);
-        Runnable update=()->new Thread(()->{String report=StorageInventory.report(a);long[] stats=disk.stats();a.runOnUiThread(()->{if(!a.isDestroyed())status.setText(report+"\n\nTTS: "+size(stats[1])+" · mẫu Piper: "+size(stats[3])+"\nBản dịch: "+stats[2]+" cue · "+size(stats[0])+" dữ liệu logic");});},"storage-stats").start();
-        Button clean=new Button(a);clean.setText("Dọn file tạm cũ");clean.setAllCaps(false);box.addView(clean);
-        clean.setOnClickListener(v->new AlertDialog.Builder(a).setTitle("Dọn file tạm?").setMessage("Chỉ dọn file tải dở và file tạm nhận diện được đã cũ hơn 24 giờ. Không xóa model, runtime đang cài, tài khoản hoặc lịch sử.").setNegativeButton("Hủy",null).setPositiveButton("Dọn",(d,i)->new Thread(()->{long freed=StorageInventory.clean(a);a.runOnUiThread(()->Toast.makeText(a,"Đã dọn "+size(freed),Toast.LENGTH_SHORT).show());update.run();},"storage-clean").start()).show());
-        Button compact=new Button(a);compact.setText("Thu gọn database bản dịch");compact.setAllCaps(false);box.addView(compact);
-        compact.setOnClickListener(v->new Thread(()->{boolean ok=disk.compactTranslation();a.runOnUiThread(()->Toast.makeText(a,ok?"Đã thu gọn database":"Dừng video hoặc kiểm tra bộ nhớ trống",Toast.LENGTH_SHORT).show());update.run();},"cache-compact").start());
-        Button clearAsr=new Button(a);clearAsr.setText("Xóa cache kết quả ASR");clearAsr.setAllCaps(false);box.addView(clearAsr);
-        clearAsr.setOnClickListener(v->new AlertDialog.Builder(a).setMessage("Chỉ xóa kết quả nhận dạng đã lưu, không xóa model ASR hay bản dịch/TTS.").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{AsrSegmentCache.clear(a);update.run();},"asr-cache-clear").start()).show());
-        Button clearText=new Button(a),clearAudio=new Button(a);clearText.setText("Xóa cache bản dịch");clearAudio.setText("Xóa cache TTS");clearText.setAllCaps(false);clearAudio.setAllCaps(false);box.addView(clearText);box.addView(clearAudio);
-        java.util.function.Consumer<Boolean> clear=isText->new AlertDialog.Builder(a).setTitle(isText?"Xóa cache bản dịch?":"Xóa cache âm thanh?").setMessage("Không xóa lịch sử, model hoặc cài đặt. Dữ liệu trong phiên phát hiện tại có thể vẫn còn.").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{if(isText)disk.clearTranslation();else disk.clearAudio();update.run();},"cache-clear").start()).show();
-        clearText.setOnClickListener(v->clear.accept(true));clearAudio.setOnClickListener(v->clear.accept(false));
-        Button clearSamples=new Button(a);clearSamples.setText("Xóa mẫu Piper");clearSamples.setAllCaps(false);box.addView(clearSamples);
-        clearSamples.setOnClickListener(v->new AlertDialog.Builder(a).setMessage("Xóa tất cả mẫu nghe thử Piper? Không xóa model hoặc TTS.").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{disk.clearSamples();update.run();},"sample-clear").start()).show());
-        Button clearExplore=new Button(a);clearExplore.setAllCaps(false);clearExplore.setText("Xóa cache Bilibili / X");box.addView(clearExplore);
-        clearExplore.setOnClickListener(v->new AlertDialog.Builder(a).setTitle("Xóa cache Bilibili / X?").setMessage("Xóa danh sách, vị trí cuộn, ảnh và bản dịch tiêu đề đã lưu. Không xóa lịch sử xem hoặc cache phụ đề/TTS.")
-            .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{FeedCache.clearAll(a);update.run();},"explore-clear").start()).show());
-        Button clearSub=new Button(a);clearSub.setText("Xóa cache phụ đề gốc");clearSub.setAllCaps(false);box.addView(clearSub);
-        clearSub.setOnClickListener(v->new AlertDialog.Builder(a).setMessage("Xóa phụ đề gốc đã lưu? Không xóa bản dịch, TTS hoặc lịch sử.").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->new Thread(()->{subtitles.clear();update.run();},"subtitle-clear").start()).show());
-        Button clearLog=new Button(a);clearLog.setText("Xóa nhật ký");clearLog.setAllCaps(false);box.addView(clearLog);
-        clearLog.setOnClickListener(v->new AlertDialog.Builder(a).setMessage("Xóa nhật ký chẩn đoán đã lưu?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(dd,i)->{BridgeLog.clear();update.run();}).show());
-        ScrollView scroll=new ScrollView(a);scroll.addView(box);
-        new AlertDialog.Builder(a).setTitle("Quản lý bộ nhớ").setView(scroll).setPositiveButton("Lưu",(d,i)->{
-            prefs.edit().putInt("audioCacheMB",audioLimits[audio.getSelectedItemPosition()]).apply();
-            new Thread(()->{disk.trim();subtitles.trim(prefs.getInt("subtitleCacheMB",32));},"cache-trim").start();
-        }).setNegativeButton("Đóng",null).show();update.run();
+    static void show(Activity a){new Screen(a).show();}
+    private static final class Screen{
+        final Activity a;final DiskCache disk;final android.content.SharedPreferences prefs;
+        final SubtitleCache subtitles;
+        final LinearLayout box,summary,groups;final TextView total,data,cache;
+        final LinearLayout bar;
+        final Spinner audio;
+        final int[] limits={0,64,128,256,512,1024};
+        final java.util.Map<String,TextView> groupValues=new java.util.HashMap<>(),values=new java.util.HashMap<>();
+        LinearLayout details;
+        AlertDialog dialog;
+        boolean closed,busy;
+        int request;
+        Screen(Activity host){
+            a=host;disk=DiskCache.get(a);prefs=TtsChoices.prefs(a);
+            subtitles=new SubtitleCache(new java.io.File(a.getCacheDir(),"raw-subtitles"));
+            box=column();box.setPadding(dp(18),dp(4),dp(18),dp(8));
+            summary=column();summary.setPadding(dp(14),dp(12),dp(14),dp(12));summary.setBackground(UiStyle.rounded(a,UiStyle.surface(a),14));box.addView(summary);
+            summary.addView(text("Dung lượng nội bộ",13,false));
+            total=text("Đang đọc…",26,true);summary.addView(total);
+            bar=new LinearLayout(a);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setBackground(UiStyle.rounded(a,UiStyle.bg(a),6));bar.setClipToOutline(true);
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(12));bp.topMargin=dp(10);bp.bottomMargin=dp(10);summary.addView(bar,bp);
+            data=legend(summary,"Dữ liệu người dùng",0xff647ab8);
+            cache=legend(summary,"Bộ nhớ đệm Android",UiStyle.accent(a));
+            TextView hint=text("Model, runtime và tài khoản được giữ riêng; cache Android có thể tự dọn khi thiếu bộ nhớ.",12,false);hint.setPadding(0,dp(7),0,0);summary.addView(hint);
+            groups=column();box.addView(groups);
+            LinearLayout runtime=group("runtime","Runtime",false);
+            item(runtime,"mpv","MPV",null,null);item(runtime,"piper","Piper",null,null);item(runtime,"sherpa","Sherpa",null,null);item(runtime,"espeak","eSpeak riêng",null,null);
+            action(runtime,"Quản lý runtime",()->a.startActivity(new Intent(a,RuntimeManagerActivity.class)));
+            LinearLayout models=group("models","Model offline",false);
+            item(models,"asrModels","ASR", "Quản lý",()->a.startActivity(new Intent(a,AsrModelsActivity.class)));
+            item(models,"piperModels","Giọng Piper","Quản lý",()->TtsChoices.piperModels(a));
+            item(models,"duplicates","Trùng hash/config",null,null);
+            LinearLayout caches=group("cache","Cache Android",true);
+            item(caches,"tts","Âm thanh TTS","Xóa",()->confirm("Xóa cache TTS?","Giữ model, bản dịch và cài đặt.",disk::clearAudio));
+            item(caches,"samples","Mẫu nghe thử Piper","Xóa",()->confirm("Xóa mẫu Piper?","Giữ model và âm thanh TTS.",disk::clearSamples));
+            item(caches,"biliLists","Danh sách Bilibili",null,null);item(caches,"platformLists","Danh sách X / thư viện",null,null);
+            item(caches,"covers","Ảnh thu nhỏ",null,null);item(caches,"titles","Dịch tiêu đề",null,null);
+            action(caches,"Xóa cache Bilibili / X",()->confirm("Xóa cache Bilibili / X?","Xóa danh sách, vị trí cuộn, ảnh và dịch tiêu đề. Không xóa lịch sử xem.",()->FeedCache.clearAll(a)));
+            item(caches,"subtitles","Phụ đề gốc","Xóa",()->confirm("Xóa phụ đề gốc?","Giữ bản dịch, TTS và lịch sử.",subtitles::clear));
+            item(caches,"asr","Kết quả ASR","Xóa",()->confirm("Xóa cache ASR?","Giữ model ASR và TTS.",()->AsrSegmentCache.clear(a)));
+            item(caches,"mpvCache","Bộ đệm MPV",null,null);item(caches,"otherCache","Cache khác",null,null);
+            item(caches,"audioOther","File phụ cache audio",null,null);
+            LinearLayout persistent=group("data","Dữ liệu khác",false);
+            item(persistent,"translation","Database bản dịch","Xóa",()->confirm("Xóa bản dịch đã lưu?","Không xóa lịch sử, model hoặc cài đặt.",disk::clearTranslation));
+            action(persistent,"Thu gọn database bản dịch",()->work(()->disk.compactTranslation()?"Đã thu gọn database":"Dừng video hoặc kiểm tra bộ nhớ trống"));
+            item(persistent,"history","Lịch sử xem",null,null);item(persistent,"settings","Cài đặt và tài khoản",null,null);
+            item(persistent,"log","Nhật ký","Xóa",()->confirm("Xóa nhật ký?","Chỉ xóa nhật ký chẩn đoán.",BridgeLog::clear));
+            item(persistent,"webview","WebView",null,null);item(persistent,"otherData","Dữ liệu khác",null,null);
+            item(persistent,"legacyAudio","Cache audio cũ chưa chuyển",null,null);
+            action(persistent,"Thử chuyển cache cũ",()->work(()->{long moved=disk.migrateAudio();return "Đã chuyển "+size(moved);}));
+            LinearLayout extra=group("details","Chi tiết lưu trữ",false);
+            item(extra,"temporary","File tạm (đã nằm trong tổng)","Dọn",()->confirm("Dọn file tạm?","Chỉ dọn file tạm nhận diện được cũ hơn 24 giờ.",()->{long freed=StorageInventory.clean(a);a.runOnUiThread(()->Toast.makeText(a,"Đã dọn "+size(freed),Toast.LENGTH_SHORT).show());}));
+            details=column();extra.addView(details);
+            TextView settings=text("Giới hạn cache TTS",14,true);settings.setPadding(0,dp(14),0,dp(5));box.addView(settings);
+            audio=spinner(a,box,limits,prefs.getInt("audioCacheMB",128));
+            TextView note=text("Dung lượng là chiều dài file thực tế, có thể chênh lệch với số liệu Android. MPV giữ bộ đệm mặc định.",12,false);note.setPadding(0,dp(6),0,0);box.addView(note);
+        }
+        int dp(int n){return UiStyle.dp(a,n);}
+        LinearLayout column(){LinearLayout x=new LinearLayout(a);x.setOrientation(LinearLayout.VERTICAL);return x;}
+        TextView text(String value,int size,boolean bold){TextView t=new TextView(a);t.setText(value);t.setTextSize(size);if(bold)t.setTypeface(null,Typeface.BOLD);return t;}
+        TextView legend(LinearLayout parent,String title,int color){
+            LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);View dot=new View(a);dot.setBackground(UiStyle.rounded(a,color,4));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(9),dp(9));lp.rightMargin=dp(8);row.addView(dot,lp);
+            TextView label=text(title,13,false);label.setGravity(Gravity.CENTER_VERTICAL);label.setMinHeight(dp(30));row.addView(label,new LinearLayout.LayoutParams(0,-2,1));TextView count=text("—",13,true);count.setGravity(Gravity.CENTER_VERTICAL);row.addView(count);parent.addView(row);return count;
+        }
+        LinearLayout group(String key,String label,boolean open){
+            LinearLayout outer=column();LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);groups.addView(outer,lp);
+            outer.setBackground(UiStyle.rounded(a,UiStyle.surface(a),12));
+            LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(12),dp(8),dp(12),dp(8));header.setMinimumHeight(dp(48));header.setBackground(UiStyle.ripple(a,0x00000000,12));
+            TextView title=text(label,15,true);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+            TextView amount=text("—",13,true);header.addView(amount);groupValues.put(key,amount);
+            TextView arrow=text(open?"  ▾":"  ›",18,true);header.addView(arrow);outer.addView(header);
+            LinearLayout inner=column();inner.setPadding(dp(12),0,dp(12),dp(8));inner.setVisibility(open?View.VISIBLE:View.GONE);outer.addView(inner);
+            header.setContentDescription(label+(open?", thu gọn":", mở rộng"));header.setOnClickListener(v->{boolean next=inner.getVisibility()!=View.VISIBLE;inner.setVisibility(next?View.VISIBLE:View.GONE);arrow.setText(next?"  ▾":"  ›");header.setContentDescription(label+(next?", thu gọn":", mở rộng"));});return inner;
+        }
+        void item(LinearLayout parent,String key,String label,String verb,Runnable click){
+            LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(44));
+            row.addView(text(label,14,false),new LinearLayout.LayoutParams(0,-2,1));TextView value=text("—",13,true);row.addView(value);values.put(key,value);
+            if(verb!=null)row.addView(button(verb,click),new LinearLayout.LayoutParams(-2,dp(48)));
+            parent.addView(row);
+        }
+        Button button(String label,Runnable click){Button b=new Button(a);b.setText(label);b.setTextSize(12);b.setAllCaps(false);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(9),0,dp(4),0);b.setTextColor(UiStyle.accent(a));b.setBackground(UiStyle.ripple(a,0x00000000,8));b.setOnClickListener(v->{if(!busy&&!closed)click.run();});return b;}
+        void action(LinearLayout parent,String label,Runnable click){Button b=button(label,click);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);parent.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));}
+        void confirm(String title,String message,Runnable clear){new AlertDialog.Builder(a).setTitle(title).setMessage(message).setNegativeButton("Hủy",null).setPositiveButton("Xác nhận",(d,i)->work(()->{clear.run();return "Đã xử lý";})).show();}
+        void work(java.util.function.Supplier<String> op){
+            if(busy||closed)return;busy=true;
+            new Thread(()->{String msg;try{msg=op.get();}catch(Exception e){msg="Không hoàn tất thao tác";}final String result=msg;
+                a.runOnUiThread(()->{busy=false;if(!closed&&!a.isDestroyed()){Toast.makeText(a,result,Toast.LENGTH_SHORT).show();update();}});
+            },"storage-action").start();
+        }
+        void update(){
+            final int token=++request;
+            new Thread(()->{disk.migrateAudio();StorageInventory.Snapshot s=StorageInventory.snapshot(a);a.runOnUiThread(()->{if(!closed&&!a.isDestroyed()&&request==token)render(s);});},"storage-stats").start();
+        }
+        void render(StorageInventory.Snapshot s){
+            total.setText(size(s.data+s.cache));data.setText(size(s.data));cache.setText(size(s.cache));bar.removeAllViews();
+            if(s.data+s.cache>0){segment(s.data,0xff647ab8,s.data+s.cache);segment(s.cache,UiStyle.accent(a),s.data+s.cache);}
+            for(java.util.Map.Entry<String,TextView> cell:values.entrySet()){
+                String k=cell.getKey();cell.getValue().setText("duplicates".equals(k)?String.valueOf(s.duplicateModels):size("temporary".equals(k)?s.temporary:s.get(k)));
+            }
+            groupValues.get("runtime").setText(size(s.runtime()));groupValues.get("models").setText(size(s.models()));groupValues.get("cache").setText(size(s.cache));
+            groupValues.get("data").setText(size(Math.max(0,s.data-s.runtime()-s.models())));groupValues.get("details").setText(size(s.temporary));
+            details.removeAllViews();for(java.util.Map.Entry<String,Long> e:s.directories.entrySet()){LinearLayout r=new LinearLayout(a);r.setGravity(Gravity.CENTER_VERTICAL);r.addView(text(e.getKey(),12,false),new LinearLayout.LayoutParams(0,dp(28),1));r.addView(text(size(e.getValue()),12,true));details.addView(r);}
+        }
+        void segment(long bytes,int color,long sum){if(bytes<=0)return;View v=new View(a);v.setBackgroundColor(color);bar.addView(v,new LinearLayout.LayoutParams(0,-1,(float)((double)bytes/sum)));}
+        void show(){
+            ScrollView scroll=new ScrollView(a);scroll.addView(box);
+            dialog=new AlertDialog.Builder(a).setTitle("Quản lý bộ nhớ").setView(scroll).setPositiveButton("Lưu",(d,i)->{
+                prefs.edit().putInt("audioCacheMB",limits[audio.getSelectedItemPosition()]).apply();new Thread(()->{disk.trim();subtitles.trim(prefs.getInt("subtitleCacheMB",32));},"cache-trim").start();
+            }).setNegativeButton("Đóng",null).create();dialog.setOnDismissListener(d->closed=true);dialog.show();update();
+        }
     }
-    private static Spinner spinner(Activity a,LinearLayout box,String caption,int[] values,int selected){
-
-        TextView label=new TextView(a);label.setText(caption);box.addView(label);Spinner spinner=new Spinner(a);String[] names=new String[values.length];int index=0;
+    private static Spinner spinner(Activity a,LinearLayout box,int[] values,int selected){
+        Spinner spinner=new Spinner(a);String[] names=new String[values.length];int index=0;
         for(int i=0;i<values.length;i++){names[i]=values[i]==0?"Tắt":values[i]+" MiB";if(values[i]==selected)index=i;}
         spinner.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,names));spinner.setSelection(index);box.addView(spinner);return spinner;
     }
 }
-
-
-
