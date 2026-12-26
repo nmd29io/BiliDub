@@ -10,33 +10,37 @@ final class NativeMedia implements TitleRef {
     volatile String historyScope="";
     SessionTrace trace=SessionTrace.OFF;
     final VideoId videoId;
-    final boolean isX;
+    final boolean isX,isWeb;
+    final String webFormat,description;
     final String xHandle,xText;final long xLikes,xReplies,xReposts;
     final SeriesInfo series; final String author,ownerMid; final boolean portraitVideo; final long views,published;
     volatile String displayTitle;
     public String titleId(){return id;}
     public String originalTitle(){return title;}
-    public boolean multilingual(){return isX;}
+    public boolean multilingual(){return isX||isWeb;}
     final java.util.List<StreamQuality> qualities;
     final int apiQuality;
     volatile boolean hasSubtitles,subtitlePending;
     volatile String subtitleError="";
     String subtitleLabel(){return subtitlePending?"Đang tải phụ đề…":!subtitleError.isEmpty()?subtitleError:hasSubtitles?"":"Không có phụ đề";}
-    final double duration;
+    volatile double duration;
     NativeMedia(String id,String route,JSONObject metadata,JSONObject stream)throws Exception {
         TrackInfo info=new TrackInfo(metadata,route);
-        this.id=id;this.route=route;videoId=VideoId.fromRoute(route);isX="x".equals(metadata.optString("platform"));title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);
-        cover=isX?XMetadata.cover(metadata.optString("cover","")):BiliFeed.cover(metadata.optString("cover",""));
+        this.id=id;this.route=route;isX="x".equals(metadata.optString("platform"));isWeb="web".equals(metadata.optString("platform"));videoId=isWeb?VideoId.web(metadata.getString("page")):VideoId.fromRoute(route);if(isWeb&&!route.equals(videoId.route()))throw new IllegalArgumentException("Web identity mismatch");webFormat=isWeb?stream.optString("format"):"";if(isWeb&&!java.util.Arrays.asList("file","HLS","DASH").contains(webFormat))throw new IllegalArgumentException("Invalid web format");description=isWeb?TrackInfo.bounded(metadata.optString("description"),1800):"";title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);
+        cover=isWeb?WebStreamResolver.clean(metadata.optString("cover","")):isX?XMetadata.cover(metadata.optString("cover","")):BiliFeed.cover(metadata.optString("cover",""));
         xHandle=isX?metadata.optString("xHandle"):"";xText=isX?metadata.optString("xText"):"";
         xLikes=metadata.optLong("xLikes",-1);xReplies=metadata.optLong("xReplies",-1);xReposts=metadata.optLong("xReposts",-1);
         series=new SeriesInfo(metadata);author=metadata.optString("author");
         String mid=metadata.optString("ownerMid");ownerMid=mid.matches("[1-9][0-9]{0,19}")?mid:"";
         portraitVideo=metadata.optBoolean("portraitVideo",false);views=metadata.optLong("views",-1);published=metadata.optLong("published");
-        video=isX?xCdn(stream.getString("video")):cdn(stream.getString("video"));
+        video=isWeb?webCdn(stream.getString("video")):isX?xCdn(stream.getString("video")):cdn(stream.getString("video"));
+        if(isWeb&&!cid.equals(CueContext.hash("web-stream-v1",video)))throw new IllegalArgumentException("Web stream identity mismatch");
         String a=stream.optString("audio","");
+        if(isWeb&&!a.isEmpty())throw new IllegalArgumentException("Unsupported web audio");
         audio=a.isEmpty()?"":isX?xCdn(a):cdn(a);
-        qualities=StreamQuality.read(stream,isX);apiQuality=stream.optInt("qn",qualities.get(0).qn);
+        qualities=StreamQuality.read(stream,isX,isWeb);apiQuality=stream.optInt("qn",qualities.get(0).qn);
     }
+    static String webCdn(String raw){String u=WebStreamResolver.clean(raw);if(u.isEmpty()||!u.equals(raw))throw new IllegalArgumentException("Invalid public web stream");return u;}
     static String xCdn(String raw)throws Exception{
         return XMetadata.cdn(raw);
     }
@@ -53,5 +57,5 @@ final class NativeMedia implements TitleRef {
         return raw; // Preserve the validated signed URL byte-for-byte.
     }
     static String cdnHost(String url){try{return new URI(url).getHost();}catch(Exception e){return "CDN";}}
-    boolean matches(double actual){return Double.isFinite(actual)&&actual>0&&Math.abs(actual-duration)<=3;}
+    boolean matches(double actual){if(isWeb&&duration==0){if(!Double.isFinite(actual)||actual<=0||actual>86400)return false;duration=actual;return true;}return Double.isFinite(actual)&&actual>0&&Math.abs(actual-duration)<=3;}
 }

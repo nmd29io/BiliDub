@@ -49,6 +49,7 @@ public final class MainActivity extends Activity {
     void openLink(VideoOpenRequest request){
         try{MediaOpenCoordinator.validate(request.raw);}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
         if(player!=null&&player.matches(request)){player.reveal(request);return;}
+        if(!MediaOpenCoordinator.platform(request.raw)&&WebStreamResolver.prepared(request.raw)==null){WebStreamDialog.show(this,WebStreamResolver.clean(request.raw),this::openLink);return;}
         Intent target=new Intent().putExtra("raw",request.raw);
         if(request.action!=VideoOpenRequest.Action.OPEN)target.putExtra("resumeAt",request.at);
         if(!MpvRuntime.usable(this)){

@@ -1,0 +1,138 @@
+package io.nmd29.wvttsbridge;
+
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import okhttp3.*;
+import org.json.*;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.*;
+import org.jsoup.parser.Parser;
+
+/** Bounded public VOD discovery. No credentials, encryption keys, DRM, JS execution or URL persistence. */
+final class WebStreamResolver implements AutoCloseable {
+    static final int MAX_EPISODES=200,MAX_CANDIDATES=24;
+    static final String UA="BiliDub/0.12.62 (public media)";
+    static final class Episode {
+        final String page,title;
+        Episode(String page,String title){this.page=page;this.title=WebVideoMetadata.text(title,250);}
+    }
+    static final class Page {
+        final WebVideoMetadata.Item item;final List<Episode> episodes;final List<String> candidates,frames;
+        Page(WebVideoMetadata.Item item,List<Episode> episodes,List<String> candidates,List<String> frames){this.item=item;this.episodes=episodes;this.candidates=candidates;this.frames=frames;}
+    }
+    static final class Prepared {
+        final String page,media,title,cover,description,format;final List<Episode> episodes;final long at=System.currentTimeMillis();
+        Prepared(Page p,String media,String format){page=p.item.page;this.media=media;title=p.item.title;cover=p.item.cover;description=p.item.description;episodes=new ArrayList<>(p.episodes);this.format=format;}
+        JSONObject payload()throws Exception{
+            JSONArray eps=new JSONArray();for(Episode e:episodes)eps.put(new JSONObject().put("route",route(e.page)).put("page",e.page).put("title",e.title).put("cover","").put("cid","").put("seconds",0));
+            JSONObject meta=new JSONObject().put("platform","web").put("webRevision",CueContext.hash("web-stream-v1",media)).put("page",page).put("title",title).put("cover",cover).put("description",description).put("author",new URI(page).getHost()).put("duration",0).put("expected",0).put("part",1).put("method","none").put("verification","none").put("track","");
+            if(eps.length()>0)meta.put("series",new JSONObject().put("title",title).put("episodes",eps));
+            return new JSONObject().put("route",route(page)).put("source","none").put("metadata",meta).put("media",new JSONObject().put("video",media).put("audio","").put("qn",0).put("format",format)).put("cues",new JSONArray());
+        }
+    }
+    private static final Map<String,Prepared> pending=new LinkedHashMap<>();
+    static synchronized void remember(Prepared p){pending.put(p.page,p);while(pending.size()>8)pending.remove(pending.keySet().iterator().next());}
+    static synchronized Prepared prepared(String raw){Prepared p=pending.get(raw);if(p!=null&&System.currentTimeMillis()-p.at>10*60*1000){pending.remove(raw);return null;}return p;}
+    static String route(String page){return "/web/"+CueContext.hash("web-page-v1",page);}
+    static String clean(String raw){return WebVideoMetadata.publicLink(raw,raw);}
+    static boolean sameOrigin(String a,String b){try{return new URI(a).getHost().equalsIgnoreCase(new URI(b).getHost());}catch(Exception e){return false;}}
+    static boolean publicHost(String raw){try{String u=clean(raw);if(u.isEmpty())return false;for(InetAddress ip:InetAddress.getAllByName(new URI(u).getHost()))if(!WebSource.publicAddress(ip))return false;return true;}catch(Exception e){return false;}}
+    static String format(String u){try{String p=new URI(u).getPath().toLowerCase(Locale.ROOT);if(p.endsWith(".m3u8"))return "HLS";if(p.endsWith(".mpd"))return "DASH";if(p.matches(".*\\.(?:mp4|webm|m4v|mov|mkv|ogv)$"))return "file";}catch(Exception ignored){}return "";}
+    private final WebSource source=new WebSource();private volatile Call call;private volatile boolean closed;
+    static void candidate(Set<String> set,String base,String raw){if(set.size()>=MAX_CANDIDATES)return;String url=WebVideoMetadata.publicLink(base,raw);if(!url.isEmpty())set.add(url);}
+    static Page parse(String html,String base,WebVideoMetadata.Item fallback){
+        Document d=Jsoup.parse(html,base);WebVideoMetadata.Item meta=WebVideoMetadata.detail(html,base);
+        // The chosen episode URL is the identity, not a canonical series page.
+        WebVideoMetadata.Item item=new WebVideoMetadata.Item(base,meta.title.isEmpty()?fallback.title:meta.title,meta.cover.isEmpty()?fallback.cover:meta.cover,meta.description.isEmpty()?fallback.description:meta.description,meta.duration,meta.kind,meta.media);
+        LinkedHashSet<String> c=new LinkedHashSet<>(),f=new LinkedHashSet<>();candidate(c,base,meta.media);candidate(c,base,fallback.media);
+        for(Element e:d.select("video[src],video source[src],source[type^=video/][src]"))candidate(c,base,e.attr("src"));
+        for(Element e:d.select("iframe[src],iframe[data-src]")){String u=WebVideoMetadata.publicLink(base,e.hasAttr("src")?e.attr("src"):e.attr("data-src"));if(!u.isEmpty()&&f.size()<4)f.add(u);}
+        LinkedHashMap<String,Episode> episodes=new LinkedHashMap<>();
+        for(Element a:d.select("a[href]")){
+            String label=WebVideoMetadata.text(a.text(),120),url=WebVideoMetadata.publicLink(base,a.attr("href"));
+            if(url.isEmpty()||!sameOrigin(base,url)||!format(url).isEmpty())continue;
+            String lower=label.toLowerCase(Locale.ROOT);
+            boolean episode=lower.matches("(?iu)(?:tập|episode|ep|phần|part)\\s*[0-9]+(?:[ .:_-].*)?")||lower.matches("(?iu)(?:xem phim|watch now|play|xem ngay|full|trailer)");
+            // Numeric labels are candidates only inside an explicitly episode-related list.
+            if(!episode&&lower.matches("[0-9]{1,4}"))for(Element p=a.parent();p!=null;p=p.parent()){String marker=(p.id()+" "+p.className()).toLowerCase(Locale.ROOT);if(marker.matches(".*(?:episode|ep-list|list-ep|tap-phim|list-tap|server-list).*")){episode=true;break;}}
+            if(episode&&episodes.size()<MAX_EPISODES)episodes.putIfAbsent(url,new Episode(url,label));
+        }
+        for(WebVideoMetadata.Item e:WebVideoMetadata.parse(html,base,new WebVideoMetadata.Selectors("","","","")).rows)
+            if("TVEpisode".equals(e.kind)&&sameOrigin(base,e.page)&&episodes.size()<MAX_EPISODES)episodes.putIfAbsent(e.page,new Episode(e.page,e.title));
+        return new Page(item,new ArrayList<>(episodes.values()),new ArrayList<>(c),new ArrayList<>(f));
+    }
+    Page discover(WebVideoMetadata.Item item)throws Exception{
+        if(!format(item.page).isEmpty())return new Page(item,Collections.emptyList(),Collections.singletonList(item.page),Collections.emptyList());
+        WebSource.Body b=source.fetch(item.page);Page p=parse(b.content,b.url,item);
+        // Inspect a small number of same-origin embedded HTML players, never recursively crawl or execute scripts.
+        LinkedHashSet<String> candidates=new LinkedHashSet<>(p.candidates);int tried=0;
+        for(String frame:p.frames)if(!closed&&sameOrigin(b.url,frame)&&tried++<2)try{WebSource.Body child=source.fetch(frame);Page q=parse(child.content,child.url,item);for(String u:q.candidates)candidate(candidates,child.url,u);}catch(Exception ignored){}
+        return new Page(p.item,p.episodes,new ArrayList<>(candidates),p.frames);
+    }
+    private static class Probe{final String url,type,text;Probe(String url,String type,String text){this.url=url;this.type=type;this.text=text;}}
+    private Probe probe(String raw)throws IOException{
+        String url=clean(raw);for(int n=0;n<=3;n++){
+            if(closed||url.isEmpty())throw new IOException("URL công khai không hợp lệ");
+            Call r=WebSource.HTTP.newCall(new Request.Builder().url(url).header("User-Agent",UA).header("Accept-Encoding","identity").header("Range","bytes=0-262143").build());call=r;if(closed){r.cancel();throw new IOException("Đã hủy");}
+            try(Response response=r.execute()){
+                if(response.isRedirect()){url=WebSource.next(url,response.header("Location",""));continue;}
+                if(!response.isSuccessful()||response.body()==null)throw new IOException("Media không công khai (HTTP "+response.code()+")");
+                String type=response.header("Content-Type","").toLowerCase(Locale.ROOT);
+                okio.BufferedSource buf=response.body().source();String kind=format(url);
+                if(type.contains("mpegurl")||type.contains("dash+xml")||kind.equals("HLS")||kind.equals("DASH")){
+                    if(buf.request(262145L))throw new IOException("Manifest quá lớn");
+                    return new Probe(url,type,buf.readUtf8());
+                }
+                buf.request(16);byte[] prefix=buf.buffer().clone().readByteArray(Math.min(16L,buf.buffer().size()));
+                if(prefix.length>=8&&prefix[4]=='f'&&prefix[5]=='t'&&prefix[6]=='y'&&prefix[7]=='p'||prefix.length>=4&&(prefix[0]&255)==0x1a&&(prefix[1]&255)==0x45&&(prefix[2]&255)==0xdf&&(prefix[3]&255)==0xa3)return new Probe(url,"file","");
+                throw new IOException("Không phải media video công khai");
+            }finally{call=null;}
+        }throw new IOException("Quá nhiều chuyển hướng");
+    }
+    /** Manifests must be finite and unencrypted; same-origin resource references only. */
+    static List<String> hls(String url,String manifest)throws IOException{
+        if(!manifest.startsWith("#EXTM3U"))throw new IOException("HLS không hợp lệ");
+        if(manifest.matches("(?is).*#EXT-X-(?:KEY|SESSION-KEY|DEFINE):.*")||manifest.contains("{$"))throw new IOException("HLS mã hóa không hỗ trợ");
+        LinkedHashSet<String> playlists=new LinkedHashSet<>();boolean master=manifest.contains("#EXT-X-STREAM-INF");
+        if(!master&&!manifest.contains("#EXT-X-ENDLIST"))throw new IOException("Chỉ hỗ trợ HLS VOD");
+        for(String line:manifest.split("\n")){
+            String l=line.trim();if(l.isEmpty())continue;
+            if(l.startsWith("#")){
+                java.util.regex.Matcher m=java.util.regex.Pattern.compile("URI=\"([^\"]+)\"").matcher(l);
+                while(m.find()){String u=reference(url,m.group(1));if(l.startsWith("#EXT-X-MEDIA")||l.startsWith("#EXT-X-I-FRAME-STREAM-INF"))playlists.add(u);}
+            }else{String u=reference(url,l);if(master)playlists.add(u);}
+        }
+        if(playlists.size()>8)throw new IOException("Quá nhiều playlist");
+        return new ArrayList<>(playlists);
+    }
+    private static String reference(String base,String raw)throws IOException{
+        String url=WebVideoMetadata.publicLink(base,raw);if(url.isEmpty()||!sameOrigin(base,url))throw new IOException("Manifest chứa nguồn ngoài phạm vi công khai");return url;
+    }
+    static void dash(String url,String manifest)throws IOException{
+        if(manifest.contains("<!DOCTYPE")||manifest.contains("<!ENTITY"))throw new IOException("XML không an toàn");
+        Document d=Jsoup.parse(manifest,url,Parser.xmlParser());Element root=d.selectFirst("MPD");if(root==null||"dynamic".equalsIgnoreCase(root.attr("type")))throw new IOException("Chỉ hỗ trợ DASH VOD");
+        for(Element e:root.getAllElements()){
+            String tag=e.tagName().toLowerCase(Locale.ROOT);
+            if(tag.endsWith("contentprotection")||tag.endsWith("pssh")||tag.endsWith("license"))throw new IOException("DASH DRM không hỗ trợ");
+            if(tag.endsWith("location")||tag.endsWith("utctiming"))throw new IOException("DASH tham chiếu ngoài không hỗ trợ");
+            if(tag.endsWith("baseurl")&&!e.text().isEmpty())reference(url,e.text());
+            for(org.jsoup.nodes.Attribute a:e.attributes()){
+                String k=a.getKey().toLowerCase(Locale.ROOT);if(k.contains("href")||k.equals("xml:base"))throw new IOException("DASH tham chiếu ngoài không hỗ trợ");
+                if(k.equals("media")||k.equals("initialization")||k.equals("sourceurl")||k.equals("index")){String v=a.getValue().replaceAll("\\$[^$]+\\$","1");if(!v.isEmpty())reference(url,v);}
+            }
+        }
+    }
+    private void checkHls(Probe p,int depth,Set<String> visited)throws IOException{
+        if(depth>2||visited.size()>12||!visited.add(p.url))throw new IOException("HLS quá phức tạp");
+        for(String u:hls(p.url,p.text)){Probe child=probe(u);if(!sameOrigin(p.url,child.url))throw new IOException("HLS chuyển hướng ngoài nguồn");checkHls(child,depth+1,visited);}
+    }
+    Prepared validate(Page page,String candidate)throws IOException{
+        Probe p=probe(candidate);String kind="file";
+        if(p.text.startsWith("#EXTM3U")){checkHls(p,0,new HashSet<>());kind="HLS";}
+        else if(!p.text.isEmpty()){dash(p.url,p.text);kind="DASH";}
+        if(page.item.page.isEmpty()||!clean(page.item.page).equals(page.item.page))throw new IOException("Trang không hợp lệ");
+        return new Prepared(page,p.url,kind);
+    }
+    public void close(){closed=true;source.close();Call c=call;if(c!=null)c.cancel();}
+}

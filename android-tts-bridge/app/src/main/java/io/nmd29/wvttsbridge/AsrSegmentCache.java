@@ -19,7 +19,7 @@ final class AsrSegmentCache {
             for(AsrModels.Pack pack:AsrModels.list(c))if(pack.id.equals(cfg.model)){profile+=":"+pack.revision;break;}
         }else profile=AsrConfig.endpoint(cfg.url)+":"+cfg.apiModel;
         return CueContext.hash("asr-segment-v1",media.route,media.cid,Double.toString(media.duration),
-            media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c),cfg.mode,profile,cfg.language);
+            media.isWeb?"web-public":media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c),cfg.mode,profile,cfg.language);
     }
     private static String key(String scope,double start,double end){return CueContext.hash("asr-window-v1",scope,Long.toString(Math.round(start*1000)),Long.toString(Math.round(end*1000)));}
     static final class Segment {

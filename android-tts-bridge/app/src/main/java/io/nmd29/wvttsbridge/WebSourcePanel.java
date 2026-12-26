@@ -123,15 +123,8 @@ final class WebSourcePanel {
     }
     private void copy(String value){ClipboardManager clipboard=(ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);if(clipboard!=null)clipboard.setPrimaryClip(ClipData.newPlainText("Link video",value));Toast.makeText(host,"Đã sao chép",Toast.LENGTH_SHORT).show();}
     private void inspect(WebVideoMetadata.Item item){
-        boolean known=false;try{MediaOpenCoordinator.validate(item.page);known=true;}catch(Exception ignored){}if(known){open.accept(VideoOpenRequest.open(item.page));return;}
-        closeDetail();final WebSource request=new WebSource();detailJob=request;
-        LinearLayout content=new LinearLayout(host);content.setOrientation(1);content.setPadding(dp(18),dp(8),dp(18),dp(8));TextView desc=new TextView(host);desc.setText(item.detail()+"\n"+item.description+"\n\nĐang đọc metadata…");content.addView(desc);
-        Button media=button("Sao chép URL media",()->{});media.setVisibility(View.GONE);content.addView(media);
-        Consumer<WebVideoMetadata.Item> render=r->{desc.setText(r.detail()+"\n"+r.description+"\n\n"+(r.media.isEmpty()?"Chưa nhận diện URL media.":"Đã nhận diện URL media. Trình phát web tổng quát chưa được tích hợp."));if(!r.media.isEmpty()){media.setVisibility(View.VISIBLE);media.setOnClickListener(v->copy(r.media));}};
-        ScrollView scroll=new ScrollView(host);scroll.addView(content);AlertDialog d=new AlertDialog.Builder(host).setTitle(item.title).setView(scroll).setNeutralButton("Sao chép trang",(dd,i)->copy(item.page)).setNegativeButton("Đóng",null).create();detailDialog=d;d.setOnDismissListener(x->{if(detailDialog==d){detailDialog=null;detailJob=null;request.close();}});d.show();
-        if(!item.media.isEmpty()){render.accept(item);return;}
-        if(WebVideoMetadata.mediaLink(item.page)){render.accept(new WebVideoMetadata.Item(item.page,item.title,item.cover,item.description,item.duration,item.kind,item.page));return;}
-        new Thread(()->{try(WebSource ignored=request){WebVideoMetadata.Item r=request.detail(item.page);ui.post(()->{if(active&&!closed&&detailJob==request&&detailDialog==d)render.accept(r);});}catch(Exception e){ui.post(()->{if(detailJob==request&&detailDialog==d)desc.setText(item.detail()+"\n"+item.description+"\n\nKhông đọc được metadata bổ sung.");});}},"web-detail").start();
+        if(MediaOpenCoordinator.platform(item.page)){open.accept(VideoOpenRequest.open(item.page));return;}
+        closeDetail();detailDialog=WebStreamDialog.show(host,item,Collections.emptyList(),open);
     }
     private void closeDetail(){WebSource r=detailJob;detailJob=null;if(r!=null)r.close();AlertDialog d=detailDialog;detailDialog=null;if(d!=null)d.dismiss();}
     void close(){if(closed)return;remember();active=false;closed=true;cancel();adapter.close();AppEvents.forget(events);}

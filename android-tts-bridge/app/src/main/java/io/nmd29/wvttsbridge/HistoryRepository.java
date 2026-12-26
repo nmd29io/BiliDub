@@ -58,7 +58,7 @@ final class HistoryRepository {
         }catch(Exception e){BridgeLog.add("Lịch sử · lỗi đọc");}return out;
     }
     static synchronized double resumePosition(Context context,NativeMedia media){
-        if(media==null||media.videoId==null||!enabled(context)||!media.historyScope.equals(mediaScope(context,media.isX)))return 0;
+        if(media==null||media.isWeb||media.videoId==null||!enabled(context)||!media.historyScope.equals(mediaScope(context,media.isX)))return 0;
         String url=media.videoId.url();
         String alias=media.videoId.key.startsWith("BV")&&!media.aid.isEmpty()
             ?"https://www.bilibili.com/video/av"+media.aid+"/?p="+media.videoId.part:url;
@@ -78,7 +78,7 @@ final class HistoryRepository {
     }
     /** Save metadata before MPV opens, without overwriting an existing resume position. */
     static synchronized void opened(Context c,NativeMedia media,double position){
-        if(media==null||media.videoId==null||!enabled(c)||PlaybackService.currentMedia()!=media)return;
+        if(media==null||media.isWeb||media.videoId==null||!enabled(c)||PlaybackService.currentMedia()!=media)return;
         String scope=mediaScope(c,media.isX);if(!scope.equals(media.historyScope))return;
         WatchEntry entry=new WatchEntry(media.videoId.url(),media.title,media.duration,position,System.currentTimeMillis(),media.cover,media.aid,media.cid);
         try{SQLiteDatabase db=db(c);db.beginTransaction();try{
@@ -87,7 +87,7 @@ final class HistoryRepository {
         catch(Exception err){BridgeLog.add("Lịch sử · lỗi lưu khi mở · "+err.getClass().getSimpleName());}
     }
     static synchronized WatchEntry save(Context c,NativeMedia media,double position){
-        if(media==null||media.videoId==null||!enabled(c)||!Double.isFinite(position)||media.id.equals(suppressedSession))return null;
+        if(media==null||media.isWeb||media.videoId==null||!enabled(c)||!Double.isFinite(position)||media.id.equals(suppressedSession))return null;
         String scope=mediaScope(c,media.isX);if(!scope.equals(media.historyScope))return null;
         WatchEntry e=new WatchEntry(media.videoId.url(),media.title,media.duration,position,System.currentTimeMillis(),media.cover,media.aid,media.cid);
         try{SQLiteDatabase db=db(c);db.beginTransaction();try{writeScope(db,LOCAL,e,false);if(!LOCAL.equals(scope))writeScope(db,scope,e,false);db.setTransactionSuccessful();}finally{db.endTransaction();}changed(c);return e;}catch(Exception err){BridgeLog.add("Lịch sử · lỗi lưu tiến độ · "+err.getClass().getSimpleName());return null;}

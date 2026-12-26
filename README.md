@@ -50,6 +50,6 @@ MPV, Piper and Sherpa-ONNX native binaries and model weights are not bundled in 
 - [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0; pinned upstream AAR and license in assets); downloaded models retain their own licenses.
 
 
-### Nguồn web (0.12.61, đang chuẩn bị)
+### Nguồn web (0.12.62)
 
-Trong Khám phá, chạm tên nền tảng → Web · RSS / HTML → Thêm. Nhập tên nguồn và URL HTTPS công khai; tùy chọn CSS selector cho mục video, tiêu đề, liên kết và ảnh. Để trống selector mục để tự đọc RSS/Atom/Media RSS hoặc metadata HTML. Danh sách và vị trí cuộn được lưu trong cache Android. Chạm video Bilibili/X để phát như cũ; với website khác, xem metadata hoặc sao chép URL media nếu tìm được. Chưa hỗ trợ phát web tổng quát hoặc trang cần JavaScript/đăng nhập.
+Trong Khám phá, chạm tên nền tảng → Web · RSS / HTML → Thêm. Nhập tên nguồn và URL HTTPS công khai; tùy chọn CSS selector cho mục video, tiêu đề, liên kết và ảnh. Để trống selector mục để tự đọc RSS/Atom/Media RSS hoặc metadata HTML. Danh sách và vị trí cuộn được lưu trong cache Android. Chạm video Bilibili/X để phát như cũ; với website khác, chọn tập hoặc luồng media công khai → Phát MPV. Nếu chưa tìm thấy, chọn Phát hiện media qua WebView, chạm phát trên trang và chọn luồng được nhận diện. Chỉ hỗ trợ HTTPS công khai, MP4/WebM và HLS/DASH VOD không mã hóa trong phạm vi xác minh; không hỗ trợ đăng nhập, DRM, blob hay mọi website.

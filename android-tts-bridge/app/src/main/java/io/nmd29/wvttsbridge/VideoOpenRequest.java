@@ -8,6 +8,6 @@ final class VideoOpenRequest {
     static VideoOpenRequest open(String raw){return new VideoOpenRequest(raw,Action.OPEN,0);}
     static VideoOpenRequest resume(String raw,double at){return new VideoOpenRequest(raw,Action.RESUME,at);}
     static VideoOpenRequest restart(String raw){return new VideoOpenRequest(raw,Action.RESTART,0);}
-    boolean same(VideoId current,String aid){return current!=null&&current.matches(VideoId.parse(raw),aid);}
+    boolean same(VideoId current,String aid){return current!=null&&(current.isWeb()?current.url().equals(raw):current.matches(VideoId.parse(raw),aid));}
     boolean seekCurrent(){return action==Action.RESTART;}
 }

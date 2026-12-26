@@ -360,6 +360,11 @@ final class Playback {
         cueKeys=Arrays.copyOf(cueKeys,n+1);cueKeys[n]=CueContext.keys(new String[]{text},new double[]{a})[0];revision++;
         sourceStatus="ASR · "+(n+1)+" cue · "+source;tick();return true;
     }
+    synchronized boolean adoptWebDuration(String session,double duration){
+        if(!session.equals(id)||!route.startsWith("/web/")||metadata==null||!Double.isFinite(duration)||duration<=0||duration>86400)return false;
+        if(metadata.duration>0)return Math.abs(metadata.duration-duration)<=3;
+        metadata.duration=duration;return true;
+    }
     private String loadTrack(String session,String language,JSONArray cues,JSONObject info,boolean deferred)throws Exception{
         if(session!=null&&(!session.equals(id)||(!deferred&&lines!=null)))throw new IllegalArgumentException("Unknown session");
         TrackInfo next=info==null?null:new TrackInfo(info,route);

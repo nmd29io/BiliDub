@@ -1,0 +1,44 @@
+package io.nmd29.wvttsbridge;
+
+import java.util.*;
+import java.io.IOException;
+import org.json.JSONObject;
+
+public final class WebStreamResolverTest {
+    static void check(boolean x,String label){if(!x)throw new AssertionError(label);}
+    interface Run{void run()throws Exception;}
+    static void rejects(Run r,String label)throws Exception{try{r.run();}catch(IllegalArgumentException|IOException expected){return;}throw new AssertionError(label);}
+    public static void main(String[] args)throws Exception{
+        String base="https://example.com/show";
+        String html="<html><head><title>Demo</title><meta property='og:video' content='https://example.com/video.mp4'></head><body>"+
+            "<a href='/watch'>Xem phim</a><a href='/ep1'>Tập 1</a><a href='/ep1'>Tập 1</a><div class='episode-list'><a href='/ep2'>2</a></div>"+
+            "<a href='/other'>2</a><a href='https://other.example/ep'>Episode 3</a><video><source src='/video.mp4'><source src='/alternative.webm'></video><iframe src='/player'></iframe></body></html>";
+        WebVideoMetadata.Item item=new WebVideoMetadata.Item(base,"Demo","","","","Web","");
+        WebStreamResolver.Page page=WebStreamResolver.parse(html,base,item);
+        check(page.episodes.size()==3,"episode links, watch link, dedup and unrelated link");
+        check(page.candidates.size()==2&&page.frames.size()==1,"direct candidates / iframe");
+        check(WebStreamResolver.clean("https://127.0.0.1/test.mp4").isEmpty(),"private URL");
+        check(WebStreamResolver.clean("https://example.com/video.mp4?token=secret").isEmpty(),"credential URL");
+        String h="https://example.com/v/master.m3u8";
+        check(WebStreamResolver.hls(h,"#EXTM3U\n#EXTINF:5,\nsegment.ts\n#EXT-X-ENDLIST\n").isEmpty(),"plain VOD");
+        check(WebStreamResolver.hls(h,"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000\nlow.m3u8\n").equals(Collections.singletonList("https://example.com/v/low.m3u8")),"master playlist");
+        rejects(()->WebStreamResolver.hls(h,"#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key\"\n#EXT-X-ENDLIST"),"encrypted HLS");
+        rejects(()->WebStreamResolver.hls(h,"#EXTM3U\nsegment.ts"),"live HLS");
+        rejects(()->WebStreamResolver.hls(h,"#EXTM3U\nhttps://other.example/segment.ts\n#EXT-X-ENDLIST"),"other origin");
+        rejects(()->WebStreamResolver.hls(h,"#EXTM3U\n#EXT-X-DEFINE:NAME=\"u\",VALUE=\"x\"\n#EXT-X-ENDLIST"),"substitution");
+        String dash="<MPD type='static'><Period><AdaptationSet><Representation><BaseURL>video.mp4</BaseURL></Representation></AdaptationSet></Period></MPD>";
+        WebStreamResolver.dash("https://example.com/v/movie.mpd",dash);
+        rejects(()->WebStreamResolver.dash(h,dash.replace("<BaseURL>","<ContentProtection/><BaseURL>")),"DRM");
+        rejects(()->WebStreamResolver.dash(h,dash.replace("static","dynamic")),"live DASH");
+        rejects(()->WebStreamResolver.dash(h,dash.replace("video.mp4","https://other.example/video.mp4")),"other origin DASH");
+        WebStreamResolver.Prepared p=new WebStreamResolver.Prepared(page,"https://example.com/video.mp4","file");
+        JSONObject payload=p.payload(), meta=payload.getJSONObject("metadata"), media=payload.getJSONObject("media");
+        NativeMedia n=new NativeMedia("test",payload.getString("route"),meta,media);
+        check(n.isWeb&&!n.isX&&n.duration==0&&n.matches(123.4)&&n.duration==123.4&&!n.matches(200),"MPV timeline adoption");
+        check(n.videoId.url().equals(base)&&n.series.episodes.size()==3,"page identity and series");
+        rejects(()->new NativeMedia("test",WebStreamResolver.route("https://example.com/other"),meta,media),"wrong route");
+        media.put("video","https://example.com/other.mp4");
+        rejects(()->new NativeMedia("test",payload.getString("route"),meta,media),"wrong stream revision");
+        System.out.println("PASS web direct metadata, episodes, iframe, URL guards, public VOD HLS/DASH, stream identity and timeline");
+    }
+}

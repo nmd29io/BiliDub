@@ -235,6 +235,7 @@ public final class PlaybackService extends Service {
         String route=body.getString("route"),language=body.getString("source");
         JSONObject metadata=body.getJSONObject("metadata"),stream=body.getJSONObject("media");
         NativeMedia validated=new NativeMedia("",route,metadata,stream);
+        if(validated.isWeb){WebStreamResolver.Prepared p=WebStreamResolver.prepared(validated.videoId.url());if(p==null||!p.media.equals(validated.video)||!p.format.equals(validated.webFormat))throw new IOException("Web stream cần xác minh lại");}
         boolean pendingTrack=body.optBoolean("subtitlePending",false);
         if(pendingTrack&&(!"none".equals(language)||validated.hasSubtitles))throw new IOException("Invalid pending track");
         Settings config=pendingTrack?null:Settings.load(getFilesDir());if(config!=null&&!"none".equals(language))config.language(language);
@@ -250,7 +251,7 @@ public final class PlaybackService extends Service {
                     Softsub old=softsub;softsub=translator(config);if(old!=null)old.stop();BridgeLog.add("Bộ dịch · "+config.translationLabel());
                 }
                 playback.setTrace(trace);playback.load(id,language,cues,metadata);
-                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.trace=trace;nativeMedia.historyScope=HistoryRepository.mediaScope(this,nativeMedia.isX);nativeMedia.subtitlePending=pendingTrack;
+                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.trace=trace;nativeMedia.historyScope=nativeMedia.isWeb?"web-public":HistoryRepository.mediaScope(this,nativeMedia.isX);nativeMedia.subtitlePending=pendingTrack;
             }catch(Exception e){
                 nativeMedia=null;playback.source(new JSONObject().put("state","close").put("id",id));throw e;
             }
@@ -258,7 +259,7 @@ public final class PlaybackService extends Service {
         BridgeLog.add("MPV · nguồn "+(validated.audio.isEmpty()?"MP4":"DASH video + audio"));
         mainHandler.post(()->refreshNotification(launch));
         if(pendingTrack)startSubtitleJob(nativeMedia,body,prefetch);
-        else if(cues.length()==0&&!validated.hasSubtitles)startAsr(nativeMedia);
+        else if(cues.length()==0&&!validated.hasSubtitles&&!validated.isWeb)startAsr(nativeMedia);
         return new JSONObject().put("id",nativeMedia.id).put("direct",false);
     }}
     // All ownership checks and writes are scoped to the exact native session.
@@ -308,6 +309,12 @@ public final class PlaybackService extends Service {
         },"bili-subtitles").start();
     }
     // Called under nativeLock. ASR is a fallback, never replaces a validated subtitle track.
+    static void webTimelineReady(NativeMedia media){
+        PlaybackService service=activeService;if(service==null||!media.isWeb)return;
+        service.mainHandler.post(()->{if(service.nativeMedia==media&&service.mediaSession!=null)service.publishMetadata(media);});
+        // Only unencrypted progressive media gets the existing extractor fallback; manifests may not be supported by MediaExtractor.
+        if("file".equals(media.webFormat))new Thread(()->{synchronized(service.nativeLock){if(service.nativeMedia==media&&service.asrJob==null)service.startAsr(media);}},"web-asr-ready").start();
+    }
     private void startAsr(NativeMedia expected){
         AsrConfig cfg=AsrConfig.read(this);
         if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles){if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}

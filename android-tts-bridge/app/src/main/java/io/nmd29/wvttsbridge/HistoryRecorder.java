@@ -9,7 +9,7 @@ final class HistoryRecorder {
     private final NativeMedia media;
     HistoryRecorder(NativeMedia media){this.media=media;}
     void enqueue(Context c,double position,long now,boolean force){
-        if(!force||PlaybackService.currentMedia()!=media||!Double.isFinite(position))return;
+        if(media.isWeb||!force||PlaybackService.currentMedia()!=media||!Double.isFinite(position))return;
         Context app=c.getApplicationContext();IO.execute(()->checkpoint(app,position));
     }
     void observe(Context c,double position,long now,boolean running,boolean stopped){

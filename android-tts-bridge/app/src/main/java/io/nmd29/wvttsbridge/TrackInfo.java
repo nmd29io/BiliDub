@@ -7,9 +7,15 @@ import java.util.Locale;
 /** Evidence reported by the active browser and checked against the received timeline. */
 final class TrackInfo {
     final String title,bvid,aid,cid,track,verification,method;
-    final double duration;
+    volatile double duration;
     final int part;
     TrackInfo(JSONObject j,String route)throws Exception{
+        if("web".equals(j.optString("platform"))){
+            bvid=aid="";cid=j.getString("webRevision");if(!cid.matches("[a-f0-9]{64}"))throw new IllegalArgumentException("Invalid web revision");part=j.getInt("part");duration=j.getDouble("duration");title=bounded(j.getString("title"),250);
+            track=j.getString("track");method=j.getString("method");verification=j.getString("verification");
+            if(!route.matches("/web/[a-f0-9]{64}")||part!=1||!Double.isFinite(duration)||duration<0||duration>86400||j.getDouble("expected")!=duration||!method.equals("none")||!verification.equals("none")||!track.isEmpty())throw new IllegalArgumentException("Invalid web media");
+            return;
+        }
         if("x".equals(j.optString("platform"))){
             bvid=aid=cid="";part=j.getInt("part");duration=j.getDouble("duration");
             double expected=j.getDouble("expected");

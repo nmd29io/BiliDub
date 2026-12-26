@@ -17,8 +17,8 @@ final class AsrAudio implements AutoCloseable {
     AsrAudio(NativeMedia media)throws Exception{
         try{
             Map<String,String> headers=new HashMap<>();
-            if(media.isX)headers.put("android-allow-cross-domain-redirect","0");
-            headers.put("User-Agent",BiliPlaySession.PLAYBACK_UA);headers.put("Referer",media.isX?"https://x.com/":BiliPlaySession.REFERER);
+            if(media.isX||media.isWeb)headers.put("android-allow-cross-domain-redirect","0");
+            headers.put("User-Agent",media.isWeb?WebStreamResolver.UA:BiliPlaySession.PLAYBACK_UA);if(!media.isWeb)headers.put("Referer",media.isX?"https://x.com/":BiliPlaySession.REFERER);
             extractor.setDataSource(media.audio.isEmpty()?media.video:media.audio,headers);
             MediaFormat format=null;
             for(int i=0;i<extractor.getTrackCount();i++){

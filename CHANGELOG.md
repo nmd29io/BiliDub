@@ -2,7 +2,13 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
-## v0.12.61 (prepared)
+## v0.12.62
+- Resolve generic public HTTPS video candidates, same-origin HTML players and episode/watch links; reuse native MPV playback and series UI.
+- Optional user-driven WebView request observation, then validate selected progressive MP4/WebM or bounded unencrypted HLS/DASH VOD before MPV handoff.
+- Preserve Bilibili/X, MPV/Piper runtimes, cache paths, models and user data; web stream URLs remain ephemeral.
+- [Release report](docs/releases/v0.12.62.md).
+
+## v0.12.61
 - Add optional Web source in Explore: public HTTPS RSS/Atom/Media RSS, JSON-LD, Open Graph and CSS-based HTML lists with native video rows.
 - Save sources and selection; separate bounded web list snapshots with shared cover/title cache, pull refresh and restore before networking.
 - Inspect generic video metadata and copy detected public media links; supported Bilibili/X links still open through the original MPV path. No generic playback engine or JavaScript interception.

@@ -69,8 +69,8 @@ final class PlaybackSession implements AutoCloseable {
         ui.post(()->{framePending.set(false);Listener l=listener.get();Frame frame=latestFrame;if(l!=null&&!closed&&!failed&&!changingQuality&&frame!=null){if(trace.enabled())diagnostics.uiDelay(SystemClock.elapsedRealtime()-queued);l.frame(frame);}});
     }
     void bind(NativeMedia m,Playback p,double at,long opened){
-        media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=at;openStarted=opened;historyRecorder=new HistoryRecorder(m);
-        preferences=TtsChoices.prefs(app);mode=MediaMode.read(preferences.getString("mediaMode","VIDEO"));playback.setMergePolicy(defaultMerge());backgroundAllowed=preferences.getBoolean(BackgroundPolicy.AUDIO,true);
+        media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=at;openStarted=opened;historyRecorder=m.isWeb?null:new HistoryRecorder(m);
+        preferences=TtsChoices.prefs(app);mode=m.isWeb?MediaMode.VIDEO:MediaMode.read(preferences.getString("mediaMode","VIDEO"));playback.setMergePolicy(defaultMerge());backgroundAllowed=preferences.getBoolean(BackgroundPolicy.AUDIO,true);
         audioManager=(AudioManager)app.getSystemService(Context.AUDIO_SERVICE);
         qualities=m.qualities;apiQuality=m.apiQuality;qualityPreference=preferences.getInt("videoQuality",StreamQuality.AUTO);selected=StreamQuality.select(qualities,StreamQuality.AUTO,apiQuality);
 
@@ -492,7 +492,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     private void abandonFocus(){if(audioManager!=null&&focusRequest!=null)audioManager.abandonAudioFocusRequest(focusRequest);focused=false;}
     void refreshQualityMenu(){
-        if(media.isX||mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest)return;
+        if(media.isWeb||media.isX||mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest)return;
         qualityRequest=true;emit(l->l.gesture("Đang làm mới chất lượng…",1800));
         try{qualityWorker.execute(()->{
             try(BiliSource source=new BiliSource(app,trace)){
@@ -504,7 +504,7 @@ final class PlaybackSession implements AutoCloseable {
     }
     void requestQuality(int pref){submit(()->requestQualityWorker(pref));}
     private void requestQualityWorker(int pref){
-        if(media.isX){emit(l->l.message("X · dùng chất lượng MP4 có sẵn"));return;}
+        if(media.isWeb||media.isX){emit(l->l.message("Dùng chất lượng nguồn có sẵn"));return;}
         if(mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest){emit(l->l.message("Trình phát chưa sẵn sàng"));return;}
         if(pref==qualityPreference&&selected.qn==StreamQuality.requestQn(pref))return;
         qualityRequest=true;emit(l->l.gesture("Đang lấy nguồn theo chất lượng…",1800));
@@ -628,13 +628,14 @@ final class PlaybackSession implements AutoCloseable {
         option(m,"volume",Integer.toString(app.getSharedPreferences("bridge",android.content.Context.MODE_PRIVATE).getInt("originalVolume",100)));option(m,"audio-display","no");option(m,"ytdl","no");option(m,"load-scripts","no");option(m,"autoload-files","no");
         option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","5");
         // Leave cache and demuxer buffer options unset: libmpv chooses its own defaults.
-        requiredOption(m,"user-agent",BiliPlaySession.PLAYBACK_UA);if(media.isX)requiredOption(m,"referrer","https://x.com/");else requiredOption(m,"referrer",BiliPlaySession.REFERER);requiredOption(m,"cookies","no");
+        if(media.isWeb){requiredOption(m,"user-agent",WebStreamResolver.UA);option(m,"demuxer-lavf-o","protocol_whitelist=https,tls,tcp,crypto");}
+        else {requiredOption(m,"user-agent",BiliPlaySession.PLAYBACK_UA);if(media.isX)requiredOption(m,"referrer","https://x.com/");else requiredOption(m,"referrer",BiliPlaySession.REFERER);}requiredOption(m,"cookies","no");
         // The pinned Android AAR has FFmpeg 9.0.2 with bounded HTTP requests.
         // Select one backend deterministically; never set a fixed Range header (seeks must change the offset).
         requiredOption(m,"curl-enabled","no");
         requiredOption(m,"stream-lavf-o","initial_request_size=1048576,request_size=1048576,multiple_requests=1,short_seek_size=1048576,reconnect=0");
         requiredOption(m,"http-header-fields","Accept-Encoding: identity");
-        BridgeLog.add("MPV · FFmpeg trực tiếp · Safari UA · Referer trang chủ");
+        BridgeLog.add(media.isWeb?"MPV · Web công khai · không cookie/referer":"MPV · FFmpeg trực tiếp · Safari UA · Referer trang chủ");
         BridgeLog.add("MPV · cache mặc định · tùy chọn Range hữu hạn 1 MiB đã nhận");
         if(m.setOptionString("tls-verify","yes")<0||m.setOptionString("tls-ca-file",caFile().getAbsolutePath())<0)throw new IOException("Không cấu hình được TLS MPV");
         m.setPropertyBoolean("pause",true);
@@ -704,6 +705,7 @@ final class PlaybackSession implements AutoCloseable {
                     return;
                 }
                 if(!media.matches(duration)){fail("MPV · thời lượng video không khớp phụ đề");return;}
+                if(media.isWeb){if(!playback.adoptWebDuration(id,duration)){fail("MPV · timeline web không hợp lệ");return;}PlaybackService.webTimelineReady(media);}
                 // A paused video-only DASH file may expose duration before time-pos. Audio is attached first.
                 verified=true;
                 BridgeLog.add(String.format(Locale.ROOT,"MPV · timeline hợp lệ · %.2fs",duration));
@@ -807,7 +809,7 @@ final class PlaybackSession implements AutoCloseable {
         return s.replaceAll("https?://\\S+","[URL]").substring(0,Math.min(160,s.replaceAll("https?://\\S+","[URL]").length()));
     }
     private void fail(String reason){
-        if(failed||closed)return;if(!media.isX&&(lastMpvHttp>0||mpvEndError||mpvAudioError||!everReady))StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);saveHistory();failed=true;ready=false;pauseSampling();BridgeLog.add(reason);if(selected!=null)BridgeLog.add("MPV · chẩn đoán cuối · host "+NativeMedia.cdnHost(selected.video)+" · HTTP "+lastMpvHttp+" · TLS "+lastMpvTls+" · file "+mpvFileLoaded+" · timeline "+verified+" · audio "+audioAdded+" · "+lastMpvIssue);trace.failed();BridgeLog.flushNow();
+        if(failed||closed)return;if(!media.isX&&!media.isWeb&&(lastMpvHttp>0||mpvEndError||mpvAudioError||!everReady))StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);saveHistory();failed=true;ready=false;pauseSampling();BridgeLog.add(reason);if(selected!=null)BridgeLog.add("MPV · chẩn đoán cuối · host "+NativeMedia.cdnHost(selected.video)+" · HTTP "+lastMpvHttp+" · TLS "+lastMpvTls+" · file "+mpvFileLoaded+" · timeline "+verified+" · audio "+audioAdded+" · "+lastMpvIssue);trace.failed();BridgeLog.flushNow();
         try{if(mpv!=null)mpv.setPropertyBoolean("pause",true);}catch(Throwable ignored){}
         HistoryRecorder.afterPending(()->PlaybackService.closeMedia(id));
         emit(l->l.failed(reason));

@@ -7,7 +7,11 @@ import okhttp3.HttpUrl;
 final class VideoId {
     final String key;
     final int part;
-    private VideoId(String key,int part){this.key=key;this.part=part;}
+    final String webPage;
+    private VideoId(String key,int part){this(key,part,"");}
+    private VideoId(String key,int part,String page){this.key=key;this.part=part;webPage=page;}
+    static VideoId web(String page){String u=WebStreamResolver.clean(page);if(u.isEmpty()||!page.equals(u))throw new IllegalArgumentException("Invalid web page");return new VideoId("w"+WebStreamResolver.route(page).substring(5),1,page);}
+    boolean isWeb(){return !webPage.isEmpty();}
     static VideoId parse(String raw){
         try{
             String[] x=XSource.identity(raw);if(x!=null)return new VideoId("x"+x[0],Integer.parseInt(x[1]));
@@ -21,8 +25,8 @@ final class VideoId {
     }
     static VideoId fromRoute(String route){return route.matches("/x/status/[1-9][0-9]{0,19}/video/[1-4]")?parse("https://x.com/i"+route.substring(2)):parse("https://www.bilibili.com"+route);}
     boolean isX(){return key.startsWith("x");}
-    String route(){if(isX())return "/x/status/"+key.substring(1)+"/video/"+part;return key.startsWith("ep")?"/bangumi/play/"+key:"/video/"+key+"/?p="+part;}
-    String url(){return isX()?"https://x.com/i/status/"+key.substring(1)+"/video/"+part:"https://www.bilibili.com"+route();}
+    String route(){if(isWeb())return "/web/"+key.substring(1);if(isX())return "/x/status/"+key.substring(1)+"/video/"+part;return key.startsWith("ep")?"/bangumi/play/"+key:"/video/"+key+"/?p="+part;}
+    String url(){return isWeb()?webPage:isX()?"https://x.com/i/status/"+key.substring(1)+"/video/"+part:"https://www.bilibili.com"+route();}
     boolean matches(VideoId other,String aid){
         if(other==null||part!=other.part)return false;
         return equals(other)||key.startsWith("BV")&&other.key.equals("av"+aid);
