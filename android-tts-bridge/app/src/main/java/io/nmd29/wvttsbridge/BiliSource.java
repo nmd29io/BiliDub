@@ -20,6 +20,7 @@ final class BiliSource implements AutoCloseable {
     private final OkHttpClient client;
     private final long deadline;
     private long subtitleDeadline;
+    private boolean subtitleProbe;
     private static OkHttpClient client(boolean bounded){return new OkHttpClient.Builder().connectTimeout(bounded?2500:12000,TimeUnit.MILLISECONDS)
         .readTimeout(bounded?2500:15000,TimeUnit.MILLISECONDS).callTimeout(bounded?5000:25000,TimeUnit.MILLISECONDS)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();}
@@ -412,10 +413,21 @@ final class BiliSource implements AutoCloseable {
         new NativeMedia("",route,meta,media);
         return subtitleIdentity(route,meta).put("media",media);
     }
+    /** Standalone diagnostics client; never touches the playback request or subtitle cache. */
+    void probeSubtitles(NativeMedia media,Consumer<String> progress)throws Exception{
+        if(media.isX||media.isWeb)throw new IOException("Chỉ kiểm tra video Bilibili");
+        JSONObject meta=emptyMeta(media.bvid,media.aid,media.cid,media.videoId.part,media.duration,media.title);
+        if(media.route.startsWith("/bangumi/play/ep"))meta.put("ep",media.route.substring("/bangumi/play/ep".length()));
+        subtitleProbe=true;subtitleDeadline=android.os.SystemClock.elapsedRealtime()+35000;
+        BiliSubtitle.probe(subtitleIdentity(media.route,meta),this::subtitleJson,progress);
+    }
     JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress)throws Exception{return resolveSubtitles(media,progress,"");}
     JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress,String key)throws Exception{
-        subtitleDeadline=android.os.SystemClock.elapsedRealtime()+30000;
-        if(accountContext==null)return BiliSubtitle.resolve(media,this::subtitleJson,progress,key);
+        subtitleProbe=false;
+        if(accountContext==null){
+            subtitleDeadline=android.os.SystemClock.elapsedRealtime()+BiliSubtitle.NETWORK_BUDGET_MS;
+            return BiliSubtitle.resolve(media,this::subtitleJson,progress,key);
+        }
         String scope=BiliAccountStore.feedScope(accountContext);
         SubtitleCache cache=new SubtitleCache(new java.io.File(accountContext.getCacheDir(),"raw-subtitles"));
         int limit=SubtitleCache.limit(TtsChoices.prefs(accountContext).getInt("subtitleCacheMB",32));
@@ -423,6 +435,7 @@ final class BiliSource implements AutoCloseable {
         JSONObject hit=cache.read(media,scope,limit);
         if(hit!=null){progress.accept("Phụ đề cache · "+hit.getString("source")+" · "+hit.getJSONArray("cues").length()+" cue");return hit;}
         progress.accept("Phụ đề cache · miss");
+        subtitleDeadline=android.os.SystemClock.elapsedRealtime()+BiliSubtitle.NETWORK_BUDGET_MS;
         JSONObject result=BiliSubtitle.resolve(media,this::subtitleJson,progress,key);
         if(!closed&&scope.equals(BiliAccountStore.feedScope(accountContext))){
             int current=SubtitleCache.limit(TtsChoices.prefs(accountContext).getInt("subtitleCacheMB",32));
@@ -461,7 +474,12 @@ final class BiliSource implements AutoCloseable {
     private Response execute(Request req)throws IOException{
         Call call=client.newCall(req);activeCall=call;
         long limit=deadline>0?(subtitleDeadline>0?Math.min(deadline,subtitleDeadline):deadline):subtitleDeadline;
-        if(limit>0){long remaining=limit-android.os.SystemClock.elapsedRealtime();if(remaining<=0)throw new java.io.InterruptedIOException("API fallback quá hạn");call.timeout().timeout(Math.min(remaining,deadline>0?5000:subtitleDeadline>0?(BiliCookie.api(req.url())?6000:12000):25000),TimeUnit.MILLISECONDS);}
+        if(limit>0){
+            long remaining=limit-android.os.SystemClock.elapsedRealtime();
+            if(remaining<=0)throw new java.io.InterruptedIOException("API fallback quá hạn");
+            long timeout=deadline>0?5000:subtitleDeadline>0?(subtitleProbe?6000:(BiliCookie.api(req.url())?BiliSubtitle.API_TIMEOUT_MS:BiliSubtitle.CDN_TIMEOUT_MS)):25000;
+            call.timeout().timeout(Math.min(remaining,timeout),TimeUnit.MILLISECONDS);
+        }
         if(closed){call.cancel();throw new IOException("Đã hủy");}
         return call.execute();
     }

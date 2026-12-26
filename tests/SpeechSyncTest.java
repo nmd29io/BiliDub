@@ -25,11 +25,11 @@ final class SpeechSyncTest {
         check(SpeechSync.lookahead(5000,1,1)>15&&SpeechSync.lookahead(50000,2,.3)<=45,"bounded buffer horizon");
         double[] a={0,.7,1.4,2.1}, b={.5,1.2,1.9,2.6};
         String[] lines={"a","b","c","d"};boolean[] music=new boolean[4];
-        check(new CueMergePolicy(CueMergePolicy.AUTO,400,6).count(0,a,b,lines,music)==4,"auto dense");
-        check(new CueMergePolicy(CueMergePolicy.SLOW,400,6).count(0,a,b,lines,music)==1,"slow conservative");
-        check(new CueMergePolicy(CueMergePolicy.OFF,400,6).count(0,a,b,lines,music)==1,"off");
-        music[2]=true;check(new CueMergePolicy(CueMergePolicy.FAST,400,6).count(0,a,b,lines,music)==2,"music boundary");
-        lines[1]="— speaker";check(new CueMergePolicy(CueMergePolicy.FAST,400,6).count(0,a,b,lines,music)==1,"speaker boundary");
+        check(new CueMergePolicy(CueMergePolicy.AUTO,400,6).count(0,a,b,lines,j->music[j])==4,"auto dense");
+        check(new CueMergePolicy(CueMergePolicy.SLOW,400,6).count(0,a,b,lines,j->music[j])==1,"slow conservative");
+        check(new CueMergePolicy(CueMergePolicy.OFF,400,6).count(0,a,b,lines,j->music[j])==1,"off");
+        music[2]=true;check(new CueMergePolicy(CueMergePolicy.FAST,400,6).count(0,a,b,lines,j->music[j])==2,"music boundary");
+        lines[1]="— speaker";check(new CueMergePolicy(CueMergePolicy.FAST,400,6).count(0,a,b,lines,j->music[j])==1,"speaker boundary");
         check(CueMergePolicy.waitingVideo(2,2,true,true)==.85&&CueMergePolicy.waitingVideo(7,2,true,true)==1&&CueMergePolicy.waitingVideo(2,2,true,false)==1,"bounded pending slowdown");
         System.out.println("PASS adaptive dubbing: WAV, gaps, recovery, saturation, speed limits");
     }

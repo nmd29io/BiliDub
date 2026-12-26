@@ -730,6 +730,7 @@ final class PlayerOverlay {
         entries.add("Cửa sổ nổi hệ thống");actions.add(()->enterFloating(true));
         entries.add("Nghe nền");actions.add(this::listenInBackground);
         entries.add("Thử lại / khôi phục");actions.add(this::recoveryMenu);
+        if(!media.isX&&!media.isWeb){entries.add("Kiểm tra API phụ đề");actions.add(()->SubtitleApiDialog.show(host,media));}
         entries.add("Cài đặt chung");actions.add(this::openGeneralSettings);
         new PlayerDialogs.Builder(host).setTitle("Cài đặt trình phát").setItems(entries.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Đóng",null).show();
     }
@@ -1028,9 +1029,9 @@ final class PlayerOverlay {
             PlaybackSession.TranscriptItem entry=items.get(i);int index=entry.index;Playback.Row item=entry.row;
             TextView at=(TextView)row.getChildAt(0),text=(TextView)row.getChildAt(1);
             at.setText(item==null?"":stamp(item.start)+(item.failed?"\nLỗi":""));at.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);});
-            String value=item==null?"":MusicCue.display(item.original,item.text,item.music);android.text.SpannableString rich=new android.text.SpannableString(value);
+            boolean music=item!=null&&(session!=null?session.transcriptMusic(entry):item.music||MusicCue.isMusic(item.original));String value=item==null?"":MusicCue.display(item.original,item.text,music);android.text.SpannableString rich=new android.text.SpannableString(value);
             java.util.List<SpeechTextRules.Mark> marks=new java.util.ArrayList<>();
-            if(item!=null){int prefix=item.music&&item.text!=null&&value.startsWith("♪ ")?value.length()-item.text.length():0;
+            if(item!=null){int prefix=music&&item.text!=null&&value.startsWith("♪ ")?value.length()-item.text.length():0;
                 for(SpeechTextRules.Mark m:item.marks){SpeechTextRules.Mark shifted=new SpeechTextRules.Mark(m.start+prefix,m.end+prefix,m.key,m.value,m.omission);
                     if(shifted.start>=0&&shifted.end<=rich.length()&&shifted.start<shifted.end){marks.add(shifted);rich.setSpan(new android.text.style.BackgroundColorSpan(m.omission?0x55E5AD42:0x5551C5AD),shifted.start,shifted.end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}}}
             text.setTag(marks);text.setText(rich);text.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);});text.setContentDescription(item!=null&&item.failed?value+" · Lỗi":null);

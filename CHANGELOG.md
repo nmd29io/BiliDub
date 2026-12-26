@@ -2,6 +2,12 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.64
+- Classify music/lyrics lazily near narration or visible transcript rows; reuse text-processing settings, metadata flags and existing caches.
+- Add an on-demand subtitle API diagnostic for the current Bilibili video using the existing account; test nav, WBI, legacy player and DM independently and copy safe results.
+- Keep the confirmed working DM fallback; skip duplicate legacy player calls after a valid WBI catalogue. Reduce subtitle-only network budget to 15 s, per-call cap to 5 s and CDN candidates to three.
+- Preserve original playback, runtime/model data, signature and cache paths. [Release review](docs/releases/v0.12.64.md).
+
 ## v0.12.63
 - Tap X author/avatar for a native profile with videos, following and followers; reuse existing paginated account/video panels and cache.
 - Add like/unlike, bookmark/unbookmark and follow/unfollow for signed-in X accounts. Confirm the server state after an explicit tap; no automatic mutation retries.

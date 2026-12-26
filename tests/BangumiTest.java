@@ -6,8 +6,9 @@ class BangumiTest {
  static JSONObject fixture(HttpUrl url,int max)throws Exception{
    String p=url.encodedPath();
    if(p.endsWith("/season"))return new JSONObject("{code:0,result:{season_id:118920,title:'fixture',episodes:[{id:12345,aid:100,cid:200,bvid:'BV1hLUhzVEgE',duration:90000,title:'1'},{id:12346,aid:101,cid:201,bvid:'BV1v3y6zAEnF',duration:90000,title:'2'}]}}");
-   if(p.endsWith("/playurl"))return new JSONObject("{code:0,result:{timelength:90000,dash:{video:[{baseUrl:'https://a.bilivideo.com/v.m4s',height:720,codecs:'avc1'}],audio:[{baseUrl:'https://a.bilivideo.com/a.m4s'}]}}}");
-   if(p.endsWith("/view"))return new JSONObject("{code:0,data:{subtitle:{subtitles:[]}}}");
+   if(p.endsWith("/playurl"))return new JSONObject("{code:0,result:{timelength:90000,dash:{video:[{id:64,baseUrl:'https://a.bilivideo.com/v.m4s',height:720,codecs:'avc1'}],audio:[{baseUrl:'https://a.bilivideo.com/a.m4s'}]}}}");
+   if(p.endsWith("/nav"))return new JSONObject().put("code",-101);
+   if(p.endsWith("/v2")||p.endsWith("/view"))return new JSONObject("{code:0,data:{subtitle:{subtitles:[]}}}");
    throw new AssertionError(url);
  }
  public static void main(String[] args)throws Exception{

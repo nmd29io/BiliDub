@@ -55,6 +55,8 @@ final class SubtitleResolverTest {
             .put(new JSONObject().put("from",2).put("to",3).put("content",JSONObject.NULL))
             .put(new JSONObject().put("from",2).put("to",3).put("content",123)).put("not an object");
         logs.clear();JSONArray clean=BiliSubtitle.cues(mixed,10,logs::add);
+        JSONArray music=BiliSubtitle.cues(new JSONArray().put(cue(0,1,"♪ sample")).put(cue(1,2,"ordinary").put("type","lyrics")),10);
+        ok(music.getJSONArray(0).length()==3&&music.getJSONArray(1).optBoolean(3,false),"defer music text classification, preserve explicit flags");
         ok(clean.length()==2&&clean.getJSONArray(0).getDouble(0)==1&&clean.getJSONArray(0).getDouble(1)==2&&clean.getJSONArray(0).getString(2).equals("valid"),"sort and retain ordinary cue");
         ok(clean.getJSONArray(1).getDouble(0)==9&&clean.getJSONArray(1).getDouble(1)==10&&clean.getJSONArray(1).getString(2).equals("tail")&&clean.getJSONArray(1).getBoolean(3),"clamp and preserve music");
         ok(logs.toString().contains("12 gốc · 2 hợp lệ · 10 bỏ (1 ngoài video) · 1 clamp"),"mixed counts");
@@ -70,7 +72,75 @@ final class SubtitleResolverTest {
         cache.clear();
         System.out.println("PASS BV1fhU4z2EsA timeline regression: 3170/3173, clamp, invalid cues, cache");
     }
+    static void probeRegression()throws Exception{
+        List<String> paths=new ArrayList<>(),logs=new ArrayList<>();
+        BiliSubtitle.probe(media(1,"456"),(u,max)->{
+            paths.add(u.encodedPath());
+            switch(u.encodedPath()){
+                case "/x/web-interface/nav":return nav().put("code",-101);
+                case "/x/player/wbi/v2":
+                    ok(u.queryParameter("w_rid")!=null&&u.queryParameter("cid").equals("456"),"probe signs actual WBI query");
+                    return catalogue(true);
+                case "/x/player/v2":throw new java.net.SocketTimeoutException();
+                case "/x/v2/dm/view":
+                    ok(u.queryParameter("oid").equals("456")&&u.queryParameter("aid").equals("123"),"probe DM identity");
+                    return catalogue(false,track("ai-zh","https://aisubtitle.hdslb.com/fixture.json"));
+                default:throw new AssertionError("probe must not fetch CDN");
+            }
+        },logs::add);
+        ok(paths.equals(Arrays.asList("/x/web-interface/nav","/x/player/wbi/v2","/x/player/v2","/x/v2/dm/view")),"probe separately regardless of earlier outcomes");
+        String report=String.join("\n",logs);
+        ok(report.contains("khóa WBI hợp lệ")&&report.contains("cần đăng nhập")&&report.contains("timeout")&&report.contains("1 URL vi/zh hợp lệ"),"separate statuses");
+        ok(!report.contains("fixture.json")&&!report.contains("w_rid"),"no signed URLs in report");
+        paths.clear();logs.clear();
+        BiliSubtitle.probe(media(1,"456"),(u,max)->{
+            paths.add(u.encodedPath());
+            if(u.encodedPath().endsWith("/nav"))throw new java.net.SocketTimeoutException();
+            return new JSONObject().put("code",0).put("data",new JSONObject());
+        },logs::add);
+        ok(paths.equals(Arrays.asList("/x/web-interface/nav","/x/player/v2","/x/v2/dm/view")),"nav failure never prevents other probes");
+        ok(logs.toString().contains("thiếu khóa WBI")&&logs.toString().contains("Thiếu catalogue"),"missing catalogue distinct from no tracks");
+        System.out.println("PASS independent subtitle API probe, WBI/DM identity, timeout/login/schema, no CDN access or signed URL logging");
+    }
+    static void fastFallbackRegression()throws Exception{
+        JSONObject initial=media(1,"456");List<String> calls=new ArrayList<>();
+        JSONObject dm=BiliSubtitle.resolve(initial,(u,max)->{
+            calls.add(u.encodedPath());
+            switch(u.encodedPath()){
+                case "/x/web-interface/nav":return nav();
+                case "/x/player/wbi/v2":return catalogue(true);
+                case "/x/v2/dm/view":return catalogue(false,track("ai-zh","https://aisubtitle.hdslb.com/dm.json"));
+                case "/dm.json":return body();
+                default:throw new AssertionError("unnecessary legacy request: "+u.encodedPath());
+            }
+        },x->{});
+        ok(dm.getJSONObject("metadata").getString("method").equals("dm"),"guest DM track after login-restricted WBI");
+        ok(calls.size()==4&&!calls.contains("/x/player/v2"),"skip redundant legacy player after valid WBI");
+        calls.clear();
+        JSONObject none=BiliSubtitle.resolve(initial,(u,max)->{
+            calls.add(u.encodedPath());if(u.encodedPath().endsWith("/nav"))return nav();
+            if(u.encodedPath().equals("/x/player/v2"))throw new AssertionError("redundant legacy request");
+            return catalogue(false);
+        },x->{});
+        ok(none.getString("source").equals("none")&&calls.size()==3,"authoritative absence without redundant player");
+        calls.clear();
+        fails(initial,(u,max)->{
+            if(u.encodedPath().endsWith("/nav"))return nav();
+            if(u.encodedPath().equals("/x/player/v2"))throw new AssertionError("redundant legacy request");
+            if(u.host().equals("api.bilibili.com")){
+                JSONObject[] choices=new JSONObject[5];
+                for(int i=0;i<choices.length;i++)choices[i]=track("zh","https://aisubtitle.hdslb.com/"+i+".json");
+                return catalogue(false,choices);
+            }
+            calls.add(u.encodedPath());throw new SocketTimeoutException();
+        },"CDN timeouts remain errors, not absence");
+        ok(calls.size()==BiliSubtitle.MAX_DOWNLOADS&&BiliSubtitle.MAX_DOWNLOADS==3,"bounded unique downloads");
+        ok(BiliSubtitle.NETWORK_BUDGET_MS==15000&&BiliSubtitle.API_TIMEOUT_MS==5000&&BiliSubtitle.CDN_TIMEOUT_MS==5000,"short network budget");
+        System.out.println("PASS skip duplicate player catalogue, retain DM guest fallback, CDN cap and error semantics");
+    }
     public static void main(String[] args)throws Exception{
+        fastFallbackRegression();
+        probeRegression();
         timelineRegression();
         JSONObject initial=media(2,"456");List<String> logs=new ArrayList<>();
         JSONObject result=BiliSubtitle.resolve(initial,(u,max)->{

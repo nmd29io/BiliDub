@@ -41,7 +41,55 @@ final class AdaptivePlaybackTest {
             SpeechSyncTest.check(out.starts==2,"seek within group starts from target cue");
         }finally{p.close();}
     }
+    static void lazyMusic()throws Exception{
+        AtomicLong now=new AtomicLong(100);Output out=new Output();
+        java.util.concurrent.atomic.AtomicInteger silent=new java.util.concurrent.atomic.AtomicInteger();
+        Playback p=new Playback(new Playback.Renderer(){
+            public byte[] render(String lang,JSONArray lines,java.util.function.Consumer<String> cb)throws Exception{
+                SpeechSyncTest.check(!MusicCue.isMusic(lines.getString(0)),"music must not synthesize");
+                cb.accept(lines.getString(0));return SpeechSyncTest.wav(100);
+            }
+            public void translateContext(String lang,JSONArray lines,CueContext ctx,java.util.function.Consumer<String> cb)throws Exception{
+                cb.accept("translated");silent.incrementAndGet();
+            }
+        },out,now::get,null);
+        java.lang.reflect.Field field=Playback.class.getDeclaredField("music");field.setAccessible(true);
+        try{
+            p.setSkipMusic(true);
+            JSONArray cues=new JSONArray();
+            for(int i=0;i<7000;i++){
+                JSONArray cue=new JSONArray().put(i*10).put(i*10+2).put(i==0||i==6999?"♪ sample":"dialogue");
+                if(i==3500)cue.put(true); // Explicit metadata or legacy cached positive flag.
+                cues.put(cue);
+            }
+            String id=p.load("zh",cues);
+            synchronized(p){
+                byte[] states=(byte[])field.get(p);
+                for(int i=0;i<states.length;i++)SpeechSyncTest.check(states[i]==(i==3500?2:0),"no eager music scan");
+                SpeechSyncTest.check(p.row(id,3500).music,"legacy metadata flag");
+                Playback.Row snapshot=p.rowForSearch(id,6999);
+                SpeechSyncTest.check(states[6999]==0,"bulk transcript snapshot does not classify");
+                SpeechSyncTest.check(p.rowMusic(id,6999,snapshot)&&states[6999]==2,"lazy on transcript display");
+                SpeechSyncTest.check(!p.row(id,5000).music&&states[5000]==1,"memoize dialogue too");
+                SpeechSyncTest.check(states[4999]==0,"unseen cue stays unknown");
+            }
+            p.sync(state(id,1,0,true,false,false,1));waitFor(()->silent.get()>0);
+            synchronized(p){
+                byte[] states=(byte[])field.get(p);
+                SpeechSyncTest.check(states[0]==2&&states[1000]==0,"classify only within current lookahead");
+                SpeechSyncTest.check(out.current<0,"marked music does not play TTS");
+            }
+            p.sync(state(id,2,35000,false,true,false,1));waitFor(()->silent.get()>1);
+            synchronized(p){
+                byte[] states=(byte[])field.get(p);
+                SpeechSyncTest.check(states[1000]==0&&states[3500]==2,"seek skips untouched cues");
+            }
+            id=p.load("zh",new JSONArray("[[0,2,'dialogue']]"));
+            synchronized(p){SpeechSyncTest.check(((byte[])field.get(p))[0]==0&&!p.row(id,0).music,"new track resets memo");}
+        }finally{p.close();}
+    }
     public static void main(String[] args)throws Exception{
+        lazyMusic();
         mergedSpeech();
         AtomicLong now=new AtomicLong(100);Output out=new Output();
         Playback p=new Playback((l,items,cb)->{cb.accept(items.getString(0));return SpeechSyncTest.wav(3200);},out,now::get,null);

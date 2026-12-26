@@ -59,8 +59,8 @@ final class CueMergePolicy {
         this.gapMs=Math.max(100,Math.min(1500,gapMs));this.maxSeconds=Math.max(2,Math.min(12,maxSeconds));
     }
     boolean same(CueMergePolicy p){return mode==p.mode&&gapMs==p.gapMs&&maxSeconds==p.maxSeconds;}
-    int count(int at,double[] starts,double[] ends,String[] lines,boolean[] music){
-        if(mode==OFF||music[at])return 1;
+    int count(int at,double[] starts,double[] ends,String[] lines,java.util.function.IntPredicate music){
+        if(mode==OFF||music.test(at))return 1;
         int preset=mode;
         if(preset==AUTO){
             int end=Math.min(starts.length-1,at+5);
@@ -73,7 +73,7 @@ final class CueMergePolicy {
         while(count<4&&at+count<lines.length){
             int next=at+count;String before=lines[next-1].trim(),after=lines[next].trim();
             double distance=starts[next]-ends[next-1];
-            if(music[next]||distance<-.15||distance>gap||ends[next]-starts[at]>span||chars+after.length()>350
+            if(music.test(next)||distance<-.15||distance>gap||ends[next]-starts[at]>span||chars+after.length()>350
                 ||after.matches("^[—–-].*")||before.matches(".*[？！?!。.!？]$")&&distance>.12
                 ||after.matches("^[^：:]{1,12}[：:].*"))break;
             count++;chars+=after.length();
