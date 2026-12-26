@@ -1,7 +1,7 @@
 name: BiliDub Base
 on:
   push:
-    branches: [main, review/v0.12.41]
+    branches: [main, review/v0.12.41, review/v0.12.56-x-asr]
     tags: ['v*']
     paths-ignore: ['**/*.md']
   workflow_dispatch:
