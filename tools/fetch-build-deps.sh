@@ -41,3 +41,5 @@ get atomicfu.jar "$central/org/jetbrains/kotlinx/atomicfu-jvm/0.27.0/atomicfu-jv
 get r8-new.jar "$google/com/android/tools/r8/8.13.19/r8-8.13.19.jar" 7712edbae6a71f35937ffc1bd5f4c202919ef2a5e58d3c3544015a868a3cf457
 get mpv.aar "$central/io/github/abdallahmehiz/mpv-android-lib-android/0.2.1/mpv-android-lib-android-0.2.1.aar" 2d52aae094ae873e09441f9936b381a119e38c48b7a645c63cb9a049a20dab9a
 get sherpa.aar 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar' 0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087
+
+get jsoup.jar "$central/org/jsoup/jsoup/1.21.2/jsoup-1.21.2.jar" f05496e255734759f0d4b5632da7b24f81313147c78c69e90ad045d096191344

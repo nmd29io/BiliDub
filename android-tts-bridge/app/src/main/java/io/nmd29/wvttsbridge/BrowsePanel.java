@@ -30,25 +30,26 @@ final class BrowsePanel {
     private final String[] labels={"Khám phá","Thư viện","Cài đặt"};
     private int page=EXPLORE;
     private int bottomInset;
-    void inset(int px){bottomInset=px;if(feed!=null)feed.inset(px+dp(56));if(xFeed!=null)xFeed.inset(px+dp(56));if(history!=null)history.inset(px+dp(56));if(xHistory!=null)xHistory.inset(px+dp(56));settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+px+dp(56));}
+    void inset(int px){bottomInset=px;if(feed!=null)feed.inset(px+dp(56));if(xFeed!=null)xFeed.inset(px+dp(56));if(webFeed!=null)webFeed.inset(px+dp(56));if(history!=null)history.inset(px+dp(56));if(xHistory!=null)xHistory.inset(px+dp(56));settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+px+dp(56));}
     private boolean active;
     private FeedPanel feed;
     private XProfilePanel xFeed;private boolean xPlatform;
+    private WebSourcePanel webFeed;private boolean webPlatform;
     private LibraryPanel history,xHistory;
     private LibraryPanel library(){return xPlatform?xHistory:history;}
     BrowsePanel(Activity a,HomePanel settings,Consumer<VideoOpenRequest> open){
         this.a=a;this.settings=settings;this.open=open;
-        xPlatform=TtsChoices.prefs(a).getBoolean("browseX",false);page=Math.max(EXPLORE,Math.min(SETTINGS,TtsChoices.prefs(a).getInt("browsePage",EXPLORE)));
+        xPlatform=TtsChoices.prefs(a).getBoolean("browseX",false);webPlatform=TtsChoices.prefs(a).getBoolean("browseWeb",false);page=Math.max(EXPLORE,Math.min(SETTINGS,TtsChoices.prefs(a).getInt("browsePage",EXPLORE)));
         view=new LinearLayout(a);view.setOrientation(1);
         view.setBackgroundColor(UiStyle.bg(a));
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(4),dp(8),dp(4));
         title=new TextView(a);title.setTextSize(23);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{if(page!=SETTINGS)choosePlatform();});
-        searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.openSearch();});header.addView(searchIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.openSearch();});header.addView(searchIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
         content=new SwipePager(a,new SwipePager.Host(){
             public boolean canStart(int direction,float x,float y){
                 int target=page+direction;return active&&target>=EXPLORE&&target<=SETTINGS
-                    &&!(page==EXPLORE&&xPlatform&&xFeed!=null&&xFeed.handlesSwipe(direction,x,y))
-                    &&!(page==EXPLORE&&!xPlatform&&feed!=null&&feed.handlesSwipe(direction,x,y))&&!(page==HISTORY&&library()!=null&&library().handlesSwipe(direction,x,y));
+                    &&!(page==EXPLORE&&!webPlatform&&xPlatform&&xFeed!=null&&xFeed.handlesSwipe(direction,x,y))
+                    &&!(page==EXPLORE&&!webPlatform&&!xPlatform&&feed!=null&&feed.handlesSwipe(direction,x,y))&&!(page==HISTORY&&library()!=null&&library().handlesSwipe(direction,x,y));
             }
             public boolean busy(){return outgoingPage!=null||dragMotion!=null;}
             public void drag(float dx){dragPage(dx);}
@@ -66,9 +67,9 @@ final class BrowsePanel {
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private Button button(String text,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
     private void style(){
-        searchIcon.setVisibility(page==EXPLORE?View.VISIBLE:View.GONE);
-        title.setText(page==EXPLORE?(xPlatform?"BiliDub · X ▾":"BiliDub ▾"):page==HISTORY?(xPlatform?"Thư viện · X ▾":"Thư viện · Bilibili ▾"):labels[page]);
-        title.setClickable(page!=SETTINGS);title.setContentDescription(page!=SETTINGS?"Chọn nền tảng · "+(xPlatform?"X":"Bilibili"):labels[page]);
+        searchIcon.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);
+        title.setText(page==EXPLORE?(webPlatform?"BiliDub · Web ▾":xPlatform?"BiliDub · X ▾":"BiliDub ▾"):page==HISTORY?(xPlatform?"Thư viện · X ▾":"Thư viện · Bilibili ▾"):labels[page]);
+        title.setClickable(page!=SETTINGS);title.setContentDescription(page!=SETTINGS?"Chọn nền tảng · "+(page==EXPLORE&&webPlatform?"Web":xPlatform?"X":"Bilibili"):labels[page]);
         for(int i=0;i<nav.length;i++){
             Button b=nav[i];NativeTabs.style(b,i==page);b.setBackground(UiStyle.ripple(a,Color.TRANSPARENT,12));
             b.setCompoundDrawablesWithIntrinsicBounds(null,new BottomTabIcon(a,i,b.getCurrentTextColor()),null,null);
@@ -84,7 +85,7 @@ final class BrowsePanel {
         if(target<EXPLORE||target>SETTINGS)return;
         cancelPageSwipe();if(target==page)return;
         finishSlide();int direction=Integer.signum(target-page);View previous=content.getChildAt(0);
-        if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(library()!=null)library().active(false);
+        if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);
         page=target;rememberNavigation();style();moveHighlight(true);
         if(!active){content.removeAllViews();return;}
         boolean slide=previous!=null&&content.getWidth()>0&&NativeMotion.enabled()&&view.isShown();
@@ -104,9 +105,9 @@ final class BrowsePanel {
         View current=content.getChildAt(0);if(current!=null)NativeMotion.reset(current);
     }
     private View pagePreview(int target){
-        if(target==EXPLORE&&xPlatform&&xFeed!=null)xFeed.prepareScope();
+        if(target==EXPLORE&&!webPlatform&&xPlatform&&xFeed!=null)xFeed.prepareScope();
         if(target==HISTORY&&library()!=null)library().prepareScope();
-        View cached=target==EXPLORE?(xPlatform?(xFeed==null?null:xFeed.view):(feed!=null&&feed.validScope()?feed.view:null)):target==HISTORY?(library()==null?null:library().view):settings.view;
+        View cached=target==EXPLORE?(webPlatform?(webFeed==null?null:webFeed.view):xPlatform?(xFeed==null?null:xFeed.view):(feed!=null&&feed.validScope()?feed.view:null)):target==HISTORY?(library()==null?null:library().view):settings.view;
         if(cached!=null&&cached.getParent()==null)return cached;
         TextView placeholder=new TextView(a);placeholder.setText(labels[target]);placeholder.setGravity(Gravity.CENTER);placeholder.setBackgroundColor(UiStyle.bg(a));return placeholder;
     }
@@ -138,21 +139,27 @@ final class BrowsePanel {
     private void finishPageSwipe(int target){
         clearDragPreview();dragOffset=0;View current=content.getChildAt(0);if(current!=null)NativeMotion.reset(current);
         if(target>=0&&target!=page){
-            if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(library()!=null)library().active(false);
+            if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);
             page=target;rememberNavigation();style();content.removeAllViews();if(active)attach();
         }
         moveHighlight(false);
     }
     private void cancelPageSwipe(){if(dragMotion!=null){dragMotion.cancel();dragMotion=null;}if(dragPreview!=null||dragOffset!=0)finishPageSwipe(-1);}
-    boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==HISTORY&&library()!=null&&library().back())return true;if(page==EXPLORE)return xPlatform?xFeed!=null&&xFeed.back():feed!=null&&feed.back();select(EXPLORE);return true;}
+    boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==HISTORY&&library()!=null&&library().back())return true;if(page==EXPLORE)return !webPlatform&&(xPlatform?xFeed!=null&&xFeed.back():feed!=null&&feed.back());select(EXPLORE);return true;}
     void active(boolean visible){
         if(active==visible)return;active=visible;
         if(visible){attach();}
-        else {cancelPageSwipe();finishSlide();if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(library()!=null)library().active(false);}
+        else {cancelPageSwipe();finishSlide();if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);}
     }
     private void attach(){
         scrollingHeader.allow(page!=SETTINGS);settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+bottomInset+dp(56));
         if(page==EXPLORE){
+            if(webPlatform){
+                if(webFeed==null)webFeed=new WebSourcePanel(a,open);
+                webFeed.active(true);webFeed.inset(bottomInset+dp(56));
+                if(webFeed.view.getParent()!=content){if(outgoingPage==null)content.removeAllViews();content.addView(webFeed.view,new FrameLayout.LayoutParams(-1,-1));}
+                return;
+            }
             if(xPlatform){
                 if(xFeed==null)xFeed=new XProfilePanel(a,raw->open.accept(VideoOpenRequest.open(raw)));
                 xFeed.resume();xFeed.inset(bottomInset+dp(56));
@@ -172,13 +179,18 @@ final class BrowsePanel {
         }
     }
  
-    private void detach(){View child=content.getChildAt(0);if(child!=null)NativeMotion.reset(child);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(library()!=null)library().active(false);content.removeAllViews();}
-    void close(){cancelPageSwipe();finishSlide();if(highlightMotion!=null)highlightMotion.cancel();active(false);if(feed!=null){feed.close();feed=null;}if(xFeed!=null){xFeed.close();xFeed=null;}if(history!=null){history.close();history=null;}if(xHistory!=null){xHistory.close();xHistory=null;}content.removeAllViews();}
-    private void rememberNavigation(){TtsChoices.prefs(a).edit().putBoolean("browseX",xPlatform).putInt("browsePage",page).apply();}
+    private void detach(){View child=content.getChildAt(0);if(child!=null)NativeMotion.reset(child);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);content.removeAllViews();}
+    void close(){cancelPageSwipe();finishSlide();if(highlightMotion!=null)highlightMotion.cancel();active(false);if(feed!=null){feed.close();feed=null;}if(xFeed!=null){xFeed.close();xFeed=null;}if(webFeed!=null){webFeed.close();webFeed=null;}if(history!=null){history.close();history=null;}if(xHistory!=null){xHistory.close();xHistory=null;}content.removeAllViews();}
+    private void rememberNavigation(){TtsChoices.prefs(a).edit().putBoolean("browseX",xPlatform).putBoolean("browseWeb",webPlatform).putInt("browsePage",page).apply();}
     private void choosePlatform(){
-        new AlertDialog.Builder(a).setTitle("Nền tảng").setSingleChoiceItems(new String[]{"Bilibili","X · video"},xPlatform?1:0,(dialog,index)->{
-            dialog.dismiss();boolean next=index==1;if(next==xPlatform)return;
-            cancelPageSwipe();finishSlide();detach();xPlatform=next;rememberNavigation();style();if(active)attach();
+        boolean explore=page==EXPLORE;
+        String[] platforms=explore?new String[]{"Bilibili","X · video","Web · RSS / HTML"}:new String[]{"Bilibili","X · video"};
+        new AlertDialog.Builder(a).setTitle("Nền tảng").setSingleChoiceItems(platforms,explore&&webPlatform?2:xPlatform?1:0,(dialog,index)->{
+            dialog.dismiss();boolean nextWeb=explore&&index==2,nextX=index==1;
+            if(explore&&nextWeb==webPlatform&&(nextWeb||nextX==xPlatform)||!explore&&nextX==xPlatform)return;
+            cancelPageSwipe();finishSlide();detach();
+            if(explore)webPlatform=nextWeb;if(!nextWeb)xPlatform=nextX;
+            rememberNavigation();style();if(active)attach();
         }).setNegativeButton("Đóng",null).show();
     }
     private void linkDialog(){

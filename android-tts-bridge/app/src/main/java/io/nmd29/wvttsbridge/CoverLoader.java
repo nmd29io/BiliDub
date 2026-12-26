@@ -27,28 +27,31 @@ final class CoverLoader {
         if("pbs.twimg.com".equalsIgnoreCase(u.host()))return u.newBuilder().setQueryParameter("name","small").build().toString();
         return u.newBuilder().encodedPath(CoverPath.thumbnail(u.encodedPath())).build().toString();
     }
-    static void bind(ImageView v,String raw,long epoch){
-        String url=validated(raw),key=epoch+":"+url;
+    static void bind(ImageView v,String raw,long epoch){bind(v,raw,epoch,false);}
+    static void bindWeb(ImageView v,String raw,long epoch){bind(v,raw,epoch,true);}
+    private static void bind(ImageView v,String raw,long epoch,boolean web){
+        String url=web?WebVideoMetadata.publicLink(raw,raw):validated(raw),key=epoch+":"+url;
         if(key.equals(v.getTag())&&(v.getDrawable()!=null||bindings.containsKey(v)))return;
         v.setTag(key);v.setImageDrawable(null);
         Object token=new Object();bindings.put(v,token);
-        bindAttempt(new WeakReference<>(v),url,key,epoch,token,0);
+        bindAttempt(new WeakReference<>(v),url,key,epoch,token,0,web);
     }
-    private static void bindAttempt(WeakReference<ImageView> ref,String url,String key,long epoch,Object token,int attempt){
+    private static void bindAttempt(WeakReference<ImageView> ref,String url,String key,long epoch,Object token,int attempt,boolean web){
         ImageView v=ref.get();
         if(v==null||!key.equals(v.getTag())||bindings.get(v)!=token)return;
         if(!FeedCache.usable(epoch)||url.isEmpty()||(attempt>0&&!v.isAttachedToWindow())){bindings.remove(v);return;}
-        load(v.getContext(),url,epoch,bitmap->{
+        load(v.getContext(),url,epoch,web,bitmap->{
             ImageView img=ref.get();
             if(img==null||!key.equals(img.getTag())||bindings.get(img)!=token)return;
             if(bitmap!=null){bindings.remove(img);img.setImageBitmap(bitmap);}
-            else if(attempt==0&&FeedCache.usable(epoch))UI.postDelayed(()->bindAttempt(ref,url,key,epoch,token,1),1500);
+            else if(attempt==0&&FeedCache.usable(epoch))UI.postDelayed(()->bindAttempt(ref,url,key,epoch,token,1,web),1500);
             else bindings.remove(img);
         });
     }
     /** Main-thread API: all callbacks are delivered on main, including cache hits. */
-    static void load(Context context,String raw,long epoch,Consumer<Bitmap> result){
-        String url=validated(raw),key=epoch+":"+url;
+    static void load(Context context,String raw,long epoch,Consumer<Bitmap> result){load(context,raw,epoch,false,result);}
+    private static void load(Context context,String raw,long epoch,boolean web,Consumer<Bitmap> result){
+        String url=web?WebVideoMetadata.publicLink(raw,raw):validated(raw),key=epoch+":"+url;
         if(url.isEmpty()||!FeedCache.usable(epoch)){result.accept(null);return;}
         Bitmap hit=FeedCovers.get(url);if(hit!=null){result.accept(hit);return;}
         Long fail=failed.get(key);if(fail!=null&&SystemClock.elapsedRealtime()-fail<1000){result.accept(null);return;}
@@ -59,9 +62,9 @@ final class CoverLoader {
         try{IO.execute(()->{
             Bitmap bitmap=FeedCovers.read(app,url,epoch);
             if(bitmap==null&&FeedCache.usable(epoch)){
-                String thumb=thumbnailUrl(url);
-                bitmap=fetch(app,thumb,url,epoch);
-                if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))bitmap=fetch(app,url,url,epoch);
+                String thumb=web?url:thumbnailUrl(url);
+                bitmap=fetch(app,thumb,url,epoch,web);
+                if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))bitmap=fetch(app,url,url,epoch,web);
             }
             Bitmap decoded=bitmap;UI.post(()->{List<Consumer<Bitmap>> callbacks=pending.remove(key);if(callbacks==null)return;
                 Bitmap value=FeedCache.usable(epoch)?decoded:null;
@@ -71,14 +74,13 @@ final class CoverLoader {
             });
         });}catch(RejectedExecutionException e){pending.remove(key);result.accept(null);}
     }
-    private static Bitmap fetch(Context app,String request,String key,long epoch){
+    private static Bitmap fetch(Context app,String request,String key,long epoch,boolean web){
         Request.Builder bld=new Request.Builder().url(request);
-        if(XMetadata.cover(key).isEmpty())bld.header("Referer","https://www.bilibili.com/");
-        try(Response r=HTTP.newCall(bld.build()).execute()){
+        if(!web&&XMetadata.cover(key).isEmpty())bld.header("Referer","https://www.bilibili.com/");
+        try(Response r=(web?WebSource.HTTP:HTTP).newCall(bld.build()).execute()){
             ResponseBody b=r.body();
             if(r.isSuccessful()&&b!=null&&!b.source().request(1048577L))return FeedCovers.store(app,key,b.bytes(),epoch);
         }catch(Exception ignored){}
         return null;
     }
 }
-

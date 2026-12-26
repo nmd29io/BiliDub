@@ -46,9 +46,9 @@ final class CacheOptions {
             LinearLayout caches=group("cache","Cache Android",true);
             item(caches,"tts","Âm thanh TTS","Xóa",()->confirm("Xóa cache TTS?","Giữ model, bản dịch và cài đặt.",disk::clearAudio));
             item(caches,"samples","Mẫu nghe thử Piper","Xóa",()->confirm("Xóa mẫu Piper?","Giữ model và âm thanh TTS.",disk::clearSamples));
-            item(caches,"biliLists","Danh sách Bilibili",null,null);item(caches,"platformLists","Danh sách X / thư viện",null,null);
+            item(caches,"biliLists","Danh sách Bilibili",null,null);item(caches,"platformLists","Danh sách X / thư viện",null,null);item(caches,"webLists","Danh sách nguồn web",null,null);
             item(caches,"covers","Ảnh thu nhỏ",null,null);item(caches,"titles","Dịch tiêu đề",null,null);
-            action(caches,"Xóa cache Bilibili / X",()->confirm("Xóa cache Bilibili / X?","Xóa danh sách, vị trí cuộn, ảnh và dịch tiêu đề. Không xóa lịch sử xem.",()->FeedCache.clearAll(a)));
+            action(caches,"Xóa cache Bilibili / X / web",()->confirm("Xóa cache Bilibili / X / web?","Xóa danh sách, vị trí cuộn, ảnh và dịch tiêu đề. Không xóa lịch sử xem.",()->FeedCache.clearAll(a)));
             item(caches,"subtitles","Phụ đề gốc","Xóa",()->confirm("Xóa phụ đề gốc?","Giữ bản dịch, TTS và lịch sử.",subtitles::clear));
             item(caches,"asr","Kết quả ASR","Xóa",()->confirm("Xóa cache ASR?","Giữ model ASR và TTS.",()->AsrSegmentCache.clear(a)));
             item(caches,"mpvCache","Bộ đệm MPV",null,null);item(caches,"otherCache","Cache khác",null,null);

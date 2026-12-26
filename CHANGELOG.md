@@ -2,6 +2,12 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.61 (prepared)
+- Add optional Web source in Explore: public HTTPS RSS/Atom/Media RSS, JSON-LD, Open Graph and CSS-based HTML lists with native video rows.
+- Save sources and selection; separate bounded web list snapshots with shared cover/title cache, pull refresh and restore before networking.
+- Inspect generic video metadata and copy detected public media links; supported Bilibili/X links still open through the original MPV path. No generic playback engine or JavaScript interception.
+- [Release review](docs/releases/v0.12.61.md).
+
 ## v0.12.60
 - Move generated TTS WAVs and Piper preview WAV/metadata from filesDir to Android cacheDir; preserve cache identities, timestamps and legacy read fallback on migration failure.
 - Group storage overview into runtime, offline models, Android cache and persistent data; show actual bytes and explicit cache-only clear actions.

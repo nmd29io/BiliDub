@@ -95,3 +95,10 @@ X: `XSource` gọi guest hoặc session GraphQL trực tiếp; `XGraphql` xử l
 
 **Thư viện:** BrowsePanel chọn nền tảng cho LibraryPanel (Đã xem/Đã thích/Đã lưu); giữ trang, chỉ tải trang được chọn. PlatformVideoPanel/PlatformVideoRows dùng chung phân trang, dịch tiêu đề, bố cục, ảnh và hủy request. BiliLibrary đọc video thích gần đây, thư mục sưu tập và Xem sau; XTimeline đọc Likes/Bookmarks đúng phiên. HistoryRepository giữ thêm xuid riêng trên máy, vẫn lưu device history; không đồng bộ lịch sử xem X lên/xuống vì chưa có API web xác minh. Đổi nền tảng lọc lịch sử; xóa trên máy chỉ ảnh hưởng nền tảng đã chọn.
 
+
+
+### Public web sources (0.12.61)
+
+Explore has a third optional Web source; the Bilibili/X library and playback contracts remain unchanged. WebSourcePanel stores up to 24 configurations in `web_sources_v1`; auto discovers RSS/Atom declared by HTML (up to two attempts), parses Media RSS enclosure/thumbnail, JSON-LD VideoObject/Movie/TVSeries/TVEpisode/TVSeason and nested ItemList/@graph, or applies user-provided CSS selectors using Jsoup. Metadata detail merges JSON-LD, Open Graph/Twitter cards and native HTML video/source. No JavaScript, private network targets, embedded players, cookie forwarding or generic stream resolution. Public direct media candidates are transient and can be copied; only existing supported Bilibili/X links are opened by MPV.
+
+WebSnapshot uses the existing FeedCache atomic IO/epochs, under `cache/explore-v1/web-lists` with independent 4 MiB/32-file LRU, seven-day TTL, 200 rows/source and logical scroll anchors. It stores page metadata, not detected stream URLs; apparent token/signature URLs are excluded. Generic HTTPS thumbnails use existing cover workers and shared LRU, only via the opt-in public DNS policy. WebSource requests use cancellable OkHttp, manual HTTPS redirects (max three), public DNS addresses and 2 MiB documents; no JS or credentials. Explicit refresh failures keep the old visible list.

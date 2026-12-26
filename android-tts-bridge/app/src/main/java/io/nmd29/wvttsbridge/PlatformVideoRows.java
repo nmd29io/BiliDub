@@ -31,7 +31,7 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     String title(int i){VideoListItem r=rows.get(i);return TitleRepository.enabled(host)?translated.getOrDefault(r.key(),r.title()):r.title();}
     String detail(int i){return rows.get(i).detail();}
     boolean hasCoverSlot(int i){return !rows.get(i).url().isEmpty();}
-    void cover(int i,ImageView target){String url=rows.get(i).cover();if(active&&validScope())CoverLoader.bind(target,url,FeedCache.epoch());else{target.setTag(null);target.setImageBitmap(FeedCovers.get(url));}}
+    void cover(int i,ImageView target){String url=rows.get(i).cover();if(active&&validScope()){if(rows.get(i) instanceof WebVideoMetadata.Item)CoverLoader.bindWeb(target,url,FeedCache.epoch());else CoverLoader.bind(target,url,FeedCache.epoch());}else{target.setTag(null);target.setImageBitmap(FeedCovers.get(url));}}
     boolean validScope(){return scope.equals(accountScope.get());}
     PlayerIconButton chooser(String text){return VideoRows.chooser(host,text,()->layout,next->{if(!accounts&&!closed){VideoRows.save(host,preference,next);change(list,next);}});}
     void accounts(boolean value){accounts=value;change(list,value?VideoLayout.LIST:VideoRows.preference(host,preference));}

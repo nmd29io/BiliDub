@@ -93,6 +93,13 @@ final class FeedCache {
             if(usable(epoch)&&data.length<=MAX_LIST_BYTES)writeBlob(dir(app,"platform-lists"),key,data,LIST_QUOTA,32);
         }});
     }
+    static void readWeb(Context c,String key,long epoch,java.util.function.Consumer<byte[]> done){
+        Context app=c.getApplicationContext();IO.execute(()->{byte[] data=usable(epoch)?readBlob(dir(app,"web-lists"),key,MAX_LIST_BYTES):null;done.accept(usable(epoch)?data:null);});
+    }
+    static void saveWeb(Context c,String key,byte[] data,long epoch){
+        Context app=c.getApplicationContext();IO.execute(()->{synchronized(DISK){if(usable(epoch)&&data.length<=MAX_LIST_BYTES)writeBlob(dir(app,"web-lists"),key,data,LIST_QUOTA,32);}});
+    }
+    static void removeWeb(Context c,String key){Context app=c.getApplicationContext();IO.execute(()->{synchronized(DISK){if(validKey(key))new File(dir(app,"web-lists"),key).delete();}});}
     private static File dir(Context c,String type){return new File(new File(c.getCacheDir(),"explore-v1"),type);}
     private static boolean validKey(String key){return key!=null&&key.matches("[a-f0-9]{64}");}
     static byte[] readBlob(File directory,String key,int max){

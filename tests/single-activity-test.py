@@ -213,8 +213,8 @@ print('PASS independent DASH video suspension, managed dialog dismissal and late
 
 # Build 105 UI only: retain playback service/Surface contracts and cache scope.
 covers=(java/'CoverLoader.java').read_text();cache=(java/'CacheOptions.java').read_text();choices=(java/'TtsChoices.java').read_text()
-assert 'CoverPath.thumbnail(u.encodedPath())' in covers and 'fetch(app,thumb,url,epoch)' in covers
-assert 'bindings.get(img)!=token' in covers and 'bindAttempt(ref,url,key,epoch,token,1)' in covers
+assert 'CoverPath.thumbnail(u.encodedPath())' in covers and 'fetch(app,thumb,url,epoch,web)' in covers
+assert 'bindings.get(img)!=token' in covers and 'bindAttempt(ref,url,key,epoch,token,1,web)' in covers
 assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
 assert 'Spinner audio;' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
 assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
@@ -382,7 +382,7 @@ assert 'seen.add(row.key())' in x_panel and 'next.equals(after)' in x_panel
 assert 'if(active&&scope.equals(accountScope())' in x_panel
 assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
 assert 'CoverLoader.bind(target,url,FeedCache.epoch())' in x_rows and 'TitleRepository.Job' in x_rows
-assert 'if(XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
+assert 'if(!web&&XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
 assert 'media.isX&&media.portraitVideo&&portraitFullscreen' in overlay
 assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),xPortraitFullscreen())' in overlay
 assert '(immersive()&&!xPortraitFullscreen())' in overlay
@@ -456,3 +456,13 @@ disk=(java/"DiskCache.java").read_text()
 assert 'new File(c.getCacheDir(),AudioCacheMigration.DIRECTORY)' in disk
 assert 'new File(c.getFilesDir(),AudioCacheMigration.DIRECTORY)' in disk
 assert 'migrateAudio()' in cache and 'StorageInventory.snapshot(a)' in cache
+# v0.12.61: separate web-source configuration, bounded cache and no playback engine changes.
+web=(java/'WebSourcePanel.java').read_text();web_source=(java/'WebSource.java').read_text();web_cache=(java/'WebSnapshot.java').read_text()
+assert 'new WebSourcePanel(a,open)' in browse and 'putBoolean("browseWeb",webPlatform)' in browse
+assert 'new PlatformVideoRows(' in web and 'FeedCache.readWeb(' in web and 'FeedCache.saveWeb(' in web
+assert 'generation==token' in web and 'FeedCache.usable(e)' in web and 'request.browse(config)' in web
+assert 'followRedirects(false)' in web_source and 'publicAddress(ip)' in web_source
+assert 'WebVideoMetadata.mediaLink(r.page)' in web_cache and '.put(r.media)' not in web_cache
+assert 'if(!web&&XMetadata.cover(key).isEmpty())' in covers and 'CoverLoader.bindWeb' in (java/'PlatformVideoRows.java').read_text()
+assert 'WebSource' not in (java/'MediaOpenCoordinator.java').read_text()
+print('PASS isolated web source list/cache, cancellation, public URL policy and unchanged media resolution')
