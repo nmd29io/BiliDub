@@ -11,6 +11,7 @@ final class XSource implements AutoCloseable {
     private static final Pattern URL=Pattern.compile("https?://[^\\s<>]+",Pattern.CASE_INSENSITIVE);
     private static final Pattern STATUS=Pattern.compile("/(?:[A-Za-z0-9_]{1,50}|i/web|i)/status/([1-9][0-9]{0,19})(?:/video/([1-4]))?/?");
     private volatile boolean closed;
+    private Call running;
     private final OkHttpClient client;
     private final XSession session;
     private String guest;
@@ -105,9 +106,11 @@ final class XSource implements AutoCloseable {
         catch(JSONException e){throw new IOException(label+" · JSON không hợp lệ");}
     }
     private String body(Request request,String label)throws Exception{
-        if(closed)throw new IOException("Đã hủy");
-        Call call=client.newCall(request);
-        if(closed)call.cancel();
+        final Call call;
+        synchronized(this){
+            if(closed)throw new IOException("Đã hủy");
+            call=client.newCall(request);running=call;
+        }
         try(Response r=call.execute()){
             if(!r.isSuccessful()||r.body()==null){
                 String hint=(r.code()==401||r.code()==403)?(session==null?" · có thể cần đăng nhập":" · phiên hoặc quyền truy cập bị từ chối; thử đăng nhập lại"):r.code()==429?" · giới hạn request":r.code()==404?(session==null&&label.equals("X · PROFILE")?" · danh sách video có thể cần đăng nhập":" · endpoint/bài chưa khả dụng"):"";
@@ -117,11 +120,17 @@ final class XSource implements AutoCloseable {
             return r.body().string();
         }catch(java.io.InterruptedIOException e){throw new IOException(label+" · hết thời gian/chưa nhận đủ dữ liệu");}
         catch(IOException e){if(e.getMessage()!=null&&e.getMessage().startsWith(label+" · "))throw e;throw new IOException(label+" · "+e.getClass().getSimpleName());}
+        finally{synchronized(this){if(running==call)running=null;}}
     }
     private static String category(Exception e){
         String msg=e.getMessage();
         if(msg!=null&&(msg.startsWith("X · ")))return msg;
         return e.getClass().getSimpleName();
     }
-    public void close(){closed=true;client.dispatcher().cancelAll();client.connectionPool().evictAll();client.dispatcher().executorService().shutdown();}
+    public synchronized void close(){
+        if(closed)return;
+        closed=true;
+        NetworkCleanup.close(client,running);
+    }
 }
+

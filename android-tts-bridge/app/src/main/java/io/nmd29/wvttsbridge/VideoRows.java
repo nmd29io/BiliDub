@@ -25,6 +25,7 @@ abstract class VideoRows extends BaseAdapter {
     abstract String title(int i);
     abstract String detail(int i);
     abstract void cover(int i,ImageView image);
+    boolean hasCoverSlot(int i){return true;}
     static VideoLayout preference(Activity a,String key){return VideoLayout.parse(a.getSharedPreferences("video_layouts",0).getString(key,"LIST"));}
     static void save(Activity a,String key,VideoLayout value){a.getSharedPreferences("video_layouts",0).edit().putString(key,value.name()).apply();}
     static PlayerIconButton chooser(Activity a,String label,java.util.function.Supplier<VideoLayout> selected,java.util.function.Consumer<VideoLayout> apply){
@@ -58,7 +59,7 @@ abstract class VideoRows extends BaseAdapter {
         for(int c=0;c<layout.columns;c++){
             int index=layout.item(position)+c;Card card=(Card)row.getChildAt(c);
             if(index>=size()){card.setVisibility(View.INVISIBLE);card.setOnClickListener(null);card.setOnLongClickListener(null);card.image.setImageDrawable(null);card.image.setTag(null);continue;}
-            card.setVisibility(View.VISIBLE);card.title.setText(title(index));card.detail.setText(detail(index));cover(index,card.image);
+            card.setVisibility(View.VISIBLE);card.title.setText(title(index));card.detail.setText(detail(index));card.image.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);
             boolean individual=layout==VideoLayout.GRID&&click!=null;
             card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
             card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);

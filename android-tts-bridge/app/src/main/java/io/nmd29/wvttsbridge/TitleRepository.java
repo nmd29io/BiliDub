@@ -15,9 +15,10 @@ final class TitleRepository {
     interface Result {void batch(Map<String,String> translated);void done(String error);}
     private static final LinkedHashMap<String,String> cache=new LinkedHashMap<>(128,.75f,true);
     private static final SingleFlight<String,String> flights=new SingleFlight<>();
-    static boolean needsTranslation(String title){
-        for(int at=0;at<title.length();){int cp=title.codePointAt(at);if(Character.UnicodeScript.of(cp)==Character.UnicodeScript.HAN)return true;at+=Character.charCount(cp);}return false;
-    }
+    static boolean needsTranslation(String title){return TitleRef.hasHan(title);}
+    static boolean needsTranslation(TitleRef row){return needsTranslation(row.originalTitle(),row.multilingual());}
+    static boolean needsTranslation(String text,boolean multilingual){return TitleRef.needsTranslation(text,multilingual);}
+    static boolean supported(Settings config,String text,boolean multilingual){return TitleRef.supported(config.isApi(),text,multilingual);}
     // Preserve existing disk keys for already-normalized titles and current translator profile.
     static String key(Settings config,String title){return CueContext.hash("feed-title-v1",config.cacheProfile(),TitleRef.normalize(title));}
     private static synchronized String get(String key){return cache.get(key);}
@@ -46,7 +47,7 @@ final class TitleRepository {
                     Exception batchFailure=null;
                     try{
                         for(int i=start;i<Math.min(start+size,rows.size());i++){
-                            TitleRef row=rows.get(i);if(!needsTranslation(row.originalTitle()))continue;
+                            TitleRef row=rows.get(i);if(!supported(config,row.originalTitle(),row.multilingual()))continue;
                             String key=key(config,row.originalTitle()),hit=get(key);
                             if(hit==null){hit=FeedCache.title(c,key);if(hit!=null)put(key,hit,epoch);}
                             if(hit!=null){values.put(row.titleId(),hit);continue;}

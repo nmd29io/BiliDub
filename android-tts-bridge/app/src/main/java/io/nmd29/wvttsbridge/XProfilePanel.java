@@ -5,118 +5,63 @@ import android.app.AlertDialog;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
-import java.util.*;
 import java.util.function.Consumer;
 
-/** Native video-only X explorer; session changes invalidate rows and in-flight requests. */
+/** X explorer: each page owns its rows and cursor; swipe previews never make requests. */
 final class XProfilePanel {
     final LinearLayout view;
     private final Activity host;
     private final EditText handle;
-    private final TextView status;
-    private final Button more,account,forYou,following;
-    private final ListView list;
-    private final BaseAdapter adapter;
-    private final ArrayList<XTimeline.Row> rows=new ArrayList<>();
-    private final HashSet<String> seen=new HashSet<>();
-    private XSource job;
-    private int generation;
-    private String current="",cursor="",scope="";
-    private XTimeline.Mode mode=XTimeline.Mode.FOR_YOU;
-    private boolean active,loaded;
+    private final Button account;
+    private final XVideoPanel[] videos;
+    private final PlayerContentTabs tabs;
+    private final Switch translateTitles;
+    private boolean syncingTitles,resumed;
+    private int page;
     XProfilePanel(Activity a,Consumer<String> open){
         host=a;view=new LinearLayout(a);view.setOrientation(1);view.setPadding(dp(12),0,dp(12),dp(4));view.setBackgroundColor(UiStyle.bg(a));
-        LinearLayout tabs=new LinearLayout(a);tabs.setGravity(Gravity.CENTER_VERTICAL);
-        forYou=button("Dành cho bạn",()->switchMode(XTimeline.Mode.FOR_YOU));following=button("Đang theo dõi",()->switchMode(XTimeline.Mode.FOLLOWING));
-        tabs.addView(forYou,new LinearLayout.LayoutParams(0,-2,1));tabs.addView(following,new LinearLayout.LayoutParams(0,-2,1));account=button("Đăng nhập",this::account);tabs.addView(account);view.addView(tabs);
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
         handle=new EditText(a);handle.setSingleLine(true);handle.setTextSize(15);handle.setHint("Từ khóa hoặc @tài khoản");handle.setImeOptions(EditorInfo.IME_ACTION_SEARCH);row.addView(handle,new LinearLayout.LayoutParams(0,-2,1));
-        row.addView(button("Tìm",this::search));view.addView(row);
+        row.addView(button("Tìm",this::search));account=button("Đăng nhập",this::account);row.addView(account);view.addView(row);
         handle.setOnEditorActionListener((v,id,e)->{if(id==EditorInfo.IME_ACTION_SEARCH){search();return true;}return false;});
-        status=new TextView(a);status.setTextSize(13);status.setPadding(dp(5),dp(6),dp(5),dp(6));view.addView(status);
-        list=new ListView(a);list.setNestedScrollingEnabled(true);list.setDividerHeight(dp(1));
-        more=button("Tải thêm",()->load(false));more.setVisibility(View.GONE);list.addFooterView(more,null,false);
-        adapter=new BaseAdapter(){
-            public int getCount(){return rows.size();}
-            public Object getItem(int i){return rows.get(i);}
-            public long getItemId(int i){return i;}
-            public View getView(int i,View recycled,ViewGroup parent){
-                VideoRow r=recycled instanceof VideoRow?(VideoRow)recycled:new VideoRow();
-                XTimeline.Row item=rows.get(i);r.label.setText(item.label);
-                r.cover.setVisibility(item.url.isEmpty()?View.GONE:View.VISIBLE);
-                CoverLoader.bind(r.cover,item.cover,FeedCache.epoch());
-                return r;
-            }
-        };list.setAdapter(adapter);
-        list.setOnItemClickListener((p,v,i,id)->{if(i>=0&&i<rows.size()){XTimeline.Row r=rows.get(i);if(!r.url.isEmpty())open.accept(r.url);else profile(r.handle);}});
-        view.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-    }
-    private final class VideoRow extends LinearLayout{
-        final ImageView cover;final TextView label;
-        VideoRow(){
-            super(host);setGravity(Gravity.CENTER_VERTICAL);setPadding(dp(4),dp(7),dp(4),dp(7));
-            cover=new ImageView(host);cover.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.setBackgroundColor(0xff202020);
-            LinearLayout.LayoutParams image=new LinearLayout.LayoutParams(dp(124),dp(72));image.rightMargin=dp(10);addView(cover,image);
-            label=new TextView(host);label.setTextSize(14);label.setMaxLines(5);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            addView(label,new LinearLayout.LayoutParams(0,-2,1));
-        }
+        translateTitles=new Switch(a);translateTitles.setText("Dịch tiêu đề");translateTitles.setTextSize(14);translateTitles.setChecked(TitleRepository.enabled(a));view.addView(translateTitles,new LinearLayout.LayoutParams(-2,dp(44)));
+        translateTitles.setOnCheckedChangeListener((v,on)->{if(!syncingTitles)TitleRepository.setEnabled(a,on);});
+        Consumer<XTimeline.Row> select=r->{if(!r.url.isEmpty())open.accept(r.url);else profile(r.handle);};
+        videos=new XVideoPanel[]{new XVideoPanel(a,XTimeline.Mode.FOR_YOU,select),new XVideoPanel(a,XTimeline.Mode.FOLLOWING,select),new XVideoPanel(a,XTimeline.Mode.VIDEO_SEARCH,select)};
+        tabs=new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view,videos[2].view},new String[]{"Dành cho bạn","Đang theo dõi","Tìm kiếm"},()->{},this::selectPage);
+        view.addView(tabs,new LinearLayout.LayoutParams(-1,0,1));
     }
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String label,Runnable action){Button b=new Button(host);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setMinimumWidth(0);b.setMinWidth(0);b.setOnClickListener(v->action.run());return b;}
     void focus(){handle.requestFocus();handle.post(()->((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).showSoftInput(handle,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));}
-    void inset(int px){list.setClipToPadding(false);list.setPadding(0,0,0,px);}
+    void inset(int px){for(XVideoPanel panel:videos)panel.inset(px);}
+    boolean handlesSwipe(int direction,float x,float y){return tabs.handlesSwipe(direction,x,y);}
+    boolean back(){if(page==0)return false;tabs.selectPage(0);return true;}
     private void style(){
         account.setText(XSessionStore.present(host)?"Tài khoản":"Đăng nhập");
-        NativeTabs.style(forYou,mode==XTimeline.Mode.FOR_YOU);NativeTabs.style(following,mode==XTimeline.Mode.FOLLOWING);
+        translateTitles.setVisibility(videos[page].mode()==XTimeline.Mode.PEOPLE_SEARCH?View.GONE:View.VISIBLE);
     }
+    private void selectPage(int index){
+        videos[page].active(false);page=index;style();if(resumed)videos[page].active(true);
+    }
+    /** Check cached data before a swipe preview; no request starts here. */
+    boolean prepareScope(){boolean changed=false;for(XVideoPanel panel:videos)changed|=panel.prepareScope();if(changed)style();return changed;}
     void resume(){
-        active=true;
-        String next=XSessionStore.scope(host);
-        boolean changed=!next.equals(scope);if(changed){scope=next;clearRows();mode=XTimeline.Mode.FOR_YOU;current="";}
-        style();
-        if(changed||!loaded){
-            if(XSessionStore.present(host)||mode==XTimeline.Mode.PROFILE)load(true);
-            else status.setText("Guest · mở link công khai hoặc nhập @tài khoản. Đăng nhập để xem feed và tìm kiếm.");
-        }
+        prepareScope();resumed=true;
+        syncingTitles=true;translateTitles.setChecked(TitleRepository.enabled(host));syncingTitles=false;
+        style();videos[page].active(true);
     }
-    void suspend(){active=false;if(job!=null){cancel();status.setText(rows.isEmpty()?"Đã dừng tải · chọn lại tab hoặc tìm kiếm":"Đã dừng tải thêm");more.setVisibility(cursor.isEmpty()?View.GONE:View.VISIBLE);}}
-    void close(){suspend();clearRows();}
-    private void cancel(){generation++;XSource previous=job;job=null;if(previous!=null)previous.close();}
-    private void clearRows(){cancel();rows.clear();seen.clear();adapter.notifyDataSetChanged();cursor="";loaded=false;more.setVisibility(View.GONE);}
+    void suspend(){resumed=false;tabs.cancel();for(XVideoPanel panel:videos)panel.active(false);}
+    void close(){suspend();for(XVideoPanel panel:videos)panel.close();}
     private void account(){XAccountOptions.show(host,this::resume);}
-    private boolean requireSession(){if(XSessionStore.present(host))return true;status.setText("Cần đăng nhập X cho chức năng này.");return false;}
-    private void switchMode(XTimeline.Mode m){if(!requireSession())return;mode=m;current="";style();load(true);}
-    private void profile(String name){mode=XTimeline.Mode.PROFILE;current=name;handle.setText("@"+name);style();load(true);}
+    private void profile(String name){handle.setText("@"+name);select(XTimeline.Mode.PROFILE,name);}
+    private void select(XTimeline.Mode mode,String query){videos[2].select(mode,query);tabs.select(2);style();}
     private void search(){
         String q=handle.getText().toString().trim();
         if(q.isEmpty()||q.length()>300){handle.setError("Nhập từ khóa hoặc @tài khoản");return;}
         ((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(handle.getWindowToken(),0);handle.clearFocus();
         if(q.startsWith("@")&&q.substring(1).matches("[A-Za-z0-9_]{1,15}")){profile(q.substring(1));return;}
-        if(!requireSession())return;
-        new AlertDialog.Builder(host).setTitle("Tìm kiếm X").setItems(new String[]{"Video","Tài khoản"},(d,i)->{mode=i==0?XTimeline.Mode.VIDEO_SEARCH:XTimeline.Mode.PEOPLE_SEARCH;current=q;style();load(true);}).setNegativeButton("Hủy",null).show();
-    }
-    private void load(boolean reset){
-        if(!active||(!reset&&cursor.isEmpty()))return;
-        if(mode!=XTimeline.Mode.PROFILE&&!requireSession())return;
-        cancel();if(reset)clearRows();
-        final int request=generation;final String q=current,next=cursor,requestScope=XSessionStore.scope(host);final XTimeline.Mode m=mode;
-        final XSession session;
-        try{session=XSessionStore.read(host);}catch(Exception e){status.setText("X · không đọc được phiên · đăng nhập lại");return;}
-        final XSource source=new XSource(session);job=source;more.setVisibility(View.GONE);status.setText("Đang tải…");
-        new Thread(()->{
-            try(XSource ignored=source){
-                XTimeline.Page page=source.browse(m,q,next);
-                host.runOnUiThread(()->{
-                    if(!active||generation!=request||!requestScope.equals(XSessionStore.scope(host)))return;job=null;loaded=true;
-                    for(XTimeline.Row item:page.rows)if(rows.size()<500&&seen.add(item.key())){rows.add(item);}
-                    adapter.notifyDataSetChanged();
-                    cursor=rows.size()>=500||next.equals(page.cursor)?"":page.cursor;
-                    status.setText(rows.size()+(m==XTimeline.Mode.PEOPLE_SEARCH?" tài khoản":" video")+(page.rows.isEmpty()?" · trang này không có kết quả phù hợp":""));more.setVisibility(cursor.isEmpty()?View.GONE:View.VISIBLE);
-                });
-            }catch(Exception e){host.runOnUiThread(()->{
-                if(!active||generation!=request||!requestScope.equals(XSessionStore.scope(host)))return;job=null;loaded=true;
-                String detail=e.getMessage();status.setText(detail!=null&&detail.startsWith("X · ")?detail:"X · chưa tải được · "+e.getClass().getSimpleName());more.setVisibility(cursor.isEmpty()?View.GONE:View.VISIBLE);
-            });}
-        },"x-browse").start();
+        if(!XSessionStore.present(host)){videos[page].message("Cần đăng nhập X để tìm kiếm.");return;}
+        new AlertDialog.Builder(host).setTitle("Tìm kiếm X").setItems(new String[]{"Video","Tài khoản"},(d,i)->select(i==0?XTimeline.Mode.VIDEO_SEARCH:XTimeline.Mode.PEOPLE_SEARCH,q)).setNegativeButton("Hủy",null).show();
     }
 }

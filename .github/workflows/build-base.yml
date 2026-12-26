@@ -130,6 +130,14 @@ jobs:
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{XMetadata,TrackInfo}.java tests/XMetadataTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.XMetadataTest
+      - name: Test X session, timeline and title language policy
+        run: |
+          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
+          cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar:$RUNNER_TEMP/bilidub-tests"
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliFeed,TitleRef,XGraphql,XTimeline,XSession,XSource,XTransactionId,VideoId,NativeMedia,SeriesInfo,StreamQuality}.java tests/{XSessionTimelineTest,XSourceTest,TitleLanguageTest}.java
+          for name in XSessionTimelineTest XSourceTest TitleLanguageTest; do
+            java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
+          done
       - name: Build compact unsigned Base
         shell: bash
         run: |

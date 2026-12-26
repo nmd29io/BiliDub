@@ -109,12 +109,17 @@ final class XTimeline {
         String id=u.optString("rest_id");if(!id.matches("[1-9][0-9]{0,19}"))throw new IOException("X · ID tài khoản không hợp lệ");
         return id;
     }
-    static final class Row{
+    static final class Row implements TitleRef{
         final String label,url,handle,cover;
         Row(String label,String url,String handle,String cover){this.label=label;this.url=url;this.handle=handle;this.cover=cover;}
         static Row video(XMetadata.Entry e){return new Row(e.label(),e.url,"",e.cover);}
         static Row account(String name,String handle){return new Row(XMetadata.bounded(name,100)+"\n@"+handle,"",handle,"");}
         String key(){return url.isEmpty()?"@"+handle.toLowerCase(Locale.ROOT):url;}
+        String title(){int n=label.indexOf('\n');return n<0?label:label.substring(0,n);}
+        String detail(){int n=label.indexOf('\n');return n<0?"":label.substring(n+1);}
+        public String titleId(){return key();}
+        public String originalTitle(){return url.isEmpty()?"":title();}
+        public boolean multilingual(){return true;}
     }
     static final class Page{
         final List<Row> rows;final String cursor;

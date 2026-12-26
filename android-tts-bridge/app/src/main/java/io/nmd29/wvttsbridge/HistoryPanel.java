@@ -246,7 +246,7 @@ final class HistoryPanel implements AutoCloseable {
     private void translate(){
         if(!active||closed||job!=null||!TitleRepository.enabled(host))return;
         List<WatchEntry> pending=new ArrayList<>();
-        for(WatchEntry entry:all)if(TitleRepository.needsTranslation(entry.title)&&!titles.containsKey(entry.url)&&!attempted.contains(entry.url))pending.add(entry);
+        for(WatchEntry entry:all)if(TitleRepository.needsTranslation(entry)&&!titles.containsKey(entry.url)&&!attempted.contains(entry.url))pending.add(entry);
         if(pending.isEmpty())return;
         TitleRepository.Job t=new TitleRepository.Job();job=t;
         new Thread(()->t.run(host.getApplicationContext(),pending,new TitleRepository.Result(){

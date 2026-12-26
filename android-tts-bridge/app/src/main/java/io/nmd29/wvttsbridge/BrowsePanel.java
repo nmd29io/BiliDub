@@ -45,6 +45,7 @@ final class BrowsePanel {
         content=new SwipePager(a,new SwipePager.Host(){
             public boolean canStart(int direction,float x,float y){
                 int target=page+direction;return active&&target>=EXPLORE&&target<=SETTINGS
+                    &&!(page==EXPLORE&&xPlatform&&xFeed!=null&&xFeed.handlesSwipe(direction,x,y))
                     &&!(page==EXPLORE&&!xPlatform&&feed!=null&&feed.handlesSwipe(direction,x,y))&&!(page==HISTORY&&history!=null&&history.handlesSwipe(direction,x,y));
             }
             public boolean busy(){return outgoingPage!=null||dragMotion!=null;}
@@ -101,6 +102,7 @@ final class BrowsePanel {
         View current=content.getChildAt(0);if(current!=null)NativeMotion.reset(current);
     }
     private View pagePreview(int target){
+        if(target==EXPLORE&&xPlatform&&xFeed!=null)xFeed.prepareScope();
         View cached=target==EXPLORE?(xPlatform?(xFeed==null?null:xFeed.view):(feed!=null&&feed.validScope()?feed.view:null)):target==HISTORY?(history==null?null:history.view):settings.view;
         if(cached!=null&&cached.getParent()==null)return cached;
         TextView placeholder=new TextView(a);placeholder.setText(labels[target]);placeholder.setGravity(Gravity.CENTER);placeholder.setBackgroundColor(UiStyle.bg(a));return placeholder;
@@ -139,7 +141,7 @@ final class BrowsePanel {
         moveHighlight(false);
     }
     private void cancelPageSwipe(){if(dragMotion!=null){dragMotion.cancel();dragMotion=null;}if(dragPreview!=null||dragOffset!=0)finishPageSwipe(-1);}
-    boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==EXPLORE)return !xPlatform&&feed!=null&&feed.back();select(EXPLORE);return true;}
+    boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==EXPLORE)return xPlatform?xFeed!=null&&xFeed.back():feed!=null&&feed.back();select(EXPLORE);return true;}
     void active(boolean visible){
         if(active==visible)return;active=visible;
         if(visible){attach();}

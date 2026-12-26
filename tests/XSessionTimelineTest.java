@@ -43,11 +43,13 @@ final class XSessionTimelineTest{
         XTimeline.Page p=XTimeline.parse(home,XTimeline.Mode.FOR_YOU);
         check(p.rows.size()==1&&p.rows.get(0).url.endsWith(id+"/video/1")&&p.cursor.equals("next"),"home dedup and cursor");
         check(p.rows.get(0).cover.equals("https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/test.jpg"),"timeline cover");
+        check(p.rows.get(0).multilingual()&&p.rows.get(0).originalTitle().equals("Example")&&p.rows.get(0).detail().contains("0:03"),"video text distinct from author/duration");
         check(XTimeline.parse(home,XTimeline.Mode.FOLLOWING).rows.size()==1,"following");
         JSONObject hidden=new JSONObject(user.toString());hidden.getJSONObject("legacy").put("protected",true);
         check(XGraphql.preview(result(id,hidden)).isEmpty(),"no protected post preview");
         JSONObject people=wrap("search_by_raw_query","search_timeline","timeline",new JSONArray().put(entry(new JSONObject().put("itemContent",item("user_results",user)))));
-        check(XTimeline.parse(people,XTimeline.Mode.PEOPLE_SEARCH).rows.get(0).handle.equals("example"),"people results");
+        XTimeline.Row account=XTimeline.parse(people,XTimeline.Mode.PEOPLE_SEARCH).rows.get(0);
+        check(account.handle.equals("example")&&account.originalTitle().isEmpty(),"account rows not sent for title translation");
         JSONObject search=wrap("search_by_raw_query","search_timeline","timeline",entries);
         check(XTimeline.parse(search,XTimeline.Mode.VIDEO_SEARCH).rows.size()==1,"video search modules");
         JSONObject profile=new JSONObject().put("data",new JSONObject().put("user",new JSONObject().put("result",new JSONObject(user.toString()).put("timeline_v2",new JSONObject().put("timeline",home.getJSONObject("data").getJSONObject("home").getJSONObject("home_timeline_urt"))))));
@@ -64,21 +66,38 @@ final class XSessionTimelineTest{
         JSONObject comments=new JSONObject().put("data",new JSONObject().put("threaded_conversation_with_injections_v2",new JSONObject().put("instructions",new JSONArray().put(obj("type","TimelineAddEntries").put("entries",commentsEntries)))));
         XTimeline.Page replies=XTimeline.parseComments(comments,id);
         check(replies.rows.size()==1&&replies.rows.get(0).url.endsWith("1800000000000000001")&&replies.cursor.equals("more"),"only direct public replies and pagination");
+        check(replies.rows.get(0).title().contains("@example")&&replies.rows.get(0).detail().equals("Example"),"comment author separated from text");
         check(XTimeline.comments(id,"more").url().encodedPath().endsWith("/TweetDetail"),"direct comment operation");
         try(XSource guest=new XSource(new OkHttpClient())){try{guest.comments(id,"");throw new AssertionError("guest comments accepted");}catch(IOException expected){}}
         List<String> operations=new ArrayList<>();
         OkHttpClient fake=new OkHttpClient.Builder().addInterceptor(chain->{
             Request r=chain.request();operations.add(r.url().encodedPath());
             check(r.url().host().equals("x.com")&&r.header("Cookie")!=null&&r.header("x-guest-token")==null,"session uses X only");
+            if(r.method().equals("POST")){
+                okio.Buffer payload=new okio.Buffer();r.body().writeTo(payload);
+                check(new JSONObject(payload.readUtf8()).getJSONObject("variables").optString("cursor").equals("next"),"following cursor body");
+            }
             String body=r.url().encodedPath().endsWith("UserByScreenName")?profile.toString():r.url().encodedPath().endsWith("UserVideoTimeline")?profile.toString():r.url().encodedPath().endsWith("TweetDetail")?comments.toString():home.toString();
             return new Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(ResponseBody.create(MediaType.parse("application/json"),body)).build();
         }).build();
         try(XSource source=new XSource(fake,session)){
             check(source.browse(XTimeline.Mode.PROFILE,"example","").rows.size()==1,"direct profile");
             check(source.browse(XTimeline.Mode.FOR_YOU,"","").rows.size()==1,"direct session home");
+            check(source.browse(XTimeline.Mode.FOLLOWING,"","next").rows.size()==1,"direct following POST");
             check(source.comments(id,"").rows.size()==1,"direct X session comment");
         }
-        check(operations.size()==4,"no intermediary or guest activation during session");
+        check(operations.size()==5,"no intermediary or guest activation during session");
+        // A disposable client must shut down on the existing network-cleanup worker, never the caller.
+        java.util.concurrent.CountDownLatch cleaned=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<Thread> cleanupThread=new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicInteger shutdowns=new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.ThreadPoolExecutor executor=new java.util.concurrent.ThreadPoolExecutor(1,1,0,java.util.concurrent.TimeUnit.SECONDS,new java.util.concurrent.LinkedBlockingQueue<>()){
+            @Override public void shutdown(){cleanupThread.set(Thread.currentThread());shutdowns.incrementAndGet();super.shutdown();cleaned.countDown();}
+        };
+        XSource disposable=new XSource(new OkHttpClient.Builder().dispatcher(new Dispatcher(executor)).build(),session);
+        disposable.close();disposable.close();
+        check(cleaned.await(5,java.util.concurrent.TimeUnit.SECONDS)&&cleanupThread.get()!=Thread.currentThread()&&shutdowns.get()==1,"asynchronous idempotent X cleanup");
+        try{disposable.browse(XTimeline.Mode.FOLLOWING,"","");throw new AssertionError("closed source accepted");}catch(IOException expected){}
         for(String url:new String[]{"https://evil.test/x-web/file.js","https://abs.twimg.com.evil.test/x-web/file.js","https://abs.twimg.com/other/file.js"}){
             try{XTransactionId.asset(url);throw new AssertionError("unsafe signing asset");}catch(IOException expected){}
         }

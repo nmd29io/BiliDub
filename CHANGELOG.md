@@ -2,6 +2,12 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.57
+- Fix X crash during tab changes and Activity pause: cancel requests and close TLS on the existing background network cleanup executor.
+- Reuse native video rows, title translation and community panels for X; keep separate retained feed/search pages with swipe transitions and pull-to-refresh.
+- Animate portrait video collapse/expand with the content panel, retaining the player session.
+- [Release report](docs/releases/v0.12.57.md).
+
 ## v0.12.56
 - Compact eight-entry general settings, grouped platform preferences and conditional TTS actions; remove the read-only adaptive buffer row, display ASR readiness and prevent incompatible model selection.
 - X account management in General settings, shared with Explore; independent next-video MP4 quality preference (best / lowest known).

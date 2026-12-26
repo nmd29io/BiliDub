@@ -16,6 +16,7 @@ final class NativeMedia implements TitleRef {
     volatile String displayTitle;
     public String titleId(){return id;}
     public String originalTitle(){return title;}
+    public boolean multilingual(){return isX;}
     final java.util.List<StreamQuality> qualities;
     final int apiQuality;
     volatile boolean hasSubtitles,subtitlePending;

@@ -23,16 +23,20 @@ final class PlayerContentTabs extends LinearLayout {
     private ValueAnimator motion;
 
     PlayerContentTabs(Context c,View info,View comments,View transcript,View series,String seriesLabel,Runnable beforeSelect,IntConsumer selected){
+        this(c,series==null?new View[]{info,comments,transcript}:new View[]{info,comments,transcript,series},
+            series==null?new String[]{"Thông tin","Bình luận","Chép lời"}:new String[]{"Thông tin","Bình luận","Chép lời",seriesLabel},beforeSelect,selected);
+    }
+    PlayerContentTabs(Context c,View[] pages,String[] names,Runnable beforeSelect,IntConsumer selected){
         super(c);setOrientation(VERTICAL);this.beforeSelect=beforeSelect;this.selected=selected;
-        pages=series==null?new View[]{info,comments,transcript}:new View[]{info,comments,transcript,series};
+        this.pages=pages;
         bar=new LinearLayout(c);bar.setGravity(Gravity.CENTER_VERTICAL);addView(bar,new LayoutParams(-1,dp(36)));
         rail=new FrameLayout(c);bar.addView(rail,new LayoutParams(0,-1,1));
         LinearLayout buttons=new LinearLayout(c);rail.addView(buttons,new FrameLayout.LayoutParams(-1,-1));
         labels=new TextView[pages.length];
         for(int i=0;i<labels.length;i++){
             final int index=i;TextView label=new TextView(c);labels[i]=label;
-            label.setText(i==INFO?"Thông tin":i==COMMENTS?"Bình luận":i==TRANSCRIPT?"Chép lời":seriesLabel);label.setTextSize(pages.length==4?13:14);label.setGravity(Gravity.CENTER);
-            label.setSingleLine(true);label.setContentDescription(i==TRANSCRIPT?"Bản chép lời":label.getText());label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setOnClickListener(v->{beforeSelect.run();select(index);});
+            label.setText(names[i]);label.setTextSize(pages.length==4?13:14);label.setGravity(Gravity.CENTER);
+            label.setSingleLine(true);label.setContentDescription("Chép lời".equals(names[i])?"Bản chép lời":label.getText());label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setOnClickListener(v->{beforeSelect.run();select(index);});
             buttons.addView(label,new LayoutParams(0,-1,1));
         }
         indicator=new View(c);indicator.setBackgroundColor(UiStyle.accent(c));rail.addView(indicator,new FrameLayout.LayoutParams(1,dp(2),Gravity.BOTTOM|Gravity.LEFT));
@@ -56,7 +60,13 @@ final class PlayerContentTabs extends LinearLayout {
     void barVisible(boolean show){int visibility=show?VISIBLE:GONE;if(bar.getVisibility()!=visibility){cancel();bar.setVisibility(visibility);}}
     private void begin(int index){target=index;offset=0;pages[target].setVisibility(VISIBLE);pages[target].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);move(0);}
     void selectPage(int index){cancel();if(index>=0&&index<pages.length)complete(index);}
-    private void select(int index){
+    boolean handlesSwipe(int direction,float rawX,float rawY){
+        int next=active+direction;
+        if(next<0||next>=pages.length||!pager.isShown())return false;
+        int[] at=new int[2];pager.getLocationOnScreen(at);
+        return rawX>=at[0]&&rawX<at[0]+pager.getWidth()&&rawY>=at[1]&&rawY<at[1]+pager.getHeight();
+    }
+    void select(int index){
         cancel();if(index==active)return;
         begin(index);finish(true);
     }

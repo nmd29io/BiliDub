@@ -289,6 +289,8 @@ assert 'PlayerIconButton.FOLLOW' in overlay and 'Switch followBox' not in overla
 community=(java/'CommunityPanel.java').read_text()
 assert 'community-comment-v1' in community and 'translationAllowed.getAsBoolean()' in community
 assert 'commentsPanel.active(page==1)' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
+assert 'commentsPanel=new CommunityPanel(host,media)' in overlay and '((XSource)source).comments(id,offset)' in community
+assert 'TitleRepository.needsTranslation(r.message,isX)' in community and 'xComments' not in overlay
 print('PASS fullscreen panel, hold lock, anchored rule toolbar, visible comment translation wiring')
 
 # 112: compact inline transport, transcript short taps and explicit unknown-follow action.
@@ -367,18 +369,37 @@ print("PASS parallel CID-first subtitle handoff, single owner, cache path and ca
 
 # X thumbnails and portrait minimize retain the existing cover/session and drag pipelines.
 xp=(java/'XProfilePanel.java').read_text()
-assert 'private final BaseAdapter adapter' in xp and 'recycled instanceof VideoRow' in xp
-assert 'CoverLoader.bind(r.cover,item.cover,FeedCache.epoch())' in xp
+x_rows=(java/'XVideoRows.java').read_text()
+x_panel=(java/'XVideoPanel.java').read_text()
+assert 'new XVideoPanel(a,XTimeline.Mode.FOR_YOU,select)' in xp and 'new XVideoPanel(a,XTimeline.Mode.FOLLOWING,select)' in xp and 'new XVideoPanel(host,media,about,relatedHeading,' in overlay
+assert 'new XVideoRows(host,list,rows,related?VideoRows.RELATED:VideoRows.EXPLORE' in x_panel
+assert 'new XSource(' not in xp and '.browse(' not in xp
+assert x_panel.count('new XSource(')==1 and x_panel.count('source.browse(')==1
+assert 'job==source&&scope.equals(session)&&session.equals(XSessionStore.scope(host))' in x_panel
+assert 'previous=job;job=null;if(previous!=null)previous.close()' in x_panel
+assert 'boolean prepareScope(){' in x_panel and 'rows.clear();seen.clear();cursor="";loaded=false' in x_panel
+assert 'seen.add(row.key())' in x_panel and 'next.equals(page.cursor)' in x_panel
+assert 'if(active&&scope.equals(XSessionStore.scope(host))' in x_panel
+assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
+assert 'CoverLoader.bind(target,url,FeedCache.epoch())' in x_rows and 'TitleRepository.Job' in x_rows
 assert 'if(XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
 assert 'media.isX&&media.portraitVideo&&portraitFullscreen' in overlay
 assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),xPortraitFullscreen())' in overlay
 assert '(immersive()&&!xPortraitFullscreen())' in overlay
 print('PASS X cover recycling and portrait-only minimize wiring')
 assert 'xRelated.portraitCollapse(this::setXPortraitCompact)' in overlay
-assert 'xComments.portraitCollapse(this::setXPortraitCompact)' in overlay
+assert 'commentsPanel.portraitCollapse(this::setXPortraitCompact)' in overlay
 assert 'int vh=inlineVideoHeight(w,h)' in overlay
-assert 'xRelated.active(visible&&contentPage==0)' in overlay and 'xComments.active(visible&&contentPage==1)' in overlay
-print('PASS X inline portrait collapse, active-only community panels')
+assert 'xRelated.active(visible&&contentPage==0)' in overlay and 'commentsPanel.active(visible&&contentPage==1)' in overlay
+assert 'animateMini(previous,tabTop)' in overlay and 'transcript.animate().translationY(0)' in overlay
+assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view,videos[2].view}' in xp
+assert 'xFeed.handlesSwipe(direction,x,y)' in browse
+assert 'new PullRefreshLayout(host,list' in x_panel
+assert 'videos[page].active(false);page=index' in xp and 'if(resumed)videos[page].active(true)' in xp
+x_source=(java/'XSource.java').read_text()
+assert 'NetworkCleanup.close(client,running)' in x_source and 'client.connectionPool().evictAll()' not in x_source
+assert 'if(closed)return;' in x_source.split('public synchronized void close(){',1)[1]
+print('PASS X async cleanup, persistent swipe tabs, refresh and portrait animation')
 
 # X platform settings share one account action and affect only subsequent X media opens.
 x_options=(java/'XAccountOptions.java').read_text()

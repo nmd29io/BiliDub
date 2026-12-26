@@ -23,7 +23,7 @@ final class PlayerTitle implements AutoCloseable {
         if(closed)return;
         cancel();String next=TitleRepository.profile(host);
         if(!next.equals(profile)||!TitleRepository.enabled(host)){display.accept(item.title);profile=next;}
-        if(!TitleRepository.enabled(host)||!TitleRepository.needsTranslation(item.title))return;
+        if(!TitleRepository.enabled(host)||!TitleRepository.needsTranslation(item))return;
         TitleRepository.Job current=new TitleRepository.Job();job=current;
         new Thread(()->current.run(host.getApplicationContext(),Collections.singletonList(item),new TitleRepository.Result(){
             public void batch(Map<String,String> values){

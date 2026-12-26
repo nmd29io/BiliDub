@@ -17,6 +17,7 @@ final class WatchEntry implements TitleRef {
     }
     public String titleId(){return url;}
     public String originalTitle(){return title;}
+    public boolean multilingual(){return videoId!=null&&videoId.isX();}
     boolean matches(String query,String display){
         return (title+" "+display+" "+url).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
     }
