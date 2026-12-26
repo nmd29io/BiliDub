@@ -134,7 +134,7 @@ jobs:
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar:$RUNNER_TEMP/bilidub-tests"
-          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{TitleRef,XGraphql,XTimeline,XSession,XSource,XTransactionId}.java tests/{XSessionTimelineTest,TitleLanguageTest}.java
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliFeed,TitleRef,XGraphql,XTimeline,XSession,XSource,XTransactionId}.java tests/{XSessionTimelineTest,TitleLanguageTest}.java
           for name in XSessionTimelineTest TitleLanguageTest; do
             java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
           done
