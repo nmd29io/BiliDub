@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.12.66
+- Preload selected installed Piper, offline ASR and enabled VAD in the background when opening the app.
+- Retain one ASR recognizer and VAD across video switches; release or replace safely on the serial worker, keeping decoding and remote ASR job-scoped.
+- Add individual/all manual RAM release and preload controls; preserve model files, runtime, cache and user data. [Release review](docs/releases/v0.12.66.md).
+
 ## v0.12.65
 - Reuse Bilibili HTTP connections, accept alternate subtitle URL v2, distinguish API and CDN timeout budgets; log response stages and test actual CDN bodies from the player diagnostic.
 - Attach raw subtitles without waiting for whole translation-cache hydration; prioritize current cue and reuse exact legacy/stable cache keys.

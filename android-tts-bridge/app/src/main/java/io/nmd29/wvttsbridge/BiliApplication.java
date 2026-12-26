@@ -3,9 +3,9 @@ public final class BiliApplication extends android.app.Application {
     @Override public void onCreate(){super.onCreate();BridgeLog.init(this);CrashLog.install(this);BridgeLog.add("BiliDub · khởi động");
         new Thread(()->{LegacyVideoCache.clear(new java.io.File(getCacheDir(),"video-ranges"));TtsChoices.prefs(this).edit().remove("videoCacheMB").remove("mpvBufferMB").apply();new SubtitleCache(new java.io.File(getCacheDir(),"raw-subtitles")).trim(TtsChoices.prefs(this).getInt("subtitleCacheMB",32));DiskCache.get(this).migrateAudio();StorageInventory.clean(this);},"cache-migration").start();}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);
-        if(level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE)PiperRuntime.trimMemory("trim "+level);
+        if(level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE){PiperRuntime.trimMemory("trim "+level);ModelMemory.trimIdle();}
     }
-    @Override public void onLowMemory(){super.onLowMemory();PiperRuntime.trimMemory("low-memory");}
+    @Override public void onLowMemory(){super.onLowMemory();PiperRuntime.trimMemory("low-memory");ModelMemory.trimIdle();}
 }
 
 

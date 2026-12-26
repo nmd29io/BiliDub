@@ -86,6 +86,7 @@ public final class MainActivity extends Activity {
         voicePreview=new TtsPreview(this);
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
         browse=new BrowsePanel(this,home,this::openLink);root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
+        root.post(()->ModelMemory.startup(getApplicationContext()));
         String retained=PlaybackService.retainedId();
         lifecycleTrace("create restored="+(state!=null)+" retained="+(retained!=null));
         if(retained!=null)openPlayer(new Intent().putExtra("session",retained));

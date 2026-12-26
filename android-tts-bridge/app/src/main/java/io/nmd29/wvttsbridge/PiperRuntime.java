@@ -30,6 +30,13 @@ final class PiperRuntime {
         task.get();
     }
     static void warmSelected(Context c){if(available(c))get(c).warm();}
+    static void afterWork(Runnable done){WORK.execute(done);}
+    static synchronized String memoryStatus(){return shared==null?"Chưa nạp":shared.warming.get()?"Đang nạp…":shared.loaded.isEmpty()?"Chưa nạp":"Đã nạp";}
+    static void unloadSelected(Runnable done){WORK.execute(()->{
+        try{PiperRuntime current;synchronized(PiperRuntime.class){current=shared;}if(current!=null)current.release("thủ công");}
+        catch(Exception|LinkageError e){BridgeLog.add("Piper · lỗi giải phóng model");}
+        finally{done.run();}
+    });}
     static synchronized void releaseMemory(){if(shared!=null)shared.unload();}
     static synchronized void trimMemory(String reason){if(shared!=null)shared.requestTrim(reason);}
     private void touch(){lastUse=android.os.SystemClock.elapsedRealtime();}

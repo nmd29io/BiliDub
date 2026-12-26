@@ -43,6 +43,12 @@ Fullscreen title opens the retained content panel; handle drag translates only t
 - Bilibili ASR uses MediaDataSource backed by validated HTTPS 206 ranges (four 256 KiB LRU RAM blocks); X/Web retain native extractor transport. No MPV audio or runtime change, no disk audio.
 - Signed URLs and session cookies are not diagnostics. The source catalogue may change; fixture tests alone cannot prove live connectivity.
 
+## Model memory
+
+- On first MainActivity creation, enqueue Piper warmup for the installed selected native voice, then the selected/compatible offline ASR model and enabled installed VAD. No model downloads or remote ASR requests on startup; no MPV change. ASR configuration changes enqueue a refresh after the current job.
+- ASR jobs and preload share one serial worker; one local recognizer keyed by model/language and one VAD instance survive video changes. Each job still owns its extractor, audio ranges and recognizer stream. Remote ASR stays job-scoped. Close models on configuration mismatch or idle memory pressure.
+- Settings → Data and storage → Models in RAM: status, explicit warmup, release Piper, ASR, VAD or all while idle; gate new video opening until release completes. Pending preloads for unloaded components are invalidated. The next actual use loads again. No files, settings or caches are deleted; loaded JNI libraries may remain mapped.
+
 ## Translation, TTS and text rules
 
 ```text

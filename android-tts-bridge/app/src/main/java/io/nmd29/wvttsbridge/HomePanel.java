@@ -81,6 +81,7 @@ final class HomePanel {
         row("Lịch sử xem",()->HistoryOptions.show(a)).setText("Quản lý");
         row("Quản lý runtime và model",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class))).setText("MPV · Piper · Sherpa");
         row("Quản lý bộ nhớ",()->CacheOptions.show(a)).setText("Quản lý");
+        row("Model trong RAM",()->ModelMemory.show(a)).setText("Nạp / giải phóng");
 
         group("Chẩn đoán","Nhật ký, kiểm tra lỗi");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");

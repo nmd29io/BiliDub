@@ -483,9 +483,19 @@ print('PASS native X profile/interaction UI, account-scope refresh and confirmed
 # VAD changes only ASR input and preserves existing cache identities when unavailable/off.
 vad_job=(java/'AsrJob.java').read_text();vad_runtime=(java/'AsrVad.java').read_text();vad_cache=(java/'AsrSegmentCache.java').read_text()
 assert 'vad.select(samples)' in vad_job and 'boolean skip=quiet||window.silent()' in vad_job and 'if(skip){text=""' in vad_job
-assert vad_job.index('boolean skip=quiet||window.silent()') < vad_job.index('engine=AsrRecognizer.open(app,config)')
+assert vad_job.index('boolean skip=quiet||window.silent()') < vad_job.index('engine.recognize(window.audio(samples))')
 assert 'AsrSegmentCache.scope(app,media,config,false)' in vad_job and 'return vad?CueContext.hash(base,AsrVad.PROFILE):base;' in vad_cache
 assert 'SherpaLoader.prepare(AsrRuntime.file(c))' in vad_runtime and 'config.setNumThreads(1)' in vad_runtime
 assert 'vad.reset()' in vad_runtime and 'vad.flush()' in vad_runtime and 'SHA.equals(PiperModels.sha(model))' in vad_runtime
 assert '"OnlineStream", "Vad"' in (root/'tools/prepare-sherpa.py').read_text()
 print('PASS VAD before ASR inference, fallback, separate ASR cache and pinned Sherpa loader')
+
+memory=(java/'ModelMemory.java').read_text();resident=(java/'ResidentModel.java').read_text()
+assert 'ModelMemory.startup(getApplicationContext())' in (java/'MainActivity.java').read_text()
+assert 'PiperRuntime.afterWork' in memory and 'AsrJob.preload' in memory
+assert 'RuntimeAccess.beginMutation(PlaybackService.playbackInUse())' in memory
+assert 'ResidentModel<AsrRecognizer>' in vad_job and 'ResidentModel<AsrVad>' in vad_job
+assert 'if(engine!=null&&!"offline".equals(config.mode))engine.close()' in vad_job
+assert 'catch(InterruptedException e){throw e;} // A canceled stream' in vad_job
+assert 'release("thủ công")' in piper and 'Giải phóng tất cả' in memory
+print('PASS model startup warmup, serial retention, idle manual unload and playback gate')

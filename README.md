@@ -13,7 +13,7 @@ Native Android player for Bilibili and supported public X/Twitter videos with Vi
 - Translation: editable built-in Index Translate (35B/9B), Sáng Tác Việt or a separate custom OpenAI-compatible endpoint. API profiles can fetch model IDs via GET /models or accept a manual ID.
 - Android system TTS or optional offline Piper Native runtime and imported/downloaded voice models.
 - Adaptive dubbing, independent original/narration volume, optional ducking and text rules. General settings own persistent options; quick player controls keep mode, speed, quality and volume.
-- Independent subtitle, translation, audio and browsing caches.
+- Independent subtitle, translation, audio and browsing caches. Selected installed Piper/ASR/VAD models warm in the background, remain resident between videos and can be released from Settings → Data and storage → Models in RAM.
 
 ## Get started
 
