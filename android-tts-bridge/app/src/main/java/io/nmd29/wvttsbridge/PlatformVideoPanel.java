@@ -98,7 +98,7 @@ final class PlatformVideoPanel {
     void inset(int px){list.setClipToPadding(false);list.setPadding(0,0,0,px);}
     void select(XTimeline.Mode value,String text){
         if(closed||related||biliMode!=null)return;
-        prepareScope();remember();clear();mode=value;query=text;updateLayout();
+        boolean changed=prepareScope();if(!changed&&mode==value&&java.util.Objects.equals(query,text)){if(active&&!loaded&&job==null&&!restoring)restoreOrLoad();return;}remember();clear();mode=value;query=text;updateLayout();
         if(active)restoreOrLoad();
     }
     private void updateLayout(){
