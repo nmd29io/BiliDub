@@ -104,12 +104,12 @@ public final class HistoryPanel implements AutoCloseable {
     }
     private VideoRows rows(List<WatchEntry> data,Map<String,String> saved,VideoLayout layout,boolean cachedOnly,java.util.function.IntConsumer click,java.util.function.IntConsumer longClick){
         return new VideoRows(host,layout,116,68,3,15,true,click,longClick){
-            int size(){return data.size();}
-            Object entry(int i){return data.get(i);}
-            long stableId(int i){return data.get(i).url.hashCode();}
-            String title(int i){WatchEntry e=data.get(i);return TitleRepository.enabled(host)?saved.getOrDefault(e.url,e.title):e.title;}
-            String detail(int i){return HistoryViewModel.summary(data.get(i));}
-            void cover(int i,ImageView image){String url=data.get(i).cover;if(cachedOnly)image.setImageBitmap(FeedCovers.get(url));else CoverLoader.bind(image,url,FeedCache.epoch());}
+            public int size(){return data.size();}
+            public Object entry(int i){return data.get(i);}
+            public long stableId(int i){return data.get(i).url.hashCode();}
+            public String title(int i){WatchEntry e=data.get(i);return TitleRepository.enabled(host)?saved.getOrDefault(e.url,e.title):e.title;}
+            public String detail(int i){return HistoryViewModel.summary(data.get(i));}
+            public void cover(int i,ImageView image){String url=data.get(i).cover;if(cachedOnly)image.setImageBitmap(FeedCovers.get(url));else CoverLoader.bind(image,url,FeedCache.epoch());}
         };
     }
     public void inset(int px){bottom=px;list.setPadding(0,0,0,px);}
