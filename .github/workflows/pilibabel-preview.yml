@@ -1,0 +1,86 @@
+name: PiliBabel integration preview
+on:
+  push:
+    branches: [rewrite/v2-flutter]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: SiqYin/PiliBabel
+          ref: 89d2622b9f27dc756f4904ac3b82d79bd79344a4
+          path: upstream
+          persist-credentials: false
+      - name: Apply pinned source overlay
+        run: |
+          python3 rewrite/pilibabel/prepare.py upstream
+          git -C upstream diff --check
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test scheduler and Flutter timeline adapter
+        shell: bash
+        run: |
+          artifact=org/json/json/20240303/json-20240303.jar
+          curl -fsSL --max-time 45 "https://repo.maven.apache.org/maven2/$artifact" -o "$RUNNER_TEMP/json.jar" ||
+            curl -fsSL --max-time 45 "https://maven-central.storage-download.googleapis.com/maven2/$artifact" -o "$RUNNER_TEMP/json.jar"
+          src=upstream/android/app/src/main/java/io/nmd29/wvttsbridge
+          mkdir -p "$RUNNER_TEMP/tests"
+          javac -cp "$RUNNER_TEMP/json.jar" -d "$RUNNER_TEMP/tests" "$src"/{AdaptiveDubScheduler,SpeechSync,Playback,PlaybackTiming,CueContext,TrackInfo,MusicCue,SessionTrace,SpeechTextRules,SeekFeedback,TextRuleConfig,FlutterDubTimeline}.java tests/{SpeechSyncTest,AdaptivePlaybackTest,FlutterDubTimelineTest}.java
+          for test in SpeechSyncTest AdaptivePlaybackTest FlutterDubTimelineTest; do
+            java -cp "$RUNNER_TEMP/tests:$RUNNER_TEMP/json.jar" "io.nmd29.wvttsbridge.$test"
+          done
+  android-preview:
+    needs: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: SiqYin/PiliBabel
+          ref: 89d2622b9f27dc756f4904ac3b82d79bd79344a4
+          path: upstream
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare preview and source artifact
+        run: |
+          python3 rewrite/pilibabel/prepare.py upstream
+          cd upstream
+          zip -qr "$RUNNER_TEMP/BiliDub-PiliBabel-preview-source.zip" . -x '.git' '.git/*'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BiliDub-PiliBabel-preview-source
+          path: ${{ runner.temp }}/BiliDub-PiliBabel-preview-source.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.2'
+          cache: true
+      - name: Apply upstream Flutter SDK patches
+        working-directory: upstream
+        shell: pwsh
+        run: lib/scripts/patch.ps1 android
+      - name: Generate version metadata
+        working-directory: upstream
+        shell: pwsh
+        run: lib/scripts/build.ps1 android
+      - name: Build isolated debug APK
+        working-directory: upstream
+        run: flutter build apk --debug --target-platform android-arm64 --dart-define-from-file=pili_release.json --pub
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BiliDub-PiliBabel-preview-arm64
+          path: upstream/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
