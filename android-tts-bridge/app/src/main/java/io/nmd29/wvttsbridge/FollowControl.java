@@ -19,7 +19,10 @@ final class FollowControl {
         button=new Button(host);button.setAllCaps(false);button.setTextSize(13);button.setMinWidth(0);button.setMinimumWidth(0);
         button.setOnClickListener(v->click());render();
     }
-    private void render(){
+    private Button mirror;
+    void bindMirror(Button target){mirror=target;target.setOnClickListener(v->click());render();}
+    private void render(){renderPrimary();if(mirror!=null){mirror.setText(button.getText());mirror.setEnabled(button.isEnabled());}}
+    private void renderPrimary(){
         if("guest".equals(scope)){button.setText("Theo dõi");button.setEnabled(true);return;}
         button.setText(job!=null?"Đang tải…":state==-2?"Kênh của bạn":BiliCommunity.followed(state)?"Đã theo dõi":state==128?"Đã chặn":state==1?"Theo dõi riêng":state==0?"Theo dõi":"Theo dõi…");
         button.setEnabled(job==null&&(state==-1||BiliCommunity.canModify(state)));
@@ -80,5 +83,5 @@ final class FollowControl {
     }
     private boolean accept(int token,String expected){if(closed||token!=generation)return false;if(!expected.equals(BiliAccountStore.feedScope(host))){job=null;show();return false;}return true;}
     private void cancel(){generation++;if(job!=null){job.close();job=null;}}
-    void close(){closed=true;cancel();}
+    void close(){closed=true;mirror=null;cancel();}
 }
