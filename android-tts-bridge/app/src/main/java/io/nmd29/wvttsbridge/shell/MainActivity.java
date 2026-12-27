@@ -8,6 +8,8 @@ import io.nmd29.wvttsbridge.playback.MediaOpenAccess;
 import io.nmd29.wvttsbridge.runtime.ModelMemory;
 import io.nmd29.wvttsbridge.playback.PlayerMediaView;
 import io.nmd29.wvttsbridge.player_ui.PlayerOverlay;
+import io.nmd29.wvttsbridge.player_ui.PlayerUiConfig;
+import io.nmd29.wvttsbridge.settings.UiStudioStore;
 import io.nmd29.wvttsbridge.playback.PlayerSessionAccess;
 import io.nmd29.wvttsbridge.settings.PreferenceStore;
 import io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity;
@@ -111,7 +113,7 @@ public final class MainActivity extends Activity {
         com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this);UiStyle.window(this);
         mediaOpen=new AndroidMediaOpenAccess(this);
         voicePreview=new TtsPreview(this);
-        home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
+        home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home),this::editUiStudio);
         browse=new BrowsePanel(this,home,this::openLink);root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
         root.post(()->ModelMemory.startup(getApplicationContext()));
         String retained=playerSessions.retainedId();
@@ -119,6 +121,29 @@ public final class MainActivity extends Activity {
         if(retained!=null)openPlayer(new Intent().putExtra("session",retained));
         if(state==null)receiveShare(getIntent());
     }
+    /** Native import applies registered presentation only, without reopening media or views. */
+    public void editUiStudio(){
+        if(!canShowUiDialog())return;
+        UiStudioStore store=new UiStudioStore(new AndroidPreferenceStore(this),PlayerUiConfig.KEY,PlayerUiConfig.defaultJson(),PlayerUiConfig::canonicalJson);
+        android.widget.LinearLayout box=new android.widget.LinearLayout(this);box.setOrientation(1);box.setPadding(UiStyle.dp(this,12),0,UiStyle.dp(this,12),0);
+        android.widget.TextView help=new android.widget.TextView(this);help.setText("Dán JSON v2 hoặc v1. Áp dụng thay đổi View native; không mở lại video. Sao chép để xuất hoặc lưu bản dự phòng.");box.addView(help);
+        android.widget.EditText input=new android.widget.EditText(this);input.setTextSize(12);input.setTypeface(android.graphics.Typeface.MONOSPACE);input.setGravity(android.view.Gravity.TOP);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(56000)});box.addView(input,new android.widget.LinearLayout.LayoutParams(-1,UiStyle.dp(this,280)));
+        android.widget.TextView error=new android.widget.TextView(this);error.setTextColor(0xffd32f2f);box.addView(error);
+        try{input.setText(store.current().json);}catch(Exception e){error.setText("Không đọc được cấu hình");return;}
+        android.widget.Button backup=new android.widget.Button(this);backup.setText("Khôi phục cấu hình trước");backup.setAllCaps(false);box.addView(backup);
+        backup.setOnClickListener(v->{try{input.setText(store.previous().json);error.setText("");}catch(Exception e){error.setText("Chưa có cấu hình trước");}});
+        androidx.appcompat.app.AlertDialog dialog=new com.google.android.material.dialog.MaterialAlertDialogBuilder(UiStyle.material(this)).setTitle("BiliDub UI Studio · JSON").setView(box)
+            .setPositiveButton("Áp dụng",null).setNeutralButton("Mặc định",null).setNegativeButton("Đóng",null).create();
+        UiStyle.show(this,dialog);if(!dialog.isShowing())return;
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{try{input.setText(store.defaults().json);error.setText("");}catch(Exception e){error.setText("Không đọc được mặc định");}});
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            try{store.apply(store.parse(input.getText().toString()),this::applyStudioLayout);dialog.dismiss();}
+            catch(Exception e){error.setText("Cấu hình lỗi: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()));}
+        });
+    }
+    private void applyStudioLayout(){home.applyUiLayout();browse.applyUiLayout();if(player!=null)player.reloadUiFromStudio();}
     private TtsPreview voicePreview;
     public void stopVoicePreview(){if(voicePreview!=null)voicePreview.cancel();}
     public void runVoicePreview(java.util.function.BiConsumer<String,Boolean> message){if(voicePreview!=null)voicePreview.start(message);}

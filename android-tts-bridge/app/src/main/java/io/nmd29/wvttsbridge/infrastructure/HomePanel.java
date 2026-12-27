@@ -38,7 +38,10 @@ public final class HomePanel {
     public final TextView translator,engine,voice,account,xAccount;
     private final TextView profile,asrSummary,translationSummary,voiceSummary;
     private final LinearLayout dashboard,menu,systemTts;
-    private LinearLayout target,activePage;
+    private LinearLayout target,activePage,toolsBox;
+    private View[] menuNodes,dashboardNodes,toolNodes;
+    private final java.util.List<LinearLayout> categoryRows=new java.util.ArrayList<>(),optionRows=new java.util.ArrayList<>();
+    private int extraInset;
     private int menuScroll;
     final Slider ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final PreferenceStore prefs;
@@ -51,7 +54,7 @@ public final class HomePanel {
     private static final String[] MERGE_STYLES={"Tự động","Nói chậm","Bình thường","Nói nhanh","Tùy chỉnh","Tắt"};
     private static final int[] QUALITY_VALUES={StreamQuality.AUTO,127,126,125,120,116,112,80,74,64,32,16,6};
     private static final String[] QUALITY_LABELS={"Tự động","8K","Dolby Vision","HDR","4K","1080p60","1080p+","1080p","720p60","720p","480p","360p","240p"};
-    public HomePanel(Activity a,Runnable preview,Runnable translateTest){
+    public HomePanel(Activity a,Runnable preview,Runnable translateTest,Runnable studio){
         this.a=a;prefs=new AndroidPreferenceStore(a);
         accent=UiStyle.accent(a);
         view=new ScrollView(a);view.setFillViewport(true);
@@ -121,6 +124,7 @@ public final class HomePanel {
 
         TextView appearance=category("Giao diện",UiStyle.THEMES[UiStyle.theme(a)],()->chooseTheme());
         appearance.setTag("theme");
+        category("UI Studio · JSON","Bố cục toàn ứng dụng · nhập, xuất, khôi phục",studio);
         group("Chẩn đoán","Nhật ký, kiểm tra lỗi");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
         deepDiagnostics=toggle("Chẩn đoán sâu · từ video tiếp theo",PreferenceStore.DEEP_DIAGNOSTICS);
@@ -131,20 +135,37 @@ public final class HomePanel {
                 .setPositiveButton("Mã nguồn và giấy phép",(d,i)->{try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/nmd29io/BiliDub")));}catch(android.content.ActivityNotFoundException missing){Toast.makeText(a,"Không tìm thấy trình duyệt",Toast.LENGTH_SHORT).show();}})
                 .setNegativeButton("Đóng",null).show();
         });
-        refresh();
+        menuNodes=new View[menu.getChildCount()-1];for(int i=0;i<menuNodes.length;i++)menuNodes[i]=menu.getChildAt(i+1);
+        applyUiLayout();refresh();
+    }
+    public void applyInset(int bottom){extraInset=bottom;int pad=dp(UiStyle.uiNumber(a,"homePaddingDp"));body.setPadding(pad,dp(18),pad,dp(18)+extraInset);}
+    public void applyUiLayout(){
+        applyInset(extraInset);
+        if(menuNodes!=null)UiStyle.orderViews(menu,"home.settings",menuNodes);
+        if(dashboardNodes!=null)UiStyle.orderViews(dashboard,"home.dashboard",dashboardNodes);
+        if(toolNodes!=null)UiStyle.orderViews(toolsBox,"home.tools",toolNodes);
+        int radius=UiStyle.uiNumber(a,"homeCategoryRadiusDp"),min=dp(UiStyle.uiNumber(a,"homeCategoryMinDp"));
+        for(LinearLayout row:categoryRows){row.setBackground(UiStyle.ripple(a,UiStyle.surface(a),radius));row.setMinimumHeight(min);}
+        for(LinearLayout row:optionRows)row.setMinimumHeight(dp(UiStyle.uiNumber(a,"homeRowMinDp")));
+        profile.setBackground(UiStyle.ripple(a,UiStyle.surface(a),radius+4));
+        if(toolNodes!=null)for(View v:toolNodes)v.setBackground(UiStyle.ripple(a,UiStyle.surface(a),radius+2));
     }
     public void addShelf(View shelf){dashboard.addView(shelf);
+        toolsBox=column();dashboard.addView(toolsBox);
         TextView heading=new TextView(a);heading.setText("Công cụ");heading.setTextSize(21);
-        heading.setTypeface(null,Typeface.BOLD);heading.setPadding(0,dp(20),0,dp(6));dashboard.addView(heading);
+        heading.setTypeface(null,Typeface.BOLD);heading.setPadding(0,dp(20),0,dp(6));toolsBox.addView(heading);
         shortcut("Giọng đọc và đồng bộ",voiceSummary);
         shortcut("Dịch thuật",translationSummary);
         shortcut("Nhận dạng âm thanh",asrSummary);
+        dashboardNodes=new View[]{dashboard.getChildAt(0),dashboard.getChildAt(1),shelf,toolsBox};
+        toolNodes=new View[]{toolsBox.getChildAt(1),toolsBox.getChildAt(2),toolsBox.getChildAt(3)};
+        applyUiLayout();
     }
     private void shortcut(String label,TextView summary){
         TextView b=new TextView(a);b.setText(label+"   ›");b.setTextSize(16);
         b.setPadding(dp(16),dp(16),dp(16),dp(16));b.setBackground(UiStyle.ripple(a,UiStyle.surface(a),18));
         b.setOnClickListener(v->{showSettings();((View)summary.getParent().getParent()).performClick();});
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(6);dashboard.addView(b,lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(6);toolsBox.addView(b,lp);
     }
     public void showSettings(){
         if(dashboard.getVisibility()!=View.VISIBLE)return;
@@ -163,7 +184,7 @@ public final class HomePanel {
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(66));row.setPadding(dp(12),dp(10),dp(12),dp(10));
         LinearLayout info=column();TextView name=new TextView(a);name.setText(label);name.setTextSize(17);info.addView(name);
         TextView summary=new TextView(a);summary.setText(description);summary.setTextSize(13);summary.setAlpha(.78f);summary.setPadding(0,dp(3),0,0);summary.setMaxLines(2);info.addView(summary);
-        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));chevron(row);clickable(row,action);row.setBackground(UiStyle.ripple(a,UiStyle.surface(a),16));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);menu.addView(row,lp);return summary;
+        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));chevron(row);clickable(row,action);row.setBackground(UiStyle.ripple(a,UiStyle.surface(a),16));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);menu.addView(row,lp);categoryRows.add(row);return summary;
     }
     private TextView group(String name,String description){
         LinearLayout page=column();page.setVisibility(View.GONE);body.addView(page);
@@ -257,7 +278,7 @@ public final class HomePanel {
         LinearLayout r=new LinearLayout(a);r.setGravity(Gravity.CENTER_VERTICAL);r.setMinimumHeight(dp(52));r.setPadding(0,dp(5),0,dp(5));
         TextView l=new TextView(a);l.setText(label);l.setTextSize(16);r.addView(l,new LinearLayout.LayoutParams(0,-2,1));
         TextView value=new TextView(a);value.setTextSize(14);value.setMaxLines(2);value.setGravity(Gravity.END);r.addView(value,new LinearLayout.LayoutParams(0,-2,1));
-        chevron(r);clickable(r,call);target.addView(r);divider(target);return value;
+        chevron(r);clickable(r,call);target.addView(r);divider(target);optionRows.add(r);return value;
     }
     private Slider slider(PreferenceStore.Key<Integer> key,TextView label,String name){
         Slider b=new Slider(UiStyle.material(a));b.setContentDescription(name);

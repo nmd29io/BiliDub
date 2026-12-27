@@ -34,7 +34,7 @@ public final class BrowsePanel {
     private final Activity a;
     private final HomePanel settings;
     private final Consumer<VideoOpenRequest> open;
-    private final TextView title; private final LinearLayout header; private final Button searchIcon; private final LinearLayout searchBar; private final Button gear;
+    private final TextView title; private final LinearLayout header; private final Button searchIcon; private final LinearLayout searchBar; private final Button gear,link;
     private final com.google.android.material.bottomnavigation.BottomNavigationView navFrame;
     private final RecentShelf recent;
     private boolean syncingNav;
@@ -42,7 +42,7 @@ public final class BrowsePanel {
     private final String[] labels={"Khám phá","Theo dõi","Thư viện","Cá nhân"};
     private int page=EXPLORE;
     private int bottomInset;
-    public void inset(int px){bottomInset=px;if(following!=null)following.inset(px+dp(56));if(xFollowing!=null)xFollowing.inset(px+dp(56));if(feed!=null)feed.inset(px+dp(56));if(xFeed!=null)xFeed.inset(px+dp(56));if(webFeed!=null)webFeed.inset(px+dp(56));if(history!=null)history.inset(px+dp(56));if(xHistory!=null)xHistory.inset(px+dp(56));settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+px+dp(56));}
+    public void inset(int px){bottomInset=px;if(following!=null)following.inset(px+dp(56));if(xFollowing!=null)xFollowing.inset(px+dp(56));if(feed!=null)feed.inset(px+dp(56));if(xFeed!=null)xFeed.inset(px+dp(56));if(webFeed!=null)webFeed.inset(px+dp(56));if(history!=null)history.inset(px+dp(56));if(xHistory!=null)xHistory.inset(px+dp(56));settings.applyInset(px+dp(56));}
     private boolean active;
     private ExplorePanel feed,xFeed;private PlatformVideoPanel following,xFollowing;private boolean xPlatform;
     private WebSourcePanel webFeed;private boolean webPlatform;
@@ -69,7 +69,7 @@ public final class BrowsePanel {
         header.addView(searchBar,new LinearLayout.LayoutParams(0,dp(48),1.35f));
         gear=icon(PlayerIconButton.SETTINGS,"Cài đặt",settings::showSettings);
         header.addView(gear,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
         content=new FrameLayout(a);
         scrollingHeader=new CollapsingHeaderLayout(a,header,content,dp(56));
         view.addView(scrollingHeader,new LinearLayout.LayoutParams(-1,0,1));
@@ -84,7 +84,23 @@ public final class BrowsePanel {
         LinearLayout personalLibrary=new LinearLayout(a);personalLibrary.setOrientation(LinearLayout.VERTICAL);
         personalLibrary.addView(button("Thư viện",()->select(HISTORY)),new LinearLayout.LayoutParams(-1,dp(48)));
         personalLibrary.addView(recent.view);settings.addShelf(personalLibrary);
-        style();
+        applyUiLayout();style();
+    }
+    public void applyUiLayout(){
+        UiStyle.orderViews(header,"shell.header",title,searchBar,gear,link);
+        int height=UiStyle.uiNumber(a,"headerHeightDp"),inner=dp(height-8);
+        for(View v:new View[]{title,searchBar,gear,link,searchIcon}){android.view.ViewGroup.LayoutParams p=v.getLayoutParams();p.height=inner;v.setLayoutParams(p);}
+        scrollingHeader.configure(dp(height),UiStyle.uiFlag(a,"headerCollapse"),UiStyle.uiNumber(a,"headerSnapMs"));
+        syncingNav=true;
+        try{
+            navFrame.getMenu().clear();
+            int order=0;for(String id:UiStyle.uiOrder(a,"shell.navigation")){
+                int i=id.equals("explore")?EXPLORE:id.equals("following")?FOLLOWING:SETTINGS;
+                navFrame.getMenu().add(0,i+1,order++,labels[i]).setIcon(new BottomTabIcon(a,i,UiStyle.accent(a)));
+            }
+            navFrame.setLabelVisibilityMode(UiStyle.uiFlag(a,"navLabels")?com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED:com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_UNLABELED);
+            navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);
+        }finally{syncingNav=false;}
     }
     private void libraryPage(int tab){
         if(!active)return;
@@ -117,7 +133,7 @@ public final class BrowsePanel {
         else {recent.hide();if(following!=null)following.active(false);if(xFollowing!=null)xFollowing.active(false);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);}
     }
     private void attach(){
-        scrollingHeader.allow(page!=SETTINGS);settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+bottomInset+dp(56));
+        scrollingHeader.allow(page!=SETTINGS);settings.applyInset(bottomInset+dp(56));
         if(page==FOLLOWING){
             Consumer<VideoListItem> play=row->open.accept(VideoOpenRequest.open(row.url()));
             if(xPlatform){if(xFollowing==null)xFollowing=new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,play);}

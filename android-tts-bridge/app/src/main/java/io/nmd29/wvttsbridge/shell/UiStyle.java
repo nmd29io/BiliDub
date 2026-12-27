@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge.shell;
 
 import io.nmd29.wvttsbridge.narration.TtsChoices;
+import io.nmd29.wvttsbridge.settings.AppUiConfig;
 import io.nmd29.wvttsbridge.R;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -10,9 +11,39 @@ import android.content.res.ColorStateList;
 import android.view.View;
 import android.widget.*;
 public final class UiStyle {
+    private static String uiRaw;
+    private static AppUiConfig uiLayout=AppUiConfig.defaults();
+    /** Cache only the validated immutable data, never Activity or View references. */
+    private static synchronized AppUiConfig layout(Context c){
+        String raw;try{raw=TtsChoices.prefs(c).getString(AppUiConfig.KEY,AppUiConfig.DEFAULT);}catch(Exception e){raw=AppUiConfig.DEFAULT;}
+        if(!java.util.Objects.equals(raw,uiRaw)){uiRaw=raw;try{uiLayout=AppUiConfig.parse(raw);}catch(Exception e){uiLayout=AppUiConfig.defaults();}}
+        return uiLayout;
+    }
+    public static int uiNumber(Context c,String token){return layout(c).number(token);}
+    public static boolean uiFlag(Context c,String token){return layout(c).flag(token);}
+    public static java.util.List<String> uiOrder(Context c,String surface){return layout(c).order(surface);}
+    public static java.util.List<String> defaultOrder(String surface){return AppUiConfig.defaults().order(surface);}
+    /** Reorder only registered children, retaining unregistered slots, view instances and layout params. */
+    public static void orderViews(android.view.ViewGroup parent,String surface,View... registered){
+        java.util.List<String> ids=defaultOrder(surface);
+        if(ids.size()!=registered.length)throw new IllegalArgumentException("Registry length: "+surface);
+        java.util.Map<String,View> byId=new java.util.HashMap<>();java.util.List<Integer> slots=new java.util.ArrayList<>();
+        java.util.Map<View,android.view.ViewGroup.LayoutParams> params=new java.util.IdentityHashMap<>();
+        for(int i=0;i<ids.size();i++){View v=registered[i];if(v==null)continue;if(v.getParent()!=parent||params.containsKey(v))throw new IllegalArgumentException("Invalid native child: "+ids.get(i));
+            byId.put(ids.get(i),v);slots.add(parent.indexOfChild(v));params.put(v,v.getLayoutParams());}
+        java.util.Collections.sort(slots);java.util.List<View> desired=new java.util.ArrayList<>();for(String id:uiOrder(parent.getContext(),surface)){View v=byId.get(id);if(v!=null)desired.add(v);}
+        boolean changed=false;for(int i=0;i<slots.size();i++)if(parent.getChildAt(slots.get(i))!=desired.get(i)){changed=true;break;}
+        if(!changed)return;
+        View focused=parent.findFocus();
+        for(int i=slots.size()-1;i>=0;i--)parent.removeViewAt(slots.get(i));
+        for(int i=0;i<slots.size();i++){View v=desired.get(i);parent.addView(v,slots.get(i),params.get(v));}
+        if(focused!=null&&focused.isFocusable())focused.requestFocus();
+    }
+
     public static void transition(android.view.ViewGroup root){
         if(!root.isLaidOut()||!NativeMotion.enabled())return;
-        android.transition.Fade fade=new android.transition.Fade();
+        int duration=uiNumber(root.getContext(),"transitionMs");if(duration==0)return;
+        android.transition.Fade fade=new android.transition.Fade();if(duration>0)fade.setDuration(duration);
         for(int i=0;i<root.getChildCount();i++)fade.excludeChildren(root.getChildAt(i),true);
         android.transition.TransitionManager.beginDelayedTransition(root,fade);
     }

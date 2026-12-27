@@ -440,13 +440,16 @@ shell/MainActivity.java -> io.nmd29.wvttsbridge.playback.ServicePlayerSessionAcc
 shell/MainActivity.java -> io.nmd29.wvttsbridge.playback.VideoOpenPolicy
 shell/MainActivity.java -> io.nmd29.wvttsbridge.playback.VideoOpenRequest
 shell/MainActivity.java -> io.nmd29.wvttsbridge.player_ui.PlayerOverlay
+shell/MainActivity.java -> io.nmd29.wvttsbridge.player_ui.PlayerUiConfig
 shell/MainActivity.java -> io.nmd29.wvttsbridge.runtime.ModelMemory
 shell/MainActivity.java -> io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity
 shell/MainActivity.java -> io.nmd29.wvttsbridge.settings.AndroidPreferenceStore
 shell/MainActivity.java -> io.nmd29.wvttsbridge.settings.PreferenceStore
+shell/MainActivity.java -> io.nmd29.wvttsbridge.settings.UiStudioStore
 shell/SwipePager.java -> io.nmd29.wvttsbridge.player_ui.PageSwipePolicy
 shell/TextActions.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
 shell/UiStyle.java -> io.nmd29.wvttsbridge.narration.TtsChoices
+shell/UiStyle.java -> io.nmd29.wvttsbridge.settings.AppUiConfig
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.catalog.BiliPlaySession
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.catalog.WebStreamResolver
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog

@@ -466,6 +466,12 @@ public final class PlayerOverlay {
         if(mini)setMini(false);if(sheetMode!=SheetMode.NONE)closeSheet();
         if(immersive())fullscreenPanel=true;transcriptShown=true;layoutMode();contentTabs.selectPage(page);
     }
+    public void reloadUiFromStudio(){
+        if(preferences==null)return;
+        try{playerUi=PlayerUiConfig.parse(preferences.get(PreferenceStore.key(PlayerUiConfig.KEY,PlayerUiConfig.DEFAULT)));}
+        catch(Exception e){playerUi=PlayerUiConfig.defaults();}
+        if(playerInitialized){appliedProfile="";applyDynamicProfile();showControls(true);}
+    }
     private void editPlayerUi(){
         if(!allowsDialogs())return;
         LinearLayout box=new LinearLayout(host);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(12),0,dp(12),0);
@@ -892,6 +898,7 @@ public final class PlayerOverlay {
         entries.add("Thử lại / khôi phục");actions.add(this::recoveryMenu);
         if(!media.isX()&&!media.isWeb()){entries.add("Kiểm tra API phụ đề");actions.add(()->SubtitleApiDialog.show(host,media));}
         entries.add("Giao diện động · JSON");actions.add(this::editPlayerUi);
+        entries.add("UI Studio · Toàn ứng dụng");actions.add(host::editUiStudio);
         entries.add("Cài đặt chung");actions.add(this::openGeneralSettings);
         new PlayerDialogs.Builder(host).setTitle("Cài đặt trình phát").setItems(entries.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Đóng",null).show();
     }
