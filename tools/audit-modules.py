@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Logical module inventory and enforceable dependency boundaries."""
+from pathlib import Path
+import re
+java=Path(__file__).resolve().parents[1]/'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge'
+files={p.stem:p.read_text() for p in java.glob('*.java')}
+groups={
+ 'shell':'BiliApplication MainActivity AppEvents BrowsePanel BottomTabIcon NativeTabs SwipePager TabRail CollapsingHeaderLayout PullRefreshLayout NativeMotion UiStyle TextActions',
+ 'player_ui':'PlayerOverlay PlayerContentTabs PlayerSheet PlayerTitle PlayerDialogs PlayerIconButton PlayerUiConfig PlayerUiRenderer PlayerUiState PictureControls LoadingVideoFrame GesturePolicy SeekFeedback VideoLayout TranscriptWordPopup TranscriptPinyin WordSelection SubtitleApiDialog',
+ 'playback':'PlaybackService PlaybackSession PlaybackController PlaybackTiming PlaybackStatePublisher PlaybackDiagnostics SessionPlayer NativeMedia VideoSurfaceState VideoOutputHealth BackgroundPolicy StreamQuality StartupDeadline MediaOpenCoordinator VideoOpenRequest ResumePolicy VideoId',
+ 'catalog':'PlatformCatalog PlatformSnapshot PlatformVideoPanel PlatformVideoRows ExplorePanel AuthorHeader AuthorPanel CommunityPanel SocialControls SocialProvider SocialRepository SeriesInfo SeriesTitles VideoRows VideoListItem StreamList LibraryPanel RecentShelf BiliAccountActivity BiliAccountStore BiliCommunity BiliCookie BiliFeed BiliLibrary BiliLogin BiliPlaySession BiliSource BiliWbi LoginQr XAccountOptions XActions XGraphql XLoginActivity XMetadata XSession XSessionStore XSocialRefresh XSource XTimeline XTransactionId WebSnapshot WebSource WebSourcePanel WebStreamDialog WebStreamResolver WebVideoMetadata',
+ 'history_storage':'HistoryCheckpoint HistoryOptions HistoryPanel HistoryRecorder HistoryRepository HistorySync HistoryViewModel WatchEntry BiliHistoryApi AudioCacheMigration DiskCache FeedCache FeedCovers CoverLoader CoverPath LegacyVideoCache StorageInventory StreamCache TitleRef TitleRepository CacheOptions',
+ 'subtitle_asr':'SubtitlePipeline BiliSubtitle TrackInfo SubtitleCache SubtitleFeedChecks SubtitlePrefetch SubtitleStatus AsrAudio AsrConfig AsrHttpDataSource AsrJob AsrModels AsrModelsActivity AsrRangeReader AsrRecognizer AsrRuntime AsrSegmentCache AsrVad AsrWindow VadWindow',
+ 'narration':'CueTranslation NarrationRenderer SpeechSynthesis Playback AdaptiveDubScheduler SpeechSync AudioOutput AndroidTtsFiles CueContext MusicCue SpeechTextRules TextRuleConfig SpeechTextOptions Softsub ApiModels ApiSecret Settings TranslationOptions TranslationTest TtsChoices TtsPreview ViSpeech VoiceCommit',
+ 'runtime':'RuntimeAccess RuntimeManagerActivity RuntimeModule ModelMemory ResidentModel MpvRuntime MpvRuntimeDownload MpvRuntimePack PiperCatalog PiperConfig PiperLexicons PiperModelDocuments PiperModels PiperModelsActivity PiperNativeDownload PiperNativePack PiperOnnx PiperPhones PiperRetention PiperRuntime SherpaLoader SherpaPiperFiles',
+ 'infrastructure':'BridgeLog CrashLog SessionTrace SingleFlight NetworkCleanup StvDns HomePanel',
+}
+owners={}
+for group,names in groups.items():
+    for name in names.split():
+        if name in owners:raise SystemExit('Duplicate: '+name)
+        owners[name]=group
+if files.keys()!=owners.keys():raise SystemExit('Unassigned: '+str(sorted(files.keys()-owners.keys()))+'; missing: '+str(sorted(owners.keys()-files.keys())))
+def strip(s):
+    return re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', ' ',s,flags=re.S)
+refs={n:(set(re.findall(r'\b[A-Z][A-Za-z0-9_]*\b',strip(s)))&files.keys())-{n} for n,s in files.items()}
+print(f'{len(files)} Java files, {sum(map(len,refs.values()))} estimated source reference pairs')
+for group,names in groups.items():print(group,len(names.split()))
+if refs['PlayerUiRenderer']-{'PlayerUiConfig','PlayerUiState','UiStyle'}:raise SystemExit('Renderer dependency leak: '+str(refs['PlayerUiRenderer']))
+for n in ('PlayerUiState','PlayerUiConfig','AdaptiveDubScheduler','SocialRepository'):
+    if re.search(r'\bandroid(?:x)?\.',strip(files[n])):raise SystemExit('Android leak: '+n)
+print('PASS module inventory and Dynamic UI renderer boundary')

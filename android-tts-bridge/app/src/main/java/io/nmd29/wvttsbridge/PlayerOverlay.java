@@ -370,49 +370,12 @@ final class PlayerOverlay {
         scroller.addView(progressRow,new FrameLayout.LayoutParams(-2,-1));panel.addView(scroller,index,new LinearLayout.LayoutParams(-1,dp(40)));
         applyDynamicProfile();
     }
-    private View dynamicButton(Map<String,View> registry,String name){
-        View view=registry.get(name);if(view!=null)return view;
-        String label;
-        switch(name){
-            case "back10":label="−10";break;case "forward10":label="+10";break;case "speed":label="Tốc độ";break;
-            case "volume":label="Âm lượng";break;case "mode":label="Chế độ";break;case "pip":label="PiP";break;
-            case "background":label="Nghe nền";break;case "transcript":label="Lời thoại";break;case "recovery":label="Thử lại";break;
-            case "comments":label="Bình luận";break;case "related":label="Liên quan";break;case "series":label="Series";break;case "author":label="Tác giả";break;case "subtitleApi":label="API sub";break;case "textRules":label="Văn bản";break;case "general":label="Cài đặt";break;case "ttsMute":label="TTS";break;case "share":label="Chia sẻ";break;case "expand":label="Mở";break;
-            default:throw new IllegalArgumentException(name);
-        }
-        TextView b=new TextView(host);b.setGravity(Gravity.CENTER);b.setText(label);b.setContentDescription(label);b.setTextSize(12);
-        b.setTextColor(registry==miniUi?UiStyle.accent(host):Color.WHITE);b.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,12));
-        b.setPadding(dp(3),0,dp(3),0);registry.put(name,b);return b;
-    }
-    private void detachUi(View v){if(v.getParent() instanceof ViewGroup)((ViewGroup)v.getParent()).removeView(v);}
-    private void bindUi(View v,String name){
-        if(name.equals("time")||name.equals("space"))return;
-        PlayerUiConfig.Binding b=playerUi.binding(name);
-        v.setOnClickListener(w->dispatchUi(b.click));v.setOnLongClickListener(b.hold.isEmpty()?null:w->{dispatchUi(b.hold);return true;});
-        v.setLongClickable(!b.hold.isEmpty());
-        if(playerUi.buttons.containsKey(name))v.setTooltipText(String.join(" → ",b.click)+(b.hold.isEmpty()?"":" · giữ: "+String.join(" → ",b.hold)));
-    }
-    private void fillUi(LinearLayout row,Map<String,View> registry,List<String> names,boolean top){
-        for(String name:names){
-            View v=dynamicButton(registry,name);detachUi(v);bindUi(v,name);
-            LinearLayout.LayoutParams p=name.equals("space")?new LinearLayout.LayoutParams(0,1,1):
-                new LinearLayout.LayoutParams(name.equals("time")||name.equals("quality")?-2:dp(playerUi.buttonDp),name.equals("time")?-2:registry==miniUi?dp(48):-1);
-            row.addView(v,p);
-        }
-    }
+    private PlayerUiRenderer renderer(){return new PlayerUiRenderer(host,playerUi,mainUi,miniUi,floatingUi,this::runUiAction);}
     private void applyDynamicProfile(){
         if(topLeft==null||topRight==null)return;
         String name=immersive()?"fullscreen":"portrait";
         if(name.equals(appliedProfile))return;appliedProfile=name;
-        PlayerUiConfig.Profile config=playerUi.profiles.get(name);
-        for(View v:mainUi.values())detachUi(v);progressRow.removeAllViews();
-        // Only control nodes are moved. SurfaceView, caption, seek and session are not recreated.
-        fillUi(topLeft,mainUi,config.left,true);fillUi(topRight,mainUi,config.right,true);fillUi(progressRow,mainUi,config.bottom,false);
-        for(View v:miniUi.values())detachUi(v);
-        fillUi(miniBar,miniUi,playerUi.profiles.get("mini").bottom,false);
-        for(View v:floatingUi.values())detachUi(v);
-        List<String> floating=playerUi.profiles.get("floating").bottom;
-        for(int i=0;i<floating.size();i++){String key=floating.get(i);View v=dynamicButton(floatingUi,key);bindUi(v,key);((FrameLayout)floatControls).addView(v,new FrameLayout.LayoutParams(dp(36),dp(36),Gravity.TOP|(i==0?Gravity.LEFT:Gravity.RIGHT)));}
+        renderer().apply(name,topLeft,topRight,progressRow,miniBar,(FrameLayout)floatControls);
         layoutDynamicInsets();refreshDynamicState();
         fadeUi(topLeft,controlsVisible&&!mini&&!pipChromeHidden(),true);fadeUi(topRight,controlsVisible&&!mini&&!pipChromeHidden(),true);
     }
@@ -425,13 +388,9 @@ final class PlayerOverlay {
     }
     private void refreshDynamicState(){
         if(session==null)return;
-        for(Map<String,View> registry:Arrays.asList(mainUi,miniUi,floatingUi))for(Map.Entry<String,View> e:registry.entrySet()){
-            View v=e.getValue();if(v.getParent()==null)continue;
-            boolean supported=!((e.getKey().equals("comments")&&commentsPanel==null)||(e.getKey().equals("series")&&media.series.episodes.isEmpty())||(e.getKey().equals("author")&&(media.isWeb||(media.isX?media.xHandle:media.ownerMid).isEmpty()))||(e.getKey().equals("subtitleApi")&&(media.isWeb||media.isX)));
-            boolean visible=supported&&PlayerUiConfig.visible(playerUi.binding(e.getKey()).when,session.ready(),videoPlaying,session.mode()==MediaMode.VIDEO,showCaptions);
-            int visibility=visible?View.VISIBLE:View.GONE;if(v.getVisibility()!=visibility)v.setVisibility(visibility);
-            if(e.getKey().equals("ttsMute"))v.setSelected(preferences.getInt("voiceVolume",100)==0);
-        }
+        renderer().refresh(new PlayerUiState(session.ready(),videoPlaying,session.mode()==MediaMode.VIDEO,showCaptions,
+            preferences.getInt("voiceVolume",100)==0,commentsPanel!=null,!media.series.episodes.isEmpty(),
+            !media.isWeb&&!(media.isX?media.xHandle:media.ownerMid).isEmpty(),!media.isWeb&&!media.isX));
     }
     private void fadeUi(View v,boolean show,boolean immediate){if(v!=null)NativeMotion.fade(v,show,immediate,playerUi.fadeMs);}
     private void dispatchUi(List<String> actions){PlayerUiConfig.dispatch(actions,this::runUiAction);}
