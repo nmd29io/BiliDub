@@ -28,6 +28,7 @@ public final class CommunityPanel {
     private final StreamList list;
     private final TextView status;
     private final Button more,refresh,sort;
+    private final LinearLayout toolbar;private final android.widget.CompoundButton translateToggle;
     private final ArrayList<CatalogPort.Comment> rows=new ArrayList<>();
     private final Set<String> seen=new HashSet<>();
     private final Adapter adapter=new Adapter();
@@ -44,12 +45,12 @@ public final class CommunityPanel {
         this.a=a;this.isX=media.isX();this.catalog=PlatformCatalog.access(a,isX?CatalogMode.Platform.X:CatalogMode.Platform.BILIBILI);
         id=media.postId();
         view=new LinearLayout(a);view.setOrientation(LinearLayout.VERTICAL);view.setBackgroundColor(UiStyle.bg(a));
-        LinearLayout bar=new LinearLayout(a);bar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar=new LinearLayout(a);LinearLayout bar=toolbar;bar.setGravity(Gravity.CENTER_VERTICAL);
         status=new TextView(a);status.setTextSize(12);status.setPadding(dp(8),0,dp(4),0);bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         sort=button("Nổi bật",()->{newest=!newest;sortLabel();resetAndLoad();});if(!isX)bar.addView(sort,new LinearLayout.LayoutParams(-2,dp(42)));
         refresh=button("Làm mới",this::resetAndLoad);bar.addView(refresh,new LinearLayout.LayoutParams(-2,dp(42)));
         view.addView(bar);
-        {android.widget.CompoundButton translate=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));translate.setText("Tự dịch");translate.setChecked(true);translate.setOnCheckedChangeListener((b,v)->{autoTranslate=v;cancelTranslation();attempted.clear();adapter.notifyDataSetChanged();scheduleTranslation();});view.addView(translate,new LinearLayout.LayoutParams(-1,dp(36)));}
+        {translateToggle=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));android.widget.CompoundButton translate=translateToggle;translate.setText("Tự dịch");translate.setChecked(true);translate.setOnCheckedChangeListener((b,v)->{autoTranslate=v;cancelTranslation();attempted.clear();adapter.notifyDataSetChanged();scheduleTranslation();});view.addView(translate,new LinearLayout.LayoutParams(-1,dp(36)));}
         more=button("Tải thêm",()->load(retryReset));
         list=new StreamList(a,adapter,more,null);
         view.addView(list,new LinearLayout.LayoutParams(-1,0,1));more.setVisibility(View.GONE);
@@ -57,7 +58,9 @@ public final class CommunityPanel {
             @Override public void onScrolled(androidx.recyclerview.widget.RecyclerView v,int dx,int dy){scheduleTranslation();}
             @Override public void onScrollStateChanged(androidx.recyclerview.widget.RecyclerView v,int state){if(state==0)scheduleTranslation();}
         });
+        applyUiLayout();
     }
+    public void applyUiLayout(){UiStyle.orderViews(toolbar,"comments.toolbar",status,isX?null:sort,refresh);UiStyle.orderViews(view,"comments.body",toolbar,translateToggle,list);}
     private int dp(int n){return UiStyle.dp(a,n);}
     private Button button(String name,Runnable action){Button b=UiStyle.action(a);b.setPadding(dp(8),0,dp(8),0);b.setAllCaps(false);b.setText(name);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->action.run());return b;}
     private void sortLabel(){sort.setText(newest?"Mới nhất":"Nổi bật");}

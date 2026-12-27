@@ -49,7 +49,7 @@ public final class ExplorePanel {
         int pad=dp(UiStyle.uiNumber(host,"feedPaddingDp"));view.setPadding(pad,0,pad,dp(4));
         UiStyle.orderViews(options,"explore.options",translateTitles,account);
         UiStyle.orderViews(searchRow,"explore.search",backButton,handle,searchButton);
-        tabs.applyUiLayout();
+        tabs.applyUiLayout();for(PlatformVideoPanel panel:videos)panel.applyUiLayout();
     }
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String label,Runnable action){Button b=UiStyle.action(host);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setMinimumWidth(0);b.setMinWidth(0);b.setOnClickListener(v->action.run());return b;}

@@ -7,6 +7,7 @@ catalog/AuthorPanel.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
 catalog/AuthorPanel.java -> io.nmd29.wvttsbridge.shell.MainActivity
 catalog/AuthorPanel.java -> io.nmd29.wvttsbridge.shell.NativeTabs
 catalog/AuthorPanel.java -> io.nmd29.wvttsbridge.shell.UiStyle
+catalog/BiliAccountActivity.java -> io.nmd29.wvttsbridge.shell.UiStyle
 catalog/BiliAccountStore.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
 catalog/BiliAccountStore.java -> io.nmd29.wvttsbridge.narration.CueContext
 catalog/BiliFeed.java -> io.nmd29.wvttsbridge.history_storage.TitleRef

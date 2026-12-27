@@ -53,7 +53,12 @@ public final class AuthorPanel implements AutoCloseable {
             if(active)controls.active(true);
         }
         if(x){tab("Đang theo dõi",CatalogMode.FOLLOWED_USERS);tab("Người theo dõi",CatalogMode.FOLLOWERS);}else tabs.setVisibility(View.GONE);
-        mode(next.isEmpty()?CatalogMode.FOLLOWED_USERS:CatalogMode.PROFILE);
+        applyUiLayout();mode(next.isEmpty()?CatalogMode.FOLLOWED_USERS:CatalogMode.PROFILE);
+    }
+    public void applyUiLayout(){
+        View video=null,following=null,followers=null;
+        for(int i=0;i<tabs.getChildCount();i++){View v=tabs.getChildAt(i);if(v.getTag()==CatalogMode.PROFILE)video=v;else if(v.getTag()==CatalogMode.FOLLOWED_USERS)following=v;else if(v.getTag()==CatalogMode.FOLLOWERS)followers=v;}
+        UiStyle.orderViews(tabs,"author.tabs",video,following,followers);list.applyUiLayout();
     }
     public void active(boolean value){if(closed)return;active=value;if(controls!=null)controls.active(value);String next=provider.scope();if(!scope.equals(next)){scope=next;if(x)list.select(mode,handle);}list.active(value);}
     public void close(){if(closed)return;closed=true;if(controls!=null)controls.close();list.close();}

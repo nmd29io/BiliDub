@@ -23,7 +23,7 @@ public final class LibraryPanel implements AutoCloseable {
         saved=x?new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.BOOKMARKS,play):new PlatformVideoPanel(host,CatalogMode.Platform.BILIBILI,CatalogMode.SAVED,play);
         view=new PlayerContentTabs(host,new View[]{history.view,likes.view,saved.view},new String[]{"Đã xem","Đã thích","Đã lưu"},"library.tabs",this::prepareScope,this::select);
     }
-    public void applyUiLayout(){view.applyUiLayout();}
+    public void applyUiLayout(){view.applyUiLayout();history.applyUiLayout();likes.applyUiLayout();saved.applyUiLayout();}
     public void prepareScope(){
         history.prepareScope();likes.prepareScope();saved.prepareScope();
         String scope=x?"x-"+XSessionStore.scope(host):"bili-"+BiliAccountStore.feedScope(host);

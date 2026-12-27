@@ -75,7 +75,7 @@ public abstract class VideoRows extends BaseAdapter {
     }
     public int dp(int value){return UiStyle.dp(host,value);}
     @Override public View getView(int position,View old,ViewGroup parent){
-        Row row=old instanceof Row&&((Row)old).mode==layout?(Row)old:new Row(layout);
+        Row row=old instanceof Row&&((Row)old).mode==layout?(Row)old:new Row(layout);row.applyStyle();
         for(int c=0;c<layout.columns;c++){
             int index=layout.item(position)+c;Card card=(Card)row.getChildAt(c);
             if(index>=size()){card.setVisibility(View.INVISIBLE);card.setOnClickListener(null);card.setOnLongClickListener(null);card.image.setImageDrawable(null);card.image.setTag(null);continue;}
@@ -125,17 +125,28 @@ public abstract class VideoRows extends BaseAdapter {
             for(int c=0;c<layout.columns;c++){int i=layout.item(pos)+c;if(i<size())((Card)((Row)row).getChildAt(c)).subtitle(subtitleState(i));}
         }
     }
+    /** Pure visual restyle of already attached cards: no adapter rebind, covers, requests or scroll changes. */
+    public static void applyVisibleUi(View view){
+        if(view instanceof VideoRows.Row){((VideoRows.Row)view).applyStyle();return;}
+        if(view instanceof ViewGroup){ViewGroup g=(ViewGroup)view;for(int i=0;i<g.getChildCount();i++)applyVisibleUi(g.getChildAt(i));}
+    }
     private final class Row extends LinearLayout {
-        final VideoLayout mode;
+        final VideoLayout mode;private Object revision;
         Row(VideoLayout mode){
             super(host);this.mode=mode;setGravity(Gravity.TOP);setOrientation(HORIZONTAL);
             for(int i=0;i<mode.columns;i++){Card card=new Card(mode);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);if(i>0)params.leftMargin=dp(8);params.bottomMargin=dp(10);addView(card,params);}
         }
+        void applyStyle(){
+            Object next=UiStyle.uiRevision(host);if(revision==next)return;revision=next;
+            int gap=dp(UiStyle.uiNumber(host,"cardGapDp")),bottom=dp(UiStyle.uiNumber(host,"cardBottomGapDp"));
+            for(int i=0;i<getChildCount();i++){Card c=(Card)getChildAt(i);LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)c.getLayoutParams();p.leftMargin=i==0?0:gap;p.bottomMargin=bottom;c.setLayoutParams(p);c.applyStyle();}
+        }
     }
     private final class Card extends LinearLayout {
         final ImageView image;final FrameLayout coverFrame;final android.widget.ProgressBar watched;final TextView title,detail,subtitleBadge,toggle,durationBadge;
+        final LinearLayout meta;final VideoLayout mode;private int badgeState=-1;private boolean showBadge=true;
         Card(VideoLayout mode){
-            super(host);boolean horizontal=mode==VideoLayout.LIST;
+            super(host);this.mode=mode;boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
             setBackground(UiStyle.ripple(host,UiStyle.surface(host),18));setClipToOutline(true);
             if(horizontal)setPadding(dp(6),dp(6),dp(6),dp(6));
@@ -157,14 +168,22 @@ public abstract class VideoRows extends BaseAdapter {
                 coverFrame.addView(watched,new FrameLayout.LayoutParams(-1,dp(4),Gravity.BOTTOM));
             }else watched=null;
             addView(coverFrame,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
-            LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(dp(10),horizontal?0:dp(10),dp(9),horizontal?0:dp(10));
+            meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(dp(10),horizontal?0:dp(10),dp(9),horizontal?0:dp(10));
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
             title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(2),1f);title.setTextSize(mode==VideoLayout.GRID?15:horizontal?titleSize:18);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:mode==VideoLayout.GRID?3:2);if(mode==VideoLayout.GRID)title.setLines(3);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
             detail=new TextView(host);detail.setPadding(0,dp(4),0,0);detail.setTextSize(13);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(2);if(mode==VideoLayout.GRID)detail.setLines(2);detail.setEllipsize(TextUtils.TruncateAt.END);detail.setAlpha(.76f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
             toggle=new TextView(host);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(0,dp(8),dp(6),dp(8));toggle.setMinHeight(dp(40));toggle.setGravity(Gravity.CENTER_VERTICAL);meta.addView(toggle);
         }
+        void applyStyle(){
+            setBackground(UiStyle.ripple(host,UiStyle.surface(host),UiStyle.uiNumber(host,"cardCornerDp")));UiStyle.thumb(image);
+            UiStyle.orderViews(this,"video.card",coverFrame,meta);UiStyle.orderViews(meta,"video.details",title,detail,toggle);
+            float scale=UiStyle.uiNumber(host,"cardTextScalePct")/100f;
+            title.setTextSize((mode==VideoLayout.GRID?15:mode==VideoLayout.LIST?titleSize:18)*scale);
+            detail.setTextSize(13*scale);toggle.setTextSize(12*scale);detail.setVisibility(UiStyle.uiFlag(host,"cardMetadata")?View.VISIBLE:View.GONE);
+            showBadge=UiStyle.uiFlag(host,"cardSubtitleBadge");subtitle(badgeState);
+        }
         void subtitle(int state){
-            subtitleBadge.setVisibility(state<0?View.GONE:View.VISIBLE);
+            badgeState=state;subtitleBadge.setVisibility(!showBadge||state<0?View.GONE:View.VISIBLE);
             subtitleBadge.setText(state==2?"CC ×":"CC");
             subtitleBadge.setTextColor(state==1?0xffbbfff0:state==2?0xffeeeeee:0xff929ca3);
             subtitleBadge.setContentDescription(state==1?"Có phụ đề tiếng Trung hoặc tiếng Việt":state==2?"Không có phụ đề khả dụng":"Chưa xác định phụ đề");

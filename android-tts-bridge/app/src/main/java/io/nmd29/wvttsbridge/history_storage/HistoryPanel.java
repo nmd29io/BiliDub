@@ -29,7 +29,8 @@ public final class HistoryPanel implements AutoCloseable {
     private String platformSession="";
     private final Consumer<VideoOpenRequest> open;
     private final EditText search;
-    private final Button account,device;
+    private final Button account,device,menuButton;
+    private final LinearLayout toolbar;private final View layoutButton;
     private final TabRail tabs;
     private final SwipePager pager;
     private View preview; private float swipeOffset; private android.animation.ValueAnimator swipeMotion;
@@ -59,10 +60,10 @@ public final class HistoryPanel implements AutoCloseable {
     public HistoryPanel(Activity a,Consumer<VideoOpenRequest> open,boolean x){
         host=a;this.x=x;this.open=open;history=new StoreHistoryAccess(a,x);view=new LinearLayout(a);view.setOrientation(1);
         int pad=(int)(12*a.getResources().getDisplayMetrics().density);view.setPadding(pad,0,pad,pad);
-        LinearLayout bar=new LinearLayout(a);
+        toolbar=new LinearLayout(a);LinearLayout bar=toolbar;
         search=new EditText(a);UiStyle.field(search);search.setSingleLine(true);search.setHint("Tìm video đã xem");
         bar.addView(search,new LinearLayout.LayoutParams(0,-2,1));
-        Button menu=new Button(a);menu.setText("⋮");menu.setTextSize(23);menu.setContentDescription("Tùy chọn lịch sử");
+        menuButton=new Button(a);Button menu=menuButton;menu.setText("⋮");menu.setTextSize(23);menu.setContentDescription("Tùy chọn lịch sử");
         NativeTabs.style(menu,false);menu.setOnClickListener(this::options);
         bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));view.addView(bar);
         TabRail strip=new TabRail(a);tabs=strip;
@@ -90,14 +91,23 @@ public final class HistoryPanel implements AutoCloseable {
                 else history.delete(scope,e);
             }).show();};
         adapter=rows(visible,titles,VideoRows.preference(a,VideoRows.HISTORY),false,openItem,longItem);
-        bar.addView(VideoRows.chooser(a,"Lịch sử",()->adapter.layout,this::changeLayout),new LinearLayout.LayoutParams(pad*4,pad*4));bar.removeView(menu);bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));
+        layoutButton=VideoRows.chooser(a,"Lịch sử",()->adapter.layout,this::changeLayout);bar.addView(layoutButton,new LinearLayout.LayoutParams(pad*4,pad*4));bar.removeView(menu);bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));
         pullRefresh.setBackgroundColor(UiStyle.bg(a));
         list=new StreamList(a,adapter,null,null);list.setClipToPadding(false);
         pullRefresh.addView(list,new FrameLayout.LayoutParams(-1,-1));
         pullRefresh.setOnChildScrollUpCallback((v,child)->list.canScrollVertically(-1)||!active||closed||pulling||refreshingLocal);
         pullRefresh.setOnRefreshListener(()->{if(active&&!closed&&!pulling&&!refreshingLocal)gestureRefresh();else pullRefresh.setRefreshing(false);});
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){render();}public void afterTextChanged(Editable e){}});
+        applyUiLayout();
     }
+    public void applyUiLayout(){
+        cancelHistorySwipe();int pad=UiStyle.dp(host,UiStyle.uiNumber(host,"feedPaddingDp"));view.setPadding(pad,0,pad,pad);
+        UiStyle.orderViews(toolbar,"history.toolbar",search,layoutButton,menuButton);
+        UiStyle.orderViews(tabs,"history.tabs",account,device);tabs.position(tabPosition(),false);
+        VideoRows.applyVisibleUi(view);
+    }
+    private int tabPosition(){return tabs.indexOfChild(localOnly?device:account);}
+
     private void changeLayout(VideoLayout next){
         if(closed||next==adapter.layout)return;
         cancelHistorySwipe();VideoRows.save(host,VideoRows.HISTORY,next);adapter.change(list,next);
@@ -145,7 +155,7 @@ public final class HistoryPanel implements AutoCloseable {
     private void positionHistory(float dx,int direction){
         swipeOffset=dx;pullRefresh.setTranslationX(dx);
         if(preview!=null)preview.setTranslationX(dx+direction*pager.getWidth());
-        tabs.position((localOnly?1:0)-dx/Math.max(1,pager.getWidth()),false);
+        tabs.position(tabPosition()-dx/Math.max(1,pager.getWidth()),false);
     }
     private void releaseHistory(float speed,boolean cancelled){
         float from=swipeOffset;int direction=PageSwipePolicy.direction(from);
@@ -153,8 +163,8 @@ public final class HistoryPanel implements AutoCloseable {
         if(preview==null||!NativeMotion.enabled()){finishHistorySwipe(commit);return;}
         swipeMotion=SwipePager.settle(from,commit?Math.signum(from)*pager.getWidth():0,dx->positionHistory(dx,direction),()->{swipeMotion=null;finishHistorySwipe(commit);});swipeMotion.start();
     }
-    private void clearHistorySwipe(){if(preview!=null){pager.removeView(preview);preview=null;}swipeOffset=0;NativeMotion.reset(pullRefresh);tabs.position(localOnly?1:0,false);}
-    private void finishHistorySwipe(boolean commit){clearHistorySwipe();if(commit){select(!localOnly,false);tabs.position(localOnly?1:0,false);}}
+    private void clearHistorySwipe(){if(preview!=null){pager.removeView(preview);preview=null;}swipeOffset=0;NativeMotion.reset(pullRefresh);tabs.position(tabPosition(),false);}
+    private void finishHistorySwipe(boolean commit){clearHistorySwipe();if(commit){select(!localOnly,false);tabs.position(tabPosition(),false);}}
     private void cancelHistorySwipe(){if(swipeMotion!=null){swipeMotion.cancel();swipeMotion=null;}clearHistorySwipe();}
     private void select(boolean local){
         cancelHistorySwipe();if(localOnly==local)return;
@@ -198,7 +208,7 @@ public final class HistoryPanel implements AutoCloseable {
         prepareScope();boolean logged=logged();localOnly=x||!logged;
         String scope=history.scope(localOnly);
         tabs.setVisibility(View.GONE);
-        tabs.style(account,!localOnly);tabs.style(device,localOnly);if(preview==null)tabs.position(localOnly?1:0,true);
+        tabs.style(account,!localOnly);tabs.style(device,localOnly);if(preview==null)tabs.position(tabPosition(),true);
         final int token=++readGeneration;
         if(!scope.equals(shownScope)){
             cancel();

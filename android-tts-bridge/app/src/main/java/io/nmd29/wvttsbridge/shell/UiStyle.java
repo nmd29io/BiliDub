@@ -19,6 +19,7 @@ public final class UiStyle {
         if(!java.util.Objects.equals(raw,uiRaw)){uiRaw=raw;try{uiLayout=AppUiConfig.parse(raw);}catch(Exception e){uiLayout=AppUiConfig.defaults();}}
         return uiLayout;
     }
+    public static Object uiRevision(Context c){return layout(c);}
     public static int uiNumber(Context c,String token){return layout(c).number(token);}
     public static boolean uiFlag(Context c,String token){return layout(c).flag(token);}
     public static java.util.List<String> uiOrder(Context c,String surface){return layout(c).order(surface);}
@@ -89,7 +90,7 @@ public final class UiStyle {
         return dark(c)?0xffd0bcff:0xff6245a3;}
     public static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
     public static GradientDrawable rounded(Context c,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}
-    public static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}
+    public static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),uiNumber(v.getContext(),"thumbCornerDp")));v.setClipToOutline(true);}
     public static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(ColorStateList.valueOf(dark(c)?0x3382d7ca:0x26146d63),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
     public static Button action(Context c){
         return new com.google.android.material.button.MaterialButton(material(c),null,

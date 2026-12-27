@@ -40,6 +40,7 @@ public final class PlatformVideoPanel {
     private final StreamList list;
     private final TextView status;
     private final Button more,refresh;
+    private final LinearLayout footerButtons;
     private final PlayerIconButton layout;
     private final PlatformVideoRows adapter;
     private final List<VideoListItem> rows=new ArrayList<>();
@@ -69,7 +70,7 @@ public final class PlatformVideoPanel {
         LinearLayout footer=new LinearLayout(host);footer.setOrientation(1);
         status=new TextView(host);status.setTextSize(related?12:13);status.setPadding(dp(5),dp(6),dp(5),dp(6));
         if(related)footer.addView(status);else heading.addView(status,new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout buttons=new LinearLayout(host);
+        footerButtons=new LinearLayout(host);LinearLayout buttons=footerButtons;
         refresh=button("Làm mới",()->load(true));more=button("Tải thêm",()->load(retry?retryReset:false));more.setVisibility(View.GONE);
         buttons.addView(refresh);buttons.addView(more);footer.addView(buttons);
         adapter=new PlatformVideoRows(host,rows,related?VideoRows.RELATED:biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?VideoRows.HISTORY:VideoRows.EXPLORE,this::accountScope,i->{if(active&&scope.equals(accountScope())&&i>=0&&i<rows.size())select.accept(rows.get(i));},this::rowOptions);
@@ -90,7 +91,9 @@ public final class PlatformVideoPanel {
                     ui.post(()->{if(active&&job==null&&!restoring&&!retry&&!cursor.isEmpty()&&list.getScrollState()!=0)load(false);});
             }
         });
+        applyUiLayout();
     }
+    public void applyUiLayout(){UiStyle.orderViews(footerButtons,"catalog.footer",refresh,more);VideoRows.applyVisibleUi(view);}
     private boolean xSource(){return platform==CatalogMode.Platform.X;}
     private String accountScope(){return catalog.scope();}
     private boolean signedIn(){return catalog.signedIn();}

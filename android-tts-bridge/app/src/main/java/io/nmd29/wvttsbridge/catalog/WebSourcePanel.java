@@ -25,7 +25,8 @@ public final class WebSourcePanel {
     private final ListView list;
     private final PlatformVideoRows adapter;
     private final PullRefreshLayout pull;
-    private final Button picker,refresh;
+    private final Button picker,refresh,addSource,manageSource;
+    private final LinearLayout heading,controls;private final View layoutButton;
     private final TextView status;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final Runnable scroll=this::remember;
@@ -39,22 +40,23 @@ public final class WebSourcePanel {
         this.host=host;this.open=open;catalog=new WebCatalogAccess(host);sources.addAll(catalog.sources());
         String saved=catalog.selected();for(WebSource.Config c:sources)if(saved.equals(c.id))selected=c;if(selected==null&&!sources.isEmpty())selected=sources.get(0);
         view=new LinearLayout(host);view.setOrientation(1);view.setBackgroundColor(UiStyle.bg(host));
-        LinearLayout heading=new LinearLayout(host);heading.setGravity(Gravity.CENTER_VERTICAL);view.addView(heading);
+        heading=new LinearLayout(host);heading.setGravity(Gravity.CENTER_VERTICAL);view.addView(heading);
         picker=button("Nguồn web ▾",this::choose);heading.addView(picker,new LinearLayout.LayoutParams(0,dp(48),1));
-        heading.addView(button("Thêm",()->edit(null)),new LinearLayout.LayoutParams(-2,dp(48)));
-        heading.addView(button("Quản lý",this::manage),new LinearLayout.LayoutParams(-2,dp(48)));
-        LinearLayout controls=new LinearLayout(host);controls.setGravity(Gravity.CENTER_VERTICAL);view.addView(controls);
+        addSource=button("Thêm",()->edit(null));heading.addView(addSource,new LinearLayout.LayoutParams(-2,dp(48)));
+        manageSource=button("Quản lý",this::manage);heading.addView(manageSource,new LinearLayout.LayoutParams(-2,dp(48)));
+        controls=new LinearLayout(host);controls.setGravity(Gravity.CENTER_VERTICAL);view.addView(controls);
         status=new TextView(host);status.setTextSize(13);status.setPadding(dp(8),dp(5),dp(4),dp(5));controls.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         refresh=button("Làm mới",this::load);controls.addView(refresh);
         list=new ListView(host);list.setDividerHeight(dp(1));list.setNestedScrollingEnabled(true);
         adapter=new PlatformVideoRows(host,list,rows,VideoRows.EXPLORE,this::scope,i->{if(active&&i>=0&&i<rows.size())inspect((WebVideoMetadata.Item)rows.get(i));});
-        controls.addView(adapter.chooser("Khám phá web"),new LinearLayout.LayoutParams(dp(44),dp(44)));
+        layoutButton=adapter.chooser("Khám phá web");controls.addView(layoutButton,new LinearLayout.LayoutParams(dp(44),dp(44)));
         pull=new PullRefreshLayout(host,list,()->active&&!closed&&selected!=null&&job==null&&!restoring,this::load);
         view.addView(pull,new LinearLayout.LayoutParams(-1,0,1));
         list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int state){if(state==SCROLL_STATE_IDLE){ui.removeCallbacks(scroll);ui.postDelayed(scroll,150);}}public void onScroll(AbsListView v,int first,int visible,int count){}});
         events=AppEvents.observe(change->{if(change==AppEvents.Change.FEED_CACHE&&!closed){reset();if(active)restore();}});
-        label();
+        applyUiLayout();label();
     }
+    public void applyUiLayout(){UiStyle.orderViews(heading,"web.header",picker,addSource,manageSource);UiStyle.orderViews(controls,"web.controls",status,refresh,layoutButton);VideoRows.applyVisibleUi(view);}
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String title,Runnable click){Button b=new Button(host);b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->{if(active&&!closed)click.run();});return b;}
     private String scope(){return selected==null?"web:none":selected.key();}

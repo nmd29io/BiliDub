@@ -101,7 +101,8 @@ public final class BrowsePanel {
             navFrame.setLabelVisibilityMode(UiStyle.uiFlag(a,"navLabels")?com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED:com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_UNLABELED);
             navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);
         }finally{syncingNav=false;}
-        if(feed!=null)feed.applyUiLayout();if(xFeed!=null)xFeed.applyUiLayout();
+        if(feed!=null)feed.applyUiLayout();if(xFeed!=null)xFeed.applyUiLayout();if(webFeed!=null)webFeed.applyUiLayout();
+        if(following!=null)following.applyUiLayout();if(xFollowing!=null)xFollowing.applyUiLayout();
         if(history!=null)history.applyUiLayout();if(xHistory!=null)xHistory.applyUiLayout();
     }
     private void libraryPage(int tab){
