@@ -64,11 +64,13 @@ final class BrowsePanel {
         navFrame.setBackgroundColor(UiStyle.surface(a));
         navFrame.setItemHorizontalTranslationEnabled(false);
         navFrame.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
-        for(int i=0;i<labels.length;i++)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(new BottomTabIcon(a,i,UiStyle.accent(a)));
+        for(int i=0;i<labels.length;i++)if(i!=HISTORY)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(new BottomTabIcon(a,i,UiStyle.accent(a)));
         navFrame.setOnItemSelectedListener(item->{if(!syncingNav)select(item.getItemId()-1);return true;});
         view.addView(navFrame,new LinearLayout.LayoutParams(-1,-2));
         recent=new RecentShelf(a,open,this::libraryPage);
-        settings.addShelf(recent.view);
+        LinearLayout personalLibrary=new LinearLayout(a);personalLibrary.setOrientation(LinearLayout.VERTICAL);
+        personalLibrary.addView(button("Thư viện",()->select(HISTORY)),new LinearLayout.LayoutParams(-1,dp(48)));
+        personalLibrary.addView(recent.view);settings.addShelf(personalLibrary);
         style();
     }
     private void libraryPage(int tab){
@@ -88,7 +90,7 @@ final class BrowsePanel {
         title.setText(page==EXPLORE?(webPlatform?"BiliDub · Web ▾":xPlatform?"X ▾":"Bilibili ▾"):page==HISTORY?(xPlatform?"Thư viện · X ▾":"Thư viện · Bilibili ▾"):page==FOLLOWING?"Theo dõi · Bilibili":labels[page]);
         title.setClickable(page==EXPLORE||page==HISTORY);title.setContentDescription(title.isClickable()?"Chọn nền tảng · "+(page==EXPLORE&&webPlatform?"Web":xPlatform?"X":"Bilibili"):labels[page]);
         syncingNav=true;
-        try{navFrame.setSelectedItemId(page+1);}finally{syncingNav=false;}
+        try{navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);}finally{syncingNav=false;}
     }
     void select(int target){
         if(target<EXPLORE||target>SETTINGS||target==page)return;
@@ -96,7 +98,7 @@ final class BrowsePanel {
         UiStyle.transition(content);detach();page=target;rememberNavigation();style();
         if(active)attach();
     }
-    boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==HISTORY&&library()!=null&&library().back())return true;if(page==EXPLORE)return !webPlatform&&(xPlatform?xFeed!=null&&xFeed.back():feed!=null&&feed.back());select(EXPLORE);return true;}
+    boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==HISTORY){if(library()!=null&&library().back())return true;select(SETTINGS);return true;}if(page==EXPLORE)return !webPlatform&&(xPlatform?xFeed!=null&&xFeed.back():feed!=null&&feed.back());select(EXPLORE);return true;}
     void active(boolean visible){
         if(active==visible)return;active=visible;
         if(visible){attach();}
