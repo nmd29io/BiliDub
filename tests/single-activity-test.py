@@ -353,12 +353,13 @@ for label in ('Chế độ phát ·','Tốc độ ·','Chất lượng video ·'
     assert label in quick,label
 for label in ('Giải mã video','Gộp câu TTS','Kiểu trình thu nhỏ','Kích thước và vị trí','Giảm tốc video khi TTS chậm','Giảm âm video khi TTS đọc'):
     assert label in general and label not in quick,label
-for key in ('videoHwdec','cueMergeMode','cueMergeGap','cueMergeSpan','captionSize','captionOffset','floatingMini','adaptiveSlow','duckVideo','nativeCaptions'):
-    assert '"'+key+'"' in general,key
+prefs_contract=(java/'PreferenceStore.java').read_text()
+for name,key in (('DECODER','videoHwdec'),('MERGE_MODE','cueMergeMode'),('MERGE_GAP','cueMergeGap'),('MERGE_SPAN','cueMergeSpan'),('CAPTION_SIZE','captionSize'),('CAPTION_OFFSET','captionOffset'),('FLOATING_MINI','floatingMini'),('ADAPTIVE_SLOW','adaptiveSlow'),('DUCK_VIDEO','duckVideo'),('CAPTIONS','nativeCaptions')):
+    assert 'PreferenceStore.'+name in general and name+'=key("'+key+'",' in prefs_contract,key
 assert 'setMini(true);browse.select(BrowsePanel.SETTINGS);home.refresh();' in overlay
-assert 'this::toggleCaptions' in overlay and 'putBoolean("nativeCaptions",!showCaptions)' in overlay
-assert 'preferences.registerOnSharedPreferenceChangeListener(playerPrefsListener)' in overlay and 'preferences.unregisterOnSharedPreferenceChangeListener(playerPrefsListener)' in overlay
-assert 'if("videoHwdec".equals(key))submit(this::applyVideoDecoder)' in session
+assert 'this::toggleCaptions' in overlay and 'put(PreferenceStore.CAPTIONS,!showCaptions)' in overlay
+assert 'preferences.subscribe(playerPrefsListener)' in overlay and 'preferences.unsubscribe(playerPrefsListener)' in overlay
+assert 'if(PreferenceStore.DECODER.matches(key))submit(this::applyVideoDecoder)' in session
 assert '))applyDefaultMerge();' in session and 'playback.setMergePolicy(defaultMerge())' in session
 print("PASS persistent shared settings, quick controls, CC toggle, live updates and session-safe navigation")
 
@@ -431,7 +432,7 @@ for name in ('Tài khoản và nền tảng','Trình phát','Dịch thuật','Gi
 assert len(re.findall(r'\bgroup\("',general))==7
 assert 'category("Nhận dạng âm thanh (ASR)"' in general
 assert 'row("Buffer thích ứng"' not in general and 'row("Model Piper"' not in general
-assert 'PiperModels.ENGINE.equals(prefs.getString("ttsEngine",""))?View.GONE:View.VISIBLE' in general
+assert 'PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE' in general
 assert 'if(page==SETTINGS&&settings.back())return true;' in (java/'BrowsePanel.java').read_text()
 assert 'menu.setVisibility(View.GONE)' in general and 'menu.setVisibility(View.VISIBLE)' in general
 assert 'asrSummary.setText(AsrConfig.read(a).summary(a))' in general
@@ -462,14 +463,15 @@ assert 'if(firstPage){rows.clear();seen.clear();}' in x_panel and 'if(reset){sto
 assert 'FeedCache.usable(cacheEpoch)' in x_panel and 'scope.equals(accountScope())' in x_panel
 assert 'getSharedPreferences("platform_nav",0)' in xp and 'getSharedPreferences("platform_nav",0)' in library
 assert 'AsrSegmentCache.read(' in (java/'AsrJob.java').read_text() and 'AsrSegmentCache.save(' in (java/'AsrJob.java').read_text()
-assert 'StorageInventory.snapshot(a)' in cache and 'compactTranslation()' in cache
+storage=(java/'StorageAccess.java').read_text()
+assert 'storage.snapshot()' in cache and 'StorageInventory.snapshot(app)' in storage and 'compactTranslation()' in cache
 assert 'StorageInventory.clean(this)' in (java/'BiliApplication.java').read_text()
 print("PASS persistent platform navigation, snapshot guards, ASR cache and storage inventory wiring")
 # v0.12.60: disposable audio is physically in Android cache, with legacy migration and separate accounting.
 disk=(java/"DiskCache.java").read_text()
 assert 'new File(c.getCacheDir(),AudioCacheMigration.DIRECTORY)' in disk
 assert 'new File(c.getFilesDir(),AudioCacheMigration.DIRECTORY)' in disk
-assert 'migrateAudio()' in cache and 'StorageInventory.snapshot(a)' in cache
+assert 'storage.migrateAudio()' in cache and 'disk.migrateAudio();return StorageInventory.snapshot(app)' in storage
 # v0.12.61: separate web-source configuration, bounded cache and no playback engine changes.
 web=(java/'WebSourcePanel.java').read_text();web_source=(java/'WebSource.java').read_text();web_cache=(java/'WebSnapshot.java').read_text()
 assert 'new WebSourcePanel(a,open)' in browse and 'putBoolean("browseWeb",webPlatform)' in browse

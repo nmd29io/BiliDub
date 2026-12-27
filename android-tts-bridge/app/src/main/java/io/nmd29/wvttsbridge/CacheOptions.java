@@ -12,8 +12,7 @@ final class CacheOptions {
     static String size(long bytes){if(bytes<1024)return bytes+" B";if(bytes<1048576)return String.format(Locale.ROOT,"%.1f KiB",bytes/1024.0);return String.format(Locale.ROOT,"%.2f MiB",bytes/1048576.0);}
     static void show(Activity a){new Screen(a).show();}
     private static final class Screen{
-        final Activity a;final DiskCache disk;final android.content.SharedPreferences prefs;
-        final SubtitleCache subtitles;
+        final Activity a;final StorageAccess storage;
         final LinearLayout box,summary,groups;final TextView total,data,cache;
         final LinearLayout bar;
         final Spinner audio;
@@ -24,8 +23,7 @@ final class CacheOptions {
         boolean closed,busy;
         int request;
         Screen(Activity host){
-            a=host;disk=DiskCache.get(a);prefs=TtsChoices.prefs(a);
-            subtitles=new SubtitleCache(new java.io.File(a.getCacheDir(),"raw-subtitles"));
+            a=host;storage=new StorageAccess(a);
             box=column();box.setPadding(dp(18),dp(4),dp(18),dp(8));
             summary=column();summary.setPadding(dp(14),dp(12),dp(14),dp(12));summary.setBackground(UiStyle.rounded(a,UiStyle.surface(a),14));box.addView(summary);
             summary.addView(text("Dung lượng nội bộ",13,false));
@@ -44,28 +42,28 @@ final class CacheOptions {
             item(models,"piperModels","Giọng Piper","Quản lý",()->TtsChoices.piperModels(a));
             item(models,"duplicates","Trùng hash/config",null,null);
             LinearLayout caches=group("cache","Cache Android",true);
-            item(caches,"tts","Âm thanh TTS","Xóa",()->confirm("Xóa cache TTS?","Giữ model, bản dịch và cài đặt.",disk::clearAudio));
-            item(caches,"samples","Mẫu nghe thử Piper","Xóa",()->confirm("Xóa mẫu Piper?","Giữ model và âm thanh TTS.",disk::clearSamples));
+            item(caches,"tts","Âm thanh TTS","Xóa",()->confirm("Xóa cache TTS?","Giữ model, bản dịch và cài đặt.",storage::clearAudio));
+            item(caches,"samples","Mẫu nghe thử Piper","Xóa",()->confirm("Xóa mẫu Piper?","Giữ model và âm thanh TTS.",storage::clearSamples));
             item(caches,"biliLists","Danh sách Bilibili",null,null);item(caches,"platformLists","Danh sách X / thư viện",null,null);item(caches,"webLists","Danh sách nguồn web",null,null);
             item(caches,"covers","Ảnh thu nhỏ",null,null);item(caches,"titles","Dịch tiêu đề",null,null);
-            action(caches,"Xóa cache Bilibili / X / web",()->confirm("Xóa cache Bilibili / X / web?","Xóa danh sách, vị trí cuộn, ảnh và dịch tiêu đề. Không xóa lịch sử xem.",()->FeedCache.clearAll(a)));
-            item(caches,"subtitles","Phụ đề gốc","Xóa",()->confirm("Xóa phụ đề gốc?","Giữ bản dịch, TTS và lịch sử.",subtitles::clear));
-            item(caches,"asr","Kết quả ASR","Xóa",()->confirm("Xóa cache ASR?","Giữ model ASR và TTS.",()->AsrSegmentCache.clear(a)));
+            action(caches,"Xóa cache Bilibili / X / web",()->confirm("Xóa cache Bilibili / X / web?","Xóa danh sách, vị trí cuộn, ảnh và dịch tiêu đề. Không xóa lịch sử xem.",storage::clearFeeds));
+            item(caches,"subtitles","Phụ đề gốc","Xóa",()->confirm("Xóa phụ đề gốc?","Giữ bản dịch, TTS và lịch sử.",storage::clearSubtitles));
+            item(caches,"asr","Kết quả ASR","Xóa",()->confirm("Xóa cache ASR?","Giữ model ASR và TTS.",storage::clearAsr));
             item(caches,"mpvCache","Bộ đệm MPV",null,null);item(caches,"otherCache","Cache khác",null,null);
             item(caches,"audioOther","File phụ cache audio",null,null);
             LinearLayout persistent=group("data","Dữ liệu khác",false);
-            item(persistent,"translation","Database bản dịch","Xóa",()->confirm("Xóa bản dịch đã lưu?","Không xóa lịch sử, model hoặc cài đặt.",disk::clearTranslation));
-            action(persistent,"Thu gọn database bản dịch",()->work(()->disk.compactTranslation()?"Đã thu gọn database":"Dừng video hoặc kiểm tra bộ nhớ trống"));
+            item(persistent,"translation","Database bản dịch","Xóa",()->confirm("Xóa bản dịch đã lưu?","Không xóa lịch sử, model hoặc cài đặt.",storage::clearTranslation));
+            action(persistent,"Thu gọn database bản dịch",()->work(()->storage.compactTranslation()?"Đã thu gọn database":"Dừng video hoặc kiểm tra bộ nhớ trống"));
             item(persistent,"history","Lịch sử xem",null,null);item(persistent,"settings","Cài đặt và tài khoản",null,null);
-            item(persistent,"log","Nhật ký","Xóa",()->confirm("Xóa nhật ký?","Chỉ xóa nhật ký chẩn đoán.",BridgeLog::clear));
+            item(persistent,"log","Nhật ký","Xóa",()->confirm("Xóa nhật ký?","Chỉ xóa nhật ký chẩn đoán.",storage::clearLog));
             item(persistent,"webview","WebView",null,null);item(persistent,"otherData","Dữ liệu khác",null,null);
             item(persistent,"legacyAudio","Cache audio cũ chưa chuyển",null,null);
-            action(persistent,"Thử chuyển cache cũ",()->work(()->{long moved=disk.migrateAudio();return "Đã chuyển "+size(moved);}));
+            action(persistent,"Thử chuyển cache cũ",()->work(()->{long moved=storage.migrateAudio();return "Đã chuyển "+size(moved);}));
             LinearLayout extra=group("details","Chi tiết lưu trữ",false);
-            item(extra,"temporary","File tạm (đã nằm trong tổng)","Dọn",()->confirm("Dọn file tạm?","Chỉ dọn file tạm nhận diện được cũ hơn 24 giờ.",()->{long freed=StorageInventory.clean(a);a.runOnUiThread(()->Toast.makeText(a,"Đã dọn "+size(freed),Toast.LENGTH_SHORT).show());}));
+            item(extra,"temporary","File tạm (đã nằm trong tổng)","Dọn",()->confirm("Dọn file tạm?","Chỉ dọn file tạm nhận diện được cũ hơn 24 giờ.",()->{long freed=storage.cleanTemporary();a.runOnUiThread(()->Toast.makeText(a,"Đã dọn "+size(freed),Toast.LENGTH_SHORT).show());}));
             details=column();extra.addView(details);
             TextView settings=text("Giới hạn cache TTS",14,true);settings.setPadding(0,dp(14),0,dp(5));box.addView(settings);
-            audio=spinner(a,box,limits,prefs.getInt("audioCacheMB",128));
+            audio=spinner(a,box,limits,storage.audioLimit());
             TextView note=text("Dung lượng là chiều dài file thực tế, có thể chênh lệch với số liệu Android. MPV giữ bộ đệm mặc định.",12,false);note.setPadding(0,dp(6),0,0);box.addView(note);
         }
         int dp(int n){return UiStyle.dp(a,n);}
@@ -103,7 +101,7 @@ final class CacheOptions {
         }
         void update(){
             final int token=++request;
-            new Thread(()->{disk.migrateAudio();StorageInventory.Snapshot s=StorageInventory.snapshot(a);a.runOnUiThread(()->{if(!closed&&!a.isDestroyed()&&request==token)render(s);});},"storage-stats").start();
+            new Thread(()->{StorageInventory.Snapshot s=storage.snapshot();a.runOnUiThread(()->{if(!closed&&!a.isDestroyed()&&request==token)render(s);});},"storage-stats").start();
         }
         void render(StorageInventory.Snapshot s){
             total.setText(size(s.data+s.cache));data.setText(size(s.data));cache.setText(size(s.cache));bar.removeAllViews();
@@ -119,7 +117,7 @@ final class CacheOptions {
         void show(){
             ScrollView scroll=new ScrollView(a);scroll.addView(box);
             dialog=new AlertDialog.Builder(a).setTitle("Quản lý bộ nhớ").setView(scroll).setPositiveButton("Lưu",(d,i)->{
-                prefs.edit().putInt("audioCacheMB",limits[audio.getSelectedItemPosition()]).apply();new Thread(()->{disk.trim();subtitles.trim(prefs.getInt("subtitleCacheMB",32));},"cache-trim").start();
+                storage.setAudioLimit(limits[audio.getSelectedItemPosition()]);new Thread(storage::trim,"cache-trim").start();
             }).setNegativeButton("Đóng",null).create();dialog.setOnDismissListener(d->closed=true);dialog.show();update();
         }
     }

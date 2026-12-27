@@ -87,3 +87,6 @@ The combined Android build and runtime verification remain pending.
   sequences startup and shutdown; backend close does not evict Piper.
 - Local JVM policy, SQLite, static and Java syntax checks passed.
   Full Android type checking, signed CI build and device tests are pending.
+
+### P5 settings/storage boundary
+Player and narration use typed PreferenceStore keys with AndroidPreferenceStore over the existing bridge XML. SpeechRuleSettings owns legacy text-rule migration. CacheOptions delegates selective disk operations to StorageAccess; persistent translation configuration, account and runtime stores retain their current formats. See MODULAR-REFACTOR.md for phase scope.

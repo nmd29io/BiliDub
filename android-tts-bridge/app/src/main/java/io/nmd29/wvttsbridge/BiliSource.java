@@ -498,7 +498,7 @@ final class BiliSource implements AutoCloseable {
     void prefetchFeedSubtitles(BiliFeed.Item item)throws Exception{
         // Only exact first-page metadata can validate raw cues and populate the existing raw cache.
         String scope=BiliAccountStore.feedScope(accountContext);
-        if(SubtitleStatus.state(scope,item)!=BiliSubtitle.Availability.HAS||TtsChoices.prefs(accountContext).getInt("subtitleCacheMB",32)<=0)return;
+        if(SubtitleStatus.state(scope,item)!=BiliSubtitle.Availability.HAS||new AndroidPreferenceStore(accountContext).get(PreferenceStore.SUBTITLE_CACHE_MB)<=0)return;
         subtitleDeadline=android.os.SystemClock.elapsedRealtime()+10000;
         JSONObject identity=feedIdentity(item,true);
         resolveSubtitles(identity,x->{},feedWbiUntil>System.currentTimeMillis()?feedWbi:"");
@@ -520,7 +520,7 @@ final class BiliSource implements AutoCloseable {
         }
         String scope=BiliAccountStore.feedScope(accountContext);
         SubtitleCache cache=new SubtitleCache(new java.io.File(accountContext.getCacheDir(),"raw-subtitles"));
-        int limit=SubtitleCache.limit(TtsChoices.prefs(accountContext).getInt("subtitleCacheMB",32));
+        int limit=SubtitleCache.limit(new AndroidPreferenceStore(accountContext).get(PreferenceStore.SUBTITLE_CACHE_MB));
         long epoch=cache.epoch();
         JSONObject hit=cache.read(media,scope,limit);
         if(hit!=null){progress.accept("Phụ đề cache · "+hit.getString("source")+" · "+hit.getJSONArray("cues").length()+" cue");return hit;}
@@ -531,7 +531,7 @@ final class BiliSource implements AutoCloseable {
         BiliSubtitle.Availability hint=known==null?null:known.playbackHint();
         JSONObject result=BiliSubtitle.resolve(media,this::subtitleJson,progress,key,hint);
         if(!closed&&scope.equals(BiliAccountStore.feedScope(accountContext))){
-            int current=SubtitleCache.limit(TtsChoices.prefs(accountContext).getInt("subtitleCacheMB",32));
+            int current=SubtitleCache.limit(new AndroidPreferenceStore(accountContext).get(PreferenceStore.SUBTITLE_CACHE_MB));
             if(cache.write(result,scope,current,epoch))progress.accept("Phụ đề cache · đã lưu");
         }
         return result;

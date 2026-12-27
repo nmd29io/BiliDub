@@ -9,10 +9,11 @@ groups={
  'player_ui':'PlayerOverlay PlayerContentTabs PlayerSheet PlayerTitle PlayerDialogs PlayerIconButton PlayerUiConfig PlayerUiRenderer PlayerUiState PictureControls LoadingVideoFrame GesturePolicy SeekFeedback VideoLayout TranscriptWordPopup TranscriptPinyin WordSelection SubtitleApiDialog',
  'playback':'PlaybackService PlaybackSession PlayerMediaView PlayerSessionPort PlayerSessionAccess ServicePlayerSessionAccess PlaybackController PlaybackTiming PlaybackStatePublisher PlaybackDiagnostics SessionPlayer NativeMedia VideoSurfaceState VideoOutputHealth BackgroundPolicy StreamQuality StartupDeadline MediaOpenCoordinator VideoOpenRequest ResumePolicy VideoId',
  'catalog':'CatalogMode CatalogPort PlatformCatalog PlatformSnapshot PlatformVideoPanel PlatformVideoRows ExplorePanel AuthorHeader AuthorPanel CommunityPanel SocialControls SocialProvider SocialRepository SeriesInfo SeriesTitles VideoRows VideoListItem StreamList LibraryPanel RecentShelf BiliAccountActivity BiliAccountStore BiliCommunity BiliCookie BiliFeed BiliLibrary BiliLogin BiliPlaySession BiliSource BiliWbi LoginQr XAccountOptions XActions XGraphql XLoginActivity XMetadata XSession XSessionStore XSocialRefresh XSource XTimeline XTransactionId WebSnapshot WebSource WebCatalogAccess WebSourcePanel WebStreamDialog WebStreamResolver WebVideoMetadata',
- 'history_storage':'HistoryCheckpoint HistoryAccess StoreHistoryAccess HistoryOptions HistoryPanel HistoryRecorder HistoryRepository HistorySync HistoryViewModel WatchEntry BiliHistoryApi AudioCacheMigration DiskCache FeedCache FeedCovers CoverLoader CoverPath LegacyVideoCache StorageInventory StreamCache TitleRef TitleRepository CacheOptions',
+ 'history_storage':'HistoryCheckpoint HistoryAccess StoreHistoryAccess HistoryOptions HistoryPanel HistoryRecorder HistoryRepository HistorySync HistoryViewModel WatchEntry BiliHistoryApi AudioCacheMigration DiskCache FeedCache FeedCovers CoverLoader CoverPath LegacyVideoCache StorageInventory StorageAccess StreamCache TitleRef TitleRepository CacheOptions',
  'subtitle_asr':'SubtitlePipeline BiliSubtitle TrackInfo SubtitleCache SubtitleFeedChecks SubtitlePrefetch SubtitleStatus AsrAudio AsrConfig AsrHttpDataSource AsrJob AsrModels AsrModelsActivity AsrRangeReader AsrRecognizer AsrRuntime AsrSegmentCache AsrVad AsrWindow VadWindow',
- 'narration':'CueTranslation NarrationRenderer SpeechSynthesis Playback AdaptiveDubScheduler SpeechSync AudioOutput AndroidTtsFiles CueContext MusicCue SpeechTextRules TextRuleConfig SpeechTextOptions Softsub ApiModels ApiSecret Settings TranslationOptions TranslationTest TtsChoices TtsPreview ViSpeech VoiceCommit',
+ 'narration':'CueTranslation NarrationRenderer SpeechSynthesis Playback AdaptiveDubScheduler SpeechSync AudioOutput AndroidTtsFiles CueContext MusicCue SpeechTextRules TextRuleConfig SpeechRuleSettings SpeechTextOptions Softsub ApiModels ApiSecret Settings TranslationOptions TranslationTest TtsChoices TtsPreview ViSpeech VoiceCommit',
  'runtime':'RuntimeAccess RuntimeManagerActivity RuntimeModule ModelMemory ResidentModel MpvRuntime MpvRuntimeDownload MpvRuntimePack PiperCatalog PiperConfig PiperLexicons PiperModelDocuments PiperModels PiperModelsActivity PiperNativeDownload PiperNativePack PiperOnnx PiperPhones PiperRetention PiperRuntime SherpaLoader SherpaPiperFiles',
+ 'settings':'PreferenceStore AndroidPreferenceStore',
  'infrastructure':'BridgeLog CrashLog SessionTrace SingleFlight NetworkCleanup StvDns HomePanel',
 }
 owners={}
@@ -41,3 +42,11 @@ for n in ('PlayerOverlay','MainActivity','PlayerTitle','SubtitleApiDialog','Plat
 for n in ('HistoryPanel','RecentShelf'):
     if refs[n]&{'HistoryRepository','HistorySync','HistoryRecorder','XSessionStore','BiliAccountStore'}:raise SystemExit('History leak: '+n)
 print('PASS catalogue, metadata and history boundaries')
+
+for n in ('HomePanel','PlayerOverlay','PlaybackSession','PlaybackService','SpeechSynthesis','SpeechTextOptions'):
+    if 'SharedPreferences' in strip(files[n]):raise SystemExit('Preference implementation leak: '+n)
+if refs['PlaybackService']&{'SpeechTextOptions','TtsChoices'}:raise SystemExit('Speech settings UI dependency')
+if refs['CacheOptions']&{'DiskCache','FeedCache','AsrSegmentCache','SubtitleCache','BridgeLog'}:raise SystemExit('Cache UI implementation leak')
+for n in ('PreferenceStore','SpeechRuleSettings'):
+    if re.search(r'\bandroid(?:x)?\.',strip(files[n])):raise SystemExit('Android settings leak: '+n)
+print('PASS preferences and storage boundaries')

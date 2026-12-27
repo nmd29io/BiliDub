@@ -31,4 +31,22 @@ VideoId and SeriesInfo remain legacy models; no new endpoint or runtime.
 P0–P3 reconstruction plus P4: audit 196 top-level Java files, static regression,
 SQLite migration, JVM contract and scheduler/policy tests, syntax parse 279 Java
 files. No Android full compile/signing or runtime claim; no CI dispatch.
-P5 is not included. GitHub review checkpoint branch is excluded from push CI.
+GitHub review checkpoint branch is excluded from push CI.
+
+## P5 settings and storage
+- PreferenceStore defines typed keys/defaults and batch edits, synchronous commit
+  for the Dynamic UI profile, and explicitly scoped subscriptions. AndroidPreferenceStore
+  adapts the same bridge SharedPreferences XML; no rename, schema upgrade or second store.
+- HomePanel, PlayerOverlay, PlaybackSession, PlaybackService, SpeechSynthesis and
+  TtsChoices share the settings contract. SpeechRuleSettings owns read/migration
+  and the existing backup keys, independent of SpeechTextOptions UI.
+- CacheOptions uses StorageAccess for scoped clears, snapshots, quota changes,
+  migration, compaction and temporary file cleaning. Existing cache generation
+  guards and SQLite schema remain unchanged. Disk/subtitle quota readers use the
+  same typed keys as the writer.
+- Translation Settings/settings JSON and ApiSecret remain existing specialized
+  stores; ASR/model/runtime, account stores and navigation preferences are not
+  migrated. Dynamic UI layout schema, playback session lifecycle and runtime
+  packages stay unchanged. No new Gradle dependency.
+- Verification: static regression, module audit, SQLite migration, JVM preference
+  schema and speech rule tests, Java syntax parse. No APK build/Android runtime test.

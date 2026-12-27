@@ -100,15 +100,15 @@ public final class PlaybackService extends Service {
         PlaybackSession session=ownedSession;if(session!=null)session.mediaCommand(action);
     }
     private PowerManager.WakeLock timelineLock,bufferLock;
-    private android.content.SharedPreferences preferences;
+    private PreferenceStore preferences;
     private volatile SpeechTextRules speechRules=SpeechTextRules.create(false,"","");
-    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener volumeListener=(prefs,key)->{
-        if("voiceVolume".equals(key)&&audioOutput!=null)audioOutput.setVolume(prefs.getInt(key,100)/100f);
-        if("ttsEngine".equals(key)||"ttsVoice".equals(key)||"piperSpeaker".equals(key))scheduleTts();
-        if(SpeechTextOptions.isRuleKey(key)||"skipMusicTts".equals(key))scheduleSpeechRules();
+    private final PreferenceStore.Listener volumeListener=(prefs,key)->{
+        if(PreferenceStore.VOICE_VOLUME.matches(key)&&audioOutput!=null)audioOutput.setVolume(prefs.get(PreferenceStore.VOICE_VOLUME)/100f);
+        if(PreferenceStore.TTS_ENGINE.matches(key)||PreferenceStore.TTS_VOICE.matches(key)||PreferenceStore.PIPER_SPEAKER.matches(key))scheduleTts();
+        if(SpeechRuleSettings.isRuleKey(key)||PreferenceStore.SKIP_MUSIC.matches(key))scheduleSpeechRules();
     };
     private void scheduleSpeechRules(){mainHandler.removeCallbacks(applySpeechRules);mainHandler.post(applySpeechRules);}
-    private final Runnable applySpeechRules=()->{if(!running)return;speechRules=SpeechTextOptions.read(preferences);if(playback!=null)playback.setTextRules(speechRules,preferences.getBoolean("skipMusicTts",true));BridgeLog.add("Văn bản · cập nhật quy tắc");};
+    private final Runnable applySpeechRules=()->{if(!running)return;speechRules=SpeechRuleSettings.read(preferences);if(playback!=null)playback.setTextRules(speechRules,preferences.get(PreferenceStore.SKIP_MUSIC));BridgeLog.add("Văn bản · cập nhật quy tắc");};
     private void scheduleTts(){mainHandler.removeCallbacks(applyTts);mainHandler.post(applyTts);}
     private final Runnable applyTts=()->{if(!running)return;speech.settingsChanged();if(playback!=null)playback.refreshRenderer(true);};
     private volatile NativeMedia nativeMedia;
@@ -259,13 +259,13 @@ public final class PlaybackService extends Service {
     @Override public void onCreate(){
         super.onCreate();
         BridgeLog.add("Khởi tạo trình phát");
-        preferences=getSharedPreferences("bridge",MODE_PRIVATE);
-        speechRules=SpeechTextOptions.read(preferences);
+        preferences=new AndroidPreferenceStore(this);
+        speechRules=SpeechRuleSettings.read(preferences);
         DiskCache disk=DiskCache.get(this);speech=new SpeechSynthesis(this,preferences,mainHandler,()->running,value->status=value,disk);translation=new CueTranslation(this,disk);
-        audioOutput=new AudioOutput(this);audioOutput.setVolume(preferences.getInt("voiceVolume",100)/100f);
-        preferences.registerOnSharedPreferenceChangeListener(volumeListener);
+        audioOutput=new AudioOutput(this);audioOutput.setVolume(preferences.get(PreferenceStore.VOICE_VOLUME)/100f);
+        preferences.subscribe(volumeListener);
         playback=new Playback(new NarrationRenderer(translation,speech,()->speechRules),audioOutput,SystemClock::elapsedRealtime,null,BridgeLog::add);
-        playback.setTextRules(speechRules,preferences.getBoolean("skipMusicTts",true));
+        playback.setTextRules(speechRules,preferences.get(PreferenceStore.SKIP_MUSIC));
         subtitles=new SubtitlePipeline(this,nativeLock,()->running,()->nativeMedia,playback,translation);
         PowerManager pm=getSystemService(PowerManager.class);
         if(pm!=null){
@@ -314,7 +314,7 @@ public final class PlaybackService extends Service {
     @Override public void onDestroy(){
         if(ownedSession!=null){ownedSession.serviceStopped();ownedSession=null;}
         holdBuffer(false);artworkGeneration++;notificationArt=null;if(mediaSession!=null){mediaSession.release();mediaSession=null;sessionPlayer.release();artworkBytes=null;}
-        serviceReady=false;running=false;wakeOpenWaiters();synchronized(nativeLock){subtitles.cancelSubtitleJob();}speech.beginClose();mainHandler.removeCallbacks(applyTts);mainHandler.removeCallbacks(applySpeechRules);if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(volumeListener);nativeMedia=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(translation!=null)translation.close();status="Sẵn sàng mở link";
+        serviceReady=false;running=false;wakeOpenWaiters();synchronized(nativeLock){subtitles.cancelSubtitleJob();}speech.beginClose();mainHandler.removeCallbacks(applyTts);mainHandler.removeCallbacks(applySpeechRules);if(preferences!=null)preferences.unsubscribe(volumeListener);nativeMedia=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(translation!=null)translation.close();status="Sẵn sàng mở link";
         speech.close();
         // Keep Piper warm across preview/video service lifetimes.
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();

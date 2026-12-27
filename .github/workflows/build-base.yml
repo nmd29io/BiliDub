@@ -46,6 +46,8 @@ jobs:
             "$src"/SocialRepository.java tests/SocialRepositoryTest.java
           javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{PlayerUiState,PlayerSessionPort,CatalogMode,CatalogPort,VideoListItem,TitleRef}.java tests/ModularBoundaryTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.ModularBoundaryTest
+          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{PreferenceStore,SpeechRuleSettings}.java tests/PreferenceStoreTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PreferenceStoreTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.StartupDeadlineTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PlaybackControllerTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SpeechTextRulesTest

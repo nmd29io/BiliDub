@@ -1,7 +1,7 @@
 package io.nmd29.wvttsbridge;
 
 import android.content.Context;
-import android.content.SharedPreferences;
+
 import android.media.*;
 import android.os.*;
 import android.view.Surface;
@@ -35,7 +35,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     private String id;
     private volatile boolean closing,closed,ready,failed,backgroundAllowed=true,running,audioOnlyDetached;
     private volatile BackgroundPolicy.Presentation presentation=new BackgroundPolicy.Presentation(false,false,false,false);
-    private SharedPreferences preferences;
+    private PreferenceStore preferences;
     private volatile MediaMode mode=MediaMode.VIDEO;
     private MediaMode loadingMode=MediaMode.VIDEO,rollbackMode=MediaMode.VIDEO;
     private final NarrationClock narrationClock=new NarrationClock();
@@ -52,20 +52,20 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     }
     void bind(NativeMedia m,Playback p,double at,long opened){
         media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=at;openStarted=opened;historyRecorder=m.isWeb?null:new HistoryRecorder(m);
-        preferences=TtsChoices.prefs(app);mode=m.isWeb?MediaMode.VIDEO:MediaMode.read(preferences.getString("mediaMode","VIDEO"));playback.setMergePolicy(defaultMerge());backgroundAllowed=preferences.getBoolean(BackgroundPolicy.AUDIO,true);
+        preferences=new AndroidPreferenceStore(app);mode=m.isWeb?MediaMode.VIDEO:MediaMode.read(preferences.get(PreferenceStore.MEDIA_MODE));playback.setMergePolicy(defaultMerge());backgroundAllowed=preferences.get(PreferenceStore.BACKGROUND_AUDIO);
         audioManager=(AudioManager)app.getSystemService(Context.AUDIO_SERVICE);
-        qualities=m.qualities;apiQuality=m.apiQuality;qualityPreference=preferences.getInt("videoQuality",StreamQuality.AUTO);selected=StreamQuality.select(qualities,StreamQuality.AUTO,apiQuality);
+        qualities=m.qualities;apiQuality=m.apiQuality;qualityPreference=preferences.get(PreferenceStore.VIDEO_QUALITY);selected=StreamQuality.select(qualities,StreamQuality.AUTO,apiQuality);
 
-        preferences.registerOnSharedPreferenceChangeListener(prefsListener);
+        preferences.subscribe(prefsListener);
     }
     public synchronized void start(){if(!closed&&!failed&&sampler==null)sampler=worker.scheduleWithFixedDelay(this::sample,0,250,TimeUnit.MILLISECONDS);}
     private synchronized void pauseSampling(){if(sampler!=null){sampler.cancel(false);sampler=null;}}
-    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener=(prefs,key)->{
+    private final PreferenceStore.Listener prefsListener=(prefs,key)->{
         if(closing||closed)return;
-        if(BackgroundPolicy.AUDIO.equals(key)){backgroundAllowed=prefs.getBoolean(key,true);if(!mayPlay())pauseIfHidden();}
-        if("originalVolume".equals(key)||"duckVideo".equals(key))submit(this::applyVideoVolume);
-        if("cueMergeMode".equals(key)||"cueMergeGap".equals(key)||"cueMergeSpan".equals(key))applyDefaultMerge();
-        if("videoHwdec".equals(key))submit(this::applyVideoDecoder);
+        if(PreferenceStore.BACKGROUND_AUDIO.matches(key)){backgroundAllowed=prefs.get(PreferenceStore.BACKGROUND_AUDIO);if(!mayPlay())pauseIfHidden();}
+        if(PreferenceStore.ORIGINAL_VOLUME.matches(key)||PreferenceStore.DUCK_VIDEO.matches(key))submit(this::applyVideoVolume);
+        if(PreferenceStore.MERGE_MODE.matches(key)||PreferenceStore.MERGE_GAP.matches(key)||PreferenceStore.MERGE_SPAN.matches(key))applyDefaultMerge();
+        if(PreferenceStore.DECODER.matches(key))submit(this::applyVideoDecoder);
     };
     public void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed){presentation(visible,pip,requesting,dismissed,requesting);}
     public void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed,boolean transitioning){
@@ -78,14 +78,14 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     public void enableBackgroundAudio(){
         // Publish permission before the Activity starts its background transition.
         backgroundAllowed=true;
-        if(!preferences.getBoolean(BackgroundPolicy.AUDIO,true))preferences.edit().putBoolean(BackgroundPolicy.AUDIO,true).apply();
+        if(!preferences.get(PreferenceStore.BACKGROUND_AUDIO))preferences.edit().put(PreferenceStore.BACKGROUND_AUDIO,true).apply();
     }
     public void retainAudioAfterPip(){enableBackgroundAudio();audioOnlyDetached=true;}
     boolean retainedAudioAfterPip(){return audioOnlyDetached&&!closed&&!failed;}
     private boolean mayPlay(){return presentation.mayPlay(backgroundAllowed,closing||closed);}
     public boolean ready(){return ready;} public boolean failed(){return failed;} public boolean changingQuality(){return changingQuality;}public boolean qualityRequest(){return qualityRequest;}
     private void applyDefaultMerge(){if(playback!=null)playback.setMergePolicy(defaultMerge());}
-    private CueMergePolicy defaultMerge(){return new CueMergePolicy(preferences.getInt("cueMergeMode",0),preferences.getInt("cueMergeGap",400),preferences.getInt("cueMergeSpan",6));}
+    private CueMergePolicy defaultMerge(){return new CueMergePolicy(preferences.get(PreferenceStore.MERGE_MODE),preferences.get(PreferenceStore.MERGE_GAP),preferences.get(PreferenceStore.MERGE_SPAN));}
     public double position(){return position;}public double speed(){return userSpeed;}public boolean intent(){return playbackController.intent();}
     public Quality selectedQuality(){return new Quality(selected.qn,selected.codec,selected.label());}
     public List<Quality> qualityChoices(){List<Quality> out=new ArrayList<>();for(StreamQuality q:qualities)out.add(new Quality(q.qn,q.codec,q.label()));return out;}
@@ -116,7 +116,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         try{pausedQualityClock();if(mpv==null)openMpv();loadQuality(selected);}
         catch(Exception e){qualityFailed();}
     }
-    private void saveMode(){preferences.edit().putString("mediaMode",mode.name()).apply();}
+    private void saveMode(){preferences.edit().put(PreferenceStore.MEDIA_MODE,mode.name()).apply();}
     private void enterNarration(double at,boolean play,double rate,boolean recovered){
         clearHold();
         try{playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",at).put("rate",rate).put("native",true).put("playing",false).put("intentPlaying",play));}catch(Exception e){fail("TTS · không đồng bộ được timeline");return;}
@@ -147,7 +147,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
             boolean jumped=narrationSeek;narrationSeek=false;run=run&&!eof;
             if(eof)playbackController.setIntent(false);
             playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",position).put("rate",speed)
-                .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("allowSlow",preferences.getBoolean("adaptiveSlow",true))
+                .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("allowSlow",preferences.get(PreferenceStore.ADAPTIVE_SLOW))
                 .put("playing",run).put("intentPlaying",!paused).put("visible",presentation.showsVideo()).put("seek",jumped).put("ended",eof));
             double next=holdActive?GesturePolicy.HOLD_SPEED:userSpeed*(run?playback.videoFactor():1);
             if(Math.abs(speed-next)>.015){speed=next;narrationClock.rate(speed);}
@@ -180,7 +180,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     }
     @Override public void close(){
         if(closed)return;saveHistory();closing=true;closed=true;listener.clear();
-        if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(prefsListener);
+        if(preferences!=null)preferences.unsubscribe(prefsListener);
         BiliSource b=qualityRefresh;if(b!=null)b.close();qualityWorker.shutdownNow();transcriptWorker.shutdownNow();
         pauseSampling();ui.removeCallbacksAndMessages(null);
         if(id!=null)HistoryRecorder.afterPending(()->{try{PlaybackService.closeMedia(id);}finally{trace.closePart(false);if(trace.enabled())BridgeLog.flushNow();}});else trace.closePart(false);
@@ -293,7 +293,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         if(trace.enabled())BridgeLog.add("Perf · DASH video track suspended; audio unchanged");
         return true;
     }
-    String videoDecoder(){return decoderPreference(preferences.getString("videoHwdec","auto-safe"));}
+    String videoDecoder(){return decoderPreference(preferences.get(PreferenceStore.DECODER));}
     private static String decoderPreference(String value){return "mediacodec-copy".equals(value)||"no".equals(value)?value:"auto-safe";}
     private void applyVideoDecoder(){
         if(mpv!=null&&this.mode==MediaMode.VIDEO){videoProperty(mpv,"hwdec",videoDecoder());restoreVideoOutput("decoder");}
@@ -506,7 +506,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
                     qualityRequest=false;if(!ready||closing||closed)return;
                     qualities=fresh;
                     if(pref!=StreamQuality.AUTO&&candidate.qn!=pref){emit(l->l.message("Bilibili chỉ cấp "+candidate.label()));return;}
-                    if(candidate.qn==selected.qn){qualityPreference=pref;preferences.edit().putInt("videoQuality",pref).apply();emit(l->l.ready(selected.label(),false));return;}
+                    if(candidate.qn==selected.qn){qualityPreference=pref;preferences.edit().put(PreferenceStore.VIDEO_QUALITY,pref).apply();emit(l->l.ready(selected.label(),false));return;}
                     beginQuality(candidate,pref);
                 });
             }catch(Exception e){qualityRequest=false;emit(l->l.message("Không lấy được nguồn chất lượng đã chọn"));}finally{qualityRefresh=null;}
@@ -582,7 +582,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         selected=loadingQuality;mode=loadingMode;position=t;timing.anchor(t,switchRate,now);speed=switchRate;userSpeed=switchRate;m.setPropertyDouble("speed",switchRate);
         playbackController.setIntent(restorePlay&&mayPlay());m.setPropertyBoolean("pause",!restorePlay||!mayPlay()||!requestFocus());
         changingQuality=false;ready=true;
-        if(!restoringQuality){saveMode();qualityPreference=requestedPreference;preferences.edit().putInt("videoQuality",qualityPreference).apply();}
+        if(!restoringQuality){saveMode();qualityPreference=requestedPreference;preferences.edit().put(PreferenceStore.VIDEO_QUALITY,qualityPreference).apply();}
         boolean recovered=restoringQuality;restoringQuality=false;
         BridgeLog.add("Chất lượng · "+selected.label()+(recovered?" · khôi phục":""));
         emit(l->l.ready(playbackLabel(),recovered));
@@ -594,7 +594,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         BridgeLog.add("Chất lượng · "+loadingQuality.label()+" lỗi · "+(lastMpvHttp>0?"HTTP "+lastMpvHttp:lastMpvIssue.isEmpty()?"không sẵn sàng":lastMpvIssue));
         restoringQuality=true;loadingMode=rollbackMode;loadQuality(rollbackQuality);
     }
-    private void applyVideoVolume(){if(mpv==null||preferences==null)return;int v=preferences.getInt("originalVolume",100);if(preferences.getBoolean("duckVideo",false)&&playback.speechActive())v=Math.round(v*.35f);if(v!=appliedVolume){mpv.setPropertyDouble("volume",v);appliedVolume=v;}}
+    private void applyVideoVolume(){if(mpv==null||preferences==null)return;int v=preferences.get(PreferenceStore.ORIGINAL_VOLUME);if(preferences.get(PreferenceStore.DUCK_VIDEO)&&playback.speechActive())v=Math.round(v*.35f);if(v!=appliedVolume){mpv.setPropertyDouble("volume",v);appliedVolume=v;}}
     private void submit(Runnable task){if(!closed&&!worker.isShutdown())try{long queued=SystemClock.elapsedRealtime();worker.execute(()->{if(!closed)try{if(trace.enabled())diagnostics.commandDelay(SystemClock.elapsedRealtime()-queued);task.run();}catch(Throwable t){fail("MPV · "+t.getClass().getSimpleName());}});}catch(RejectedExecutionException ignored){}}
     private void option(MPV m,String key,String value){int result=m.setOptionString(key,value);if(result<0)BridgeLog.add("MPV · option "+key+" · "+m.errorString(result));}
     private void requiredOption(MPV m,String key,String value)throws IOException{
@@ -612,7 +612,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         MpvRuntime.ensureLoaded(app);
         trace.inc(SessionTrace.Count.MPV_INIT);MPV m=new MPV(app,config.getPath(),cache.getPath());mpv=m;m.addLogObserver(mpvLogs);m.addObserver(mpvEvents);
         option(m,"vo","gpu");option(m,"vid","auto");option(m,"gpu-context","android");option(m,"hwdec",videoDecoder());option(m,"msg-level","all=warn");
-        option(m,"volume",Integer.toString(app.getSharedPreferences("bridge",android.content.Context.MODE_PRIVATE).getInt("originalVolume",100)));option(m,"audio-display","no");option(m,"ytdl","no");option(m,"load-scripts","no");option(m,"autoload-files","no");
+        option(m,"volume",Integer.toString(new AndroidPreferenceStore(app).get(PreferenceStore.ORIGINAL_VOLUME)));option(m,"audio-display","no");option(m,"ytdl","no");option(m,"load-scripts","no");option(m,"autoload-files","no");
         option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","5");
         // Leave cache and demuxer buffer options unset: libmpv chooses its own defaults.
         if(media.isWeb){requiredOption(m,"user-agent",WebStreamResolver.UA);option(m,"demuxer-lavf-o","protocol_whitelist=https,tls,tcp,crypto");}
@@ -764,7 +764,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
                 seeking=m.getPropertyBoolean("seeking"),ended=m.getPropertyBoolean("eof-reached");
             if(real==null||r==null||paused==null||!Double.isFinite(real)||!Double.isFinite(r)||r<=0){
                 playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",position).put("rate",speed)
-                    .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("allowSlow",preferences.getBoolean("adaptiveSlow",true))
+                    .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("allowSlow",preferences.get(PreferenceStore.ADAPTIVE_SLOW))
                     .put("playing",false).put("intentPlaying",playbackController.intent()).put("visible",presentation.showsVideo()));
                 running=false;
                 int mediaState=android.media.session.PlaybackState.STATE_BUFFERING;
@@ -783,7 +783,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
             position=timing.position();speed=r;
             long syncAt=trace.enabled()?SystemClock.elapsedRealtime():0;
             playback.sync(new JSONObject().put("id",id).put("seq",++seq).put("time",position).put("rate",r)
-                .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("allowSlow",preferences.getBoolean("adaptiveSlow",true)).put("playing",run).put("intentPlaying",!paused&&!Boolean.TRUE.equals(ended))
+                .put("native",true).put("userRate",holdActive?GesturePolicy.HOLD_SPEED:userSpeed).put("hold",holdActive).put("allowSlow",preferences.get(PreferenceStore.ADAPTIVE_SLOW)).put("playing",run).put("intentPlaying",!paused&&!Boolean.TRUE.equals(ended))
                 .put("visible",presentation.showsVideo()).put("seek",jumped).put("ended",eof));
             if(trace.enabled())diagnostics.syncDelay(SystemClock.elapsedRealtime()-syncAt,playback.speechActive());
             double targetSpeed=holdActive?GesturePolicy.HOLD_SPEED:userSpeed*(run&&!jumped?playback.videoFactor():1);

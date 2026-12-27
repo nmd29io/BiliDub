@@ -12,13 +12,13 @@ import java.util.*;
 final class TtsChoices {
     static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("bridge",Context.MODE_PRIVATE);}
     static String engineLabel(Context c){
-        String pkg=prefs(c).getString("ttsEngine","");
+        String pkg=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE);
         if(pkg.isEmpty())return "Hệ thống";
         if(PiperModels.ENGINE.equals(pkg))return PiperRuntime.available(c)?"Sherpa · Piper · offline":"Piper · chưa cài runtime";
         try{return c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg,0)).toString();}
         catch(Exception e){return pkg;}
     }
-    static String voiceLabel(Context c){if(PiperModels.ENGINE.equals(prefs(c).getString("ttsEngine","")))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=prefs(c).getString("ttsVoice","");return v.isEmpty()?"Mặc định":v;}
+    static String voiceLabel(Context c){if(PiperModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE);return v.isEmpty()?"Mặc định":v;}
     static void engines(Activity a,Runnable changed){
         List<String> keys=new ArrayList<>(),labels=new ArrayList<>();keys.add("");labels.add("Mặc định hệ thống");if(PiperRuntime.available(a)){keys.add(PiperModels.ENGINE);labels.add("Sherpa · Piper (runtime)");}
         PackageManager pm=a.getPackageManager();
@@ -27,9 +27,9 @@ final class TtsChoices {
             if(r.serviceInfo==null)continue;String pkg=r.serviceInfo.packageName;if(keys.contains(pkg))continue;
             keys.add(pkg);labels.add(r.loadLabel(pm).toString());
         }
-        int selected=keys.indexOf(prefs(a).getString("ttsEngine",""));
+        int selected=keys.indexOf(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE));
         new PlayerDialogs.Builder(a).setTitle("Bộ máy TTS").setSingleChoiceItems(labels.toArray(new String[0]),selected,(d,i)->{
-            if(!keys.get(i).equals(prefs(a).getString("ttsEngine","")))prefs(a).edit().putString("ttsEngine",keys.get(i)).remove("ttsVoice").apply();
+            if(!keys.get(i).equals(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE)))new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_ENGINE,keys.get(i)).remove(PreferenceStore.TTS_VOICE).apply();
             changed.run();d.dismiss();
             if(PiperModels.ENGINE.equals(keys.get(i)))piperModels(a);else PiperRuntime.releaseMemory();
         }).setNeutralButton("Sherpa và eSpeak",(d,i)->a.startActivity(RuntimeManagerActivity.piperIntent(a))).setNegativeButton("Hủy",null).show();
@@ -39,7 +39,7 @@ final class TtsChoices {
     }
     static void piperModels(Activity a){a.startActivity(new Intent(a,PiperModelsActivity.class));}
     static void voices(Activity a,Runnable changed){
-        String pkg=prefs(a).getString("ttsEngine","");
+        String pkg=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE);
         if(PiperModels.ENGINE.equals(pkg)){piperModels(a);return;}
         Handler main=new Handler(Looper.getMainLooper());TextToSpeech[] probe={null};boolean[] done={false};
         AlertDialog wait=new PlayerDialogs.Builder(a).setMessage("Đang đọc danh sách giọng…").setNegativeButton("Hủy",null).create();
@@ -60,11 +60,11 @@ final class TtsChoices {
             }catch(RuntimeException ignored){}
             release.run();wait.dismiss();
             if(a.isFinishing()||a.isDestroyed())return;
-            int at=keys.indexOf(prefs(a).getString("ttsVoice",""));AlertDialog.Builder b=new PlayerDialogs.Builder(a).setTitle("Giọng đọc");
+            int at=keys.indexOf(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_VOICE));AlertDialog.Builder b=new PlayerDialogs.Builder(a).setTitle("Giọng đọc");
             if(keys.size()==1)b.setMessage(status==TextToSpeech.SUCCESS?"Engine không công bố giọng Việt/Trung riêng. Chọn model trong ứng dụng TTS.":"Không đọc được danh sách giọng. Kiểm tra engine.");
             // AlertDialog cannot display both a message and list reliably: use the default action when no voices exist.
-            if(keys.size()==1)b.setPositiveButton("Dùng mặc định",(d,i)->{prefs(a).edit().remove("ttsVoice").apply();changed.run();});
-            else b.setSingleChoiceItems(labels.toArray(new String[0]),at,(d,i)->{prefs(a).edit().putString("ttsVoice",keys.get(i)).apply();changed.run();d.dismiss();});
+            if(keys.size()==1)b.setPositiveButton("Dùng mặc định",(d,i)->{prefs(a).edit().remove(PreferenceStore.TTS_VOICE).apply();changed.run();});
+            else b.setSingleChoiceItems(labels.toArray(new String[0]),at,(d,i)->{new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_VOICE,keys.get(i)).apply();changed.run();d.dismiss();});
             b.setNegativeButton("Hủy",null).show();
         });
         try{probe[0]=pkg.isEmpty()?new TextToSpeech(a.getApplicationContext(),listener):new TextToSpeech(a.getApplicationContext(),listener,pkg);}

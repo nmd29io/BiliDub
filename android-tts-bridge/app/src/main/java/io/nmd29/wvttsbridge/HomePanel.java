@@ -6,7 +6,7 @@ import com.google.android.material.button.MaterialButton;
 import android.graphics.Typeface;
 import android.view.*;
 import android.widget.*;
-import android.content.SharedPreferences;
+
 
 /** Lightweight reusable platform-widget home content. */
 final class HomePanel {
@@ -18,7 +18,7 @@ final class HomePanel {
     private LinearLayout target,activePage;
     private int menuScroll;
     final Slider ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
-    private final SharedPreferences prefs;
+    private final PreferenceStore prefs;
     private final int accent;
     private final MaterialSwitch autoPip,backgroundAudio,deepDiagnostics,adaptiveSlow,duckVideo,defaultCaptions;
     private final TextView defaultMode,defaultQuality,xQuality,decoder,miniStyle,mergeStyle,captionStyle;
@@ -29,7 +29,7 @@ final class HomePanel {
     private static final int[] QUALITY_VALUES={StreamQuality.AUTO,127,126,125,120,116,112,80,74,64,32,16,6};
     private static final String[] QUALITY_LABELS={"Tự động","8K","Dolby Vision","HDR","4K","1080p60","1080p+","1080p","720p60","720p","480p","360p","240p"};
     HomePanel(Activity a,Runnable preview,Runnable translateTest){
-        this.a=a;prefs=TtsChoices.prefs(a);
+        this.a=a;prefs=new AndroidPreferenceStore(a);
         accent=UiStyle.accent(a);
         view=new ScrollView(a);view.setFillViewport(true);
         body=new LinearLayout(a);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(18),dp(16),dp(18));view.addView(body);
@@ -58,14 +58,14 @@ final class HomePanel {
         decoder=row("Giải mã video",this::chooseDecoder);
         miniStyle=row("Kiểu trình thu nhỏ",this::chooseMiniStyle);
         section("Phát nền");
-        autoPip=toggle("Tự mở cửa sổ nổi khi rời ứng dụng",BackgroundPolicy.AUTO_PIP);
-        backgroundAudio=toggle("Tiếp tục nghe khi tắt màn hình",BackgroundPolicy.AUDIO);
+        autoPip=toggle("Tự mở cửa sổ nổi khi rời ứng dụng",PreferenceStore.AUTO_PIP);
+        backgroundAudio=toggle("Tiếp tục nghe khi tắt màn hình",PreferenceStore.BACKGROUND_AUDIO);
         section("Âm lượng mặc định");
         videoLabel=new TextView(a);videoLabel.setTextSize(15);target.addView(videoLabel);
-        videoVolume=slider("originalVolume",videoLabel,"Âm lượng video");
+        videoVolume=slider(PreferenceStore.ORIGINAL_VOLUME,videoLabel,"Âm lượng video");
         ttsLabel=new TextView(a);ttsLabel.setTextSize(15);target.addView(ttsLabel);
-        ttsVolume=slider("voiceVolume",ttsLabel,"Âm lượng giọng đọc");
-        duckVideo=toggle("Giảm âm video khi TTS đọc","duckVideo",false);
+        ttsVolume=slider(PreferenceStore.VOICE_VOLUME,ttsLabel,"Âm lượng giọng đọc");
+        duckVideo=toggle("Giảm âm video khi TTS đọc",PreferenceStore.DUCK_VIDEO);
 
         translationSummary=group("Dịch thuật","Bộ dịch, model, phong cách");
         translator=row("Bộ dịch",()->TtsChoices.translation(a,this::refresh));
@@ -82,12 +82,12 @@ final class HomePanel {
         row("Thử TTS",preview).setText("Nghe thử");ttsFeedback=feedback();
         section("Đồng bộ");
         mergeStyle=row("Gộp câu TTS",this::chooseMerge);
-        adaptiveSlow=toggle("Giảm tốc video khi TTS chậm","adaptiveSlow");
+        adaptiveSlow=toggle("Giảm tốc video khi TTS chậm",PreferenceStore.ADAPTIVE_SLOW);
 
         asrSummary=category("Nhận dạng âm thanh (ASR)","",()->a.startActivity(new android.content.Intent(a,AsrModelsActivity.class)));
 
         group("Phụ đề","Hiển thị, kích thước, vị trí");
-        defaultCaptions=toggle("Hiển thị phụ đề","nativeCaptions");
+        defaultCaptions=toggle("Hiển thị phụ đề",PreferenceStore.CAPTIONS);
         captionStyle=row("Kích thước và vị trí",this::chooseCaptionStyle);
 
         group("Dữ liệu và bộ nhớ","Lịch sử, runtime, model, cache");
@@ -100,7 +100,7 @@ final class HomePanel {
         appearance.setTag("theme");
         group("Chẩn đoán","Nhật ký, kiểm tra lỗi");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
-        deepDiagnostics=toggle("Chẩn đoán sâu · từ video tiếp theo",SessionTrace.PREF,false);
+        deepDiagnostics=toggle("Chẩn đoán sâu · từ video tiếp theo",PreferenceStore.DEEP_DIAGNOSTICS);
         category("Thông tin ứng dụng","BiliDub · phiên bản và giấy phép",()->{
             String version="";
             try{version=a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}catch(Exception ignored){}
@@ -130,7 +130,7 @@ final class HomePanel {
     private void chooseTheme(){
         UiStyle.show(a,new com.google.android.material.dialog.MaterialAlertDialogBuilder(UiStyle.material(a)).setTitle("Giao diện").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
             d.dismiss();if(i==UiStyle.theme(a))return;
-            prefs.edit().putInt("uiTheme",i).apply();
+            prefs.edit().put(PreferenceStore.THEME,i).apply();
             TextView summary=menu.findViewWithTag("theme");summary.setText(UiStyle.THEMES[i]);
             Toast.makeText(a,"Áp dụng khi mở lại ứng dụng",Toast.LENGTH_SHORT).show();
         }).setNegativeButton("Hủy",null).create());
@@ -162,38 +162,37 @@ final class HomePanel {
         refresh();view.post(()->{if(activePage==null)view.scrollTo(0,menuScroll);});return true;
     }
     private int dp(int v){return Math.round(v*a.getResources().getDisplayMetrics().density);}
-    private MaterialSwitch toggle(String label,String key){return toggle(label,key,true);}
-    private MaterialSwitch toggle(String label,String key,boolean fallback){MaterialSwitch b=new MaterialSwitch(UiStyle.material(a));b.setText(label);b.setMinHeight(dp(48));b.setChecked(prefs.getBoolean(key,fallback));b.setOnCheckedChangeListener((v,c)->{if(c!=prefs.getBoolean(key,fallback))prefs.edit().putBoolean(key,c).apply();});target.addView(b);return b;}
+    private MaterialSwitch toggle(String label,PreferenceStore.Key<Boolean> key){MaterialSwitch b=new MaterialSwitch(UiStyle.material(a));b.setText(label);b.setMinHeight(dp(48));b.setChecked(prefs.get(key));b.setOnCheckedChangeListener((v,c)->{if(c!=prefs.get(key))prefs.edit().put(key,c).apply();});target.addView(b);return b;}
     private void chooseDefaultMode(){
-        new PlayerDialogs.Builder(a).setTitle("Chế độ phát mặc định · video sau").setSingleChoiceItems(new String[]{"Video + TTS","Âm thanh + TTS","Chỉ TTS"},MediaMode.read(prefs.getString("mediaMode","VIDEO")).ordinal(),(d,i)->{
-            prefs.edit().putString("mediaMode",MediaMode.values()[i].name()).apply();d.dismiss();refresh();
+        new PlayerDialogs.Builder(a).setTitle("Chế độ phát mặc định · video sau").setSingleChoiceItems(new String[]{"Video + TTS","Âm thanh + TTS","Chỉ TTS"},MediaMode.read(prefs.get(PreferenceStore.MEDIA_MODE)).ordinal(),(d,i)->{
+            prefs.edit().put(PreferenceStore.MEDIA_MODE,MediaMode.values()[i].name()).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
     private void chooseDefaultQuality(){
-        int pref=prefs.getInt("videoQuality",StreamQuality.AUTO),checked=-1;
+        int pref=prefs.get(PreferenceStore.VIDEO_QUALITY),checked=-1;
         for(int i=0;i<QUALITY_VALUES.length;i++)if(QUALITY_VALUES[i]==pref)checked=i;
         String[] entries=QUALITY_LABELS.clone();entries[0]="Tự động · tốt nhất theo tài khoản";
         new PlayerDialogs.Builder(a).setTitle("Yêu cầu chất lượng · video sau").setSingleChoiceItems(entries,checked,(d,i)->{
-            prefs.edit().putInt("videoQuality",QUALITY_VALUES[i]).apply();d.dismiss();refresh();
+            prefs.edit().put(PreferenceStore.VIDEO_QUALITY,QUALITY_VALUES[i]).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
     private void chooseXQuality(){
-        new PlayerDialogs.Builder(a).setTitle("Chất lượng X · video sau").setSingleChoiceItems(new String[]{"Tốt nhất có sẵn","Tiết kiệm dữ liệu · bản MP4 thấp nhất"},prefs.getBoolean("xLowQuality",false)?1:0,(d,i)->{
-            prefs.edit().putBoolean("xLowQuality",i==1).apply();d.dismiss();refresh();
+        new PlayerDialogs.Builder(a).setTitle("Chất lượng X · video sau").setSingleChoiceItems(new String[]{"Tốt nhất có sẵn","Tiết kiệm dữ liệu · bản MP4 thấp nhất"},prefs.get(PreferenceStore.X_LOW_QUALITY)?1:0,(d,i)->{
+            prefs.edit().put(PreferenceStore.X_LOW_QUALITY,i==1).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
-    private int decoderIndex(){return Math.max(0,java.util.Arrays.asList(DECODER_VALUES).indexOf(prefs.getString("videoHwdec","auto-safe")));}
+    private int decoderIndex(){return Math.max(0,java.util.Arrays.asList(DECODER_VALUES).indexOf(prefs.get(PreferenceStore.DECODER)));}
     private void chooseDecoder(){
         new PlayerDialogs.Builder(a).setTitle("Giải mã video").setSingleChoiceItems(DECODERS,decoderIndex(),(d,i)->{
-            prefs.edit().putString("videoHwdec",DECODER_VALUES[i]).apply();d.dismiss();refresh();
+            prefs.edit().put(PreferenceStore.DECODER,DECODER_VALUES[i]).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
     private void chooseMiniStyle(){
-        new PlayerDialogs.Builder(a).setTitle("Kiểu trình thu nhỏ").setSingleChoiceItems(MINI_STYLES,prefs.getBoolean("floatingMini",true)?1:0,(d,i)->{
-            prefs.edit().putBoolean("floatingMini",i==1).apply();d.dismiss();refresh();
+        new PlayerDialogs.Builder(a).setTitle("Kiểu trình thu nhỏ").setSingleChoiceItems(MINI_STYLES,prefs.get(PreferenceStore.FLOATING_MINI)?1:0,(d,i)->{
+            prefs.edit().put(PreferenceStore.FLOATING_MINI,i==1).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
-    private CueMergePolicy merge(){return new CueMergePolicy(prefs.getInt("cueMergeMode",0),prefs.getInt("cueMergeGap",400),prefs.getInt("cueMergeSpan",6));}
+    private CueMergePolicy merge(){return new CueMergePolicy(prefs.get(PreferenceStore.MERGE_MODE),prefs.get(PreferenceStore.MERGE_GAP),prefs.get(PreferenceStore.MERGE_SPAN));}
     private void chooseMerge(){
         CueMergePolicy current=merge();
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(18),dp(8),dp(18),0);
@@ -209,19 +208,19 @@ final class HomePanel {
         mode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int i,long id){update.run();}});update.run();
         new PlayerDialogs.Builder(a).setTitle("Gộp câu TTS").setView(box).setPositiveButton("Áp dụng",(d,w)->{
             CueMergePolicy next=new CueMergePolicy(mode.getSelectedItemPosition(),(gap.getProgress()+1)*100,span.getProgress()+2);
-            prefs.edit().putInt("cueMergeMode",next.mode).putInt("cueMergeGap",next.gapMs).putInt("cueMergeSpan",next.maxSeconds).apply();refresh();
+            prefs.edit().put(PreferenceStore.MERGE_MODE,next.mode).put(PreferenceStore.MERGE_GAP,next.gapMs).put(PreferenceStore.MERGE_SPAN,next.maxSeconds).apply();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
     private void chooseCaptionStyle(){
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(20),dp(8),dp(20),0);
-        preferenceSlider(box,"Cỡ phụ đề","captionSize",12,30,18);
-        preferenceSlider(box,"Cách đáy video (%)","captionOffset",0,35,5);
+        preferenceSlider(box,"Cỡ phụ đề",PreferenceStore.CAPTION_SIZE,12,30);
+        preferenceSlider(box,"Cách đáy video (%)",PreferenceStore.CAPTION_OFFSET,0,35);
         new PlayerDialogs.Builder(a).setTitle("Kiểu phụ đề").setView(box).setPositiveButton("Xong",(d,i)->refresh()).setOnDismissListener(d->refresh()).show();
     }
-    private void preferenceSlider(LinearLayout box,String label,String key,int min,int max,int fallback){
-        int value=Math.max(min,Math.min(max,prefs.getInt(key,fallback)));TextView title=new TextView(a);title.setText(label+" · "+value);box.addView(title);
+    private void preferenceSlider(LinearLayout box,String label,PreferenceStore.Key<Integer> key,int min,int max){
+        int value=Math.max(min,Math.min(max,prefs.get(key)));TextView title=new TextView(a);title.setText(label+" · "+value);box.addView(title);
         SeekBar slider=new SeekBar(a);slider.setMax(max-min);slider.setProgress(value-min);box.addView(slider);
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int p,boolean user){if(user){int next=min+p;title.setText(label+" · "+next);prefs.edit().putInt(key,next).apply();}}});
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int p,boolean user){if(user){int next=min+p;title.setText(label+" · "+next);prefs.edit().put(key,next).apply();}}});
     }
     private void section(String name){TextView t=new TextView(a);t.setText(name);t.setTextSize(13);t.setTextColor(accent);t.setTypeface(null,Typeface.BOLD);t.setPadding(0,dp(16),0,dp(4));target.addView(t);}
     private void divider(LinearLayout parent){View v=new View(a);v.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.topMargin=dp(5);p.bottomMargin=dp(5);parent.addView(v,p);}
@@ -237,13 +236,13 @@ final class HomePanel {
         TextView value=new TextView(a);value.setTextSize(14);value.setMaxLines(2);value.setGravity(Gravity.END);r.addView(value,new LinearLayout.LayoutParams(0,-2,1));
         chevron(r);clickable(r,call);target.addView(r);divider(target);return value;
     }
-    private Slider slider(String key,TextView label,String name){
+    private Slider slider(PreferenceStore.Key<Integer> key,TextView label,String name){
         Slider b=new Slider(UiStyle.material(a));b.setContentDescription(name);
-        b.setValueTo(100);b.setStepSize(1);b.setValue(Math.max(0,Math.min(100,prefs.getInt(key,100))));
+        b.setValueTo(100);b.setStepSize(1);b.setValue(Math.max(0,Math.min(100,prefs.get(key))));
         b.setLabelFormatter(value->Math.round(value)+"%");target.addView(b);
         b.addOnChangeListener((bar,value,user)->{
             int progress=Math.round(value);label.setText(name+" · "+progress+"%");
-            if(user)prefs.edit().putInt(key,progress).apply();
+            if(user)prefs.edit().put(key,progress).apply();
         });
         return b;
     }
@@ -251,17 +250,17 @@ final class HomePanel {
     private void message(TextView target,String text){target.setText(text);target.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);}
     void translationMessage(String text){message(translationFeedback,text);}
     void message(String text){message(ttsFeedback,text);}
-    void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));profile.setText("Bilibili  ›\n" + account.getText());xAccount.setText(XAccountOptions.label(a));xQuality.setText(prefs.getBoolean("xLowQuality",false)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
+    void refresh(){deepDiagnostics.setChecked(prefs.get(PreferenceStore.DEEP_DIAGNOSTICS));autoPip.setChecked(prefs.get(PreferenceStore.AUTO_PIP));backgroundAudio.setChecked(prefs.get(PreferenceStore.BACKGROUND_AUDIO));account.setText(BiliAccountStore.label(a));profile.setText("Bilibili  ›\n" + account.getText());xAccount.setText(XAccountOptions.label(a));xQuality.setText(prefs.get(PreferenceStore.X_LOW_QUALITY)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
         engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
-        systemTts.setVisibility(PiperModels.ENGINE.equals(prefs.getString("ttsEngine",""))?View.GONE:View.VISIBLE);
+        systemTts.setVisibility(PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE);
         translationSummary.setText(translator.getText());voiceSummary.setText(engine.getText()+" · "+voice.getText());
         asrSummary.setText(AsrConfig.read(a).summary(a));
-        defaultMode.setText(MediaMode.read(prefs.getString("mediaMode","VIDEO")).label);
-        int qn=prefs.getInt("videoQuality",StreamQuality.AUTO);defaultQuality.setText(qn==StreamQuality.AUTO?"Tự động":StreamQuality.label(qn,0));
-        decoder.setText(DECODERS[decoderIndex()]);miniStyle.setText(MINI_STYLES[prefs.getBoolean("floatingMini",true)?1:0]);mergeStyle.setText(MERGE_STYLES[merge().mode]);
-        adaptiveSlow.setChecked(prefs.getBoolean("adaptiveSlow",true));duckVideo.setChecked(prefs.getBoolean("duckVideo",false));defaultCaptions.setChecked(prefs.getBoolean("nativeCaptions",true));
-        captionStyle.setText(prefs.getInt("captionSize",18)+" sp · "+prefs.getInt("captionOffset",5)+"%");
-        int origin=prefs.getInt("originalVolume",100),dub=prefs.getInt("voiceVolume",100);
+        defaultMode.setText(MediaMode.read(prefs.get(PreferenceStore.MEDIA_MODE)).label);
+        int qn=prefs.get(PreferenceStore.VIDEO_QUALITY);defaultQuality.setText(qn==StreamQuality.AUTO?"Tự động":StreamQuality.label(qn,0));
+        decoder.setText(DECODERS[decoderIndex()]);miniStyle.setText(MINI_STYLES[prefs.get(PreferenceStore.FLOATING_MINI)?1:0]);mergeStyle.setText(MERGE_STYLES[merge().mode]);
+        adaptiveSlow.setChecked(prefs.get(PreferenceStore.ADAPTIVE_SLOW));duckVideo.setChecked(prefs.get(PreferenceStore.DUCK_VIDEO));defaultCaptions.setChecked(prefs.get(PreferenceStore.CAPTIONS));
+        captionStyle.setText(prefs.get(PreferenceStore.CAPTION_SIZE)+" sp · "+prefs.get(PreferenceStore.CAPTION_OFFSET)+"%");
+        int origin=prefs.get(PreferenceStore.ORIGINAL_VOLUME),dub=prefs.get(PreferenceStore.VOICE_VOLUME);
         videoVolume.setValue(Math.max(0,Math.min(100,origin)));videoLabel.setText("Âm lượng video · "+origin+"%");
         ttsVolume.setValue(Math.max(0,Math.min(100,dub)));ttsLabel.setText("Âm lượng giọng đọc · "+dub+"%");
     }

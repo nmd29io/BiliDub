@@ -30,10 +30,10 @@ final class DiskCache extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX IF NOT EXISTS cue_item_lru ON cue_items(touched)");
     }
     @Override public void onUpgrade(SQLiteDatabase db,int old,int v){if(old==1&&v==2)createItems(db);else throw new IllegalStateException("Unsupported cache version");}
-    private long limit(String key,int def){return Math.max(0,Math.min(1024,TtsChoices.prefs(c).getInt(key,def)))*1048576L;}
-    private long translationLimit(){return limit("translationCacheMB",32);}
-    private long audioLimit(){return limit("audioCacheMB",128);}
-    private long sampleLimit(){return limit("piperSampleCacheMB",32);}
+    private long limit(PreferenceStore.Key<Integer> key){return Math.max(0,Math.min(1024,new AndroidPreferenceStore(c).get(key)))*1048576L;}
+    private long translationLimit(){return limit(PreferenceStore.TRANSLATION_CACHE_MB);}
+    private long audioLimit(){return limit(PreferenceStore.AUDIO_CACHE_MB);}
+    private long sampleLimit(){return limit(PreferenceStore.PIPER_SAMPLE_CACHE_MB);}
     private static boolean sampleKeyName(String key){return key.startsWith("piper-sample-");}
     private long wavLimit(String key){return sampleKeyName(key)?sampleLimit():audioLimit();}
     static String scope(Settings s,String track){return CueContext.hash("translation-v2",s.cacheProfile(),track);}

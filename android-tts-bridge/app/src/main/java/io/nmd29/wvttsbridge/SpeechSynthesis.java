@@ -1,7 +1,7 @@
 package io.nmd29.wvttsbridge;
 
 import android.content.Context;
-import android.content.SharedPreferences;
+
 import android.os.*;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 /** Single service-owned synthesizer; Android engine lifecycle, process-owned Piper and existing WAV cache. */
 final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCloseable {
     private final Context app;
-    private final SharedPreferences preferences;
+    private final PreferenceStore preferences;
     private final Handler mainHandler;
     private final BooleanSupplier running;
     private final Consumer<String> status;
@@ -26,12 +26,12 @@ final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCloseable
     private volatile CountDownLatch engineInit=new CountDownLatch(1);
     private int engineGeneration;
     private String enginePackage="";
-    SpeechSynthesis(Context context,SharedPreferences preferences,Handler mainHandler,BooleanSupplier running,Consumer<String> status,DiskCache disk){
+    SpeechSynthesis(Context context,PreferenceStore preferences,Handler mainHandler,BooleanSupplier running,Consumer<String> status,DiskCache disk){
         app=context.getApplicationContext();this.preferences=preferences;this.mainHandler=mainHandler;this.running=running;this.status=status;this.disk=disk;piper=PiperRuntime.get(app);
     }
-    private boolean usingPiper(){return PiperModels.ENGINE.equals(preferences.getString("ttsEngine",""));}
+    private boolean usingPiper(){return PiperModels.ENGINE.equals(preferences.get(PreferenceStore.TTS_ENGINE));}
     void settingsChanged(){
-        String selected=preferences.getString("ttsEngine","");
+        String selected=preferences.get(PreferenceStore.TTS_ENGINE);
         if(!selected.equals(enginePackage))initEngine();
         if(usingPiper())piper.warm();
     }
@@ -51,7 +51,7 @@ final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCloseable
         try{
             byte[] audio;
             if(nativePiper){
-                PiperModels.Model model=PiperModels.selected(app);int speaker=preferences.getInt("piperSpeaker",0);
+                PiperModels.Model model=PiperModels.selected(app);int speaker=preferences.get(PreferenceStore.PIPER_SPEAKER);
                 text=PiperRuntime.spoken(model,text);
                 String key=CueContext.hash("sherpa-piper-v1",model.id,String.valueOf(speaker),text);
                 audio=ctx!=null&&ctx.force?null:disk.audio(key);
@@ -60,7 +60,7 @@ final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCloseable
             }
             else{if(!ready)engineInit.await(8,TimeUnit.SECONDS);
             if(!ready)throw new IOException("Android TTS not ready");
-            audio=synthesize(text,preferences.getString("ttsVoice",""),config.language(language),true,ctx!=null&&ctx.force,trace);}
+            audio=synthesize(text,preferences.get(PreferenceStore.TTS_VOICE),config.language(language),true,ctx!=null&&ctx.force,trace);}
             BridgeLog.add(provider+" · "+(SystemClock.elapsedRealtime()-start)+" ms · "+audio.length+" byte");
             return audio;
         }catch(InterruptedException e){
@@ -81,7 +81,7 @@ final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCloseable
         TextToSpeech old=engine;engine=null;
         Pending p=pending;if(p!=null)p.done.countDown();
         if(old!=null){old.stop();old.shutdown();}
-        enginePackage=preferences.getString("ttsEngine","");
+        enginePackage=preferences.get(PreferenceStore.TTS_ENGINE);
         if(PiperModels.ENGINE.equals(enginePackage)&&!PiperRuntime.available(app)){status.accept("Thiếu Sherpa hoặc dữ liệu eSpeak · mở Quản lý runtime");BridgeLog.add("Thiếu Sherpa hoặc dữ liệu eSpeak · mở Quản lý runtime");engineInit.countDown();return;}
         if(PiperModels.ENGINE.equals(enginePackage)){ready=true;engineInit.countDown();status.accept("Sherpa · Piper · offline");BridgeLog.add("Sherpa · Piper · offline");piper.warm();return;}
         // Piper is process-owned; an explicit engine switch releases it in TtsChoices.
