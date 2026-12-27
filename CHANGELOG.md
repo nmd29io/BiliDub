@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.7 (review)
+- Native player UI profiles, safe action/gesture bindings and live JSON editor; keep MPV/session and user data.
+
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
 ## v0.13.6

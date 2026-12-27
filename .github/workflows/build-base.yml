@@ -1,7 +1,7 @@
 name: BiliDub Base
 on:
   push:
-    branches: [main, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
+    branches: [main, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
     tags: ['v*']
     paths-ignore: ['**/*.md']
   workflow_dispatch:
@@ -117,6 +117,11 @@ jobs:
           for name in ApiModelsTest TranslationContextTest StvDnsTest StvFallbackTest NetworkCleanupTest; do
             java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
           done
+      - name: Test dynamic player UI schema and dispatcher
+        run: |
+          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/PlayerUiConfig.java" tests/PlayerUiConfigTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.PlayerUiConfigTest
       - name: Test adaptive dubbing scheduler and playback lifecycle
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge

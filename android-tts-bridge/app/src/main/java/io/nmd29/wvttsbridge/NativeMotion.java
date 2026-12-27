@@ -16,7 +16,10 @@ final class NativeMotion {
         v.animate().translationX(0).setInterpolator(EASE).setDuration(duration).start();
     }
     static void fade(View v,boolean visible,boolean immediate){
-        if(immediate||!enabled()||!v.isAttachedToWindow()){
+        fade(v,visible,immediate,150);
+    }
+    static void fade(View v,boolean visible,boolean immediate,int duration){
+        if(immediate||duration==0||!enabled()||!v.isAttachedToWindow()){
             v.animate().withEndAction(null).cancel();v.setAlpha(1);v.setVisibility(visible?View.VISIBLE:View.GONE);return;
         }
         v.animate().withEndAction(null).cancel();
@@ -24,9 +27,9 @@ final class NativeMotion {
         if(!visible&&v.getVisibility()!=View.VISIBLE)return;
         if(visible){
             if(v.getVisibility()!=View.VISIBLE){v.setAlpha(0);v.setVisibility(View.VISIBLE);}
-            v.animate().alpha(1).setInterpolator(EASE).setDuration(150).start();
+            v.animate().alpha(1).setInterpolator(EASE).setDuration(duration).start();
         }else{
-            v.animate().alpha(0).setInterpolator(EASE).setDuration(150).withEndAction(()->{v.setVisibility(View.GONE);v.setAlpha(1);}).start();
+            v.animate().alpha(0).setInterpolator(EASE).setDuration(duration).withEndAction(()->{v.setVisibility(View.GONE);v.setAlpha(1);}).start();
         }
     }
 }

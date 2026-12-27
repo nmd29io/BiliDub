@@ -265,7 +265,8 @@ historyRepo=(java/'HistoryRepository.java').read_text()
 assert 'panel.addView(seek,new LinearLayout.LayoutParams(-1,dp(36)))' in overlay
 assert 'progressRow.addView(play,' in overlay and 'root.addView(play,' not in overlay
 doubleTap=overlay.split('public boolean onDoubleTap(MotionEvent e)')[1].split('public boolean onDoubleTapEvent')[0]
-assert 'relativeSeek(side)' in doubleTap and 'togglePlayback()' in doubleTap and 'session.ready()' in doubleTap
+assert 'dispatchUi(binding)' in doubleTap and 'doubleCenter' in doubleTap and 'session.ready()' in doubleTap
+assert 'relativeSeek(action.equals("back10")?-10:10)' in overlay and 'togglePlayback();break;' in overlay
 assert 'showAtLocation(anchor.getRootView(),Gravity.TOP|Gravity.LEFT,x,y)' in popup and 'showAsDropDown(' not in popup
 assert 'frame.width()-dp(16)' in popup and 'anchor.removeOnAttachStateChangeListener' in popup and 'window.setOutsideTouchable(false)' in popup
 assert 'duration.setText(e.seconds>0?stamp(e.seconds):"")' in overlay

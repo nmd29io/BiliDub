@@ -65,3 +65,5 @@ Application ID io.nmd29.bilidub; namespace io.nmd29.wvttsbridge; minSdk 26. Grad
 [Full historical architecture](https://github.com/nmd29io/BiliDub/blob/8da30b9e01674ebf4b9ca8d8a34f09c1386ff45a/docs/ARCHITECTURE.md).
 
 Bilibili and X share discovery, video lists, author UI, social controls, comments and player sheets. PlatformCatalog and SocialProvider normalize endpoint results and account context; SocialRepository coalesces reads/writes and caches confirmed state per account/entity. X related-video requests have no verified endpoint; do not substitute author uploads.
+
+Player UI customization: [schema v1](player-ui.md). PlayerUiConfig validates bounded profile data and dispatches registered native actions; PlayerOverlay reparents only controls and keeps MPV, seek rail and session ownership intact.
