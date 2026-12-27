@@ -845,7 +845,7 @@ final class PlayerOverlay {
     }
 
     private void retryCurrent(){
-        if(!media.hasSubtitles){Toast.makeText(host,media.subtitlePending?"Đang tải phụ đề":"Video không có phụ đề để thử lại",Toast.LENGTH_SHORT).show();return;}
+        if(!media.hasSubtitles){Toast.makeText(host,media.subtitlePending?media.subtitleLabel():"Video không có phụ đề để thử lại",Toast.LENGTH_SHORT).show();return;}
         if(!session.ready()||!PlaybackService.retryCurrent(id)){Toast.makeText(host,"Chưa có câu thoại gần vị trí đang xem",Toast.LENGTH_SHORT).show();return;}
         showControls(true);retryShown="";Toast.makeText(host,"Đang tạo lại dịch và giọng đọc · giữ nguyên vị trí",Toast.LENGTH_SHORT).show();
     }
