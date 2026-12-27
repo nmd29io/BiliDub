@@ -45,7 +45,7 @@ final class AsrJob implements Runnable,AutoCloseable {
     AsrJob restart(){return new AsrJob(app,media,playback,config);}
     private void fail(String stage,Throwable e){
         String label="ASR · "+stage+" · "+AsrAudio.error(e);
-        media.subtitleError=label;failed=true;media.asrRetryable=true;media.subtitlePending=false;
+        media.subtitleError=label;failed=true;media.asrRetryable=true;media.asrStage="";media.subtitlePending=false;
         BridgeLog.add(label);
     }
     private volatile AsrRecognizer recognizer;
@@ -119,7 +119,7 @@ final class AsrJob implements Runnable,AutoCloseable {
                         media.hasSubtitles=true;BridgeLog.add(String.format(java.util.Locale.ROOT,"ASR · %d ms · ahead %.2fs",SystemClock.elapsedRealtime()-started,bounds[0]-playback.asrPosition(media.id)));
                     }
                     double elapsed=(SystemClock.elapsedRealtime()-started)/1000.0;cost=cost==0?elapsed:.75*cost+.25*elapsed;
-                    media.subtitlePending=false;cursor=end;
+                    media.asrStage="";media.subtitlePending=false;cursor=end;
                 }
         }catch(InterruptedException e){if(valid())fail(stage,e);Thread.currentThread().interrupt();}
         catch(Exception|LinkageError e){if(e instanceof LinkageError&&"offline".equals(config.mode))LOCAL.clear();if(valid()){
