@@ -21,8 +21,9 @@ final class NativeMedia implements TitleRef {
     final java.util.List<StreamQuality> qualities;
     final int apiQuality;
     volatile boolean hasSubtitles,subtitlePending,asrRetryable;
+    volatile String asrStage="";
     volatile String subtitleError="";
-    String subtitleLabel(){return subtitlePending?"Đang tải phụ đề…":!subtitleError.isEmpty()?subtitleError:hasSubtitles?"":"Không có phụ đề";}
+    String subtitleLabel(){return subtitlePending?(asrStage.isEmpty()?"Đang tải phụ đề…":asrStage):!subtitleError.isEmpty()?subtitleError:hasSubtitles?"":"Không có phụ đề";}
     volatile double duration;
     NativeMedia(String id,String route,JSONObject metadata,JSONObject stream)throws Exception {
         TrackInfo info=new TrackInfo(metadata,route);
