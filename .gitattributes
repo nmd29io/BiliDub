@@ -1,1 +1,3 @@
 bootstrap/ export-ignore
+ui-studio/dist export-ignore
+ui-studio/dist/** export-ignore

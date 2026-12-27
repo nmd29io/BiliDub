@@ -1,9 +1,9 @@
 name: BiliDub Base
 on:
   push:
-    branches: [main, review/v0.13.7-modular-final, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
+    branches: [main, feature/ui-studio, review/v0.13.7-modular-final, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
     tags: ['v*']
-    paths-ignore: ['**/*.md']
+    paths-ignore: ['**/*.md', 'ui-studio/**', '.github/workflows/ui-studio.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -135,6 +135,8 @@ jobs:
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiConfig.java" tests/PlayerUiConfigTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.player_ui.PlayerUiConfigTest
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/settings/PreferenceStore.java" "$src/settings/AppUiConfig.java" "$src/settings/UiStudioStore.java" "$src/player_ui/PlayerUiConfig.java" tests/UiStudioConfigTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.settings.UiStudioConfigTest
       - name: Test adaptive dubbing scheduler and playback lifecycle
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
