@@ -18,8 +18,8 @@ final class XAccountPanel implements AutoCloseable {
     private XTimeline.Mode mode=XTimeline.Mode.PROFILE;
     XAccountPanel(Activity host,String handle,Consumer<String> open){
         this.host=host;this.open=open;view=new LinearLayout(host);view.setOrientation(1);
-        LinearLayout head=new LinearLayout(host);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(10),dp(8),dp(10),0);view.addView(head);avatar=new ImageView(host);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);head.addView(avatar,new LinearLayout.LayoutParams(dp(44),dp(44)));name=new TextView(host);name.setTextSize(18);name.setPadding(dp(10),0,0,0);head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
-        bio=new TextView(host);bio.setPadding(dp(10),0,dp(10),0);bio.setMaxLines(4);view.addView(bio);
+        LinearLayout head=new LinearLayout(host);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(10),dp(4),dp(10),0);view.addView(head);avatar=new ImageView(host);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);head.addView(avatar,new LinearLayout.LayoutParams(dp(44),dp(44)));name=new TextView(host);name.setTextSize(18);name.setPadding(dp(10),0,0,0);head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        bio=new TextView(host);bio.setPadding(dp(10),0,dp(10),0);bio.setMaxLines(2);view.addView(bio);
         counts=new TextView(host);counts.setPadding(dp(10),0,dp(10),0);view.addView(counts);
         actions=new LinearLayout(host);view.addView(actions);
         tabs=new LinearLayout(host);view.addView(tabs);
@@ -28,7 +28,7 @@ final class XAccountPanel implements AutoCloseable {
         selectProfile(handle);
     }
     private int dp(int n){return UiStyle.dp(host,n);}
-    private void tab(String label,XTimeline.Mode next){Button b=new Button(host);b.setAllCaps(false);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setText(label);tabs.addView(b,new LinearLayout.LayoutParams(0,dp(44),1));b.setOnClickListener(v->mode(next));}
+    private void tab(String label,XTimeline.Mode next){Button b=new Button(host);b.setAllCaps(false);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setText(label);NativeTabs.style(b,false);b.setPadding(0,0,0,0);tabs.addView(b,new LinearLayout.LayoutParams(0,dp(44),1));b.setOnClickListener(v->mode(next));}
     private void mode(XTimeline.Mode next){mode=next;list.select(next,handle);if(active)list.active(true);}
     private void selectProfile(String next){
         if(closed||!next.isEmpty()&&!next.matches("[A-Za-z0-9_]{1,15}"))return;
