@@ -1,0 +1,35 @@
+name: BiliDub UI Studio
+on:
+  push:
+    branches: [feature/ui-studio]
+    paths: ['ui-studio/**', '.github/workflows/ui-studio.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ui-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm run check:contract
+      - run: npm run build
+      - name: Verify checked-in offline HTML is reproducible
+        run: git diff --exit-code -- dist/BiliDub-UI-Studio.html
+      - name: Install browser test tooling (editor only)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BiliDub-UI-Studio-HTML
+          path: ui-studio/dist/BiliDub-UI-Studio.html
+          if-no-files-found: error
