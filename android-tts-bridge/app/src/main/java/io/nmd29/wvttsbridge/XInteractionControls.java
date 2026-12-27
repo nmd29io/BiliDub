@@ -53,7 +53,7 @@ final class XInteractionControls implements AutoCloseable {
         if(closed)return;String next=XSessionStore.scope(host);
         if(!next.equals(scope)){cancel();scope=next;loaded=false;liked=saved=following=null;info=null;ownId="";}
         if(active==on){if(on&&!loaded&&job==null)load(null,false);return;}
-        active=on;if(on){if(!loaded)load(null,false);}else{cancel();loaded=false;liked=saved=following=null;}
+        active=on;if(on&&!loaded&&job==null)load(null,false);
         render();
     }
     private void cancel(){XSource s=job;job=null;if(s!=null)s.close();}
@@ -83,7 +83,7 @@ final class XInteractionControls implements AutoCloseable {
             host.runOnUiThread(()->{
                 // Even if the UI was closed, a confirmed/uncertain write must invalidate its account snapshots.
                 if(kind!=null&&expectedScope.equals(XSessionStore.scope(host)))XSocialRefresh.changed(host,expectedScope,kind);
-                if(closed||job!=source||!active||!scope.equals(expectedScope)||!expectedScope.equals(XSessionStore.scope(host)))return;
+                if(closed||job!=source||!scope.equals(expectedScope)||!expectedScope.equals(XSessionStore.scope(host)))return;
                 job=null;loaded=true;
                 if(kind==null){info=p;following=p==null||session==null?null:p.following;if(p!=null&&profile!=null)profile.accept(p);liked=t==null?null:t.liked;saved=t==null?null:t.saved;}
                 else if(kind==XActions.Kind.FOLLOW)following=ok;else if(kind==XActions.Kind.LIKE)liked=ok;else saved=ok;
