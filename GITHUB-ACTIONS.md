@@ -26,3 +26,7 @@ The second `gh secret set` command prompts securely for the password. Never comm
 The canonical workflow is [build-base.yml](.github/workflows/build-base.yml). It runs required JVM regression tests, builds with [build-compact-base.sh](tools/build-compact-base.sh), verifies packaging and signature, then publishes only after a successful signed build. Use `tools/fetch-build-deps.sh` for pinned dependencies; the Gradle file is the source of version/application ID. Native runtime/model packages stay separate.
 
 Markdown-only pushes are ignored by the existing workflow. Do not manually dispatch it, create a tag or bump version for documentation maintenance.
+
+## Gradle release builds
+
+Use JDK 17, Gradle 8.13 and AGP 8.13.2. CI provisions Android 36 for compilation and retains Android 34 for compatibility checks. The existing build script stages pinned MPV/Sherpa classes, certificates, eSpeak license and arm64 helper in app/build/runtime before Gradle assembles the unsigned release. Run the script with the workflow environment before using the Gradle project directly. Release signing stays outside Gradle. Native cache keys include runner, NDK and phonemizer sources. CI always runs host JNI verification and validates downloaded files by digest. The review branch builds and signs without publishing.

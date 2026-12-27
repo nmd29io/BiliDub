@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge;
 
 import android.app.*;
+import com.google.android.material.tabs.TabLayout;
 import android.content.*;
 import android.graphics.*;
 import android.os.*;
@@ -17,7 +18,7 @@ import okhttp3.*;
 final class FeedPanel {
     private final Activity a;
     final LinearLayout view;
-    private final TabRail tabs;
+    private final TabLayout tabs;
     private final TextView status,titleStatus;
     private final ProgressBar progress;
     private final Switch translateTitles;
@@ -28,7 +29,7 @@ final class FeedPanel {
     private final EditText search;
     private final Button more, refresh, submit;
     private final ListView list;
-    private final PullRefreshLayout pullRefresh;
+    private final androidx.swiperefreshlayout.widget.SwipeRefreshLayout pullRefresh;
     private final SwipePager pager;
     private View preview;private BiliFeed.Mode previewMode;private float swipeOffset;private android.animation.ValueAnimator swipeMotion;
     private static final BiliFeed.Mode[] SWIPE_MODES={BiliFeed.Mode.RECOMMEND,BiliFeed.Mode.POPULAR};
@@ -69,8 +70,18 @@ final class FeedPanel {
         this.a=a;this.cacheScope=FeedCache.scope(a);try{BiliFeed.Mode m=BiliFeed.Mode.valueOf(nav().getString(cacheScope+"-previous","RECOMMEND"));if(m!=BiliFeed.Mode.SEARCH&&m!=BiliFeed.Mode.RELATED&&m!=BiliFeed.Mode.FOLLOWING)previousMode=m;}catch(IllegalArgumentException ignored){}this.cacheEpoch=FeedCache.epoch();this.titleProfile=profile();
         view=new LinearLayout(a);LinearLayout root=view;root.setOrientation(1);root.setPadding(dp(12),0,dp(12),dp(4));root.setBackgroundColor(UiStyle.bg(a));
         refresh=button("Làm mới",()->{if(mode==BiliFeed.Mode.SEARCH&&query.isEmpty())return;load(true);});
-        HorizontalScrollView tabScroll=new HorizontalScrollView(a);tabScroll.setHorizontalScrollBarEnabled(false);tabScroll.setFillViewport(true);tabs=new TabRail(a);tabScroll.addView(tabs,new FrameLayout.LayoutParams(-2,-2));root.addView(tabScroll);
-        addTab("Đề xuất",BiliFeed.Mode.RECOMMEND);addTab("Thịnh hành",BiliFeed.Mode.POPULAR);
+        tabs=new TabLayout(UiStyle.material(a));
+        tabs.setTabMode(TabLayout.MODE_FIXED);tabs.setBackgroundColor(UiStyle.bg(a));
+        tabs.addTab(tabs.newTab().setText("Đề xuất"));
+        tabs.addTab(tabs.newTab().setText("Thịnh hành"));
+        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener(){
+            public void onTabSelected(TabLayout.Tab tab){
+                if(!followingOnly&&mode!=SWIPE_MODES[tab.getPosition()])select(SWIPE_MODES[tab.getPosition()]);
+            }
+            public void onTabUnselected(TabLayout.Tab tab){}
+            public void onTabReselected(TabLayout.Tab tab){}
+        });
+        root.addView(tabs,new LinearLayout.LayoutParams(-1,dp(48)));
         LinearLayout searchRow=new LinearLayout(a);searchRow.setGravity(Gravity.CENTER_VERTICAL);
         search=new EditText(a);UiStyle.field(search);search.setSingleLine(true);search.setTextSize(15);search.setHint("Tìm video Bilibili");search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(100)});
         Button backSearch=button("‹",()->back());backSearch.setContentDescription("Quay lại khám phá");searchRow.addView(backSearch,new LinearLayout.LayoutParams(dp(44),dp(44)));searchRow.addView(search,new LinearLayout.LayoutParams(0,-2,1));submit=button("Tìm",this::search);searchRow.addView(submit);root.addView(searchRow);
@@ -90,7 +101,12 @@ final class FeedPanel {
         list.setOnItemClickListener((parent,v,pos,id)->adapter.activate(pos,false));
         list.setOnItemLongClickListener((parent,v,pos,id)->adapter.activate(pos,true));
         titleBar.addView(VideoRows.chooser(a,"Khám phá",()->adapter.layout,this::changeLayout),new LinearLayout.LayoutParams(dp(44),dp(44)));
-        pullRefresh=new PullRefreshLayout(a,list,()->!closed&&!suspended&&!loading&&validScope()&&(mode!=BiliFeed.Mode.SEARCH||!query.isEmpty()),this::gestureRefresh);
+        pullRefresh=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(a);
+        pullRefresh.addView(list,new FrameLayout.LayoutParams(-1,-1));
+        pullRefresh.setColorSchemeColors(UiStyle.accent(a));
+        pullRefresh.setProgressBackgroundColorSchemeColor(UiStyle.surface(a));
+        pullRefresh.setOnChildScrollUpCallback((parent,child)->list.canScrollVertically(-1)||!canRefresh());
+        pullRefresh.setOnRefreshListener(this::gestureRefresh);
         pager=new SwipePager(a,new SwipePager.Host(){
             public boolean canStart(int direction,float x,float y){return !closed&&!suspended&&neighbor(direction)!=null;}
             public boolean busy(){return swipeMotion!=null;}
@@ -119,7 +135,8 @@ final class FeedPanel {
         subtitleChecks.visible(new ArrayList<>(items.subList(from,Math.min(Math.min(to,from+12),items.size()))));
     }
     private int modeIndex(){for(int i=0;i<SWIPE_MODES.length;i++)if(mode==SWIPE_MODES[i])return i;return 0;}
-    private void rail(float dx){tabs.position(modeIndex()-dx/Math.max(1,pager.getWidth()),false);}
+    private void rail(float dx){float pos=Math.max(0,Math.min(1,modeIndex()-dx/Math.max(1,pager.getWidth())));
+        tabs.setScrollPosition((int)pos,pos-(int)pos,true);}
     private BiliFeed.Mode neighbor(int direction){
         if(direction==0)return null;for(int i=0;i<SWIPE_MODES.length;i++)if(mode==SWIPE_MODES[i]){
             int next=i+direction;return next>=0&&next<SWIPE_MODES.length?SWIPE_MODES[next]:null;
@@ -154,11 +171,10 @@ final class FeedPanel {
     }
     private void clearPreview(){if(preview!=null)pager.removeView(preview);preview=null;previewMode=null;}
     private void finishFeedSwipe(BiliFeed.Mode target){
-        clearPreview();swipeOffset=0;NativeMotion.reset(pullRefresh);tabs.position(modeIndex(),false);
-        if(target!=null){remember();selectSaved(target);tabs.position(modeIndex(),false);}
+        clearPreview();swipeOffset=0;NativeMotion.reset(pullRefresh);rail(0);
+        if(target!=null){remember();selectSaved(target);rail(0);}
     }
     private void cancelFeedSwipe(){if(swipeMotion!=null){swipeMotion.cancel();swipeMotion=null;}finishFeedSwipe(null);}
-    private void addTab(String label,BiliFeed.Mode target){Button b=button(label,()->select(target));b.setTag(target);tabs.addView(b,new LinearLayout.LayoutParams(-2,dp(48),1));}
     private android.content.SharedPreferences nav(){return a.getSharedPreferences("feed_nav",0);}
     private BiliFeed.Mode savedMode(){
         if(followingOnly)return BiliFeed.Mode.FOLLOWING;
@@ -183,11 +199,11 @@ final class FeedPanel {
     }
     private void selectSaved(BiliFeed.Mode target){
         mode=target;
-        ((View)tabs.getParent()).setVisibility(followingOnly||target==BiliFeed.Mode.SEARCH?View.GONE:View.VISIBLE);
+        tabs.setVisibility(followingOnly||target==BiliFeed.Mode.SEARCH?View.GONE:View.VISIBLE);
         query=target==BiliFeed.Mode.SEARCH?nav().getString(cacheScope+"-search",""):"";
         if(target==BiliFeed.Mode.SEARCH)search.setText(query);
         ((View)search.getParent()).setVisibility(target==BiliFeed.Mode.SEARCH?View.VISIBLE:View.GONE);
-        for(int i=0;i<tabs.getChildCount();i++){Button b=(Button)tabs.getChildAt(i);boolean selected=b.getTag()==mode;tabs.style(b,selected);}tabs.position(modeIndex(),true);
+        if(tabs.getVisibility()==View.VISIBLE)tabs.selectTab(tabs.getTabAt(modeIndex()));
         activate();
     }
     private void search(){
@@ -221,9 +237,10 @@ final class FeedPanel {
         more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);
         translateVisible();list.post(this::checkVisibleSubtitles);
     }
-    private void gestureRefresh(){load(true,true);}
+    private boolean canRefresh(){return !closed&&!suspended&&!loading&&validScope()&&(mode!=BiliFeed.Mode.SEARCH||!query.isEmpty());}
+    private void gestureRefresh(){if(canRefresh())load(true,true);else pullRefresh.setRefreshing(false);}
     private void cancel(){cancel(false);}
-    private void cancel(boolean preservePull){if(!preservePull)pullRefresh.finish();generation++;if(job!=null){job.close();job=null;}loading=false;progress.setVisibility(View.GONE);}
+    private void cancel(boolean preservePull){if(!preservePull)pullRefresh.setRefreshing(false);generation++;if(job!=null){job.close();job=null;}loading=false;progress.setVisibility(View.GONE);}
     private void load(boolean reset){load(reset,false);}
     private void load(boolean reset,boolean gesture){
         if(closed||suspended||!validScope()||(!reset&&(loading||(!hasMore&&!retryReset))))return;
@@ -239,7 +256,7 @@ final class FeedPanel {
                 BiliFeed.Page result=source.feed(m,q,n);ui.post(()->{
                     if(closed||suspended||!validScope()||generation!=token)return;
                     if(m==BiliFeed.Mode.FOLLOWING&&followRevision!=FeedCache.followingChangedAt(a,cacheScope)){job=null;loading=false;progress.setVisibility(View.GONE);load(true);return;}
-                    job=null;loading=false;progress.setVisibility(View.GONE);pullRefresh.finish();retryReset=false;
+                    job=null;loading=false;progress.setVisibility(View.GONE);pullRefresh.setRefreshing(false);retryReset=false;
                     if(reset){items.clear();ids.clear();translatedTitles.clear();titleStatus.setText("");}
                     page=n;int added=0;
                     for(BiliFeed.Item item:result.items)if(ids.add(item.id)&&items.size()<300){items.add(item);added++;}
@@ -248,7 +265,7 @@ final class FeedPanel {
                     status.setText(items.isEmpty()?"Không có video phù hợp":(mode==BiliFeed.Mode.FOLLOWING?"Đang theo dõi · ":mode==BiliFeed.Mode.RECOMMEND?(BiliAccountStore.exists(a)?"Theo phiên Bilibili":"Đề xuất khách")+" · ":"")+items.size()+" video"+(added==0&&n>1?" · Chưa có video mới":""));
                     more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);translateVisible();list.post(this::checkVisibleSubtitles);
                 });
-            }catch(Exception e){ui.post(()->{if(closed||suspended||!validScope()||generation!=token)return;job=null;loading=false;progress.setVisibility(View.GONE);pullRefresh.finish();retryReset=reset;String msg=e.getMessage();
+            }catch(Exception e){ui.post(()->{if(closed||suspended||!validScope()||generation!=token)return;job=null;loading=false;progress.setVisibility(View.GONE);pullRefresh.setRefreshing(false);retryReset=reset;String msg=e.getMessage();
                 if(msg==null)msg=e.getClass().getSimpleName();msg=msg.replaceAll("https?://\\S+","[URL]");
                 status.setText((items.isEmpty()?"Không tải được":"Đang giữ cache · lỗi cập nhật")+" · "+msg.substring(0,Math.min(msg.length(),150)));
                 more.setText("Thử lại");more.setVisibility(View.VISIBLE);more.setEnabled(true);translateVisible();});}

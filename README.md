@@ -6,7 +6,7 @@ Native Android player for Bilibili and supported public X/Twitter videos with Vi
 
 ## Navigation
 
-Khám phá · Theo dõi (Bilibili) · Thư viện · Cá nhân. Open Cá nhân → Giao diện for system, light, dark or AMOLED mode. Reopen the app to apply. Explore defaults to two columns when no layout is saved.
+Tap the fixed bottom navigation to switch between Khám phá · Theo dõi (Bilibili) · Thư viện · Cá nhân. Horizontal swipes stay inside the current destination. Cá nhân shows recent Bilibili videos and shortcuts to history, likes and saved videos. Open Cá nhân → Giao diện for system, light, dark or AMOLED mode. Reopen the app to apply. Explore defaults to two columns when no layout is saved.
 
 ## Features
 
@@ -49,7 +49,7 @@ Optional browser handoff: install [BiliDub.user.js](BiliDub.user.js) in a usersc
 - [Build and signing](GITHUB-ACTIONS.md) — compact Base CI and release identity.
 - [Changelog](CHANGELOG.md) · [Release reports](docs/releases/).
 
-Base includes a small ARM64 eSpeak phonemizer. MPV, Sherpa inference and model weights stay separate. The current Gradle version is authoritative; the release workflow uses the compact build script.
+Base includes a small ARM64 eSpeak phonemizer. MPV, Sherpa inference and model weights stay separate. The current Gradle version is authoritative; the release workflow prepares pinned runtime inputs and runs Gradle assembleRelease with R8.
 
 ## Upstream and notices
 

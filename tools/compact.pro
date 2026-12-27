@@ -18,3 +18,5 @@
 -dontwarn org.jspecify.annotations.**
 
 -keep class is.xyz.mpv.** { *; }
+-keep interface kotlinx.coroutines.internal.MainDispatcherFactory { *; }
+-keep interface kotlinx.coroutines.CoroutineExceptionHandler { *; }

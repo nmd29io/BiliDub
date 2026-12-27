@@ -7,9 +7,18 @@ import android.graphics.drawable.Drawable;
 /** Bottom navigation uses a common 24dp viewport and equal stroke weights. */
 final class BottomTabIcon extends Drawable {
     private final int size,tab;
+    private int fallback;
+    private android.content.res.ColorStateList tint;
+    @Override public void setTintList(android.content.res.ColorStateList colors){tint=colors;onStateChange(getState());}
+    @Override public boolean isStateful(){return true;}
+    @Override protected boolean onStateChange(int[] state){
+        int color=tint==null?fallback:tint.getColorForState(state,tint.getDefaultColor());
+        if(paint.getColor()==color)return false;
+        paint.setColor(color);invalidateSelf();return true;
+    }
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     BottomTabIcon(Context c,int tab,int color){
-        this.tab=tab;size=UiStyle.dp(c,24);paint.setColor(color);
+        fallback=color;this.tab=tab;size=UiStyle.dp(c,24);paint.setColor(color);
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.9f);
         paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
     }

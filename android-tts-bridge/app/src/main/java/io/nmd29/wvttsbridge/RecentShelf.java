@@ -17,6 +17,7 @@ final class RecentShelf {
     private final Consumer<VideoOpenRequest> open;
     private final Rows rows=new Rows();
     private int revision;
+    private String shownScope="";
     private int dp(int n){return UiStyle.dp(host,n);}
     RecentShelf(Activity a,Consumer<VideoOpenRequest> open,IntConsumer library){
         host=a;this.open=open;
@@ -37,20 +38,20 @@ final class RecentShelf {
         strip.setAdapter(rows);strip.setItemAnimator(null);strip.setNestedScrollingEnabled(false);
         strip.setVisibility(View.GONE);view.addView(strip,new LinearLayout.LayoutParams(-1,-2));
     }
-    void hide(){revision++;strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
+    void hide(){revision++;shownScope="";strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
     void show(){
         hide();int token=revision;Context app=host.getApplicationContext();
-        new Thread(()->{
+        HistoryRecorder.afterPending(()->{
             try{
                 String scope=HistoryRepository.scope(app);
                 List<WatchEntry> list=HistoryViewModel.platform(HistoryRepository.entries(app,scope),false);
                 List<WatchEntry> top=new ArrayList<>(list.subList(0,Math.min(10,list.size())));
                 host.runOnUiThread(()->{
                     if(token!=revision||host.isDestroyed()||top.isEmpty()||!scope.equals(HistoryRepository.scope(app)))return;
-                    rows.submitList(top);strip.setVisibility(View.VISIBLE);
+                    shownScope=scope;rows.submitList(top);strip.setVisibility(View.VISIBLE);
                 });
             }catch(RuntimeException e){BridgeLog.add("Lịch sử gần đây · "+e.getClass().getSimpleName());}
-        },"recent-shelf").start();
+        });
     }
     private final class Tile extends RecyclerView.ViewHolder{
         final ImageView image;
@@ -76,7 +77,10 @@ final class RecentShelf {
         public Tile onCreateViewHolder(ViewGroup parent,int type){return new Tile(new LinearLayout(host));}
         public void onBindViewHolder(Tile tile,int index){
             WatchEntry e=getItem(index);tile.title.setText(e.title);TextActions.bind(host,tile.title);
-            View.OnClickListener play=v->open.accept(VideoOpenRequest.resume(e.url,e.position));
+            View.OnClickListener play=v->{
+                if(!shownScope.equals(HistoryRepository.scope(host))){show();return;}
+                open.accept(VideoOpenRequest.resume(e.url,e.position));
+            };
             tile.itemView.setOnClickListener(play);tile.title.setOnClickListener(play);
             tile.progress.setProgress(e.duration>0?(int)(100*e.position/e.duration):0);
             CoverLoader.bind(tile.image,e.cover,FeedCache.epoch());

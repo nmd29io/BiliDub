@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Offline build: supply the previously used Android SDK 34, build tools and jars.
+# Prepare pinned native/JVM inputs and run the optimized Gradle release.
 # No credentials or model/runtime binaries are embedded.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-: "${DEPS:?Directory with ECJ/R8/OkHttp/Okio/Kotlin/coroutines/atomicfu/MPV AAR}"
+: "${DEPS:?Directory with pinned runtime AARs and network jars}"
 : "${ANDROID_JAR:?Path to SDK android-34/android.jar}"
 : "${BUILD_TOOLS:?Path to SDK build-tools containing aapt2, zipalign, core-lambda-stubs.jar}"
 : "${OUTPUT:?Absolute output path for unsigned APK}"
@@ -12,7 +12,6 @@ APP="$ROOT/android-tts-bridge/app"
 VERSION_CODE="$(awk '$1=="versionCode"{print $2; exit}' "$APP/build.gradle")"
 VERSION_NAME="$(awk '$1=="versionName"{gsub(/\047/,"",$2);print $2;exit}' "$APP/build.gradle")"
 [[ "$VERSION_CODE" =~ ^[0-9]+$ && "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-mkdir -p "$BUILD/classes" "$BUILD/dex"
 bash "$ROOT/tools/phones/build.sh" "$BUILD"
 unzip -p "$DEPS/mpv.aar" classes.jar > "$BUILD/mpv.jar"
 python3 - "$BUILD" <<'PY'
@@ -36,12 +35,28 @@ PYJS
 runtime="$APP/build/runtime"
 rm -rf "$runtime"
 mkdir -p "$runtime/libs" "$runtime/assets" "$runtime/jni/arm64-v8a"
-cp "$BUILD"/{jsoup-android,mpv-slim,sherpa}.jar "$DEPS"/{okhttp,okio}.jar "$runtime/libs/"
+cp "$BUILD"/{jsoup-android,mpv-slim,sherpa}.jar "$DEPS"/{okhttp,okio,coroutines-android}.jar "$runtime/libs/"
 cp "$BUILD/libbilidub_g2p.so" "$runtime/jni/arm64-v8a/"
 cp "$BUILD/espeak/COPYING" "$runtime/assets/espeak-ng-COPYING.txt"
 unzip -p "$DEPS/mpv.aar" assets/cacert.pem > "$runtime/assets/cacert.pem"
 gradle -p "$ROOT/android-tts-bridge" --build-cache :app:assembleRelease :app:releaseTestClasspath
-cp "$APP/build/outputs/apk/release/app-release-unsigned.apk" "$OUTPUT"
+# R8 can inline ServiceLoader lookups. Keep the original provider declarations
+# for runtime discovery and verify the registered classes before signing.
+cp "$APP/build/outputs/apk/release/app-release-unsigned.apk" "$BUILD/unsigned.apk"
+python3 - "$BUILD/unsigned.apk" "$DEPS/coroutines-android.jar" <<'PYPROVIDERS'
+import sys,zipfile
+with zipfile.ZipFile(sys.argv[1],'a') as apk,zipfile.ZipFile(sys.argv[2]) as jar:
+    dex=b''.join(apk.read(n) for n in apk.namelist() if n.endswith('.dex'))
+    for name in jar.namelist():
+        if not name.startswith('META-INF/services/') or name.endswith('/'):continue
+        data=jar.read(name)
+        for line in data.decode().splitlines():
+            provider=line.split('#')[0].strip()
+            if provider:assert ('L'+provider.replace('.','/')+';').encode() in dex,provider
+        if name not in apk.namelist():apk.writestr(name,data,compress_type=zipfile.ZIP_DEFLATED)
+        else:assert data.strip() in apk.read(name),name
+PYPROVIDERS
+"$BUILD_TOOLS/zipalign" -f 4 "$BUILD/unsigned.apk" "$OUTPUT"
 CP="$(cat "$APP/build/test-classpath.txt")"
 if [[ -n "${BILI_TEST_JSON_JAR:-}" ]]; then
   TEST_CP="$BILI_TEST_JSON_JAR:$CP:$ANDROID_JAR"

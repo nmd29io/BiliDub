@@ -525,3 +525,10 @@ assert 'FeedPanel.following(' in browse.split('private void attach()')[1] and 'd
 assert 'surface.getHolder().setFixedSize' in overlay and 'surface.getHolder().setSizeFromLayout()' in overlay
 assert 'pinch.onTouchEvent(e)' in overlay and 'videoRoot.getHeight(),shell.getHeight(),dp(6)' in overlay
 print('PASS navigation migration, following isolation and inline buffer wiring')
+
+shelf=(java/'RecentShelf.java').read_text()
+assert 'HistoryRecorder.afterPending(' in shelf and 'token!=revision' in shelf
+assert 'HistoryViewModel.platform(' in shelf and 'shownScope.equals(HistoryRepository.scope(host))' in shelf
+assert 'TabLayout' in feed and 'SwipeRefreshLayout' in feed and 'setRefreshing(false)' in feed
+assert 'minifyEnabled true' in gradle and 'shrinkResources true' in gradle
+print('PASS scoped recent history, Material tabs, AndroidX refresh and release shrinking')

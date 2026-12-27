@@ -91,7 +91,7 @@ ASR result segments use a separate 16 MiB / 8192 file / 7 day cache scoped by pl
 
 ## Navigation and appearance
 
-BrowsePanel restores browsePageV2, mapping the old history/settings indices and moving a selected Bilibili following feed to its own page. FeedPanel shares the scoped snapshot implementation but the following instance never writes the explore mode. Only committed pages load. UiStyle uses native night configuration on the next Activity creation, Android 12+ accent resources and a teal fallback. The compact build links app resources directly without an AAR resource merger.
+BrowsePanel restores browsePageV2, mapping the old history/settings indices and moving a selected Bilibili following feed to its own page. FeedPanel shares the scoped snapshot implementation but the following instance never writes the explore mode. Only committed pages load. UiStyle uses native night configuration on the next Activity creation, Android 12+ accent resources and a teal fallback. Gradle merges AAR resources. Material BottomNavigationView switches the root FrameLayout on taps only. FeedPanel uses Material TabLayout and AndroidX SwipeRefreshLayout. RecentShelf reads account history through HistoryRecorder.afterPending, uses RecyclerView/ListAdapter and cancels stale callbacks on hide. The existing pager still owns inner gestures.
 
 ## Floating mini-player and speech grouping
 
