@@ -16,7 +16,7 @@ final class PlayerSheet extends LinearLayout {
     private boolean expanded;
     private int lowerTop;
     boolean isExpanded(){return expanded;}
-    void setLowerTop(int top){lowerTop=Math.max(0,top);if(getVisibility()==VISIBLE&&!expanded&&getTranslationY()==0)position(lowerTop);}
+    void setLowerTop(int top){lowerTop=Math.max(0,top);if(getVisibility()==VISIBLE&&!expanded)position(lowerTop);}
     private void position(int top){if(getLayoutParams() instanceof FrameLayout.LayoutParams){FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)getLayoutParams();if(p.topMargin!=top){p.topMargin=top;setLayoutParams(p);}}}
     void collapse(){snap(false);}
     private void snap(boolean full){expanded=full;motionGeneration++;animate().cancel();int old=getTop();float offset=getTranslationY();int target=full?0:lowerTop;position(target);setTranslationY(old+offset-target);animate().translationY(0).setDuration(NativeMotion.enabled()?220:0).start();}
@@ -33,7 +33,7 @@ final class PlayerSheet extends LinearLayout {
         action=new PlayerIconButton(c,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");
         action.setTextColor(UiStyle.accent(c));action.setBackgroundColor(android.graphics.Color.TRANSPARENT);action.setVisibility(GONE);
         headingRow.addView(action,new LinearLayout.LayoutParams(dp(48),dp(48)));header.addView(headingRow,new LinearLayout.LayoutParams(-1,-2));
-        header.setContentDescription("Kéo xuống hoặc chạm để đóng");header.setOnClickListener(v->dismiss.run());
+        header.setContentDescription("Kéo lên để mở rộng, kéo xuống để thu gọn hoặc đóng");header.setOnClickListener(v->dismiss.run());
         header.setOnTouchListener(new OnTouchListener(){float down;public boolean onTouch(View v,MotionEvent e){
             switch(e.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:down=e.getRawY();return true;
@@ -84,9 +84,9 @@ final class PlayerSheet extends LinearLayout {
             if(a==MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();eligible=!selecting&&!canScrollVertically(-1);pulling=false;}
             else if(a==MotionEvent.ACTION_POINTER_DOWN){eligible=false;if(pulling){pulling=false;reset();return true;}}
             else if(a==MotionEvent.ACTION_MOVE&&eligible&&!selecting){float dy=e.getRawY()-y,dx=e.getRawX()-x;
-                if(!pulling&&dy>dp(18)&&dy>Math.abs(dx)*1.5f){pulling=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();}
+                if(!pulling&&(dy>dp(18)||(!expanded&&dy< -dp(18)))&&Math.abs(dy)>Math.abs(dx)*1.5f){pulling=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();}
                 if(pulling){drag(dy);return true;}
-                if(Math.abs(dx)>dp(18)||dy< -dp(18))eligible=false;
+                if(Math.abs(dx)>dp(18)||(expanded&&dy< -dp(18)))eligible=false;
             }else if((a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)&&pulling){pulling=false;eligible=false;if(a==MotionEvent.ACTION_UP)release(e.getRawY()-y);else reset();return true;}
             return super.dispatchTouchEvent(e);
         }
