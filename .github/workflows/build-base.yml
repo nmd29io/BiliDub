@@ -29,47 +29,47 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/bilidub-tests"
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -d "$RUNNER_TEMP/bilidub-tests" "$src"/StartupDeadline.java tests/StartupDeadlineTest.java \
-            "$src"/PlaybackController.java tests/PlaybackControllerTest.java \
-            "$src"/{SpeechTextRules,TextRuleConfig,WordSelection}.java tests/SpeechTextRulesTest.java tests/TextRuleConfigTest.java tests/WordSelectionTest.java \
-            "$src"/SessionTrace.java tests/SessionTraceTest.java \
-            "$src"/{PiperRetention,ResidentModel}.java tests/{PiperRetentionTest,ResidentModelTest}.java \
-            "$src"/AudioCacheMigration.java tests/AudioCacheMigrationTest.java \
-            "$src"/GesturePolicy.java tests/GesturePolicyTest.java \
-            "$src"/PlaybackTiming.java tests/PlaybackTimingTest.java \
-            "$src"/VideoSurfaceState.java tests/VideoSurfaceStateTest.java \
-            "$src"/VideoOutputHealth.java tests/VideoOutputHealthTest.java \
-            "$src"/BackgroundPolicy.java tests/BackgroundPolicyTest.java \
-            "$src"/HistoryCheckpoint.java tests/HistoryCheckpointTest.java \
-            "$src"/CoverPath.java tests/CoverPathTest.java \
-            "$src"/VideoLayout.java tests/VideoLayoutTest.java \
-            "$src"/SocialRepository.java tests/SocialRepositoryTest.java
-          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{PlayerUiState,PlayerSessionPort,CatalogMode,CatalogPort,VideoListItem,TitleRef}.java tests/ModularBoundaryTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.ModularBoundaryTest
-          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{PreferenceStore,SpeechRuleSettings}.java tests/PreferenceStoreTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PreferenceStoreTest
-          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{VideoOpenPolicy,MediaOpenAccess,RuntimeAccess}.java tests/VideoOpenPolicyTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VideoOpenPolicyTest
-          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{HistoryScopePolicy,MediaClock}.java tests/HistoryScopePolicyTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.HistoryScopePolicyTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.StartupDeadlineTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PlaybackControllerTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SpeechTextRulesTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.TextRuleConfigTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.WordSelectionTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SessionTraceTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PiperRetentionTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.ResidentModelTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.AudioCacheMigrationTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.GesturePolicyTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PlaybackTimingTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VideoSurfaceStateTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VideoOutputHealthTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.BackgroundPolicyTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.HistoryCheckpointTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.CoverPathTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VideoLayoutTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SocialRepositoryTest
+          javac -d "$RUNNER_TEMP/bilidub-tests" "$src/playback/StartupDeadline.java" tests/StartupDeadlineTest.java \
+            "$src/playback/PlaybackController.java" tests/PlaybackControllerTest.java \
+            "$src/narration/SpeechTextRules.java" "$src/narration/TextRuleConfig.java" "$src/player_ui/WordSelection.java" tests/SpeechTextRulesTest.java tests/TextRuleConfigTest.java tests/WordSelectionTest.java \
+            "$src/infrastructure/SessionTrace.java" tests/SessionTraceTest.java \
+            "$src/runtime/PiperRetention.java" "$src/runtime/ResidentModel.java" tests/{PiperRetentionTest,ResidentModelTest}.java \
+            "$src/history_storage/AudioCacheMigration.java" tests/AudioCacheMigrationTest.java \
+            "$src/player_ui/GesturePolicy.java" "$src/player_ui/PageSwipePolicy.java" "$src/player_ui/SeekDrag.java" "$src/player_ui/FloatingMiniPolicy.java" tests/GesturePolicyTest.java \
+            "$src/playback/PlaybackTiming.java" "$src/playback/MediaMode.java" "$src/playback/NarrationClock.java" tests/PlaybackTimingTest.java \
+            "$src/playback/VideoSurfaceState.java" tests/VideoSurfaceStateTest.java \
+            "$src/playback/VideoOutputHealth.java" tests/VideoOutputHealthTest.java \
+            "$src/playback/BackgroundPolicy.java" tests/BackgroundPolicyTest.java \
+            "$src/history_storage/HistoryCheckpoint.java" tests/HistoryCheckpointTest.java \
+            "$src/history_storage/CoverPath.java" tests/CoverPathTest.java \
+            "$src/player_ui/VideoLayout.java" tests/VideoLayoutTest.java \
+            "$src/catalog/SocialRepository.java" tests/SocialRepositoryTest.java
+          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiState.java" "$src/playback/PlayerSessionPort.java" "$src/catalog/CatalogMode.java" "$src/catalog/CatalogPort.java" "$src/catalog/VideoListItem.java" "$src/history_storage/TitleRef.java" tests/ModularBoundaryTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.catalog.ModularBoundaryTest
+          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/settings/PreferenceStore.java" "$src/narration/SpeechRuleSettings.java" tests/PreferenceStoreTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.settings.PreferenceStoreTest
+          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/playback/VideoOpenPolicy.java" "$src/playback/MediaOpenAccess.java" "$src/runtime/RuntimeAccess.java" tests/VideoOpenPolicyTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.VideoOpenPolicyTest
+          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/history_storage/HistoryScopePolicy.java" "$src/shared/MediaClock.java" tests/HistoryScopePolicyTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.HistoryScopePolicyTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.StartupDeadlineTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.PlaybackControllerTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.narration.SpeechTextRulesTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.narration.TextRuleConfigTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.player_ui.WordSelectionTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.infrastructure.SessionTraceTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.PiperRetentionTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.ResidentModelTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.AudioCacheMigrationTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.player_ui.GesturePolicyTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.PlaybackTimingTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.VideoSurfaceStateTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.VideoOutputHealthTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.BackgroundPolicyTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.HistoryCheckpointTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.CoverPathTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.player_ui.VideoLayoutTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.catalog.SocialRepositoryTest
           python3 tests/history-restore-test.py
       - name: Verify module boundaries and storage regressions before Android build
         run: |
@@ -120,51 +120,51 @@ jobs:
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar"
-          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliSubtitle,SubtitleCache,BiliWbi,BiliCookie,TrackInfo,MusicCue,LegacyVideoCache}.java tests/SubtitleResolverTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests:$cp" io.nmd29.wvttsbridge.SubtitleResolverTest
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src/subtitle_asr/BiliSubtitle.java" "$src/subtitle_asr/SubtitleCache.java" "$src/catalog/BiliWbi.java" "$src/catalog/BiliCookie.java" "$src/subtitle_asr/TrackInfo.java" "$src/narration/MusicCue.java" "$src/history_storage/LegacyVideoCache.java" tests/SubtitleResolverTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$cp" io.nmd29.wvttsbridge.subtitle_asr.SubtitleResolverTest
       - name: Test OpenAI model discovery, presets and translation context
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar"
-          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{Settings,ApiModels,Softsub,CueContext,TrackInfo,SessionTrace,StvDns,NetworkCleanup,BridgeLog}.java tests/{ApiModelsTest,TranslationContextTest,StvDnsTest,StvFallbackTest,NetworkCleanupTest}.java
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/Settings.java" "$src/narration/ApiModels.java" "$src/narration/Softsub.java" "$src/narration/CueContext.java" "$src/subtitle_asr/TrackInfo.java" "$src/infrastructure/SessionTrace.java" "$src/infrastructure/StvDns.java" "$src/infrastructure/NetworkCleanup.java" "$src/infrastructure/BridgeLog.java" tests/{ApiModelsTest,TranslationContextTest,StvDnsTest,StvFallbackTest,NetworkCleanupTest}.java
           for name in ApiModelsTest TranslationContextTest StvDnsTest StvFallbackTest NetworkCleanupTest; do
-            java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
+            java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "$(sed -n 's/^package \(.*\);/\1/p' "tests/$name.java").$name"
           done
       - name: Test dynamic player UI schema and dispatcher
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/PlayerUiConfig.java" tests/PlayerUiConfigTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.PlayerUiConfigTest
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiConfig.java" tests/PlayerUiConfigTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.player_ui.PlayerUiConfigTest
       - name: Test adaptive dubbing scheduler and playback lifecycle
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{AdaptiveDubScheduler,SpeechSync,Playback,PlaybackTiming,CueContext,TrackInfo,MusicCue,SessionTrace,SpeechTextRules,SeekFeedback,TextRuleConfig}.java tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java tests/SpeechTextRulesTest.java tests/SeekFeedbackTest.java tests/TextRulePlaybackTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.SpeechSyncTest
-          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.AdaptivePlaybackTest
-          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.SeekFeedbackTest
-          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.TextRulePlaybackTest
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/AdaptiveDubScheduler.java" "$src/narration/CueMergePolicy.java" "$src/narration/SpeechSync.java" "$src/narration/Playback.java" "$src/playback/PlaybackTiming.java" "$src/playback/MediaMode.java" "$src/playback/NarrationClock.java" "$src/narration/CueContext.java" "$src/subtitle_asr/TrackInfo.java" "$src/narration/MusicCue.java" "$src/infrastructure/SessionTrace.java" "$src/narration/SpeechTextRules.java" "$src/player_ui/SeekFeedback.java" "$src/narration/TextRuleConfig.java" tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java tests/SpeechTextRulesTest.java tests/SeekFeedbackTest.java tests/TextRulePlaybackTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.narration.SpeechSyncTest
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.narration.AdaptivePlaybackTest
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.player_ui.SeekFeedbackTest
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.narration.TextRulePlaybackTest
       - name: Test VAD window envelope and timeline
         run: |
-          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/VadWindow.java tests/VadWindowTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VadWindowTest
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/subtitle_asr/VadWindow.java tests/VadWindowTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.VadWindowTest
       - name: Test bounded ASR timeline and seek cancellation
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -cp "$BILI_TEST_JSON_JAR:$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/AsrWindow.java" "$src/AsrRangeReader.java" tests/AsrPlaybackTest.java tests/AsrRangeReaderTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.AsrPlaybackTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.AsrRangeReaderTest
+          javac -cp "$BILI_TEST_JSON_JAR:$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/subtitle_asr/AsrWindow.java" "$src/subtitle_asr/AsrRangeReader.java" tests/AsrPlaybackTest.java tests/AsrRangeReaderTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.subtitle_asr.AsrPlaybackTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.AsrRangeReaderTest
       - name: Test public X metadata and profile feed
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{XMetadata,TrackInfo}.java tests/XMetadataTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.XMetadataTest
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/catalog/XMetadata.java" "$src/subtitle_asr/TrackInfo.java" tests/XMetadataTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.catalog.XMetadataTest
       - name: Test X session, timeline and title language policy (standalone)
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar:$RUNNER_TEMP/bilidub-tests"
-          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliFeed,BiliLibrary,VideoListItem,TitleRef,XGraphql,XTimeline,XSession,XSource,XActions,XTransactionId,PlatformSnapshot,CatalogMode,CatalogPort}.java tests/{XSessionTimelineTest,XActionsTest,TitleLanguageTest,BiliLibraryTest,PlatformSnapshotTest}.java
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src/catalog/BiliFeed.java" "$src/catalog/BiliLibrary.java" "$src/catalog/VideoListItem.java" "$src/history_storage/TitleRef.java" "$src/catalog/XGraphql.java" "$src/catalog/XTimeline.java" "$src/catalog/XSession.java" "$src/catalog/XSource.java" "$src/catalog/XActions.java" "$src/catalog/XTransactionId.java" "$src/catalog/PlatformSnapshot.java" "$src/catalog/CatalogMode.java" "$src/catalog/CatalogPort.java" tests/{XSessionTimelineTest,XActionsTest,TitleLanguageTest,BiliLibraryTest,PlatformSnapshotTest}.java
           for name in XSessionTimelineTest XActionsTest TitleLanguageTest BiliLibraryTest PlatformSnapshotTest; do
-            java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
+            java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "$(sed -n 's/^package \(.*\);/\1/p' "tests/$name.java").$name"
           done
       # XSourceTest depends on the full application graph; build-compact-base.sh compiles and runs it against the actual app classes, alongside XSessionTimelineTest and TitleLanguageTest, before creating the APK.
       - name: Build Gradle release and test application classes

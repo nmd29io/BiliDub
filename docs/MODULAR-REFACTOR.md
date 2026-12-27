@@ -112,3 +112,21 @@ GitHub review checkpoint branch is excluded from push CI.
   runtime remain separate gates.
 - Dedicated review/v0.13.7-modular-final gets the consolidated build; existing
   review/p4-recovery remains excluded from push CI. No main merge or tag.
+
+## Physical Java packages (package verification branch)
+
+The original 208 source files are assigned to eleven packages. Six existing secondary
+top-level types have independent source files; no features are rewritten. Two runtime ABI
+classes (`PiperPhones` and `SherpaLoader`) retain their original fully qualified names
+because the installed native library and pinned patched bytecode reference those names.
+The old launcher name remains an exported alias to the single shell activity. The application
+ID, resource namespace, account/cache keys, runtime files and signing workflow are unchanged.
+
+`app/module-boundaries.gradle` runs before each JavaCompile task and rejects misplaced
+packages, project wildcard imports and unreviewed cross-package references. The baseline in
+`app/module-dependencies.txt` captures existing edges, not an assertion that the legacy
+dependency graph is acyclic. New edges must be explicitly reviewed. Native package-private
+access remains within a module where possible; only cross-package accesses need wider
+visibility. Further reductions of legacy cycles should be incremental, not a rewrite.
+The review workflow compiles Java and runs the existing Android JVM test without assembling
+or signing an APK. Runtime behavior still requires device verification.

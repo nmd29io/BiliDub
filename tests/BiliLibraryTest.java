@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
 import org.json.*;
 import java.io.IOException;
 final class BiliLibraryTest {

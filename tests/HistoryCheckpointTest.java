@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.history_storage;
 public class HistoryCheckpointTest {
     private static void check(boolean value){if(!value)throw new AssertionError();}
     public static void main(String[] args){

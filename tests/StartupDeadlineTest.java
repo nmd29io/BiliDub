@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.playback;
 
 final class StartupDeadlineTest {
     static void check(boolean value,String label){if(!value)throw new AssertionError(label);}

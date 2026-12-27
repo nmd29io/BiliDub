@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.runtime;
 import java.nio.*;
 public final class PiperConfigTest {
     public static void main(String[] args)throws Exception{

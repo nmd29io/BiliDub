@@ -1,4 +1,7 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.playback;
+
+import io.nmd29.wvttsbridge.player_ui.GesturePolicy;
+import io.nmd29.wvttsbridge.history_storage.WatchEntry;
 final class ResumePolicyTest {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){

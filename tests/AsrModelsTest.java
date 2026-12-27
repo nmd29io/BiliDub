@@ -1,4 +1,7 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.subtitle_asr;
+
+import io.nmd29.wvttsbridge.runtime.PiperCatalog;
+import io.nmd29.wvttsbridge.runtime.PiperModels;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;

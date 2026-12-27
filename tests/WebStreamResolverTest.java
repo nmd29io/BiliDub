@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
+
+import io.nmd29.wvttsbridge.playback.NativeMedia;
 
 import java.util.*;
 import java.io.IOException;

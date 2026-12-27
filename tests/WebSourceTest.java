@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
 
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;

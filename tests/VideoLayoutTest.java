@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.player_ui;
 final class VideoLayoutTest {
     public static void main(String[] args){
         check(VideoLayout.parse("invalid")==VideoLayout.LIST);

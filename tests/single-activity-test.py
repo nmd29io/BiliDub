@@ -3,7 +3,13 @@ from pathlib import Path
 import os, re, shutil, subprocess, sys, xml.etree.ElementTree as ET, zipfile
 root=Path(__file__).resolve().parent.parent
 app=root/'android-tts-bridge/app'
-java=app/'src/main/java/io/nmd29/wvttsbridge'
+class SourceIndex:
+    def __init__(self, root): self.root=root
+    def __truediv__(self, name):
+        matches=list(self.root.rglob(str(name)))
+        assert len(matches)<=1, name
+        return matches[0] if matches else self.root/name
+java=SourceIndex(app/'src/main/java/io/nmd29/wvttsbridge')
 main=(java/'MainActivity.java').read_text()
 overlay=(java/'PlayerOverlay.java').read_text()
 session=(java/'PlaybackSession.java').read_text()
@@ -11,7 +17,11 @@ manifest=ET.parse(app/'src/main/AndroidManifest.xml')
 ns='{http://schemas.android.com/apk/res/android}'
 activities={a.get(ns+'name'):a for a in manifest.findall('./application/activity')}
 assert not any(x.endswith('NativeVideoActivity') for x in activities)
-a=activities['io.nmd29.wvttsbridge.MainActivity']
+a=activities['io.nmd29.wvttsbridge.shell.MainActivity']
+alias=manifest.find('./application/activity-alias')
+assert alias.get(ns+'name')=='io.nmd29.wvttsbridge.MainActivity'
+assert alias.get(ns+'targetActivity')==a.get(ns+'name') and alias.get(ns+'exported')=='true'
+assert a.get(ns+'exported')=='false'
 assert a.get(ns+'launchMode')=='singleTask' and a.get(ns+'supportsPictureInPicture')=='true'
 assert {'screenSize','smallestScreenSize','screenLayout','orientation'} <= set(a.get(ns+'configChanges').split('|'))
 assert main.count('new BrowsePanel(')==1 and 'new BrowsePanel(' not in overlay

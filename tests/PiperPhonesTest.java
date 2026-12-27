@@ -1,4 +1,6 @@
 package io.nmd29.wvttsbridge;
+
+import io.nmd29.wvttsbridge.narration.ViSpeech;
 import java.io.*;
 public class PiperPhonesTest {
     public static void main(String[] args)throws Exception{

@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.player_ui;
 import org.json.*;
 import java.util.*;
 

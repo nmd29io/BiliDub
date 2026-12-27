@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.runtime;
 class PiperRetentionTest {
     static void check(boolean b,String name){if(!b)throw new AssertionError(name);}
     public static void main(String[] args){

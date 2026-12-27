@@ -7,11 +7,11 @@ import java.util.*;
 import java.util.regex.*;
 
 /** Only the serialized TTS worker calls eSpeak. Inference belongs to Sherpa. */
-final class PiperPhones {
+public final class PiperPhones {
     private static native byte[] ipa(String root,String voice,byte[] text);
     private static final Pattern CLAUSE=Pattern.compile("[^.!?;:,。！？；，]+[.!?;:,。！？；，]*");
     private static boolean loaded;
-    static synchronized int[][] convert(File data,String voice,String text)throws IOException{
+    public static synchronized int[][] convert(File data,String voice,String text)throws IOException{
         if(!loaded){
             try{System.loadLibrary("bilidub_g2p");loaded=true;}
             catch(LinkageError e){throw new IOException("Không nạp được bộ tạo âm vị",e);}

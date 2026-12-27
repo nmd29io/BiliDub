@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.history_storage;
+
+import io.nmd29.wvttsbridge.playback.VideoId;
 import org.json.*;
 final class StreamHistoryTest{
     static void check(boolean v,String label){if(!v)throw new AssertionError(label);}

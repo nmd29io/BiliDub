@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.runtime;
 public final class PiperModelDocumentsTest {
     private static void check(boolean state){if(!state)throw new AssertionError();}
     public static void main(String[] args){

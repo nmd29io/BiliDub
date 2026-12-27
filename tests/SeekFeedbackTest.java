@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.player_ui;
 final class SeekFeedbackTest {
     static void check(boolean value){if(!value)throw new AssertionError();}
     public static void main(String[] args){

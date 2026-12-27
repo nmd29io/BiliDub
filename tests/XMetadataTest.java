@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
+
+import io.nmd29.wvttsbridge.subtitle_asr.TrackInfo;
 import org.json.*;
 final class XMetadataTest {
     static void check(boolean value,String label){if(!value)throw new AssertionError(label);}

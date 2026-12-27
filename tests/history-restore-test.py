@@ -1,6 +1,6 @@
 """Exercise SQLite scope/timestamp tombstone predicates from HistoryRepository, not device UI."""
 import pathlib, re, sqlite3
-src = (pathlib.Path(__file__).resolve().parents[1]/"android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/HistoryRepository.java").read_text()
+src = (pathlib.Path(__file__).resolve().parents[1]/"android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/history_storage/HistoryRepository.java").read_text()
 delete_where = re.search(r'db.delete\("hidden","(scope=\? AND at<\?)"',src).group(1)
 hidden_query = re.search(r'rawQuery\("(SELECT max\(at\) FROM hidden WHERE [^"]+)"',src).group(1)
 db = sqlite3.connect(":memory:")

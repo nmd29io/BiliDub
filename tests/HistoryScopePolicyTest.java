@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.history_storage;
+
+import io.nmd29.wvttsbridge.shared.MediaClock;
 
 final class HistoryScopePolicyTest {
     static void check(boolean ok,String label){if(!ok)throw new AssertionError(label);}

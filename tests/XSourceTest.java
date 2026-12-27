@@ -1,4 +1,9 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
+
+import io.nmd29.wvttsbridge.subtitle_asr.AsrConfig;
+import io.nmd29.wvttsbridge.playback.NativeMedia;
+import io.nmd29.wvttsbridge.playback.VideoId;
+import io.nmd29.wvttsbridge.history_storage.WatchEntry;
 
 import org.json.*;
 import okhttp3.*;

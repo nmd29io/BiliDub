@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.narration;
+
+import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import java.nio.file.*;

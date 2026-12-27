@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.narration;
 
 import java.nio.file.*;
 import java.util.*;

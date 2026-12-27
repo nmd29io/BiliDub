@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.history_storage;
 final class CoverPathTest {
     public static void main(String[] args){
         check("/bfs/a.jpg@480w_75q.webp",CoverPath.thumbnail("/bfs/a.jpg"));

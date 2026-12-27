@@ -1,5 +1,5 @@
-package io.nmd29.wvttsbridge;
-import static io.nmd29.wvttsbridge.PlaybackTiming.Result.*;
+package io.nmd29.wvttsbridge.playback;
+import static io.nmd29.wvttsbridge.playback.PlaybackTiming.Result.*;
 final class PlaybackTimingTest {
     private static void check(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){

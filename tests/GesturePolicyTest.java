@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.player_ui;
 final class GesturePolicyTest {
     public static void main(String[] args){
         check(FloatingMiniPolicy.hide(-40,100,300)&&FloatingMiniPolicy.hide(240,100,300)&&!FloatingMiniPolicy.hide(-20,100,300));

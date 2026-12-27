@@ -1,4 +1,7 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.subtitle_asr;
+
+import io.nmd29.wvttsbridge.catalog.BiliWbi;
+import io.nmd29.wvttsbridge.history_storage.LegacyVideoCache;
 import org.json.*;
 import java.io.*;
 import java.net.*;

@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.history_storage;
 final class TitleLanguageTest {
     static void check(boolean value,String label){if(!value)throw new AssertionError(label);}
     public static void main(String[] args){

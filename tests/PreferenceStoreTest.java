@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.settings;
+
+import io.nmd29.wvttsbridge.narration.SpeechRuleSettings;
 
 import java.util.*;
 

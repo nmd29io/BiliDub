@@ -1,4 +1,9 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
+
+import io.nmd29.wvttsbridge.playback.PlayerSessionPort;
+import io.nmd29.wvttsbridge.player_ui.PlayerUiState;
+import io.nmd29.wvttsbridge.narration.SpeechTextRules;
+import io.nmd29.wvttsbridge.history_storage.TitleRef;
 import java.util.*;
 final class ModularBoundaryTest {
     static void check(boolean value,String label){if(!value)throw new AssertionError(label);}

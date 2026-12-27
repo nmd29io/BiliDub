@@ -6,13 +6,13 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 : "${DEPS:?Directory with pinned runtime AARs and network jars}"
 : "${ANDROID_JAR:?Path to SDK android-34/android.jar}"
 : "${BUILD_TOOLS:?Path to SDK build-tools containing aapt2, zipalign, core-lambda-stubs.jar}"
-: "${OUTPUT:?Absolute output path for unsigned APK}"
+if [[ "${COMPILE_ONLY:-0}" != 1 ]]; then : "${OUTPUT:?Absolute output path for unsigned APK}"; fi
 BUILD="$(mktemp -d)"; trap 'rm -rf "$BUILD"' EXIT
 APP="$ROOT/android-tts-bridge/app"
 VERSION_CODE="$(awk '$1=="versionCode"{print $2; exit}' "$APP/build.gradle")"
 VERSION_NAME="$(awk '$1=="versionName"{gsub(/\047/,"",$2);print $2;exit}' "$APP/build.gradle")"
 [[ "$VERSION_CODE" =~ ^[0-9]+$ && "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-bash "$ROOT/tools/phones/build.sh" "$BUILD"
+if [[ "${COMPILE_ONLY:-0}" != 1 ]]; then bash "$ROOT/tools/phones/build.sh" "$BUILD"; fi
 unzip -p "$DEPS/mpv.aar" classes.jar > "$BUILD/mpv.jar"
 python3 - "$BUILD" <<'PY'
 import zipfile,sys
@@ -36,6 +36,10 @@ runtime="$APP/build/runtime"
 rm -rf "$runtime"
 mkdir -p "$runtime/libs" "$runtime/assets" "$runtime/jni/arm64-v8a"
 cp "$BUILD"/{jsoup-android,mpv-slim,sherpa}.jar "$DEPS"/{okhttp,okio}.jar "$runtime/libs/"
+if [[ "${COMPILE_ONLY:-0}" == 1 ]]; then
+  gradle -p "$ROOT/android-tts-bridge" --build-cache :app:compileReleaseJavaWithJavac :app:testDebugUnitTest --tests '*.Media3Test'
+  exit
+fi
 cp "$BUILD/libbilidub_g2p.so" "$runtime/jni/arm64-v8a/"
 cp "$BUILD/espeak/COPYING" "$runtime/assets/espeak-ng-COPYING.txt"
 unzip -p "$DEPS/mpv.aar" assets/cacert.pem > "$runtime/assets/cacert.pem"
