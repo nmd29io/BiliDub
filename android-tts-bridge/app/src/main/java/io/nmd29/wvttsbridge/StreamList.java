@@ -1,0 +1,69 @@
+package io.nmd29.wvttsbridge;
+
+import android.content.Context;
+import android.database.DataSetObserver;
+import android.view.*;
+import android.widget.*;
+import androidx.recyclerview.widget.*;
+import java.util.function.IntConsumer;
+
+/** Share row binding with read-only previews without duplicating fetches or cache state. */
+final class StreamList extends RecyclerView {
+    private final LinearLayoutManager layout;
+    private final BaseAdapter source;
+    private final View footer;
+    private final Rows rows=new Rows();
+    private final Runnable refresh=rows::notifyDataSetChanged;
+    StreamList(Context c,BaseAdapter adapter,View more,IntConsumer click){
+        super(c);
+        source=adapter;footer=more;
+        layout=new LinearLayoutManager(c);setLayoutManager(layout);
+        setItemAnimator(null);setAdapter(rows);
+        source.registerDataSetObserver(new DataSetObserver(){
+            @Override public void onChanged(){
+                removeCallbacks(refresh);
+                if(isComputingLayout())post(refresh);else refresh.run();
+            }
+        });
+        rows.click=click;
+    }
+    int first(){return Math.max(0,layout.findFirstVisibleItemPosition());}
+    int last(){return layout.findLastVisibleItemPosition();}
+    View row(int position){
+        View v=layout.findViewByPosition(position);
+        return v instanceof FrameLayout?((FrameLayout)v).getChildAt(0):null;
+    }
+    void restore(int position,int top){layout.scrollToPositionWithOffset(position,top);}
+    private static final class Holder extends ViewHolder {
+        final FrameLayout box;
+        Holder(FrameLayout v){super(v);box=v;}
+    }
+    private final class Rows extends RecyclerView.Adapter<Holder>{
+        IntConsumer click;
+        @Override public int getItemCount(){return source.getCount()+(footer==null?0:1);}
+        @Override public int getItemViewType(int pos){return pos==source.getCount()?100:source.getItemViewType(pos);}
+        @Override public Holder onCreateViewHolder(ViewGroup parent,int type){
+            FrameLayout box=new FrameLayout(getContext());
+            box.setLayoutParams(new RecyclerView.LayoutParams(-1,-2));
+            Holder holder=new Holder(box);
+            if(type!=100){
+                box.setOnClickListener(v->{
+                    int i=holder.getBindingAdapterPosition();if(i<0||i>=source.getCount())return;
+                    if(click!=null)click.accept(i);else if(source instanceof VideoRows)((VideoRows)source).activate(i,false);
+                });
+                if(source instanceof VideoRows)box.setOnLongClickListener(v->((VideoRows)source).activate(holder.getBindingAdapterPosition(),true));
+                if(click==null&&!(source instanceof VideoRows))box.setClickable(false);
+            }
+            return holder;
+        }
+        @Override public void onBindViewHolder(Holder h,int i){
+            View old=h.box.getChildAt(0);
+            View next=i==source.getCount()?footer:source.getView(i,old,h.box);
+            if(next!=old){
+                h.box.removeAllViews();
+                if(next.getParent() instanceof ViewGroup)((ViewGroup)next.getParent()).removeView(next);
+                h.box.addView(next,new FrameLayout.LayoutParams(-1,-2));
+            }
+        }
+    }
+}

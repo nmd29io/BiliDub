@@ -1,7 +1,7 @@
 <resources>
     <style name="BiliMaterial" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#16766B</item>
-        <item name="colorSecondaryContainer">#C1F0E5</item>
-        <item name="colorOnSecondaryContainer">#003B33</item>
+        <item name="colorPrimary">#6245A3</item>
+        <item name="colorSecondaryContainer">#E8DEFF</item>
+        <item name="colorOnSecondaryContainer">#251443</item>
     </style>
 </resources>

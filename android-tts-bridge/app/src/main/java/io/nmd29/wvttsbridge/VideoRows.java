@@ -77,6 +77,11 @@ abstract class VideoRows extends BaseAdapter {
                 card.title.setOnClickListener(v->{if(index<size())click.accept(index);});
             }
             bindToggle(index,card.toggle);Object data=entry(index);
+            if(card.watched!=null&&data instanceof WatchEntry){
+                WatchEntry e=(WatchEntry)data;
+                card.watched.setVisibility(e.duration>0&&e.position>0?View.VISIBLE:View.GONE);
+                card.watched.setProgress(e.duration>0?(int)(100*e.position/e.duration):0);
+            }
             String duration=data instanceof BiliFeed.Item?((BiliFeed.Item)data).duration:"";
             boolean badge=!duration.isEmpty()&&hasCoverSlot(index);
             card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE);
@@ -92,35 +97,40 @@ abstract class VideoRows extends BaseAdapter {
         }
         return row;
     }
-    void updateDetail(ListView list,int logical,String text){
-        int rowIndex=list.getHeaderViewsCount()+layout.row(logical)-list.getFirstVisiblePosition();
-        View row=list.getChildAt(rowIndex);
-        if(row instanceof Row){Card card=(Card)((Row)row).getChildAt(logical%layout.columns);card.detail.setText(text);}
+    int firstItem(StreamList list){return layout.item(list.first());}
+    void restore(StreamList list,int item,int offset){
+        list.restore(layout.row(Math.min(Math.max(0,item),Math.max(0,size()-1))),offset);
     }
-    void refreshSubtitleBadges(ListView list){
-        int first=list.getFirstVisiblePosition()-list.getHeaderViewsCount();
-        for(int p=0;p<list.getChildCount();p++){
-            View row=list.getChildAt(p);if(!(row instanceof Row)||first+p<0)continue;
-            for(int c=0;c<layout.columns;c++){int i=layout.item(first+p)+c;if(i<size())((Card)((Row)row).getChildAt(c)).subtitle(subtitleState(i));}
+    void change(StreamList list,VideoLayout next){
+        if(next==layout)return;
+        int item=firstItem(list);View child=list.getChildAt(0);
+        int top=child==null?0:child.getTop();
+        layout=next;notifyDataSetChanged();if(size()>0)restore(list,item,top);
+    }
+    void updateDetail(StreamList list,int logical,String text){
+        View row=list.row(layout.row(logical));
+        if(row instanceof Row&&((Row)row).mode==layout)((Card)((Row)row).getChildAt(logical%layout.columns)).detail.setText(text);
+    }
+    void refreshSubtitleBadges(StreamList list){
+        for(int pos=list.first();pos<=list.last();pos++){
+            View row=list.row(pos);if(!(row instanceof Row)||((Row)row).mode!=layout)continue;
+            for(int c=0;c<layout.columns;c++){int i=layout.item(pos)+c;if(i<size())((Card)((Row)row).getChildAt(c)).subtitle(subtitleState(i));}
         }
     }
     private final class Row extends LinearLayout {
         final VideoLayout mode;
         Row(VideoLayout mode){
             super(host);this.mode=mode;setGravity(Gravity.TOP);setOrientation(HORIZONTAL);
-            for(int i=0;i<mode.columns;i++){Card card=new Card(mode);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);if(i>0)params.leftMargin=dp(8);if(mode==VideoLayout.GRID)params.bottomMargin=dp(8);addView(card,params);}
+            for(int i=0;i<mode.columns;i++){Card card=new Card(mode);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);if(i>0)params.leftMargin=dp(8);params.bottomMargin=dp(10);addView(card,params);}
         }
     }
     private final class Card extends LinearLayout {
-        final ImageView image;final FrameLayout coverFrame;final TextView title,detail,subtitleBadge,toggle,durationBadge;
+        final ImageView image;final FrameLayout coverFrame;final android.widget.ProgressBar watched;final TextView title,detail,subtitleBadge,toggle,durationBadge;
         Card(VideoLayout mode){
             super(host);boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
-            setPadding(0,dp(history?6:8),0,dp(history?6:8));
-            if(mode==VideoLayout.GRID){
-                setBackground(UiStyle.ripple(host,UiStyle.surface(host),16));
-                setPadding(dp(5),dp(5),dp(5),dp(8));
-            }
+            setBackground(UiStyle.ripple(host,UiStyle.surface(host),18));setClipToOutline(true);
+            if(horizontal)setPadding(dp(6),dp(6),dp(6),dp(6));
             image=horizontal?new ImageView(host):new AspectCover(host);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
             coverFrame=new FrameLayout(host);
@@ -132,12 +142,18 @@ abstract class VideoRows extends BaseAdapter {
             durationBadge.setPadding(dp(5),dp(2),dp(5),dp(2));durationBadge.setBackground(UiStyle.rounded(host,0xcc121416,4));
             FrameLayout.LayoutParams durationLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
             durationLayout.setMargins(dp(4),0,dp(5),dp(5));coverFrame.addView(durationBadge,durationLayout);
+            if(history){
+                watched=new android.widget.ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
+                watched.setProgressTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));
+                watched.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x99ffffff));
+                coverFrame.addView(watched,new FrameLayout.LayoutParams(-1,dp(4),Gravity.BOTTOM));
+            }else watched=null;
             addView(coverFrame,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
-            LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(horizontal?dp(10):0,horizontal?0:dp(6),0,0);
+            LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(dp(10),horizontal?0:dp(10),dp(9),horizontal?0:dp(10));
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
-            title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(2),1f);title.setTextSize(mode==VideoLayout.GRID?14:titleSize);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:mode==VideoLayout.GRID?3:2);if(mode==VideoLayout.GRID)title.setLines(3);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
-            detail=new TextView(host);detail.setPadding(0,dp(4),0,0);detail.setTextSize(12);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(2);if(mode==VideoLayout.GRID)detail.setLines(2);detail.setEllipsize(TextUtils.TruncateAt.END);if(!history)detail.setAlpha(.75f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
-            toggle=new TextView(host);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(0,dp(5),dp(6),dp(5));meta.addView(toggle);
+            title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(2),1f);title.setTextSize(mode==VideoLayout.GRID?15:horizontal?titleSize:18);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:mode==VideoLayout.GRID?3:2);if(mode==VideoLayout.GRID)title.setLines(3);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
+            detail=new TextView(host);detail.setPadding(0,dp(4),0,0);detail.setTextSize(13);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(2);if(mode==VideoLayout.GRID)detail.setLines(2);detail.setEllipsize(TextUtils.TruncateAt.END);detail.setAlpha(.76f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+            toggle=new TextView(host);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(0,dp(8),dp(6),dp(8));toggle.setMinHeight(dp(40));toggle.setGravity(Gravity.CENTER_VERTICAL);meta.addView(toggle);
         }
         void subtitle(int state){
             subtitleBadge.setVisibility(state<0?View.GONE:View.VISIBLE);

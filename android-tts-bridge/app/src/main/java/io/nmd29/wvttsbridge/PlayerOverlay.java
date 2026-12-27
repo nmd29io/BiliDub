@@ -780,7 +780,7 @@ final class PlayerOverlay {
         new PlayerDialogs.Builder(host).setTitle("Thử lại / khôi phục").setItems(video?new String[]{"Thử lại câu thoại hiện tại","Khôi phục hình ảnh"}:new String[]{"Thử lại câu thoại hiện tại"},(d,i)->{if(i==0)retryCurrent();else session.restoreVideo();}).setNegativeButton("Quay lại",(d,i)->playbackMenu()).show();
     }
     private void openGeneralSettings(){
-        setMini(true);browse.select(BrowsePanel.SETTINGS);home.refresh();
+        setMini(true);browse.select(BrowsePanel.SETTINGS);home.refresh();home.showSettings();
     }
     private void toggleCaptions(){
         preferences.edit().putBoolean("nativeCaptions",!showCaptions).apply();
@@ -1004,8 +1004,8 @@ final class PlayerOverlay {
         transcript=new FrameLayout(host);transcript.setBackgroundColor(UiStyle.bg(host));shell.addView(transcript);
         LinearLayout about=new LinearLayout(host);about.setOrientation(1);about.setPadding(dp(4),0,dp(4),dp(4));
         LinearLayout details=new LinearLayout(host);details.setOrientation(1);details.setPadding(dp(2),dp(8),dp(2),dp(4));about.addView(details);
-        detailTitle=new TextView(host);detailTitle.setText(media.displayTitle);detailTitle.setTextSize(16);detailTitle.setMaxLines(3);detailTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);detailTitle.setOnClickListener(v->new PlayerDialogs.Builder(host).setMessage(media.isWeb&&!media.description.isEmpty()?media.description:media.isX&&!media.xText.isEmpty()?(!detailTitle.getText().toString().equals(media.title)?detailTitle.getText()+"\n\nBản gốc:\n"+media.xText:media.xText):detailTitle.getText()).setPositiveButton("Đóng",null).show());details.addView(detailTitle);TextActions.bind(host,detailTitle);
-        titleSwitch=new TextView(host);titleSwitch.setTextSize(13);titleSwitch.setTextColor(UiStyle.accent(host));titleSwitch.setPadding(0,dp(6),0,dp(6));
+        detailTitle=new TextView(host);detailTitle.setText(media.displayTitle);detailTitle.setTextSize(20);detailTitle.setTypeface(null,android.graphics.Typeface.BOLD);detailTitle.setMaxLines(3);detailTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);detailTitle.setOnClickListener(v->new PlayerDialogs.Builder(host).setMessage(media.isWeb&&!media.description.isEmpty()?media.description:media.isX&&!media.xText.isEmpty()?(!detailTitle.getText().toString().equals(media.title)?detailTitle.getText()+"\n\nBản gốc:\n"+media.xText:media.xText):detailTitle.getText()).setPositiveButton("Đóng",null).show());details.addView(detailTitle);TextActions.bind(host,detailTitle);
+        titleSwitch=new TextView(host);titleSwitch.setTextSize(13);titleSwitch.setTextColor(UiStyle.accent(host));titleSwitch.setPadding(dp(12),dp(9),dp(12),dp(9));titleSwitch.setBackground(UiStyle.ripple(host,UiStyle.surface(host),20));
         titleSwitch.setOnClickListener(v->{originalTitle=!originalTitle;showDetailTitle();});details.addView(titleSwitch);
         translatedTitle=media.displayTitle;showDetailTitle();
         LinearLayout metaRow=new LinearLayout(host);metaRow.setGravity(Gravity.CENTER_VERTICAL);details.addView(metaRow,new LinearLayout.LayoutParams(-1,-2));
@@ -1034,7 +1034,7 @@ final class PlayerOverlay {
         }
         info.setText(detail);metaRow.addView(info,new LinearLayout.LayoutParams(0,-2,1));
         Button share=miniIcon(PlayerIconButton.SHARE,"Chia sẻ video",()->host.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,media.videoId.url()),"Chia sẻ video")));share.setTextColor(UiStyle.accent(host));metaRow.addView(share,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        TextView relatedLabel=new TextView(host);relatedLabel.setText(media.isX?"Video khác cùng tác giả":"Video liên quan");relatedLabel.setTextSize(13);relatedLabel.setAlpha(.75f);relatedLabel.setPadding(dp(2),dp(10),0,dp(4));LinearLayout relatedHeading=new LinearLayout(host);relatedHeading.setGravity(Gravity.CENTER_VERTICAL);relatedHeading.addView(relatedLabel,new LinearLayout.LayoutParams(0,-2,1));if(!media.isWeb)about.addView(relatedHeading);
+        TextView relatedLabel=new TextView(host);relatedLabel.setText(media.isX?"Video khác cùng tác giả":"Video liên quan");relatedLabel.setTextSize(19);relatedLabel.setTypeface(null,android.graphics.Typeface.BOLD);relatedLabel.setPadding(dp(2),dp(10),0,dp(4));LinearLayout relatedHeading=new LinearLayout(host);relatedHeading.setGravity(Gravity.CENTER_VERTICAL);relatedHeading.addView(relatedLabel,new LinearLayout.LayoutParams(0,-2,1));if(!media.isWeb)about.addView(relatedHeading);
         if(media.isWeb){TextView desc=new TextView(host);desc.setText(media.description);desc.setPadding(dp(6),dp(8),dp(6),dp(8));about.addView(desc);TextActions.bind(host,desc);}
         else if(!media.isX)relatedPanel=new RelatedPanel(host,media.bvid,about,relatedHeading,raw->openOther(VideoOpenRequest.open(raw)));
         else{
@@ -1058,11 +1058,13 @@ final class PlayerOverlay {
         transcriptHeader.addView(followIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));
         PlayerIconButton rules=new PlayerIconButton(host,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");rules.setTextColor(UiStyle.accent(host));rules.setOnClickListener(v->{if(transcriptSelection!=null)transcriptSelection.dismiss();SpeechTextOptions.show(host,home::refresh);});
         transcriptHeader.addView(rules,new LinearLayout.LayoutParams(dp(48),dp(48)));transcriptBody.addView(transcriptHeader);
-        LinearLayout layers=new LinearLayout(host);
+        com.google.android.material.chip.ChipGroup layers=new com.google.android.material.chip.ChipGroup(UiStyle.material(host));
+        layers.setSingleSelection(false);layers.setChipSpacingHorizontal(dp(6));
         String[] labels={"Gốc","Bản dịch","Pinyin"};
         for(int i=0;i<labels.length;i++){
             final int k=i;String key="transcriptLayer"+k;
-            CheckBox toggle=new CheckBox(host);toggle.setText(labels[k]);toggle.setTextSize(13);
+            com.google.android.material.chip.Chip toggle=new com.google.android.material.chip.Chip(layers.getContext());
+            toggle.setCheckable(true);toggle.setCheckedIconVisible(true);toggle.setText(labels[k]);toggle.setTextSize(13);
             boolean supported=k!=2||Build.VERSION.SDK_INT>=29;
             transcriptLayers[k]=supported&&TtsChoices.prefs(host).getBoolean(key,k!=2);
             toggle.setChecked(transcriptLayers[k]);toggle.setEnabled(supported);
@@ -1073,7 +1075,7 @@ final class PlayerOverlay {
                 if(k==2&&!on)pinyin.cancel();
                 linesAdapter.notifyDataSetChanged();
             });
-            layers.addView(toggle,new LinearLayout.LayoutParams(0,-2,1));
+            layers.addView(toggle);
         }
         transcriptBody.addView(layers);
         transcriptNotice=new TextView(host);transcriptNotice.setTextSize(13);transcriptBody.addView(transcriptNotice);
@@ -1155,7 +1157,9 @@ final class PlayerOverlay {
                 for(SpeechTextRules.Mark m:item.marks){SpeechTextRules.Mark shifted=new SpeechTextRules.Mark(m.start+prefix,m.end+prefix,m.key,m.value,m.omission);
                     if(shifted.start>=0&&shifted.end<=rich.length()&&shifted.start<shifted.end){marks.add(shifted);rich.setSpan(new android.text.style.BackgroundColorSpan(m.omission?0x55E5AD42:0x5551C5AD),shifted.start,shifted.end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}}}
             text.setTag(marks);text.setText(rich);text.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);});text.setContentDescription(item!=null&&item.failed?value+" · Lỗi":null);
-            row.setBackground(index==current?UiStyle.rounded(host,UiStyle.surface(host),14):null);
+            at.setTypeface(null,index==current?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
+            text.setAlpha(index==current?1f:.85f);
+            row.setBackground(index==current?UiStyle.rounded(host,UiStyle.surface(host),20):null);
             return row;
         }
     }
@@ -1407,12 +1411,12 @@ final class PlayerOverlay {
         bounds.topMargin=videoHeight-(dp(32)+dp(8))/2;
         setFrameBounds(seek,bounds);bringFrontIfNeeded(seek);syncInlineRail();
     }
-    private ListView portraitList;
+    private View portraitList;
     private float resizeX,resizeY;
     private int resizeStart,resizeHeight=-1;
     private boolean resizeAtTop;
     private void resetPortraitDrag(){portraitList=null;resizeHeight=-1;}
-    private ListView pageList(){
+    private View pageList(){
         if(contentPage==PlayerContentTabs.INFO)return xRelated!=null?xRelated.contentList():relatedPanel==null?null:relatedPanel.contentList();
         if(contentPage==PlayerContentTabs.COMMENTS&&commentsPanel!=null)return commentsPanel.contentList();
         if(contentPage==PlayerContentTabs.TRANSCRIPT)return linesList;
@@ -1426,7 +1430,7 @@ final class PlayerOverlay {
             if(closed||mini||!playerInitialized||!media.portraitVideo||pipChromeHidden()||!transcriptShown||
                 sheetMode!=SheetMode.NONE||immersive()&&!portraitFullscreen||
                 host.getResources().getConfiguration().orientation!=Configuration.ORIENTATION_PORTRAIT)return 0;
-            ListView list=pageList();android.graphics.Rect rect=new android.graphics.Rect();
+            View list=pageList();android.graphics.Rect rect=new android.graphics.Rect();
             if(list==null||!list.getGlobalVisibleRect(rect)||!rect.contains((int)e.getRawX(),(int)e.getRawY()))return 0;
             portraitList=list;resizeAtTop=!list.canScrollVertically(-1);
             resizeX=e.getRawX();resizeY=e.getRawY();resizeStart=videoRoot.getHeight();return 0;

@@ -1,5 +1,8 @@
 package io.nmd29.wvttsbridge;
 import android.app.Activity;
+import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.slider.Slider;
+import com.google.android.material.button.MaterialButton;
 import android.graphics.Typeface;
 import android.view.*;
 import android.widget.*;
@@ -11,13 +14,13 @@ final class HomePanel {
     final TextView translationFeedback,ttsFeedback;
     final TextView translator,engine,voice,account,xAccount;
     private final TextView profile,asrSummary,translationSummary,voiceSummary;
-    private final LinearLayout menu,systemTts;
+    private final LinearLayout dashboard,menu,systemTts;
     private LinearLayout target,activePage;
     private int menuScroll;
-    final SeekBar ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
+    final Slider ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final SharedPreferences prefs;
     private final int accent;
-    private final Switch autoPip,backgroundAudio,deepDiagnostics,adaptiveSlow,duckVideo,defaultCaptions;
+    private final MaterialSwitch autoPip,backgroundAudio,deepDiagnostics,adaptiveSlow,duckVideo,defaultCaptions;
     private final TextView defaultMode,defaultQuality,xQuality,decoder,miniStyle,mergeStyle,captionStyle;
     private static final String[] DECODERS={"Tự động","MediaCodec copy","Phần mềm (CPU)"};
     private static final String[] DECODER_VALUES={"auto-safe","mediacodec-copy","no"};
@@ -30,10 +33,17 @@ final class HomePanel {
         accent=UiStyle.accent(a);
         view=new ScrollView(a);view.setFillViewport(true);
         body=new LinearLayout(a);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(18),dp(16),dp(18));view.addView(body);
-        menu=column();body.addView(menu);target=menu;
-        profile=new TextView(a);profile.setTextSize(17);profile.setTypeface(null,Typeface.BOLD);
+        dashboard=column();body.addView(dashboard);
+        menu=column();body.addView(menu);menu.setVisibility(View.GONE);target=menu;
+        TextView backToProfile=new TextView(a);backToProfile.setText("‹  Cài đặt");backToProfile.setTextSize(24);
+        backToProfile.setMinHeight(dp(48));backToProfile.setGravity(Gravity.CENTER_VERTICAL);
+        backToProfile.setContentDescription("Quay lại trang cá nhân");clickable(backToProfile,this::back);menu.addView(backToProfile);
+        profile=new TextView(a);profile.setTextSize(22);profile.setTypeface(null,Typeface.BOLD);
         profile.setTextColor(accent);profile.setPadding(dp(16),dp(18),dp(16),dp(18));
-        profile.setBackground(UiStyle.ripple(a,UiStyle.surface(a),20));menu.addView(profile);
+        profile.setBackground(UiStyle.ripple(a,UiStyle.surface(a),20));dashboard.addView(profile);
+        MaterialButton settings=new MaterialButton(UiStyle.material(a));
+        settings.setText("Cài đặt");settings.setAllCaps(false);settings.setOnClickListener(v->showSettings());
+        dashboard.addView(settings,new LinearLayout.LayoutParams(-1,dp(58)));
         profile.setOnClickListener(x->a.startActivity(new android.content.Intent(a,BiliAccountActivity.class)));
         group("Tài khoản và nền tảng","Bilibili · X");
         section("Bilibili");
@@ -100,14 +110,30 @@ final class HomePanel {
         });
         refresh();
     }
-    void addShelf(View shelf){menu.addView(shelf,1);}
+    void addShelf(View shelf){dashboard.addView(shelf);
+        TextView heading=new TextView(a);heading.setText("Công cụ");heading.setTextSize(21);
+        heading.setTypeface(null,Typeface.BOLD);heading.setPadding(0,dp(20),0,dp(6));dashboard.addView(heading);
+        shortcut("Giọng đọc và đồng bộ",voiceSummary);
+        shortcut("Dịch thuật",translationSummary);
+        shortcut("Nhận dạng âm thanh",asrSummary);
+    }
+    private void shortcut(String label,TextView summary){
+        TextView b=new TextView(a);b.setText(label+"   ›");b.setTextSize(16);
+        b.setPadding(dp(16),dp(16),dp(16),dp(16));b.setBackground(UiStyle.ripple(a,UiStyle.surface(a),18));
+        b.setOnClickListener(v->{showSettings();((View)summary.getParent().getParent()).performClick();});
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(6);dashboard.addView(b,lp);
+    }
+    void showSettings(){
+        if(dashboard.getVisibility()!=View.VISIBLE)return;
+        UiStyle.transition(body);dashboard.setVisibility(View.GONE);menu.setVisibility(View.VISIBLE);view.scrollTo(0,0);
+    }
     private void chooseTheme(){
-        new PlayerDialogs.Builder(a).setTitle("Giao diện").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
+        UiStyle.show(a,new com.google.android.material.dialog.MaterialAlertDialogBuilder(UiStyle.material(a)).setTitle("Giao diện").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
             d.dismiss();if(i==UiStyle.theme(a))return;
             prefs.edit().putInt("uiTheme",i).apply();
             TextView summary=menu.findViewWithTag("theme");summary.setText(UiStyle.THEMES[i]);
             Toast.makeText(a,"Áp dụng khi mở lại ứng dụng",Toast.LENGTH_SHORT).show();
-        }).setNegativeButton("Hủy",null).show();
+        }).setNegativeButton("Hủy",null).create());
     }
     private LinearLayout column(){LinearLayout box=new LinearLayout(a);box.setOrientation(LinearLayout.VERTICAL);return box;}
     private TextView category(String label,String description,Runnable action){
@@ -124,16 +150,20 @@ final class HomePanel {
         target=page;return category(name,description,()->open(page));
     }
     private void open(LinearLayout page){
-        if(activePage!=null)return;menuScroll=view.getScrollY();activePage=page;menu.setVisibility(View.GONE);page.setVisibility(View.VISIBLE);
+        if(activePage!=null)return;UiStyle.transition(body);menuScroll=view.getScrollY();activePage=page;menu.setVisibility(View.GONE);page.setVisibility(View.VISIBLE);
         refresh();view.scrollTo(0,0);view.post(()->{if(activePage==page)view.scrollTo(0,0);});
     }
     boolean back(){
-        if(activePage==null)return false;activePage.setVisibility(View.GONE);activePage=null;menu.setVisibility(View.VISIBLE);
+        if(activePage==null){
+            if(menu.getVisibility()!=View.VISIBLE)return false;
+            UiStyle.transition(body);menu.setVisibility(View.GONE);dashboard.setVisibility(View.VISIBLE);view.scrollTo(0,0);return true;
+        }
+        UiStyle.transition(body);activePage.setVisibility(View.GONE);activePage=null;menu.setVisibility(View.VISIBLE);
         refresh();view.post(()->{if(activePage==null)view.scrollTo(0,menuScroll);});return true;
     }
     private int dp(int v){return Math.round(v*a.getResources().getDisplayMetrics().density);}
-    private Switch toggle(String label,String key){return toggle(label,key,true);}
-    private Switch toggle(String label,String key,boolean fallback){Switch b=new Switch(a);b.setText(label);b.setMinHeight(dp(48));b.setChecked(prefs.getBoolean(key,fallback));b.setOnCheckedChangeListener((v,c)->{if(c!=prefs.getBoolean(key,fallback))prefs.edit().putBoolean(key,c).apply();});target.addView(b);return b;}
+    private MaterialSwitch toggle(String label,String key){return toggle(label,key,true);}
+    private MaterialSwitch toggle(String label,String key,boolean fallback){MaterialSwitch b=new MaterialSwitch(UiStyle.material(a));b.setText(label);b.setMinHeight(dp(48));b.setChecked(prefs.getBoolean(key,fallback));b.setOnCheckedChangeListener((v,c)->{if(c!=prefs.getBoolean(key,fallback))prefs.edit().putBoolean(key,c).apply();});target.addView(b);return b;}
     private void chooseDefaultMode(){
         new PlayerDialogs.Builder(a).setTitle("Chế độ phát mặc định · video sau").setSingleChoiceItems(new String[]{"Video + TTS","Âm thanh + TTS","Chỉ TTS"},MediaMode.read(prefs.getString("mediaMode","VIDEO")).ordinal(),(d,i)->{
             prefs.edit().putString("mediaMode",MediaMode.values()[i].name()).apply();d.dismiss();refresh();
@@ -207,16 +237,21 @@ final class HomePanel {
         TextView value=new TextView(a);value.setTextSize(14);value.setMaxLines(2);value.setGravity(Gravity.END);r.addView(value,new LinearLayout.LayoutParams(0,-2,1));
         chevron(r);clickable(r,call);target.addView(r);divider(target);return value;
     }
-    private SeekBar slider(String key,TextView label,String name){
-        SeekBar b=new SeekBar(a);b.setMax(100);b.setProgress(prefs.getInt(key,100));target.addView(b);
-        b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int progress,boolean user){label.setText(name+" · "+progress+"%");if(user)prefs.edit().putInt(key,progress).apply();}});
+    private Slider slider(String key,TextView label,String name){
+        Slider b=new Slider(UiStyle.material(a));b.setContentDescription(name);
+        b.setValueTo(100);b.setStepSize(1);b.setValue(Math.max(0,Math.min(100,prefs.getInt(key,100))));
+        b.setLabelFormatter(value->Math.round(value)+"%");target.addView(b);
+        b.addOnChangeListener((bar,value,user)->{
+            int progress=Math.round(value);label.setText(name+" · "+progress+"%");
+            if(user)prefs.edit().putInt(key,progress).apply();
+        });
         return b;
     }
     private TextView feedback(){TextView t=new TextView(a);t.setTextSize(13);t.setPadding(0,0,0,dp(8));t.setVisibility(View.GONE);target.addView(t);return t;}
     private void message(TextView target,String text){target.setText(text);target.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);}
     void translationMessage(String text){message(translationFeedback,text);}
     void message(String text){message(ttsFeedback,text);}
-    void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));profile.setText("Bilibili   ·   "+account.getText());xAccount.setText(XAccountOptions.label(a));xQuality.setText(prefs.getBoolean("xLowQuality",false)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
+    void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));profile.setText("Bilibili  ›\n" + account.getText());xAccount.setText(XAccountOptions.label(a));xQuality.setText(prefs.getBoolean("xLowQuality",false)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
         engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
         systemTts.setVisibility(PiperModels.ENGINE.equals(prefs.getString("ttsEngine",""))?View.GONE:View.VISIBLE);
         translationSummary.setText(translator.getText());voiceSummary.setText(engine.getText()+" · "+voice.getText());
@@ -227,8 +262,8 @@ final class HomePanel {
         adaptiveSlow.setChecked(prefs.getBoolean("adaptiveSlow",true));duckVideo.setChecked(prefs.getBoolean("duckVideo",false));defaultCaptions.setChecked(prefs.getBoolean("nativeCaptions",true));
         captionStyle.setText(prefs.getInt("captionSize",18)+" sp · "+prefs.getInt("captionOffset",5)+"%");
         int origin=prefs.getInt("originalVolume",100),dub=prefs.getInt("voiceVolume",100);
-        videoVolume.setProgress(origin);videoLabel.setText("Âm lượng video · "+origin+"%");
-        ttsVolume.setProgress(dub);ttsLabel.setText("Âm lượng giọng đọc · "+dub+"%");
+        videoVolume.setValue(Math.max(0,Math.min(100,origin)));videoLabel.setText("Âm lượng video · "+origin+"%");
+        ttsVolume.setValue(Math.max(0,Math.min(100,dub)));ttsLabel.setText("Âm lượng giọng đọc · "+dub+"%");
     }
 }
 

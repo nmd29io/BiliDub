@@ -20,13 +20,13 @@ final class HistoryPanel implements AutoCloseable {
     private final TabRail tabs;
     private final SwipePager pager;
     private View preview; private float swipeOffset; private android.animation.ValueAnimator swipeMotion;
-    private final View footer;
+    private int bottom;
     private boolean localOnly,pulling,refreshingLocal;
-    private final PullRefreshLayout pullRefresh;
+    private final androidx.swiperefreshlayout.widget.SwipeRefreshLayout pullRefresh;
     private String shownScope="";
     private long lastPull;
     private final TextView notice;
-    private final ListView list;
+    private final StreamList list;
     private final ArrayList<WatchEntry> all=new ArrayList<>(), visible=new ArrayList<>();
     private final Map<String,String> titles=new HashMap<>();
     private final Set<String> attempted=new HashSet<>();
@@ -61,8 +61,8 @@ final class HistoryPanel implements AutoCloseable {
         }
         view.addView(strip);
         notice=new TextView(a);notice.setTextSize(13);view.addView(notice);
-        list=new ListView(a);list.setNestedScrollingEnabled(true);
-        pullRefresh=new PullRefreshLayout(a,list,()->active&&!closed&&!pulling&&!refreshingLocal,this::gestureRefresh);
+        pullRefresh=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(a);
+        pullRefresh.setColorSchemeColors(UiStyle.accent(a));
         pager=new SwipePager(a,new SwipePager.Host(){
             public boolean canStart(int direction,float x,float y){return canSwipe(direction);}
             public boolean busy(){return swipeMotion!=null;}
@@ -79,18 +79,18 @@ final class HistoryPanel implements AutoCloseable {
         adapter=rows(visible,titles,VideoRows.preference(a,VideoRows.HISTORY),false,openItem,longItem);
         bar.addView(VideoRows.chooser(a,"Lịch sử",()->adapter.layout,this::changeLayout),new LinearLayout.LayoutParams(pad*4,pad*4));bar.removeView(menu);bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));
         pullRefresh.setBackgroundColor(UiStyle.bg(a));
-        footer=new View(a);footer.setLayoutParams(new AbsListView.LayoutParams(-1,1));
-        list.addFooterView(footer,null,false);list.setAdapter(adapter);
+        list=new StreamList(a,adapter,null,null);list.setClipToPadding(false);
+        pullRefresh.addView(list,new FrameLayout.LayoutParams(-1,-1));
+        pullRefresh.setOnChildScrollUpCallback((v,child)->list.canScrollVertically(-1)||!active||closed||pulling||refreshingLocal);
+        pullRefresh.setOnRefreshListener(()->{if(active&&!closed&&!pulling&&!refreshingLocal)gestureRefresh();else pullRefresh.setRefreshing(false);});
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){render();}public void afterTextChanged(Editable e){}});
-        list.setOnItemClickListener((p,v,i,id)->adapter.activate(i,false));
-        list.setOnItemLongClickListener((p,v,i,id)->adapter.activate(i,true));
     }
     private void changeLayout(VideoLayout next){
         if(closed||next==adapter.layout)return;
         cancelHistorySwipe();VideoRows.save(host,VideoRows.HISTORY,next);adapter.change(list,next);
     }
     private VideoRows rows(List<WatchEntry> data,Map<String,String> saved,VideoLayout layout,boolean cachedOnly,java.util.function.IntConsumer click,java.util.function.IntConsumer longClick){
-        return new VideoRows(host,layout,96,60,2,16,true,click,longClick){
+        return new VideoRows(host,layout,116,68,3,15,true,click,longClick){
             int size(){return data.size();}
             Object entry(int i){return data.get(i);}
             long stableId(int i){return data.get(i).url.hashCode();}
@@ -99,8 +99,7 @@ final class HistoryPanel implements AutoCloseable {
             void cover(int i,ImageView image){String url=data.get(i).cover;if(cachedOnly)image.setImageBitmap(FeedCovers.get(url));else CoverLoader.bind(image,url,FeedCache.epoch());}
         };
     }
-    void inset(int px){if(footer.getLayoutParams().height!=Math.max(1,px)){
-        footer.setLayoutParams(new AbsListView.LayoutParams(-1,Math.max(1,px)));}}
+    void inset(int px){bottom=px;list.setPadding(0,0,0,px);}
     private boolean logged(){return x?XSessionStore.present(host):BiliAccountStore.exists(host);}
     private String accountScope(){return HistoryRepository.mediaScope(host.getApplicationContext(),x);}
     private String session(){return x?XSessionStore.scope(host):BiliAccountStore.feedScope(host);}
@@ -120,8 +119,7 @@ final class HistoryPanel implements AutoCloseable {
         Map<String,String> saved=titlesByScope.getOrDefault(scope,Collections.emptyMap());
         List<WatchEntry> rows=HistoryViewModel.filter(rowsByScope.getOrDefault(scope,Collections.emptyList()),saved,search.getText().toString());
         ListView cached=new ListView(host);cached.setBackgroundColor(UiStyle.bg(host));
-        cached.setDividerHeight(list.getDividerHeight());
-        View padding=new View(host);padding.setLayoutParams(new AbsListView.LayoutParams(-1,footer.getLayoutParams().height));cached.addFooterView(padding,null,false);
+        View padding=new View(host);padding.setLayoutParams(new AbsListView.LayoutParams(-1,bottom));cached.addFooterView(padding,null,false);
         VideoRows cachedRows=rows(rows,saved,adapter.layout,true,null,null);cached.setAdapter(cachedRows);
         int[] scroll=scrollByScope.get(scope);if(scroll!=null&&!rows.isEmpty())cachedRows.restore(cached,scroll[0],scroll[1]);
         return cached;
@@ -154,7 +152,7 @@ final class HistoryPanel implements AutoCloseable {
     }
     private void select(boolean local,boolean animate){
         if(localOnly==local)return;
-        pullRefresh.finish();refreshingLocal=false;localOnly=local;cancel();reload();if(animate)NativeMotion.enter(pullRefresh,local?1:-1,200);
+        pullRefresh.setRefreshing(false);refreshingLocal=false;localOnly=local;cancel();reload();if(animate)NativeMotion.enter(pullRefresh,local?1:-1,200);
     }
     private void options(View anchor){
         PopupMenu menu=new PopupMenu(host,anchor);
@@ -181,7 +179,7 @@ final class HistoryPanel implements AutoCloseable {
             events=AppEvents.observe(change->{if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();profile=next;epoch=latestEpoch;render();translate();}});
             reload();if(!x&&HistoryRepository.syncEnabled(host)&&BiliAccountStore.exists(host)&&!localOnly&&lastPull==0)pull(false);
         }else{
-            cancelHistorySwipe();pullRefresh.finish();refreshingLocal=false;readGeneration++;HistoryRepository.prefs(host).unregisterOnSharedPreferenceChangeListener(historyListener);AppEvents.forget(events);events=null;cancel();
+            cancelHistorySwipe();pullRefresh.setRefreshing(false);refreshingLocal=false;readGeneration++;HistoryRepository.prefs(host).unregisterOnSharedPreferenceChangeListener(historyListener);AppEvents.forget(events);events=null;cancel();
         }
     }
     private void reload(){
@@ -217,7 +215,7 @@ final class HistoryPanel implements AutoCloseable {
                 rowsByScope.put(scope,new ArrayList<>(next));
                 revisionByScope.put(scope,revision);
                 applyRows(next);
-                if(refreshingLocal){refreshingLocal=false;pullRefresh.finish();}
+                if(refreshingLocal){refreshingLocal=false;pullRefresh.setRefreshing(false);}
             });
         });
     }
@@ -251,7 +249,7 @@ final class HistoryPanel implements AutoCloseable {
     }
     private void pull(boolean manual){
         if(x||pulling||closed||!BiliAccountStore.exists(host))return;pulling=true;lastPull=System.currentTimeMillis();
-        HistorySync.pull(host,manual,message->host.runOnUiThread(()->{if(closed)return;pulling=false;pullRefresh.finish();if(active){reload();Toast.makeText(host,message,Toast.LENGTH_SHORT).show();}}));
+        HistorySync.pull(host,manual,message->host.runOnUiThread(()->{if(closed)return;pulling=false;pullRefresh.setRefreshing(false);if(active){reload();Toast.makeText(host,message,Toast.LENGTH_SHORT).show();}}));
     }
     private void cancel(){if(job!=null){job.cancel();job=null;}}
     private void translate(){

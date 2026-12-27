@@ -23,7 +23,7 @@ public final class RuntimeManagerActivity extends Activity {
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setPadding(0,dp(4),0,dp(4));parent.addView(t);return t;
     }
     private Button button(LinearLayout parent,String name,Runnable action,boolean row){
-        Button b=new Button(this);b.setText(name);b.setAllCaps(false);UiStyle.button(b,true);b.setMinHeight(dp(48));b.setOnClickListener(v->action.run());
+        Button b=UiStyle.action(this);b.setText(name);b.setAllCaps(false);b.setMinHeight(dp(48));b.setOnClickListener(v->action.run());
         parent.addView(b,row?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));return b;
     }
     private void divider(LinearLayout root){View line=new View(this);line.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.setMargins(0,dp(12),0,dp(12));root.addView(line,p);}

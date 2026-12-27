@@ -37,7 +37,7 @@ public final class PiperModelsActivity extends Activity {
     }
     private void openPiper(){try{Intent i=getPackageManager().getLaunchIntentForPackage("dev.ihorshevchuk.piper");if(i!=null){startActivity(i);return;}}catch(Exception ignored){}TtsChoices.installPiper(this);}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private Button button(String title,Runnable fn){Button b=new Button(this);b.setAllCaps(false);UiStyle.button(b,true);b.setMinHeight(dp(48));b.setText(title);b.setOnClickListener(v->fn.run());return b;}
+    private Button button(String title,Runnable fn){Button b=UiStyle.action(this);b.setAllCaps(false);b.setMinHeight(dp(48));b.setText(title);b.setOnClickListener(v->fn.run());return b;}
     private TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);return t;}
     private void render(){
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(16),dp(16),dp(16));scroll.addView(body);setContentView(scroll);

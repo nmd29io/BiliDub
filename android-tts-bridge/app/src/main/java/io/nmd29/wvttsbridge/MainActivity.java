@@ -15,12 +15,12 @@ public final class MainActivity extends Activity {
     private PlayerOverlay player;
     private boolean started;
     private boolean resumed;
-    private final java.util.ArrayList<android.app.AlertDialog> uiDialogs=new java.util.ArrayList<>();
+    private final java.util.ArrayList<android.app.Dialog> uiDialogs=new java.util.ArrayList<>();
     boolean canShowUiDialog(){return resumed&&!isFinishing()&&!isInPictureInPictureMode()&&(player==null||player.allowsDialogs());}
-    void trackUiDialog(android.app.AlertDialog dialog){uiDialogs.removeIf(d->!d.isShowing());uiDialogs.add(dialog);}
+    void trackUiDialog(android.app.Dialog dialog){uiDialogs.removeIf(d->!d.isShowing());uiDialogs.add(dialog);}
     void dismissUiDialogs(){
-        java.util.ArrayList<android.app.AlertDialog> pending=new java.util.ArrayList<>(uiDialogs);uiDialogs.clear();
-        for(android.app.AlertDialog d:pending)if(d.isShowing())d.dismiss();
+        java.util.ArrayList<android.app.Dialog> pending=new java.util.ArrayList<>(uiDialogs);uiDialogs.clear();
+        for(android.app.Dialog d:pending)if(d.isShowing())d.dismiss();
     }
     private void receiveShare(Intent intent){
         if(intent==null)return;
@@ -84,7 +84,8 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);receiveShare(intent);}
 
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);UiStyle.window(this);
+        setTheme(R.style.BiliMaterial);super.onCreate(state);
+        com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this);UiStyle.window(this);
         voicePreview=new TtsPreview(this);
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
         browse=new BrowsePanel(this,home,this::openLink);root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);

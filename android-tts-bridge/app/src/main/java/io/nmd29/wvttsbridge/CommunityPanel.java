@@ -15,7 +15,7 @@ final class CommunityPanel {
     private final boolean comments,isX;
     private final String id;
     private final Consumer<String> open;
-    private final ListView list;
+    private final StreamList list;
     private final TextView status;
     private final Button more,refresh,sort;
     private final ArrayList<Object> rows=new ArrayList<>();
@@ -43,22 +43,24 @@ final class CommunityPanel {
         sort=button("Nổi bật",()->{newest=!newest;sortLabel();resetAndLoad();});if(comments&&!isX)bar.addView(sort,new LinearLayout.LayoutParams(-2,dp(42)));
         refresh=button("Làm mới",this::resetAndLoad);bar.addView(refresh,new LinearLayout.LayoutParams(-2,dp(42)));
         view.addView(bar);
-        if(comments){Switch translate=new Switch(a);translate.setText("Tự dịch");translate.setChecked(true);translate.setOnCheckedChangeListener((b,v)->{autoTranslate=v;cancelTranslation();attempted.clear();adapter.notifyDataSetChanged();scheduleTranslation();});view.addView(translate,new LinearLayout.LayoutParams(-1,dp(36)));}
-        list=new ListView(a);if(isX)list.setNestedScrollingEnabled(true);list.setDividerHeight(dp(1));more=button("Tải thêm",()->load(retryReset));
-        list.addFooterView(more,null,false);list.setAdapter(adapter);
-        view.addView(list,new LinearLayout.LayoutParams(-1,0,1));more.setVisibility(View.GONE);
-        list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int state){if(state==SCROLL_STATE_IDLE)scheduleTranslation();}public void onScroll(AbsListView v,int first,int count,int total){scheduleTranslation();}});
-        if(!comments)list.setOnItemClickListener((parent,v,pos,item)->{
+        if(comments){android.widget.CompoundButton translate=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));translate.setText("Tự dịch");translate.setChecked(true);translate.setOnCheckedChangeListener((b,v)->{autoTranslate=v;cancelTranslation();attempted.clear();adapter.notifyDataSetChanged();scheduleTranslation();});view.addView(translate,new LinearLayout.LayoutParams(-1,dp(36)));}
+        more=button("Tải thêm",()->load(retryReset));
+        list=new StreamList(a,adapter,more,comments?null:pos->{
             if(!closed&&pos>=0&&pos<rows.size())open.accept(((BiliFeed.Item)rows.get(pos)).url());
+        });
+        view.addView(list,new LinearLayout.LayoutParams(-1,0,1));more.setVisibility(View.GONE);
+        list.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener(){
+            @Override public void onScrolled(androidx.recyclerview.widget.RecyclerView v,int dx,int dy){scheduleTranslation();}
+            @Override public void onScrollStateChanged(androidx.recyclerview.widget.RecyclerView v,int state){if(state==0)scheduleTranslation();}
         });
     }
     private int dp(int n){return UiStyle.dp(a,n);}
-    private Button button(String name,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(name);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->action.run());return b;}
+    private Button button(String name,Runnable action){Button b=UiStyle.action(a);b.setPadding(dp(8),0,dp(8),0);b.setAllCaps(false);b.setText(name);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->action.run());return b;}
     private void sortLabel(){sort.setText(newest?"Mới nhất":"Nổi bật");}
     private String accountScope(){return isX?"x:"+XSessionStore.scope(a):BiliAccountStore.feedScope(a);}
     private static void closeJob(AutoCloseable source){if(source!=null)try{source.close();}catch(Exception ignored){}}
     private void cancel(){generation++;closeJob(job);job=null;loading=false;}
-    ListView contentList(){return list;}
+    View contentList(){return list;}
     private void reset(){followers=-1;cancel();cancelTranslation();translated.clear();originals.clear();attempted.clear();loaded=false;rows.clear();seen.clear();page=0;cursor="";hasMore=true;retryReset=false;refresh.setEnabled(true);sort.setEnabled(true);more.setEnabled(true);adapter.notifyDataSetChanged();more.setVisibility(View.GONE);}
     void show(){
         if(closed)return;active=true;String next=accountScope();
@@ -94,7 +96,7 @@ final class CommunityPanel {
                     page=next;cursor=nextCursor;hasMore=morePages&&rows.size()<400;loaded=true;retryReset=false;finish();
                     renderCount();
                     more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);adapter.notifyDataSetChanged();
-                    if(reset)list.setSelection(0);scheduleTranslation();
+                    if(reset)list.restore(0,0);scheduleTranslation();
                 });
                 if(!comments&&reset)try{
                     long count=((BiliSource)source).followers(id);
@@ -133,7 +135,7 @@ final class CommunityPanel {
         String profile=TitleRepository.profile(a);if(!profile.equals(translationProfile)){translationProfile=profile;translated.clear();attempted.clear();originals.clear();adapter.notifyDataSetChanged();}
         if(!comments){translateUploads();return;}
         BiliCommunity.Comment target=null;
-        for(int i=Math.max(0,list.getFirstVisiblePosition());i<=list.getLastVisiblePosition()&&i<rows.size();i++){
+        for(int i=Math.max(0,list.first());i<=list.last()&&i<rows.size();i++){
             BiliCommunity.Comment r=(BiliCommunity.Comment)rows.get(i);if(!attempted.contains(r.id)&&!translated.containsKey(r.id)&&TitleRepository.needsTranslation(r.message,isX)&&r.message.length()<=1800){target=r;break;}
         }
         if(target==null)return;
@@ -153,7 +155,7 @@ final class CommunityPanel {
     private void translateUploads(){
         if(!TitleRepository.enabled(a)||titles!=null)return;
         List<BiliFeed.Item> batch=new ArrayList<>();
-        for(int i=Math.max(0,list.getFirstVisiblePosition());i<=list.getLastVisiblePosition()&&i<rows.size();i++){
+        for(int i=Math.max(0,list.first());i<=list.last()&&i<rows.size();i++){
             BiliFeed.Item item=(BiliFeed.Item)rows.get(i);
             if(!translated.containsKey(item.id)&&TitleRepository.needsTranslation(item)&&attempted.add(item.id))batch.add(item);
         }
@@ -177,7 +179,12 @@ final class CommunityPanel {
         public View getView(int i,View old,ViewGroup parent){
             if(comments){
                 LinearLayout row;
-                if(old==null){row=new LinearLayout(a);row.setOrientation(1);row.setPadding(dp(10),dp(10),dp(10),dp(10));for(int n=0;n<4;n++){TextView t=new TextView(a);t.setTextSize(n==1?14:12);if(n!=1)t.setAlpha(.72f);if(n<2)TextActions.bind(a,t);t.setPadding(0,n==0?0:dp(4),0,0);row.addView(t);}}else row=(LinearLayout)old;
+                if(old==null){row=new LinearLayout(a);row.setOrientation(1);row.setPadding(dp(16),dp(14),dp(16),dp(14));for(int n=0;n<4;n++){TextView t=new TextView(a);t.setTextSize(n==1?16:13);
+                    if(n==0){t.setTypeface(null,android.graphics.Typeface.BOLD);t.setTextColor(UiStyle.accent(a));}
+                    if(n==1)t.setLineSpacing(dp(3),1);
+                    if(n==2)t.setAlpha(.72f);
+                    if(n==3){t.setMinHeight(dp(44));t.setGravity(Gravity.CENTER_VERTICAL);}
+                    if(n<2)TextActions.bind(a,t);t.setPadding(0,n==0?0:dp(4),0,0);row.addView(t);}}else row=(LinearLayout)old;
                 BiliCommunity.Comment r=(BiliCommunity.Comment)rows.get(i);
                 ((TextView)row.getChildAt(0)).setText(r.user);
                 String translatedText=autoTranslate?translated.get(r.id):null;boolean original=originals.contains(r.id);
@@ -188,7 +195,9 @@ final class CommunityPanel {
                 return row;
             }
             LinearLayout row;
-            if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(8),dp(8),dp(8));ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);row.addView(image,new LinearLayout.LayoutParams(dp(112),dp(63)));TextView text=new TextView(a);text.setTextSize(14);text.setPadding(dp(10),0,0,0);text.setMaxLines(4);TextActions.inList(a,text,list);LinearLayout meta=new LinearLayout(a);meta.setOrientation(1);meta.addView(text);
+            if(old==null){row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(8),dp(8),dp(8));ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);row.addView(image,new LinearLayout.LayoutParams(dp(112),dp(63)));TextView text=new TextView(a);text.setTextSize(14);text.setPadding(dp(10),0,0,0);text.setMaxLines(4);TextActions.bind(a,text);text.setOnClickListener(v->{
+                    View item=list.findContainingItemView(v);if(item!=null)item.performClick();
+                });LinearLayout meta=new LinearLayout(a);meta.setOrientation(1);meta.addView(text);
                 TextView link=new TextView(a);link.setFocusable(false);link.setTextSize(12);link.setTextColor(UiStyle.accent(a));link.setPadding(dp(10),dp(6),0,dp(6));meta.addView(link);
                 row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));}else row=(LinearLayout)old;
             BiliFeed.Item r=(BiliFeed.Item)rows.get(i);LinearLayout meta=(LinearLayout)row.getChildAt(1);

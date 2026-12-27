@@ -13,6 +13,7 @@ import java.util.function.*;
 final class RecentShelf {
     final LinearLayout view;
     private final RecyclerView strip;
+    private final TextView heading;
     private final Activity host;
     private final Consumer<VideoOpenRequest> open;
     private final Rows rows=new Rows();
@@ -34,11 +35,14 @@ final class RecentShelf {
             actions.addView(b,lp);
         }
         view.addView(actions);
+        heading=new TextView(c);heading.setText("Xem tiếp  ›");heading.setTextSize(21);
+        heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setPadding(0,dp(20),0,dp(12));
+        heading.setOnClickListener(v->library.accept(0));heading.setVisibility(View.GONE);view.addView(heading);
         strip=new RecyclerView(c);strip.setLayoutManager(new LinearLayoutManager(c,RecyclerView.HORIZONTAL,false));
         strip.setAdapter(rows);strip.setItemAnimator(null);strip.setNestedScrollingEnabled(false);
         strip.setVisibility(View.GONE);view.addView(strip,new LinearLayout.LayoutParams(-1,-2));
     }
-    void hide(){revision++;shownScope="";strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
+    void hide(){revision++;shownScope="";heading.setVisibility(View.GONE);strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
     void show(){
         hide();int token=revision;Context app=host.getApplicationContext();
         HistoryRecorder.afterPending(()->{
@@ -48,7 +52,7 @@ final class RecentShelf {
                 List<WatchEntry> top=new ArrayList<>(list.subList(0,Math.min(10,list.size())));
                 host.runOnUiThread(()->{
                     if(token!=revision||host.isDestroyed()||top.isEmpty()||!scope.equals(HistoryRepository.scope(app)))return;
-                    shownScope=scope;rows.submitList(top);strip.setVisibility(View.VISIBLE);
+                    shownScope=scope;rows.submitList(top);heading.setVisibility(View.VISIBLE);strip.setVisibility(View.VISIBLE);
                 });
             }catch(RuntimeException e){BridgeLog.add("Lịch sử gần đây · "+e.getClass().getSimpleName());}
         });

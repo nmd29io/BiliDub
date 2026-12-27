@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.13.2
+- Separate Personal and Settings, expose recent videos and voice tools, and open platform selection in a Material sheet.
+- Redesign video cards, history progress, comments and player tabs. Use independent transcript chips, Material switches and volume sliders.
+- Recycle feed, history and community rows with AndroidX. Use system fades on page changes and keep bottom navigation tap-only.
+
 ## v0.13.1
 - Switch the release build to Gradle with R8 and resource shrinking. Cache pinned downloads and native phonemizers, keep JNI checks and compile standalone JVM policies together.
 - Material bottom navigation switches on taps only. Keep swipes inside subpages. Add Material discovery tabs, AndroidX pull-to-refresh and a horizontal recent history shelf in Personal.

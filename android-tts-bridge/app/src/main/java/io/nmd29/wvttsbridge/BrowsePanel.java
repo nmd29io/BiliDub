@@ -20,7 +20,7 @@ final class BrowsePanel {
     private final Activity a;
     private final HomePanel settings;
     private final Consumer<VideoOpenRequest> open;
-    private final TextView title; private final LinearLayout header; private final Button searchIcon;
+    private final TextView title; private final LinearLayout header; private final Button searchIcon; private final LinearLayout searchBar; private final Button gear;
     private final com.google.android.material.bottomnavigation.BottomNavigationView navFrame;
     private final RecentShelf recent;
     private boolean syncingNav;
@@ -48,12 +48,20 @@ final class BrowsePanel {
         view.setBackgroundColor(UiStyle.bg(a));
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(4),dp(8),dp(4));
         title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(20);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{if(page==EXPLORE||page==HISTORY)choosePlatform();});
-        searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.openSearch();});searchIcon.setBackground(UiStyle.ripple(a,UiStyle.surface(a),24));header.addView(searchIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.openSearch();});searchBar=new LinearLayout(a);searchBar.setGravity(Gravity.CENTER_VERTICAL);
+        searchBar.setBackground(UiStyle.ripple(a,UiStyle.surface(a),26));
+        searchBar.addView(searchIcon,new LinearLayout.LayoutParams(dp(44),dp(48)));
+        TextView hint=new TextView(a);hint.setText("Tìm kiếm");hint.setTextSize(15);hint.setSingleLine(true);
+        searchBar.addView(hint);searchBar.setOnClickListener(v->searchIcon.performClick());
+        header.addView(searchBar,new LinearLayout.LayoutParams(0,dp(48),1.35f));
+        gear=icon(PlayerIconButton.SETTINGS,"Cài đặt",settings::showSettings);
+        header.addView(gear,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
         content=new FrameLayout(a);
         scrollingHeader=new CollapsingHeaderLayout(a,header,content,dp(56));
         view.addView(scrollingHeader,new LinearLayout.LayoutParams(-1,0,1));
         navFrame=new com.google.android.material.bottomnavigation.BottomNavigationView(UiStyle.material(a));
-        navFrame.setBackgroundColor(UiStyle.bg(a));
+        navFrame.setBackgroundColor(UiStyle.surface(a));
         navFrame.setItemHorizontalTranslationEnabled(false);
         navFrame.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
         for(int i=0;i<labels.length;i++)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(new BottomTabIcon(a,i,UiStyle.accent(a)));
@@ -75,8 +83,9 @@ final class BrowsePanel {
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private Button button(String text,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
     private void style(){
-        searchIcon.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);
-        title.setText(page==EXPLORE?(webPlatform?"BiliDub · Web ▾":xPlatform?"BiliDub · X ▾":"BiliDub · Bilibili ▾"):page==HISTORY?(xPlatform?"Thư viện · X ▾":"Thư viện · Bilibili ▾"):page==FOLLOWING?"Theo dõi · Bilibili":labels[page]);
+        gear.setVisibility(page==SETTINGS?View.VISIBLE:View.GONE);
+        searchBar.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);
+        title.setText(page==EXPLORE?(webPlatform?"BiliDub · Web ▾":xPlatform?"X ▾":"Bilibili ▾"):page==HISTORY?(xPlatform?"Thư viện · X ▾":"Thư viện · Bilibili ▾"):page==FOLLOWING?"Theo dõi · Bilibili":labels[page]);
         title.setClickable(page==EXPLORE||page==HISTORY);title.setContentDescription(title.isClickable()?"Chọn nền tảng · "+(page==EXPLORE&&webPlatform?"Web":xPlatform?"X":"Bilibili"):labels[page]);
         syncingNav=true;
         try{navFrame.setSelectedItemId(page+1);}finally{syncingNav=false;}
@@ -84,7 +93,7 @@ final class BrowsePanel {
     void select(int target){
         if(target<EXPLORE||target>SETTINGS||target==page)return;
         if(target==HISTORY&&library()!=null)library().prepareScope();
-        detach();page=target;rememberNavigation();style();
+        UiStyle.transition(content);detach();page=target;rememberNavigation();style();
         if(active)attach();
     }
     boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==HISTORY&&library()!=null&&library().back())return true;if(page==EXPLORE)return !webPlatform&&(xPlatform?xFeed!=null&&xFeed.back():feed!=null&&feed.back());select(EXPLORE);return true;}
@@ -138,20 +147,32 @@ final class BrowsePanel {
     private void choosePlatform(){
         boolean explore=page==EXPLORE;
         String[] platforms=explore?new String[]{"Bilibili","X · video","Web · RSS / HTML"}:new String[]{"Bilibili","X · video"};
-        new AlertDialog.Builder(a).setTitle("Nền tảng").setSingleChoiceItems(platforms,explore&&webPlatform?2:xPlatform?1:0,(dialog,index)->{
+        Context c=UiStyle.material(a);
+        com.google.android.material.bottomsheet.BottomSheetDialog dialog=new com.google.android.material.bottomsheet.BottomSheetDialog(c);
+        LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20),dp(22),dp(20),dp(24));
+        TextView heading=new TextView(c);heading.setText("Nền tảng");heading.setTextSize(23);heading.setPadding(dp(10),0,0,dp(14));box.addView(heading);
+        int selected=explore&&webPlatform?2:xPlatform?1:0;
+        for(int i=0;i<platforms.length;i++){
+            final int index=i;
+            com.google.android.material.radiobutton.MaterialRadioButton option=new com.google.android.material.radiobutton.MaterialRadioButton(c);
+            option.setText(platforms[i]);option.setTextSize(17);option.setMinHeight(dp(56));option.setChecked(i==selected);
+            box.addView(option);option.setOnClickListener(v->{
             dialog.dismiss();boolean nextWeb=explore&&index==2,nextX=index==1;
             if(explore&&nextWeb==webPlatform&&(nextWeb||nextX==xPlatform)||!explore&&nextX==xPlatform)return;
             detach();
             if(explore)webPlatform=nextWeb;if(!nextWeb)xPlatform=nextX;
             rememberNavigation();style();if(active)attach();
-        }).setNegativeButton("Đóng",null).show();
+            });
+        }
+        dialog.setContentView(box);UiStyle.show(a,dialog);
     }
     private void linkDialog(){
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(20),dp(4),dp(20),0);
         EditText input=new EditText(a);input.setTextSize(15);input.setHint("Link Bilibili / X / web HTTPS");input.setSingleLine(false);input.setMaxLines(4);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);box.addView(input);
         Button paste=button("Dán từ clipboard",()->{try{ClipboardManager c=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);if(c.hasPrimaryClip()&&c.getPrimaryClip().getItemCount()>0)input.setText(c.getPrimaryClip().getItemAt(0).coerceToText(a));}catch(Exception ignored){}});box.addView(paste);
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Mở video từ link").setView(box).setNegativeButton("Hủy",null).setPositiveButton("Mở",null).create();
-        dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String raw=input.getText().toString();try{MediaOpenCoordinator.validate(raw);}catch(Exception e){input.setError(e.getMessage());return;}dialog.dismiss();open.accept(VideoOpenRequest.open(raw));});
+        androidx.appcompat.app.AlertDialog dialog=new com.google.android.material.dialog.MaterialAlertDialogBuilder(UiStyle.material(a)).setTitle("Mở video từ link").setView(box).setNegativeButton("Hủy",null).setPositiveButton("Mở",null).create();
+        UiStyle.show(a,dialog);if(!dialog.isShowing())return;dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String raw=input.getText().toString();try{MediaOpenCoordinator.validate(raw);}catch(Exception e){input.setError(e.getMessage());return;}dialog.dismiss();open.accept(VideoOpenRequest.open(raw));});
     }
 }
 

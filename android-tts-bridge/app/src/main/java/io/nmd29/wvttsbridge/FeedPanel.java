@@ -21,14 +21,14 @@ final class FeedPanel {
     private final TabLayout tabs;
     private final TextView status,titleStatus;
     private final ProgressBar progress;
-    private final Switch translateTitles;
+    private final android.widget.CompoundButton translateTitles;
     private final Map<String,String> translatedTitles=new HashMap<>();
     private TitleRepository.Job titleJob;
     private final AutoCloseable titleEvents;
     private int titleGeneration;
     private final EditText search;
     private final Button more, refresh, submit;
-    private final ListView list;
+    private final StreamList list;
     private final androidx.swiperefreshlayout.widget.SwipeRefreshLayout pullRefresh;
     private final SwipePager pager;
     private View preview;private BiliFeed.Mode previewMode;private float swipeOffset;private android.animation.ValueAnimator swipeMotion;
@@ -65,7 +65,7 @@ final class FeedPanel {
         f.select(f.savedMode());return f;
     }
     private int dp(int v){return Math.round(a.getResources().getDisplayMetrics().density*v);}
-    private Button button(String title,Runnable click){Button b=new Button(a);b.setAllCaps(false);b.setText(title);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(5),0,dp(5),0);b.setOnClickListener(v->click.run());return b;}
+    private Button button(String title,Runnable click){Button b=UiStyle.action(a);b.setPadding(dp(8),0,dp(8),0);b.setAllCaps(false);b.setText(title);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(5),0,dp(5),0);b.setOnClickListener(v->click.run());return b;}
     private FeedPanel(Activity a,Consumer<String> open){
         this.a=a;this.cacheScope=FeedCache.scope(a);try{BiliFeed.Mode m=BiliFeed.Mode.valueOf(nav().getString(cacheScope+"-previous","RECOMMEND"));if(m!=BiliFeed.Mode.SEARCH&&m!=BiliFeed.Mode.RELATED&&m!=BiliFeed.Mode.FOLLOWING)previousMode=m;}catch(IllegalArgumentException ignored){}this.cacheEpoch=FeedCache.epoch();this.titleProfile=profile();
         view=new LinearLayout(a);LinearLayout root=view;root.setOrientation(1);root.setPadding(dp(12),0,dp(12),dp(4));root.setBackgroundColor(UiStyle.bg(a));
@@ -87,7 +87,7 @@ final class FeedPanel {
         Button backSearch=button("‹",()->back());backSearch.setContentDescription("Quay lại khám phá");searchRow.addView(backSearch,new LinearLayout.LayoutParams(dp(44),dp(44)));searchRow.addView(search,new LinearLayout.LayoutParams(0,-2,1));submit=button("Tìm",this::search);searchRow.addView(submit);root.addView(searchRow);
         search.setOnEditorActionListener((v,id,e)->{if(id==EditorInfo.IME_ACTION_SEARCH){search();return true;}return false;});
         LinearLayout titleBar=new LinearLayout(a);titleBar.setGravity(Gravity.CENTER_VERTICAL);
-        translateTitles=new Switch(a);translateTitles.setText("Dịch tiêu đề");translateTitles.setTextSize(14);translateTitles.setChecked(TitleRepository.enabled(a));titleBar.addView(translateTitles,new LinearLayout.LayoutParams(-2,dp(44)));
+        translateTitles=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));translateTitles.setText("Dịch tiêu đề");translateTitles.setTextSize(14);translateTitles.setChecked(TitleRepository.enabled(a));titleBar.addView(translateTitles,new LinearLayout.LayoutParams(-2,dp(44)));
         titleStatus=new TextView(a);titleStatus.setTextSize(12);titleStatus.setPadding(dp(10),0,0,0);titleBar.addView(titleStatus,new LinearLayout.LayoutParams(0,-2,1));root.addView(titleBar);
         translateTitles.setOnCheckedChangeListener((v,checked)->{if(syncingPreference)return;TitleRepository.setEnabled(a,checked);});
         status=new TextView(a);status.setTextSize(13);status.setPadding(dp(5),dp(6),dp(5),dp(6));root.addView(status);
@@ -97,9 +97,8 @@ final class FeedPanel {
         java.util.function.IntConsumer openItem=pos->{if(pos<0||pos>=items.size())return;String url=items.get(pos).url();remember();ui.post(()->{if(a.isFinishing()||a.isDestroyed())return;try{open.accept(url);}catch(RuntimeException|LinkageError err){BridgeLog.add("Mở từ Khám phá · "+err.getClass().getSimpleName());Toast.makeText(a,"Không mở được video · "+err.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}});};
         java.util.function.IntConsumer longItem=i->{if(i<0||i>=items.size())return;String url=items.get(i).url();new AlertDialog.Builder(a).setItems(new String[]{"Sao chép link","Chia sẻ"},(d,n)->{if(n==0){((ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Bilibili",url));Toast.makeText(a,"Đã sao chép link",Toast.LENGTH_SHORT).show();}else a.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,url),"Chia sẻ video"));}).show();};
         adapter=rows(items,translatedTitles,VideoRows.preference(a,VideoRows.EXPLORE),false,openItem,longItem);
-        list=new ListView(a);list.setNestedScrollingEnabled(true);list.setDividerHeight(dp(1));list.setAdapter(adapter);
-        list.setOnItemClickListener((parent,v,pos,id)->adapter.activate(pos,false));
-        list.setOnItemLongClickListener((parent,v,pos,id)->adapter.activate(pos,true));
+        more=button("Tải thêm",()->load(retryReset));
+        list=new StreamList(a,adapter,more,null);
         titleBar.addView(VideoRows.chooser(a,"Khám phá",()->adapter.layout,this::changeLayout),new LinearLayout.LayoutParams(dp(44),dp(44)));
         pullRefresh=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(a);
         pullRefresh.addView(list,new FrameLayout.LayoutParams(-1,-1));
@@ -114,14 +113,13 @@ final class FeedPanel {
             public void release(float speed,boolean cancelled){releaseFeed(speed,cancelled);}
         });
         pager.addView(pullRefresh,new FrameLayout.LayoutParams(-1,-1));root.addView(pager,new LinearLayout.LayoutParams(-1,0,1));
-        more=button("Tải thêm",()->load(retryReset));list.addFooterView(more,null,false);
         subtitleChecks=new SubtitleFeedChecks(a,()->adapter.refreshSubtitleBadges(list));
-        list.setOnScrollListener(new AbsListView.OnScrollListener(){
-            int state;public void onScrollStateChanged(AbsListView v,int value){state=value;checkVisibleSubtitles();}
-            public void onScroll(AbsListView v,int first,int visible,int total){
+        list.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener(){
+            @Override public void onScrollStateChanged(androidx.recyclerview.widget.RecyclerView v,int state){checkVisibleSubtitles();}
+            @Override public void onScrolled(androidx.recyclerview.widget.RecyclerView v,int dx,int dy){
                 checkVisibleSubtitles();
-                if(state!=SCROLL_STATE_IDLE&&visible>0&&first+visible>=total-4&&page>0&&hasMore&&!loading&&!retryReset&&!suspended&&preview==null)
-                    ui.post(()->{if(!closed&&!suspended&&!loading&&!retryReset&&hasMore&&preview==null&&state!=SCROLL_STATE_IDLE)load(false);});
+                if(dy>0&&list.last()>=adapter.getCount()-4&&page>0&&hasMore&&!loading&&!retryReset&&!suspended&&preview==null)
+                    ui.post(()->{if(!closed&&!suspended&&!loading&&!retryReset&&hasMore&&preview==null&&list.getScrollState()!=0)load(false);});
             }
         });
         titleEvents=AppEvents.observe(change->{if(change==AppEvents.Change.TITLES&&!closed&&!suspended&&validScope())refreshTitles();});
@@ -129,8 +127,8 @@ final class FeedPanel {
     }
     private void checkVisibleSubtitles(){
         if(closed||suspended||preview!=null||!validScope())return;
-        int from=adapter.layout.item(Math.max(0,list.getFirstVisiblePosition()-list.getHeaderViewsCount()));
-        int to=adapter.layout.item(Math.max(0,list.getLastVisiblePosition()-list.getHeaderViewsCount()+1));
+        int from=adapter.layout.item(Math.max(0,list.first()));
+        int to=adapter.layout.item(Math.max(0,list.last()+1));
         if(to<=from||from>=items.size())return;
         subtitleChecks.visible(new ArrayList<>(items.subList(from,Math.min(Math.min(to,from+12),items.size()))));
     }
@@ -261,7 +259,7 @@ final class FeedPanel {
                     page=n;int added=0;
                     for(BiliFeed.Item item:result.items)if(ids.add(item.id)&&items.size()<300){items.add(item);added++;}
                     hasMore=result.more&&items.size()<300&&(m!=BiliFeed.Mode.FOLLOWING||!result.cursor.equals(q));cursor=result.cursor;updated=System.currentTimeMillis();
-                    adapter.notifyDataSetChanged();if(reset){list.setSelection(0);FeedCache.save(a,cacheKey,new FeedCache.Snapshot(items,cursor,page,hasMore,0,0,updated),cacheEpoch);}else remember();
+                    adapter.notifyDataSetChanged();if(reset){list.restore(0,0);FeedCache.save(a,cacheKey,new FeedCache.Snapshot(items,cursor,page,hasMore,0,0,updated),cacheEpoch);}else remember();
                     status.setText(items.isEmpty()?"Không có video phù hợp":(mode==BiliFeed.Mode.FOLLOWING?"Đang theo dõi · ":mode==BiliFeed.Mode.RECOMMEND?(BiliAccountStore.exists(a)?"Theo phiên Bilibili":"Đề xuất khách")+" · ":"")+items.size()+" video"+(added==0&&n>1?" · Chưa có video mới":""));
                     more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);translateVisible();list.post(this::checkVisibleSubtitles);
                 });

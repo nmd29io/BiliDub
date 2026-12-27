@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge;
 
 import android.animation.ValueAnimator;
+import com.google.android.material.tabs.TabLayout;
 import android.content.Context;
 import android.view.*;
 import android.widget.*;
@@ -11,10 +12,9 @@ final class PlayerContentTabs extends LinearLayout {
     static final int INFO=0,COMMENTS=1,TRANSCRIPT=2,SERIES=3;
     final FrameLayout body;
     private final SwipePager pager;
-    private final LinearLayout bar;private View handle;
-    private final FrameLayout rail;
-    private final View indicator;
-    private final TextView[] labels;
+    private final TabLayout bar;
+    private boolean syncing;
+    private View handle;
     private final View[] pages;
     private final Runnable beforeSelect;
     private final IntConsumer selected;
@@ -29,17 +29,14 @@ final class PlayerContentTabs extends LinearLayout {
     PlayerContentTabs(Context c,View[] pages,String[] names,Runnable beforeSelect,IntConsumer selected){
         super(c);setOrientation(VERTICAL);this.beforeSelect=beforeSelect;this.selected=selected;
         this.pages=pages;
-        bar=new LinearLayout(c);bar.setGravity(Gravity.CENTER_VERTICAL);addView(bar,new LayoutParams(-1,dp(36)));
-        rail=new FrameLayout(c);bar.addView(rail,new LayoutParams(0,-1,1));
-        LinearLayout buttons=new LinearLayout(c);rail.addView(buttons,new FrameLayout.LayoutParams(-1,-1));
-        labels=new TextView[pages.length];
-        for(int i=0;i<labels.length;i++){
-            final int index=i;TextView label=new TextView(c);labels[i]=label;
-            label.setText(names[i]);label.setTextSize(pages.length==4?13:14);label.setGravity(Gravity.CENTER);
-            label.setSingleLine(true);label.setContentDescription("Chép lời".equals(names[i])?"Bản chép lời":label.getText());label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setOnClickListener(v->{beforeSelect.run();select(index);});
-            buttons.addView(label,new LayoutParams(0,-1,1));
+        bar=new TabLayout(UiStyle.material(c));
+        bar.setTabMode(TabLayout.MODE_FIXED);bar.setTabGravity(TabLayout.GRAVITY_FILL);
+        bar.setBackgroundColor(UiStyle.bg(c));bar.setSelectedTabIndicatorColor(UiStyle.accent(c));
+        bar.setTabTextColors(UiStyle.dark(c)?0xffe4e9ea:0xff273138,UiStyle.accent(c));
+        addView(bar,new LayoutParams(-1,dp(48)));
+        for(String name:names){
+            bar.addTab(bar.newTab().setText(name).setContentDescription("Chép lời".equals(name)?"Bản chép lời":name));
         }
-        indicator=new View(c);indicator.setBackground(UiStyle.rounded(c,UiStyle.accent(c),3));rail.addView(indicator,new FrameLayout.LayoutParams(1,dp(3),Gravity.BOTTOM|Gravity.LEFT));
         body=new FrameLayout(c);addView(body,new LayoutParams(-1,0,1));
         pager=new SwipePager(c,new SwipePager.Host(){
             public boolean canStart(int direction,float x,float y){int next=active+direction;if(next<0||next>=pages.length)return false;begin(next);return true;}
@@ -50,7 +47,11 @@ final class PlayerContentTabs extends LinearLayout {
         body.addView(pager,new FrameLayout.LayoutParams(-1,-1));
         for(View page:pages)pager.addView(page,new FrameLayout.LayoutParams(-1,-1));
         pager.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)cancel();});
-        rail.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->underline(active));
+        bar.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener(){
+            public void onTabSelected(TabLayout.Tab tab){if(!syncing){beforeSelect.run();select(tab.getPosition());}}
+            public void onTabReselected(TabLayout.Tab tab){if(!syncing){beforeSelect.run();select(tab.getPosition());}}
+            public void onTabUnselected(TabLayout.Tab tab){}
+        });
         update();
     }
     private int dp(int n){return UiStyle.dp(getContext(),n);}
@@ -89,14 +90,16 @@ final class PlayerContentTabs extends LinearLayout {
         for(int i=0;i<pages.length;i++){
             pages[i].setTranslationX(0);pages[i].setVisibility(i==active?VISIBLE:INVISIBLE);
             pages[i].setImportantForAccessibility(i==active?IMPORTANT_FOR_ACCESSIBILITY_AUTO:IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            labels[i].setSelected(i==active);labels[i].setTextColor(i==active?UiStyle.accent(getContext()):(UiStyle.dark(getContext())?0xffe4e9ea:0xff273138));
         }
-        underline(active);
+        syncing=true;
+        try{
+            if(bar.getSelectedTabPosition()!=active)bar.selectTab(bar.getTabAt(active),false);
+            underline(active);
+        }finally{syncing=false;}
     }
     private void underline(float position){
         float f=Math.max(0,Math.min(pages.length-1,position));
-        float width=rail.getWidth()/(float)pages.length;indicator.setTranslationX(width*f);
-        indicator.setPivotX(0);indicator.setScaleX(width);
+        bar.setScrollPosition((int)f,f-(int)f,true);
     }
     @Override protected void onVisibilityChanged(View changed,int visibility){super.onVisibilityChanged(changed,visibility);if(visibility!=VISIBLE&&pager!=null)cancel();}
     @Override protected void onDetachedFromWindow(){cancel();super.onDetachedFromWindow();}

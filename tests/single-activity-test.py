@@ -242,7 +242,7 @@ print('PASS review 106 independent layout preferences, shared previews, logical 
 # Review 8: tabs live outside the scrolling list, only body transitions; history piggybacks on sampling.
 tabs=(java/'PlayerContentTabs.java').read_text()
 recorder=(java/'HistoryRecorder.java').read_text();sync=(java/'HistorySync.java').read_text();historyApi=(java/'BiliHistoryApi.java').read_text()
-assert 'dp(36)' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
+assert 'new TabLayout(' in tabs and 'dp(48)' in tabs and 'bar.setScrollPosition(' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
 assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(active+' in tabs
 assert 'new View[]{info,comments,transcript}' in tabs and 'hasSeries?seriesBody:null' in overlay
 assert 'contentTabs.body.addView(sheet' in overlay and 'contentTabs.barVisible(inline||fullscreenPanel)' in overlay
@@ -532,3 +532,15 @@ assert 'HistoryViewModel.platform(' in shelf and 'shownScope.equals(HistoryRepos
 assert 'TabLayout' in feed and 'SwipeRefreshLayout' in feed and 'setRefreshing(false)' in feed
 assert 'minifyEnabled true' in gradle and 'shrinkResources true' in gradle
 print('PASS scoped recent history, Material tabs, AndroidX refresh and release shrinking')
+
+stream=(java/'StreamList.java').read_text()
+assert 'extends RecyclerView' in stream and 'getBindingAdapterPosition()' in stream
+assert 'scrollToPositionWithOffset' in stream and 'isComputingLayout()' in stream
+for name in ('FeedPanel','HistoryPanel','CommunityPanel'):
+    assert 'new StreamList(' in (java/(name+'.java')).read_text()
+assert 'showSettings()' in general and 'dashboard.addView(shelf)' in general
+assert 'new Slider(' in general and 'new MaterialSwitch(' in general
+assert 'BottomSheetDialog' in browse and 'UiStyle.transition(content)' in browse
+assert 'ChipGroup' in overlay and 'layers.setSingleSelection(false)' in overlay
+assert 'NativeMotion.enabled()' in (java/'UiStyle.java').read_text()
+print('PASS recycled streams, separate profile/settings, motion guard and independent transcript chips')
