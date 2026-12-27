@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "profiles": {
+    "portrait": {
+      "left": [
+        "minimize"
+      ],
+      "right": [
+        "captions",
+        "settings"
+      ],
+      "bottom": [
+        "play",
+        "back10",
+        "forward10",
+        "time",
+        "space",
+        "ttsMute",
+        "fullscreen"
+      ]
+    },
+    "fullscreen": {
+      "left": [
+        "minimize"
+      ],
+      "right": [
+        "captions",
+        "settings"
+      ],
+      "bottom": [
+        "play",
+        "time",
+        "space",
+        "quality",
+        "fullscreen"
+      ]
+    },
+    "mini": {
+      "bottom": [
+        "play",
+        "close"
+      ]
+    },
+    "floating": {
+      "bottom": [
+        "play",
+        "close"
+      ]
+    }
+  },
+  "buttons": {
+    "ttsMute": {
+      "when": "ready"
+    },
+    "captions": {
+      "click": [
+        "captions"
+      ],
+      "hold": [
+        "transcript"
+      ]
+    }
+  },
+  "gesture": {
+    "tap": [
+      "controls"
+    ],
+    "doubleLeft": [
+      "back10"
+    ],
+    "doubleRight": [
+      "forward10"
+    ],
+    "doubleCenter": [
+      "play"
+    ],
+    "hold": true,
+    "swipe": true,
+    "pinch": true
+  },
+  "fadeMs": 220,
+  "hideMs": 4000,
+  "buttonDp": 44
+}

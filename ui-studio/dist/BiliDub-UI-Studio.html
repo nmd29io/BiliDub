@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>BiliDub UI Studio</title><style>:root{font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;color:#dce3f1;background:#11141c;--border:#2a3040;--panel:#171b25;--muted:#8d98ad;--accent:#9b9cff;--primary:#7777f5;--surface:#202633}*{box-sizing:border-box}body{margin:0;min-height:100vh}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit;background:#222837;border:1px solid #343c50;border-radius:7px;padding:8px 12px;font-weight:600}button:hover:not(:disabled){border-color:#9298ce;background:#2b3244}button:disabled{opacity:.42;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #a9a7ff;outline-offset:2px}.primary{background:#7979f5;color:#fff;border-color:#8888f9}.primary:hover:not(:disabled){background:#8b8bff}.toolbar{height:68px;display:flex;align-items:center;gap:20px;padding:0 23px;border-bottom:1px solid var(--border);background:#171b25;position:sticky;top:0;z-index:10}.brand{display:flex;align-items:center;gap:11px;min-width:240px}.brandmark{width:37px;height:37px;background:linear-gradient(155deg,#a4a1ff,#6465ef);color:white;border-radius:11px;display:grid;place-items:center;font-size:24px;font-weight:900}.brand strong{font-size:16px}.brand strong span{font-weight:500;color:#b3b8cf}.brand small{display:block;color:var(--muted);font-size:11px}.toolgroup,.toolbar-actions{display:flex;gap:7px;align-items:center}.toolbar-actions{margin-left:auto}.toolgroup button{font-size:20px;padding:0 10px;height:34px}.status{display:flex;align-items:center;gap:7px;font-size:12px;white-space:nowrap;color:#94dcae;margin-right:6px}.status i{width:7px;height:7px;background:#69d494;border-radius:50%}.workbench{display:grid;grid-template-columns:238px minmax(400px,1fr) 318px;min-height:calc(100vh - 68px);max-width:1800px;margin:auto}.panel{background:var(--panel);padding:18px 14px;min-width:0}.palette{border-right:1px solid var(--border)}.inspector{border-left:1px solid var(--border)}.panel-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.panel-title h2{font-size:13px;margin:0;font-weight:650;letter-spacing:.02em}.muted,.eyebrow{color:var(--muted);font-size:11px}.eyebrow{letter-spacing:.14em;font-weight:700}input,select,textarea{background:#11151f;border:1px solid #343b4f;color:#e3e8f5;border-radius:7px;padding:9px;width:100%;min-width:0}input[type=search]{margin-bottom:14px}.palette-list{display:grid;grid-template-columns:1fr 1fr;gap:7px}.palette-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 8px;min-height:64px;text-align:left;cursor:grab;font-size:11px;font-weight:500;background:#202533;border-color:#2e3546}.palette-item .glyph{color:#bcbcff;font-size:19px;line-height:1.05}.palette-item.used{opacity:.58}.palette-item.selected{border-color:#9998ff;background:#292b47}.palette-note{font-size:11px;color:var(--muted);margin-top:14px}.canvas{display:flex;flex-direction:column;min-width:0;padding:24px 26px;gap:15px;background:radial-gradient(ellipse at 50% 22%,#212639 0,#131721 58%)}.canvas-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.canvas-top h1{font-size:22px;letter-spacing:-.03em;margin:3px 0}.segmented,.profile-tabs,.inspector-tabs{display:flex;gap:3px;padding:3px;background:#11151f;border:1px solid #2e3546;border-radius:9px}.segmented button,.profile-tabs button,.inspector-tabs button{border:0;background:transparent;color:#9ca6bb;padding:7px 11px;font-size:12px;white-space:nowrap}.segmented button.active,.profile-tabs button.active,.inspector-tabs button.active{background:#353b57;color:#efeefe;box-shadow:0 1px 4px #0003}.profile-tabs{align-self:center;width:max-content;max-width:100%;overflow:auto}.profile-tabs button {padding:7px 14px}.viewport{min-height:360px;display:grid;place-items:center;overflow:auto;padding:18px 4px;background-image:radial-gradient(#404758 0.7px,transparent 0.7px);background-size:18px 18px;border:1px solid #303747;border-radius:12px}.device-stage{display:flex;align-items:center;flex-direction:column;gap:9px;width:100%;min-width:0}.device{width:304px;max-width:100%;height:405px;border:5px solid #505768;background:#0a0d13;border-radius:24px;box-shadow:0 12px 40px #0007;overflow:hidden;position:relative;color:#e8edf4}.device.landscape{width:570px;height:316px;border-radius:20px}.device.mini,.device.floating{height:360px}.statusbar{height:26px;padding:5px 12px;background:#161a24;font-size:10px;display:flex;justify-content:space-between}.video{position:relative;height:168px;background:linear-gradient(145deg,#345075,#17264c 45%,#34295b);overflow:hidden;touch-action:none;display:grid;place-items:center}.video:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 62% 34%,#b7c0f647,transparent 35%),linear-gradient(130deg,transparent 47%,#8ac0e61f 48%,transparent 49%)}.video-sample{z-index:0;text-align:center;color:#d1d7f5;font-size:12px;pointer-events:none}.video-sample strong{display:block;margin-bottom:3px;font-size:28px;font-weight:500;opacity:.76}.video-caption{position:absolute;bottom:35px;font-size:12px;background:#0009;color:#fff;border-radius:4px;padding:4px 9px;pointer-events:none}.chrome{position:absolute;inset:0;pointer-events:none;transition:opacity var(--fade,150ms)}.chrome.hidden{opacity:0}.chrome.hidden *{pointer-events:none}.toprow,.bottombar{display:flex;align-items:center;min-height:33px;background:#0007;position:absolute;left:0;right:0;z-index:1}.toprow{top:0;justify-content:space-between;background:linear-gradient(#0009,transparent)}.bottombar{bottom:0;background:#0c101cdd;overflow-x:auto;scrollbar-width:none}.row-controls{display:flex;align-items:center;min-width:20px;min-height:34px;flex:1;pointer-events:auto}.row-controls.right{justify-content:flex-end}.control{padding:0 3px;border:1px solid transparent;background:transparent;color:white;border-radius:4px;height:32px;min-width:var(--button,35px);display:grid;place-items:center;font-size:16px;flex-shrink:0;line-height:1;position:relative}.control:hover:not(:disabled){background:#9faaff40}.control.selected{border-color:#b1aeff;background:#7777f55a}.control.ghost{opacity:.35;border-style:dashed}.control.time{font-size:9px;width:auto;min-width:48px}.control.space{flex:1;min-width:12px;font-size:10px}.control.quality{font-size:11px}.rail{position:absolute;bottom:35px;height:3px;left:8px;right:8px;background:#ffffff3c;pointer-events:none}.rail i{height:3px;display:block;background:#a3a2ff;position:relative}.rail i:after{content:"";width:8px;height:8px;background:#b6b4ff;position:absolute;right:0;top:-2px;border-radius:50%}.device.landscape .video{height:100%}.device.landscape .statusbar,.device.landscape .detail{display:none}.device.landscape .control{height:40px;min-width:var(--button)}.detail{padding:14px 11px;background:#151924;height:100%;font-size:11px}.detail b{font-size:14px}.detail p{margin:5px 0;color:#9ea9be}.detail .tabs{border-bottom:1px solid #323a4b;color:#ddd;margin:15px 0 10px;display:flex;gap:15px;padding-bottom:7px}.detail .tabs span:first-child{color:#c0bdff}.skeleton{display:grid;gap:7px}.skeleton i{height:7px;background:#3b4355;border-radius:9px;width:76%}.skeleton i:nth-child(2){width:53%}.skeleton i:nth-child(3){width:85%}.miniview{position:absolute;bottom:42px;left:0;right:0;display:flex;align-items:center;gap:7px;background:#262d3e;padding:5px;min-height:53px}.thumb{width:62px;height:37px;display:grid;place-items:center;color:#d5d9f3;background:linear-gradient(140deg,#506985,#253958);flex-shrink:0}.miniview span{flex:1;min-width:0;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.miniview .row-controls{flex:0 0 auto}.nav{position:absolute;bottom:0;background:#202532;display:flex;justify-content:space-around;align-items:center;height:42px;left:0;right:0;font-size:11px;color:#aab4c9}.floatview{position:absolute;bottom:55px;right:12px;width:154px;height:94px;background:linear-gradient(135deg,#466a96,#283957);box-shadow:0 6px 18px #0008;border-radius:7px;display:grid;place-items:center}.floatview .row-controls{position:absolute;top:0;left:0;right:0;justify-content:space-between}.device-caption{color:#8893aa;font-size:11px}.canvas-bottom{display:flex;justify-content:space-between;gap:10px;color:#8996ae;font-size:11px}.layout-panel,.sim-panel{border:1px solid #303747;background:#1a1f2b;border-radius:11px;padding:13px}.layout-panel .panel-title,.sim-panel .panel-title{margin-bottom:9px}.layout-row{display:grid;grid-template-columns:80px 1fr;align-items:center;margin:5px 0;gap:9px}.layout-label{font-size:11px;color:#9aa6bd}.drop-row{display:flex;flex-wrap:wrap;gap:4px;padding:5px;background:#121620;border:1px dashed #3d4660;border-radius:7px;min-height:37px}.drop-row.dragover{border-color:#a6a5ff;background:#242847}.chip{display:flex;gap:5px;align-items:center;border:1px solid #414b66;background:#272e40;color:#d8e0f1;border-radius:5px;cursor:grab;font:11px/1.2 inherit;font-size:11px;padding:5px 7px}.chip.selected{border-color:#a6a3ff;background:#373b66}.chip .chip-glyph{color:#b5b6fb}.quiet{background:transparent;border-color:transparent;color:#aeb0f6;font-size:11px;padding:3px 5px}.sim-panel #simStates{display:flex;flex-wrap:wrap;gap:6px 13px}.switch{display:flex;align-items:center;gap:6px;font-size:12px;color:#c7d1e2;cursor:pointer}.switch input{accent-color:#9999ff;width:15px;height:15px;margin:0}.log{margin-top:9px;padding:8px 10px;background:#121620;border-radius:6px;color:#aeb8cd;font:11px/1.6 ui-monospace,monospace;max-height:100px;overflow:auto}.inspector-tabs{width:100%;overflow:auto;margin-bottom:18px}.inspector-tabs button{flex:1;padding:7px 8px}.section{border-bottom:1px solid #303747;padding-bottom:16px;margin-bottom:17px}.section:last-child{border-bottom:none}.section h3{font-size:12px;margin:0 0 10px;color:#e5e8f2;font-weight:650}.selected-title{display:flex;align-items:center;gap:10px;margin-bottom:16px}.selected-glyph{width:42px;height:42px;font-size:22px;display:grid;place-items:center;background:#292e45;border:1px solid #4f5579;border-radius:10px;color:#bdbbff}.selected-title strong{font-size:16px}.selected-title small{display:block;color:var(--muted);font-family:monospace}.field{margin:10px 0}.field label,.field-title{display:block;color:#9eaac1;font-size:11px;margin:0 0 6px}.field-note{font-size:11px;color:#8b97ad;margin:7px 0}.field-line{display:flex;gap:6px;align-items:center}.field-line>*{flex:1}.chain-row{display:flex;gap:6px;align-items:center;margin-top:6px}.chain-row select{flex:1}.chain-row button{font-size:13px;padding:7px 10px}.chain-add{width:100%;margin-top:6px;font-size:12px;border-style:dashed;background:transparent}.small-row{display:flex;gap:6px;margin-top:8px}.small-row button{flex:1;font-size:12px;padding:7px 8px}.danger{color:#ffaaa9}.section input[type=range]{padding:0;accent-color:#a3a2ff;cursor:pointer}.range-label{display:flex;justify-content:space-between;align-items:center}.range-label strong{font-size:12px;color:#b9b7ff}.json-text{font:11px/1.45 ui-monospace,SFMono-Regular,monospace;height:380px;resize:vertical;white-space:pre;tab-size:2}.empty{padding:18px 8px;color:#9ca8be;font-size:12px}.modal-title{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:15px}.modal-title h2{font-size:19px;margin:0}dialog{padding:22px;background:#1d2331;color:#e0e6f4;border:1px solid #4a526a;border-radius:16px;width:min(600px,calc(100% - 24px));box-shadow:0 18px 90px #0009}dialog::backdrop{background:#070911b0;backdrop-filter:blur(3px)}dialog p,dialog li{color:#b6c0d2;font-size:13px}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.error{color:#f4a8a8;font-size:12px;margin-top:8px;white-space:pre-wrap}#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#343c54;border:1px solid #6c7398;border-radius:9px;padding:11px 16px;z-index:100;opacity:0;transition:.15s;max-width:min(650px,90vw);pointer-events:none;box-shadow:0 5px 25px #0006;font-size:13px}#toast.show{opacity:1}.locked{color:#d8b97d;font-size:11px}
+@media(max-width:1100px){.workbench{grid-template-columns:188px minmax(320px,1fr) 285px}.canvas{padding:16px}.toolbar{padding:0 14px;gap:8px}.brand{min-width:190px}.status{display:none}.palette-item{padding:8px 6px}}@media(max-width:830px){.toolbar{position:static;height:auto;min-height:65px;flex-wrap:wrap;padding:10px}.toolbar-actions{margin:0;flex-wrap:wrap;gap:5px}.toolbar-actions button{font-size:12px;padding:7px}.brand{flex:1}.workbench{grid-template-columns:1fr;min-height:auto}.canvas{grid-row:1}.panel{border:0;border-top:1px solid var(--border)}.palette-list{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}.inspector{grid-row:3}.viewport{min-height:350px}.canvas-top h1{font-size:19px}.profile-tabs button{padding:7px 9px}.layout-row{grid-template-columns:60px 1fr}}
+</style>
+</head>
+<body>
+<header class="toolbar">
+  <div class="brand"><div class="brandmark">B</div><div><strong>BiliDub <span>UI Studio</span></strong><small>Native player · Schema v1</small></div></div>
+  <div id="historyTools" class="toolgroup"><button id="undo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="redo" title="Làm lại (Ctrl+Shift+Z)">↷</button></div>
+  <div class="toolbar-actions"><span id="validBadge" class="status"><i></i> JSON hợp lệ</span><button id="reset">Mặc định</button><button id="import">Nhập JSON</button><button id="export">Xuất JSON</button><button id="android" class="primary">↗ Android</button></div>
+</header>
+<div class="workbench">
+<aside class="palette panel">
+  <div class="panel-title"><h2>Thành phần</h2><span id="paletteCount" class="muted"></span></div>
+  <input id="search" type="search" placeholder="Tìm thành phần..." aria-label="Tìm thành phần">
+  <div id="paletteList" class="palette-list"></div>
+  <div class="palette-note">Kéo vào vùng bố cục hoặc chọn một thành phần để thêm bằng nút.</div>
+</aside>
+<main class="canvas">
+  <div class="canvas-top"><div><div class="eyebrow">PREVIEW PLAYER</div><h1>Bố cục trình phát</h1></div><div class="segmented" id="viewMode"><button data-view="design" class="active">Thiết kế</button><button data-view="preview">Chạy thử</button></div></div>
+  <div class="profile-tabs" id="profiles"></div>
+  <div class="viewport"><div class="device-stage" id="stage"></div></div>
+  <div class="canvas-bottom"><span id="modeHint"></span><span>MPV · giả lập offline</span></div>
+  <div class="layout-panel" id="layoutPanel"><div class="panel-title"><h2>Bố cục</h2><button id="copyProfile" class="quiet">Sao chép profile</button></div><div id="layoutRows"></div></div>
+  <div class="sim-panel"><div class="panel-title"><h2>State mô phỏng</h2><button id="resetSim" class="quiet">Reset</button></div><div id="simStates"></div><div id="log" class="log" aria-live="polite">Chưa chạy action nào.</div></div>
+</main>
+<aside class="inspector panel"><div class="panel-title"><h2>Inspector</h2></div>
+  <div class="inspector-tabs" id="inspectorTabs"><button data-tab="component" class="active">Nút</button><button data-tab="gesture">Gesture</button><button data-tab="motion">Motion</button><button data-tab="json">JSON</button></div>
+  <div id="inspectorContent"></div>
+</aside>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dialog"><div id="dialogContent"></div></dialog><input type="file" id="fileInput" accept=".json,application/json" hidden>
+<script>
+// Generated from PlayerUiConfig.java; see tools/sync-contract.mjs.
+const contract = {
+  "source": "android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/player_ui/PlayerUiConfig.java",
+  "base": "b4cd8f7342f40135e33b79d59a694436693b8624",
+  "MAIN": [
+    "minimize",
+    "settings",
+    "captions",
+    "play",
+    "time",
+    "space",
+    "quality",
+    "fullscreen",
+    "back10",
+    "forward10",
+    "speed",
+    "volume",
+    "mode",
+    "pip",
+    "background",
+    "transcript",
+    "recovery",
+    "general",
+    "ttsMute",
+    "share",
+    "comments",
+    "related",
+    "series",
+    "author",
+    "subtitleApi",
+    "textRules"
+  ],
+  "MINI": [
+    "play",
+    "close",
+    "expand",
+    "back10",
+    "forward10"
+  ],
+  "ACTIONS": [
+    "minimize",
+    "settings",
+    "captions",
+    "play",
+    "quality",
+    "fullscreen",
+    "fullscreenMenu",
+    "back10",
+    "forward10",
+    "speed",
+    "volume",
+    "mode",
+    "pip",
+    "background",
+    "transcript",
+    "recovery",
+    "general",
+    "ttsMute",
+    "share",
+    "close",
+    "expand",
+    "controls",
+    "comments",
+    "related",
+    "series",
+    "author",
+    "subtitleApi",
+    "textRules"
+  ],
+  "CHAIN": [
+    "captions",
+    "back10",
+    "forward10",
+    "ttsMute",
+    "controls"
+  ],
+  "CONDITIONS": [
+    "always",
+    "ready",
+    "playing",
+    "paused",
+    "video",
+    "captions"
+  ],
+  "PROTECTED": [
+    "settings",
+    "play",
+    "close",
+    "time",
+    "space",
+    "quality"
+  ],
+  "DEFAULT": {
+    "version": 1,
+    "profiles": {
+      "portrait": {
+        "left": [
+          "minimize"
+        ],
+        "right": [
+          "captions",
+          "settings"
+        ],
+        "bottom": [
+          "play",
+          "time",
+          "space",
+          "quality",
+          "fullscreen"
+        ]
+      },
+      "fullscreen": {
+        "left": [
+          "minimize"
+        ],
+        "right": [
+          "captions",
+          "settings"
+        ],
+        "bottom": [
+          "play",
+          "time",
+          "space",
+          "quality",
+          "fullscreen"
+        ]
+      },
+      "mini": {
+        "bottom": [
+          "play",
+          "close"
+        ]
+      },
+      "floating": {
+        "bottom": [
+          "play",
+          "close"
+        ]
+      }
+    },
+    "buttons": {},
+    "gesture": {
+      "tap": [
+        "controls"
+      ],
+      "doubleLeft": [
+        "back10"
+      ],
+      "doubleRight": [
+        "forward10"
+      ],
+      "doubleCenter": [
+        "play"
+      ],
+      "hold": true,
+      "swipe": true,
+      "pinch": true
+    },
+    "fadeMs": 150,
+    "hideMs": 4000,
+    "buttonDp": 44
+  }
+};
+
+const C=contract;
+
+const MODES = ['portrait','fullscreen','mini','floating'];
+const clone = value => JSON.parse(JSON.stringify(value));
+const defaults = () => clone(C.DEFAULT);
+const main = mode => mode === 'portrait' || mode === 'fullscreen';
+const slots = mode => main(mode) ? ['left','right','bottom'] : ['bottom'];
+const allowed = mode => main(mode) ? C.MAIN : C.MINI;
+const caps = (mode, slot) => slot !== 'bottom' ? 3 : main(mode) ? 8 : mode === 'mini' ? 3 : 2;
+const defaultBinding = id => ({
+  click: [id], hold: ({minimize:['pip'], quality:['mode'], fullscreen:['fullscreenMenu']})[id] || [], when:'always'
+});
+const binding = (config, id) => ({...defaultBinding(id),...config.buttons[id]});
+const visible = (when, state) => ({
+  always:true, ready:state.ready, playing:state.ready&&state.playing, paused:state.ready&&!state.playing,
+  video:state.video, captions:state.captions
+})[when] ?? false;
+const supported = (id,state) => !['comments','series','author','subtitleApi'].includes(id) || !!state[id];
+
+const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const fail = (path,msg) => {throw new Error(path+': '+msg)};
+const keys = (o, permitted, path) => {
+  if(!object(o)) fail(path,'phải là object');
+  for(const k of Object.keys(o)) if(!permitted.includes(k)) fail(path+'.'+k,'không hỗ trợ');
+};
+const list = (a, permitted, max, path) => {
+  if(!Array.isArray(a)) fail(path,'phải là danh sách');
+  if(a.length>max) fail(path,'tối đa '+max+' mục');
+  for(const id of a) if(!permitted.includes(id)) fail(path,'ID không hỗ trợ: '+String(id));
+  return a;
+};
+const integer = (n,min,max,path) => {
+  if(!Number.isInteger(n)||n<min||n>max) fail(path,'số nguyên '+min+'–'+max);
+};
+const actions = (a,path) => {
+  list(a,C.ACTIONS,4,path);
+  if(a.slice(0,-1).some(x=>!C.CHAIN.includes(x))) fail(path,'hành động chuyển trạng thái phải ở cuối');
+};
+function validate(c) {
+  keys(c,['version','profiles','buttons','gesture','fadeMs','hideMs','buttonDp'],'config');
+  if(JSON.stringify(c).length>24000) fail('config','tối đa 24000 ký tự');
+  integer(c.version,1,1,'version');
+  keys(c.profiles,MODES,'profiles');
+  for(const mode of MODES){
+    const p=c.profiles[mode], path='profiles.'+mode;
+    keys(p,slots(mode),path);
+    const all=slots(mode).flatMap(s=>list(p[s],allowed(mode),caps(mode,s),path+'.'+s));
+    if(main(mode)&&p.left.length+p.right.length>4) fail(path,'top tối đa 4 nút');
+    if(new Set(all).size!==all.length) fail(path,'nút trùng');
+    if(!all.includes('play')||!all.includes(main(mode)?'settings':'close')) fail(path,'thiếu play/'+(main(mode)?'settings':'close'));
+    for(const id of ['time','space','quality']) if(all.includes(id)&&!p.bottom.includes(id)) fail(path,id+' phải ở bottom');
+  }
+  keys(c.buttons,[...C.MAIN,...C.MINI].filter(id=>!['time','space'].includes(id)),'buttons');
+  for(const [id,b] of Object.entries(c.buttons)){
+    const path='buttons.'+id;
+    keys(b,['click','hold','when'],path);
+    const x=binding(c,id);
+    actions(x.click,path+'.click');actions(x.hold,path+'.hold');
+    if(!C.CONDITIONS.includes(x.when)||(C.PROTECTED.includes(id)&&x.when!=='always')) fail(path+'.when','điều kiện không hợp lệ');
+    if(['settings','play','close'].includes(id)&&JSON.stringify(x.click)!==JSON.stringify([id])) fail(path+'.click','phải giữ action chính');
+  }
+  keys(c.gesture,['tap','doubleLeft','doubleRight','doubleCenter','hold','swipe','pinch'],'gesture');
+  for(const g of ['tap','doubleLeft','doubleRight','doubleCenter']) actions(c.gesture[g],'gesture.'+g);
+  for(const g of ['hold','swipe','pinch']) if(typeof c.gesture[g]!=='boolean') fail('gesture.'+g,'phải là boolean');
+  integer(c.fadeMs,0,500,'fadeMs');integer(c.hideMs,0,15000,'hideMs');integer(c.buttonDp,40,56,'buttonDp');
+  if(c.hideMs>0&&!c.gesture.tap.includes('controls')) fail('gesture.tap','cần controls khi tự ẩn');
+  return c;
+}
+function parse(raw) {
+  if(typeof raw!=='string'||raw.length>24000) fail('JSON','tối đa 24000 ký tự');
+  return validate(JSON.parse(raw));
+}
+function serialize(config) {
+  validate(config);
+  const json=JSON.stringify(config,null,2);
+  if(json.length>24000) fail('JSON','tối đa 24000 ký tự khi export');
+  return json;
+}
+function edit(config, mutate) {
+  const n=clone(config);mutate(n);validate(n);return n;
+}
+function locate(config,mode,id) {
+  return slots(mode).find(s=>config.profiles[mode][s].includes(id)) ?? null;
+}
+// Index is the destination in the row AFTER removal. Null removes a control.
+function move(config,mode,id,target,index=Infinity){
+  if(!allowed(mode).includes(id)) fail('control','không hỗ trợ trong '+mode);
+  if(target!==null&&!slots(mode).includes(target)) fail('slot','không hỗ trợ');
+  return edit(config,n=>{
+    const p=n.profiles[mode];
+    for(const s of slots(mode))p[s]=p[s].filter(x=>x!==id);
+    if(target!==null)p[target].splice(Math.max(0,Math.min(index,p[target].length)),0,id);
+  });
+}
+function copyProfile(config,from,to){
+  if(!main(from)||!main(to)||from===to) fail('profile','chỉ sao chép portrait ↔ fullscreen');
+  return edit(config,n=>{n.profiles[to]=clone(n.profiles[from])});
+}
+function dispatch(chain,host){
+  for(const action of chain) if(host(action)===false) break;
+}
+
+// Pure simulation projection; never calls playback, network or Android APIs.
+
+const defaultState=()=>({ready:true,playing:true,video:true,captions:true,muted:false,comments:true,series:true,author:true,subtitleApi:true});
+function simulate(chain,input){
+  const n={...input,state:{...input.state},events:[]};
+  dispatch(chain,id=>{
+    const s=n.state;
+    if(n.closed||(['play','back10','forward10'].includes(id)&&!s.ready)||!supported(id,s)||(!main(n.mode)&&['fullscreen','fullscreenMenu','transcript'].includes(id))){
+      n.events.push({id,blocked:true});return false;
+    }
+    const e={id,blocked:false};n.events.push(e);
+    switch(id){
+      case 'play':s.playing=!s.playing;break;
+      case 'back10':n.position=Math.max(0,n.position-10);break;
+      case 'forward10':n.position=Math.min(300,n.position+10);break;
+      case 'captions':s.captions=!s.captions;break;
+      case 'ttsMute':s.muted=!s.muted;break;
+      case 'controls':n.controls=!n.controls;break;
+      case 'minimize':n.mode='mini';break;
+      case 'expand':n.mode='portrait';break;
+      case 'fullscreen':n.mode=n.mode==='portrait'?'fullscreen':'portrait';break;
+      case 'close':n.closed=true;return false;
+      case 'pip':e.note=s.ready&&s.video?'PiP hệ thống được yêu cầu (ngoài schema; không phải floating)':'PiP không khả dụng (mô phỏng)';break;
+      case 'background':e.note='Yêu cầu nghe nền (mô phỏng; không phát âm thanh)';break;
+      default:e.note='Native dialog / action (mô phỏng)';
+    }return true;
+  });
+  return n;
+}
+
+
+
+
+const $=id=>document.getElementById(id);
+const labels={minimize:['⌄','Thu nhỏ'],settings:['⚙','Cài đặt player'],captions:['CC','Phụ đề'],play:['▶','Phát / dừng'],time:['◷','Thời gian'],space:['↔','Khoảng trống'],quality:['HD','Chất lượng'],fullscreen:['⛶','Toàn màn hình'],back10:['−10','Lùi 10 giây'],forward10:['+10','Tiến 10 giây'],speed:['⏩','Tốc độ'],volume:['◖','Âm lượng'],mode:['◈','Chế độ'],pip:['▣','PiP'],background:['♫','Nghe nền'],transcript:['≡','Bản chép lời'],recovery:['↻','Thử lại'],general:['⚙','Cài đặt chung'],ttsMute:['♪','Tắt / bật TTS'],share:['↗','Chia sẻ'],comments:['☏','Bình luận'],related:['▤','Liên quan'],series:['▥','Series'],author:['◎','Tác giả'],subtitleApi:['API','API sub'],textRules:['Aa','Xử lý văn bản'],close:['×','Đóng'],expand:['↑','Mở rộng'],controls:['◉','Ẩn / hiện nút'],fullscreenMenu:['⛶','Menu toàn màn hình']};
+const modes={portrait:'Dọc',fullscreen:'Toàn màn hình',mini:'Mini',floating:'Floating'};
+const slotNames={left:'Trên trái',right:'Trên phải',bottom:'Thanh dưới'};
+const stateLabels={ready:'Sẵn sàng',playing:'Đang phát',video:'Video',captions:'Phụ đề',muted:'Tắt TTS',comments:'Có bình luận',series:'Có series',author:'Có tác giả',subtitleApi:'API sub'};
+const whenLabels={always:'Luôn hiện',ready:'Sẵn sàng',playing:'Đang phát',paused:'Tạm dừng',video:'Chế độ video',captions:'Đang hiện phụ đề'};
+const stateDefault=defaultState;
+let config=defaults(),past=[],future=[],mode='portrait',selected='captions',tab='component',view='design',state=stateDefault(),logs=[],controls=true,position=82,closed=false,hideTimer,tapTimer,toastTimer,dragId=null;
+const KEY='bilidub-studio-v1';
+try{const s=localStorage.getItem(KEY);if(s)config=parse(s)}catch{}
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+function btn(text,fn,cls='',title){const n=el('button',cls,text);n.type='button';if(title)n.title=title;n.addEventListener('click',fn);return n}
+function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3400)}
+function persist(){try{localStorage.setItem(KEY,serialize(config))}catch{}}
+function commit(next,msg){if(JSON.stringify(next)===JSON.stringify(config))return true;past.push(config);if(past.length>60)past.shift();config=next;future=[];persist();render();scheduleHide();if(msg)toast(msg);return true}
+function guarded(fn,msg){try{return commit(fn(),msg)}catch(e){toast(e.message);render();return false}}
+function mutate(fn,msg){return guarded(()=>edit(config,fn),msg)}
+function history(dir){const from=dir<0?past:future,to=dir<0?future:past;if(!from.length)return;to.push(config);config=from.pop();persist();render();scheduleHide()}
+function select(id){selected=id;tab='component';render()}
+function addOrMove(id,slot,index=Infinity){selected=id;tab='component';guarded(()=>move(config,mode,id,slot,index),'Đã cập nhật '+labels[id][1])}
+function setMode(m){clearTimeout(tapTimer);mode=m;if(!allowed(mode).includes(selected))selected=config.profiles[mode].bottom[0];controls=true;closed=false;render();scheduleHide()}
+function makeDraggable(n,id){n.draggable=true;n.addEventListener('dragstart',e=>{dragId=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move'});n.addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('.dragover').forEach(x=>x.classList.remove('dragover'))})}
+function dropTarget(n,slot,indexFn=()=>Infinity){n.addEventListener('dragover',e=>{if(dragId&&allowed(mode).includes(dragId)){e.preventDefault();e.stopPropagation();n.classList.add('dragover');e.dataTransfer.dropEffect='move'}});n.addEventListener('dragleave',()=>n.classList.remove('dragover'));n.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();n.classList.remove('dragover');const id=dragId||e.dataTransfer.getData('text/plain');if(allowed(mode).includes(id))addOrMove(id,slot,indexFn(e,id));dragId=null})}
+function renderPalette(){const q=$('search').value.trim().toLowerCase(),list=$('paletteList');list.replaceChildren();const ids=allowed(mode).filter(id=>(id+' '+labels[id][1]).toLowerCase().includes(q));$('paletteCount').textContent=ids.length+' mục';for(const id of ids){const n=btn('',()=>select(id),'palette-item'+(locate(config,mode,id)?' used':'')+(id===selected?' selected':''),id);n.append(el('span','glyph',labels[id][0]),el('span','',labels[id][1]));makeDraggable(n,id);list.append(n)}}
+function renderProfiles(){const n=$('profiles');n.replaceChildren();for(const m of MODES)n.append(btn(modes[m],()=>setMode(m),m===mode?'active':''));$('modeHint').textContent=main(mode)?'Vùng native: trên trái · trên phải · thanh dưới':'Vùng native: '+(mode==='mini'?'mini bar':'floating controls');$('copyProfile').hidden=!main(mode)}
+function rowControls(slot,cls=''){const n=el('div','row-controls '+cls);const ids=config.profiles[mode][slot];for(const id of ids){const b=binding(config,id),show=visible(b.when,state)&&supported(id,state);if(!show&&view==='preview')continue;let glyph=labels[id][0];if(id==='play')glyph=state.playing?'Ⅱ':'▶';if(id==='time')glyph=Math.floor(position/60)+':'+String(position%60).padStart(2,'0')+' / 5:00';if(id==='space')glyph=view==='design'?'↔':'';if(id==='ttsMute'&&state.muted)glyph='×♪';
+ const item=btn(glyph,e=>{e.stopPropagation();if(view==='design')select(id);else if(!['space','time'].includes(id)&&!heldClick)run(binding(config,id).click,id)},'control '+id+(view==='design'&&id===selected?' selected':'')+(!show?' ghost':''),labels[id][1]);item.dataset.id=id;item.setAttribute('aria-label',labels[id][1]);if(view==='design'){makeDraggable(item,id)}else bindHold(item,id);n.append(item)}
+ if(view==='design')dropTarget(n,slot,(e,id)=>{const siblings=[...n.querySelectorAll('.control')].filter(x=>x.dataset.id!==id);return siblings.findIndex(x=>e.clientX<x.getBoundingClientRect().left+x.offsetWidth/2)===-1?siblings.length:siblings.findIndex(x=>e.clientX<x.getBoundingClientRect().left+x.offsetWidth/2)});
+ return n}
+let heldClick=false;
+function bindHold(n,id){let timer;const clear=()=>clearTimeout(timer);n.onpointerdown=e=>{heldClick=false;e.stopPropagation();timer=setTimeout(()=>{heldClick=true;run(binding(config,id).hold,id+' · giữ')},520)};n.onpointerup=clear;n.onpointercancel=clear;n.onpointerleave=clear;n.oncontextmenu=e=>{e.preventDefault();clear()}}
+function detail(){const d=el('div','detail');d.append(el('b','', 'Bản xem thử giao diện'),el('p','','BiliDub · dữ liệu mô phỏng cục bộ'));const tabs=el('div','tabs');for(const s of ['Thông tin','Lời thoại','Series'])tabs.append(el('span','',s));d.append(tabs);const skeleton=el('div','skeleton');for(let i=0;i<3;i++)skeleton.append(el('i'));d.append(skeleton);return d}
+function renderDevice(){const stage=$('stage');stage.replaceChildren();const device=el('div','device '+(mode==='fullscreen'?'landscape':mode));device.style.setProperty('--button',config.buttonDp+'px');device.style.setProperty('--fade',config.fadeMs+'ms');const status=el('div','statusbar');status.append(el('span','','12:30'),el('span','','● ◔ ▰'));device.append(status);
+ if(main(mode)){const video=el('div','video');video.dataset.video='true';const sample=el('div','video-sample');sample.append(el('strong','',closed?'×':state.video?'▷':'♫'),el('span','',closed?'Đã đóng phiên':state.video?'MPV · video mô phỏng':'Audio only'));video.append(sample);if(!closed&&state.captions&&state.video)video.append(el('span','video-caption','Phụ đề dịch · Xin chào!'));
+ const chrome=el('div','chrome'+(view==='preview'&&!controls?' hidden':''));const top=el('div','toprow');top.append(rowControls('left'),rowControls('right','right'));const bottom=el('div','bottombar');bottom.append(rowControls('bottom'));const rail=el('div','rail');const progress=el('i');progress.style.width=(position/3)+'%';rail.append(progress);chrome.append(top,rail,bottom);if(!closed)video.append(chrome);device.append(video,detail());if(view==='preview')bindVideo(video);
+ }else {device.append(detail());const nav=el('div','nav');for(const x of ['⌂ Khám phá','◷ Lịch sử','◎ Tài khoản'])nav.append(el('span','',x));device.append(nav);if(!closed&&mode==='mini'){const mini=el('div','miniview');mini.append(el('div','thumb','▷'),el('span','','Video đang xem'),rowControls('bottom'));device.append(mini)}else if(!closed){const flo=el('div','floatview','▷');flo.append(rowControls('bottom'));device.append(flo)}}
+ stage.append(device,el('div','device-caption',mode==='fullscreen'?'Landscape · tỷ lệ mô phỏng':mode==='portrait'?'Portrait · tỷ lệ mô phỏng':'Mini / floating · bố cục mô phỏng'))}
+function renderLayout(){const container=$('layoutRows');container.replaceChildren();for(const slot of slots(mode)){const row=el('div','layout-row'),p=config.profiles[mode][slot];row.append(el('div','layout-label',slotNames[slot]+' '+p.length+'/'+caps(mode,slot)));const drop=el('div','drop-row');if(!p.length)drop.append(el('span','muted','Thả nút vào đây'));for(const id of p){const b=btn('',()=>select(id),'chip'+(id===selected?' selected':''));b.append(el('span','chip-glyph',labels[id][0]),document.createTextNode(labels[id][1]));makeDraggable(b,id);dropTarget(b,slot,(e,moved)=>{const others=p.filter(x=>x!==moved);let i=others.indexOf(id);if(i<0)return p.indexOf(id);return i+(e.clientX>b.getBoundingClientRect().left+b.offsetWidth/2?1:0)});drop.append(b)}dropTarget(drop,slot);row.append(drop);container.append(row)}}
+function section(title){const n=el('section','section');n.append(el('h3','',title));return n}
+function field(title,control,note){const n=el('div','field');const l=el('label','',title);const id='field-'+title.replace(/[^a-zA-Z0-9]/g,'')+'-'+Math.random().toString(36).slice(2,7);control.id=id;l.htmlFor=id;n.append(l,control);if(note)n.append(el('p','field-note',note));return n}
+function choose(items,value,onChange,disabled=false){const n=el('select');for(const [val,name] of items){const o=el('option','',name);o.value=val;n.append(o)}n.value=value;n.disabled=disabled;n.onchange=()=>onChange(n.value);return n}
+function chainEditor(title,actions,save,locked=false){const n=el('div','field');n.append(el('div','field-title',title));for(let i=0;i<actions.length;i++){const row=el('div','chain-row');const candidates=i<actions.length-1?C.CHAIN:C.ACTIONS;const select=choose(candidates.map(a=>[a,labels[a][1]+' · '+a]),actions[i],v=>{const next=[...actions];next[i]=v;save(next)},locked);select.setAttribute('aria-label',title+' '+(i+1));const up=btn('↑',()=>{const next=[...actions];[next[i-1],next[i]]=[next[i],next[i-1]];save(next)},'', 'Lên');up.disabled=locked||i===0;const remove=btn('×',()=>save(actions.filter((_,k)=>k!==i)),'','Xóa action');remove.disabled=locked;row.append(select,up,remove);n.append(row)}if(!actions.length)n.append(el('div','field-note','Không thực hiện action.'));const add=btn('+ Thêm action',()=>save(actions.length?['captions',...actions]:['controls']),'chain-add');add.disabled=locked||actions.length>=4;n.append(add);return n}
+function componentInspector(n){const id=selected,where=locate(config,mode,id);if(!allowed(mode).includes(id)){n.append(el('p','empty','Chọn thành phần để chỉnh.'));return}const h=el('div','selected-title');h.append(el('div','selected-glyph',labels[id][0]));const title=el('div');title.append(el('strong','',labels[id][1]),el('small','',id));h.append(title);n.append(h);
+ const placement=section('Vị trí trong profile');const slotChoice=choose(slots(mode).filter(s=>s==='bottom'||!['time','space','quality'].includes(id)).map(s=>[s,slotNames[s]]),where||'bottom',s=>{if(where)addOrMove(id,s)});if(!where){const add=btn('Thêm vào bố cục',()=>addOrMove(id,slotChoice.value),'primary');placement.append(field('Vùng đặt',slotChoice),add)}else{placement.append(field('Vùng đặt',slotChoice));const actions=el('div','small-row');const p=config.profiles[mode][where],idx=p.indexOf(id);const l=btn('← Trước',()=>addOrMove(id,where,idx-1));l.disabled=idx===0;const r=btn('Sau →',()=>addOrMove(id,where,idx+1));r.disabled=idx===p.length-1;const del=btn('Xóa',()=>addOrMove(id,null),'danger');del.disabled=id==='play'||id===(main(mode)?'settings':'close');actions.append(l,r,del);placement.append(actions);if(del.disabled)placement.append(el('p','locked','Nút bắt buộc trong profile.'))}n.append(placement);
+ if(['time','space'].includes(id)){n.append(el('p','field-note','Thành phần native không có click/hold hoặc điều kiện tùy chỉnh.'));return}
+ const b=binding(config,id),isProtected=C.PROTECTED.includes(id),isLocked=['settings','play','close'].includes(id);const set=(k,v)=>mutate(c=>{c.buttons[id]={...c.buttons[id],[k]:v}});
+ const actionSection=section('Action');actionSection.append(chainEditor('Click',b.click,v=>set('click',v),isLocked),chainEditor('Giữ lâu',b.hold,v=>set('hold',v)));if(isLocked)actionSection.append(el('p','locked','Action click chính được engine bảo vệ.'));n.append(actionSection);
+ const visibility=section('State');visibility.append(field('Điều kiện hiển thị',choose(C.CONDITIONS.map(x=>[x,whenLabels[x]]),b.when,v=>set('when',v),isProtected),'Binding áp dụng cho nút này ở mọi profile.'));if(!supported(id,state))visibility.append(el('p','locked','Không khả dụng trong state hiện tại.'));const reset=btn('Dùng binding mặc định',()=>mutate(c=>delete c.buttons[id]));visibility.append(reset);n.append(visibility)}
+function checkbox(title,checked,change){const l=el('label','switch');const input=el('input');input.type='checkbox';input.checked=checked;input.onchange=()=>change(input.checked);l.append(input,document.createTextNode(title));return l}
+function gestureInspector(n){const g=section('Gesture action');for(const [key,title] of Object.entries({tap:'Chạm một lần',doubleLeft:'Chạm đôi bên trái',doubleCenter:'Chạm đôi giữa',doubleRight:'Chạm đôi bên phải'}))g.append(chainEditor(title,config.gesture[key],v=>mutate(c=>c.gesture[key]=v)));n.append(g);const toggles=section('Gesture native');for(const [key,title] of Object.entries({hold:'Giữ tăng tốc (2×)',swipe:'Vuốt mini / toàn màn hình',pinch:'Chụm / mở zoom'}))toggles.append(checkbox(title,config.gesture[key],v=>mutate(c=>c.gesture[key]=v)));toggles.append(el('p','field-note','Ngưỡng và hành vi gesture native cố định trong schema v1.'));n.append(toggles)}
+function motionInspector(n){const s=section('Animation & kích thước');for(const [key,title,min,max,unit] of [['fadeMs','Fade điều khiển',0,500,'ms'],['hideMs','Tự ẩn khi phát',0,15000,'ms'],['buttonDp','Kích thước nút',40,56,'dp']]){const row=el('div','field');const label=el('label','range-label');label.append(el('span','',title),el('strong','',config[key]+' '+unit));const range=el('input');range.type='range';range.min=min;range.max=max;range.value=config[key];range.setAttribute('aria-label',title);range.oninput=()=>label.lastChild.textContent=range.value+' '+unit;range.onchange=()=>mutate(c=>c[key]=Number(range.value));row.append(label,range);s.append(row)}s.append(el('p','field-note','0 ms tự ẩn = không tự ẩn. Android dùng NativeMotion và giữ nguyên system animation setting.'));n.append(s);const a=section('Chạy thử');a.append(btn('Ẩn / hiện với fade',()=>{view='preview';controls=true;render();requestAnimationFrame(()=>requestAnimationFrame(()=>toggleControls()))}));n.append(a)}
+function jsonInspector(n){const text=el('textarea','json-text');text.value=serialize(config);text.spellcheck=false;text.setAttribute('aria-label','JSON player config');n.append(text);const buttons=el('div','small-row');buttons.append(btn('Áp dụng JSON',()=>guarded(()=>parse(text.value),'JSON đã áp dụng'),'primary'),btn('Sao chép',()=>copy(text.value)));n.append(buttons,el('p','field-note','Chỉ áp dụng JSON khớp schema v1. Cấu hình cũ được giữ nếu không hợp lệ.'))}
+function renderInspector(){const n=$('inspectorContent');n.replaceChildren();document.querySelectorAll('#inspectorTabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));({component:componentInspector,gesture:gestureInspector,motion:motionInspector,json:jsonInspector})[tab](n)}
+function renderSim(){const n=$('simStates');n.replaceChildren();for(const [key,val] of Object.entries(state))n.append(checkbox(stateLabels[key],val,x=>{state[key]=x;renderDevice();renderInspector();scheduleHide()}));$('log').textContent=logs.join('\n')||'Chưa chạy action nào.';$('log').style.whiteSpace='pre-wrap'}
+function render(){renderPalette();renderProfiles();renderDevice();renderLayout();renderInspector();renderSim();$('undo').disabled=!past.length;$('redo').disabled=!future.length;document.querySelectorAll('#viewMode button').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
+function record(message){logs.unshift(message);logs=logs.slice(0,12)}
+function toggleControls(){controls=!controls;const chrome=document.querySelector('.chrome');if(chrome)chrome.classList.toggle('hidden',!controls);scheduleHide()}
+function scheduleHide(){clearTimeout(hideTimer);if(view==='preview'&&state.playing&&controls&&config.hideMs>0&&main(mode))hideTimer=setTimeout(()=>{controls=false;document.querySelector('.chrome')?.classList.add('hidden')},config.hideMs)}
+function run(chain,source){if(view!=='preview')return;
+ const result=simulate(chain,{state,mode,controls,position,closed});
+ for(const e of result.events){record(source+' → '+e.id+(e.blocked?' · chặn bởi state':''));if(e.note)record('  '+e.note)}
+ if(chain.length===1&&chain[0]==='controls'&&!closed){toggleControls();renderSim();return}
+ ({state,mode,controls,position,closed}=result);
+ if(!allowed(mode).includes(selected))selected=config.profiles[mode].bottom[0];render();scheduleHide()}
+function bindVideo(n){let start=null,lastTap=0,hold=null,held=false,pointers=new Set();n.onpointerdown=e=>{if(e.target.closest('button'))return;pointers.add(e.pointerId);if(pointers.size>1){clearTimeout(hold);start=null;if(config.gesture.pinch){record('pinch → native zoom (mô phỏng)');renderSim()}return}n.setPointerCapture(e.pointerId);start={x:e.clientX,y:e.clientY,t:Date.now()};held=false;if(config.gesture.hold&&state.ready&&state.playing)hold=setTimeout(()=>{held=true;record('hold → 2× (mô phỏng)');renderSim()},520)};
+ n.onpointerup=e=>{pointers.delete(e.pointerId);clearTimeout(hold);if(!start||held){start=null;return}const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(config.gesture.swipe&&Math.abs(dy)>38&&Math.abs(dy)>Math.abs(dx)*1.35){if(dy>0)setMode(mode==='fullscreen'?'portrait':'mini');else if(mode==='portrait')setMode('fullscreen');record('swipe → '+mode);renderSim();return}if(Math.hypot(dx,dy)>18)return;
+ const rect=n.getBoundingClientRect(),f=(e.clientX-rect.left)/rect.width,now=Date.now();if(now-lastTap<330){clearTimeout(tapTimer);lastTap=0;run(config.gesture[f<.4?'doubleLeft':f>.6?'doubleRight':'doubleCenter'],'double tap')}else{lastTap=now;tapTimer=setTimeout(()=>{lastTap=0;run(config.gesture.tap,'tap')},340)}};
+ n.onpointercancel=e=>{pointers.delete(e.pointerId);clearTimeout(hold);start=null}}
+function dialog(title,body){const n=$('dialogContent');n.replaceChildren();const h=el('div','modal-title');h.append(el('h2','',title),btn('×',()=>$('dialog').close()));n.append(h,body);$('dialog').showModal()}
+function copy(text){if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>toast('Đã sao chép JSON')).catch(()=>manualCopy(text))}else manualCopy(text)}
+function manualCopy(text){if($('dialog').open){const target=$('dialogContent').querySelector('textarea');if(target){target.focus();target.select();toast('Chọn và sao chép JSON thủ công');return}}const body=el('div');body.append(el('p','','Chọn toàn bộ và sao chép JSON.'));const t=el('textarea','json-text');t.value=text;body.append(t);dialog('Sao chép JSON',body);t.focus();t.select()}
+function importDialog(raw=''){const body=el('div');body.append(el('p','','Dán cấu hình xuất từ BiliDub hoặc mở tệp JSON.'));const t=el('textarea','json-text');t.value=raw;t.spellcheck=false;t.placeholder='{"version":1,...}';body.append(t);const err=el('div','error'),actions=el('div','modal-actions');actions.append(btn('Mở tệp',()=>$('fileInput').click()),btn('Áp dụng',()=>{try{commit(parse(t.value),'Đã nhập JSON');$('dialog').close()}catch(e){err.textContent=e.message}},'primary'));body.append(err,actions);dialog('Nhập cấu hình',body)}
+function download(){try{const blob=new Blob([serialize(config)],{type:'application/json'}),url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='bilidub-player-ui-v1.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Đã xuất cấu hình v1')}catch(e){toast(e.message)}}
+$('search').oninput=renderPalette;$('undo').onclick=()=>history(-1);$('redo').onclick=()=>history(1);
+$('reset').onclick=()=>{if(confirm('Khôi phục mặc định? Có thể hoàn tác.'))commit(defaults(),'Đã khôi phục')};
+$('copyProfile').onclick=()=>guarded(()=>copyProfile(config,mode,mode==='portrait'?'fullscreen':'portrait'),'Đã sao chép sang profile còn lại');
+$('resetSim').onclick=()=>{clearTimeout(tapTimer);state=stateDefault();position=82;controls=true;closed=false;logs=[];render();scheduleHide()};
+$('inspectorTabs').onclick=e=>{const target=e.target.closest('[data-tab]');if(target){tab=target.dataset.tab;renderInspector()}};
+$('viewMode').onclick=e=>{const target=e.target.closest('[data-view]');if(target){clearTimeout(tapTimer);view=target.dataset.view;controls=true;render();scheduleHide()}};
+$('import').onclick=()=>importDialog();$('fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>96000)throw Error('Tệp quá lớn');const raw=await f.text();const t=$('dialogContent').querySelector('textarea');if($('dialog').open&&t)t.value=raw;else importDialog(raw)}catch(err){toast(err.message)}finally{e.target.value=''}};
+$('export').onclick=download;
+$('android').onclick=()=>{const body=el('div');body.append(el('p','','Áp dụng trực tiếp bằng importer native có sẵn trên BiliDub 0.13.7 trở lên nếu hỗ trợ schema v1. Không cài APK hoặc mở cổng mạng.'));const list=el('ol');for(const msg of ['Sao chép toàn bộ JSON bên dưới.','Mở video trên BiliDub Android → bánh răng → Giao diện động · JSON.','Dán thay toàn bộ nội dung → Áp dụng.','Nếu cần khôi phục, chọn Mặc định → Áp dụng.'])list.append(el('li','',msg));body.append(list);const t=el('textarea','json-text');t.value=serialize(config);t.readOnly=true;t.style.height='170px';body.append(t);const actions=el('div','modal-actions');actions.append(btn('Xuất tệp',download),btn('Sao chép JSON',()=>copy(t.value),'primary'));body.append(actions);dialog('Preview trên Android',body)};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea,select')){e.preventDefault();history(e.shiftKey?1:-1)}});
+render();
+
+</script>
+</body></html>

@@ -1,0 +1,10 @@
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+const root=new URL('../',import.meta.url);
+const read=name=>readFileSync(new URL(name,root),'utf8');
+const script=['contract.js','model.js','simulator.js','studio.js'].map(name=>read(name).replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'')+(name==='contract.js'?'\nconst C=contract;':'')).join('\n');
+const html=read('index.html').replace('<link rel="stylesheet" href="studio.css">',()=>'<style>'+read('studio.css')+'</style>').replace('<script type="module" src="studio.js"></script>',()=>'<script>\n'+script.replace(/<\/script/gi,'<\\/script')+'\n</script>');
+const target=process.argv[2]||fileURLToPath(new URL('dist/BiliDub-UI-Studio.html',root));
+mkdirSync(new URL('dist/',root),{recursive:true});
+writeFileSync(target,html);
+console.log('Built '+target);
