@@ -13,11 +13,11 @@ final class HistoryOptions {
         sync.setText("Tự động lấy lịch sử và gửi tiến độ Bilibili");
         save.setChecked(HistoryRepository.enabled(host));
         sync.setChecked(HistoryRepository.syncEnabled(host));
-        for(Switch option:new Switch[]{save,sync}){option.setMinHeight(3*pad);box.addView(option);}
+        for(Switch option:new Switch[]{save}){option.setMinHeight(3*pad);box.addView(option);}
         save.setOnCheckedChangeListener((v,on)->HistoryRepository.setEnabled(host,on));
         sync.setOnCheckedChangeListener((v,on)->HistoryRepository.setSync(host,on));
         TextView note=new TextView(host);
-        note.setText("Lưu khi mở, đóng hoặc đổi video, cả khi đăng nhập. Lịch sử đồng bộ Bilibili vẫn tách riêng. Khi tắt lưu, ứng dụng ngừng gửi tiến độ mới.");
+        note.setText("Bilibili tự đồng bộ khi đăng nhập. Khi chưa đăng nhập và với X, lịch sử lưu trên thiết bị. Khi tắt lưu, ứng dụng ngừng gửi tiến độ mới.");
         box.addView(note);
         new AlertDialog.Builder(host).setTitle("Lịch sử xem").setView(box).setPositiveButton("Đóng",null).show();
     }
