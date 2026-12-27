@@ -17,11 +17,8 @@ assert {'screenSize','smallestScreenSize','screenLayout','orientation'} <= set(a
 assert main.count('new BrowsePanel(')==1 and 'new BrowsePanel(' not in overlay
 assert main.count('setContentView(')==1 and 'setContentView(' not in overlay
 assert 'shell.addView(browse.view)' not in overlay
-sources=(java/'Media3Sources.java').read_text()
-assert 'extends Activity' not in overlay and 'ExoPlayer player' in session and 'ExoPlayer player' not in overlay
-assert 'is.xyz.mpv' not in session and 'MpvRuntime' not in main
-assert 'new ExoPlayer.Builder' in sources and 'setLooper(Looper.myLooper())' in sources
-assert 'static final HandlerThread SERIAL' in session and 'new Handler(SERIAL.getLooper())' in session
+assert 'extends Activity' not in overlay and 'MPV mpv' in session and 'MPV mpv' not in overlay
+assert 'static final ScheduledThreadPoolExecutor SERIAL' in session
 assert 'HistoryRecorder.afterPending' in session and 'historyRecorder.enqueue' in session
 assert 'session.surfaceDestroyed(generation)' in overlay and 'detach()' in session
 assert 'framePending.compareAndSet(false,true)' in session
@@ -31,7 +28,7 @@ assert 'getApplicationContext()' in session and 'MainActivity' not in session
 assert 'getPropertyDouble(' not in overlay and 'loadfile' not in overlay
 assert 'NativeVideoActivity' not in (java/'PlaybackService.java').read_text()
 assert 'NativeVideoActivity' not in (java/'MediaOpenCoordinator.java').read_text()
-gradle=(app/'build.gradle').read_text()
+gradle=(root/'android-tts-bridge/app/build.gradle').read_text()
 assert "applicationId 'io.nmd29.bilidub'" in gradle
 version=re.search(r"(?m)^\s*versionName\s+'(\d+\.\d+\.\d+)'\s*$",gradle)
 code=re.search(r"(?m)^\s*versionCode\s+(\d+)\s*$",gradle)
@@ -56,11 +53,11 @@ if len(sys.argv)>1:
         helper=z.read(native[0])
         assert helper[:4]==b'\x7fELF' and len(helper)<2*1024*1024 and b'Java_io_nmd29_wvttsbridge_PiperPhones_ipa' in helper
         assert b'onnxruntime' not in helper and b'GNU GENERAL PUBLIC LICENSE' in z.read('assets/espeak-ng-COPYING.txt')
-        for n in ['classes.dex','AndroidManifest.xml','resources.arsc','okhttp3/internal/publicsuffix/publicsuffixes.gz','kotlin/kotlin.kotlin_builtins','META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory']:
+        for n in ['classes.dex','AndroidManifest.xml','resources.arsc','assets/cacert.pem','okhttp3/internal/publicsuffix/publicsuffixes.gz','kotlin/kotlin.kotlin_builtins','META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory']:
             assert n in names,n
         for f in (app/'src/main/assets').iterdir():
             assert z.read('assets/'+f.name)==f.read_bytes(),f.name
-print('PASS single player host, independent browse/overlay, serialized Media3 owner and Base package contract')
+print('PASS single player host, independent browse/overlay, serialized MPV owner and Base package contract')
 service=(java/'PlaybackService.java').read_text()
 assert 'new PlaybackSession(' in service and 'new PlaybackSession(' not in overlay
 assert 'session.observe(listener)' in service and 'session.unobserve(listener)' in service
@@ -71,38 +68,35 @@ print('PASS service ownership, observer handoff, retained-session wiring')
 assert 'progressGroup.addView(status)' not in overlay and 'root.addView(status,note)' in overlay
 assert 'PictureControls.apply' in overlay and 'if(!presentation.showsVideo())' in session
 assert 'watchDetails' not in overlay and 'panel.addView(progressRow' in overlay
-assert 'new MergingMediaSource(true,true,video,track(factory,source.audio))' in sources
-assert 'WebSource.HTTP.newBuilder()' in sources and 'followSslRedirects(false)' in sources
+assert 'mpv.command("loadfile",source.video,"replace")' in session and 'm.command("audio-add",selected.audio,"select")' in session
+assert all(all((method+'(m,"'+key+'"') not in session for method in ('option','requiredOption')) for key in ('cache','cache-secs','demuxer-max-bytes','demuxer-max-back-bytes','cache-on-disk'))
 assert 'getInt("mpvBufferMB",0)' not in session
 assert 'Spinner videoCache=' not in (java/'CacheOptions.java').read_text()
 assert 'for(int qn:new int[]{80,64,32,16})' not in overlay
 assert 'qualities=StreamQuality.merge(qualities,fresh)' not in session and 'source.refreshMedia(media,StreamQuality.AUTO)' in session
-assert 'OkHttpDataSource.Factory' in sources and 'setDefaultRequestProperties' in sources
-assert 'media.matches(duration)' in session and 'playback.adoptWebDuration(id,duration)' in session
-assert 'PlaybackService.webTimelineReady(media)' in session and 'WebStreamResolver.sameOrigin(' in sources
-assert 'MimeTypes.APPLICATION_M3U8' in sources and 'MimeTypes.APPLICATION_MPD' in sources
-assert 'isHttps()' in sources and 'CookieJar' not in sources
-assert 'headers.put("Accept-Encoding","identity")' in sources and 'Range: bytes=' not in sources
+assert 'requiredOption(m,"curl-enabled","no")' in session and 'curl-max-request-size' not in session
+assert 'requiredOption(m,"stream-lavf-o","initial_request_size=1048576,request_size=1048576,multiple_requests=1,short_seek_size=1048576,reconnect=0")' in session
+assert 'requiredOption(m,"http-header-fields","Accept-Encoding: identity")' in session and 'Range: bytes=' not in session
 assert not (java/'VideoRangeRelay.java').exists() and not (java/'VideoRangeStore.java').exists() and 'transport(' not in session
 assert 'smoothScrollTo(0,0)' not in (java/'HomePanel.java').read_text()
 assert 'GesturePolicy.dismissMini' in overlay and 'clearSamples' in (java/'DiskCache.java').read_text()
 assert 'beginStartupRefresh' not in session and 'mp4Startup' not in session
 assert not (java/'StreamRecovery.java').exists() and not (java/'StartupSources.java').exists() and not (java/'BiliCdnProbe.java').exists()
-print('PASS PiP wiring, stable seek layout, direct Media3 and native cache without CDN fallback')
+print('PASS PiP wiring, stable seek layout, direct MPV and native cache without CDN fallback')
 assert 'request.action!=VideoOpenRequest.Action.OPEN' in main
 assert 'HistoryRepository.resumePosition' in (java/'MediaOpenCoordinator.java').read_text()
 assert 'new LoadingVideoFrame' in overlay and 'resumeAt=opening.position()' in overlay
 print('PASS automatic resume and loading gesture wiring')
 assert 'VideoSurfaceState<Surface>' in session and 'session.surfaceSize(generation,w,height)' in overlay
-assert 'player.setVideoSurface(target.surface)' in session and 'player.clearVideoSurface(attachedSurface)' in session
+assert 'videoProperty(m,"vid","auto")' in session and 'videoProperty(mpv,"vid","no")' in session
 assert 'VideoOutputHealth' in session and 'session.restoreVideo()' in overlay
-assert 'setMediaSource' not in session.split('private void restoreVideoOutput(',1)[1].split('private void checkVideoOutput(',1)[0]
+assert 'loadfile' not in session.split('private void restoreVideoOutput(',1)[1].split('private void checkVideoOutput(',1)[0]
 print('PASS generation-bound surface callbacks and independent video-output recovery')
 
 # True DASH Surface loss may suspend video only; no audio selection, load or pause.
-detach=session.split('private void detach(){',1)[1].split('String videoDecoder()',1)[0]
-assert all(x not in detach for x in ('setMediaSource','seekTo','pause()','stop()','release()'))
-assert 'attachedGeneration!=target.generation' in session
+detach=session.split('private void detach(){',1)[1].split('private boolean suspendIndependentVideo(',1)[0]
+assert '\"vid\"' not in detach and '\"aid\"' not in detach and 'loadfile' not in detach and '\"pause\"' not in detach
+assert 'restoreVideoTrack||"no".equals(m.getPropertyString("vid"))' in session
 assert 'if(!mayPlay())pauseHiddenWorker()' in session and 'session.enableBackgroundAudio();' in overlay
 assert 'private volatile BackgroundPolicy.Presentation presentation' in session
 print('PASS independent background transition, guarded hidden pause and atomic PiP presentation')
@@ -123,14 +117,14 @@ assert "PlaybackService.previewAndroid" not in main and "PlaybackService.preview
 assert "new TtsPreview(this)" in main and "startForegroundService" not in main
 assert "pauseSampling();" in session and "refreshBudget" not in session
 assert "new BiliSource(app,trace,deadline)" not in session and "awaitReady" in (java/"MediaOpenCoordinator.java").read_text()
-assert 'BiliPlaySession.REFERER' in sources and 'headers.put("Cookie"' not in sources
+assert 'requiredOption(m,"referrer",BiliPlaySession.REFERER)' in session and 'requiredOption(m,"cookies","no")' in session
 assert "return raw;" in (java/"NativeMedia.java").read_text()
 assert "PlaybackService" not in (java/"TtsPreview.java").read_text()
 print("PASS independent TTS preview, no CDN fallback and stream headers")
 
 source=(java/'BiliSource.java').read_text();play=(java/'BiliPlaySession.java').read_text();streams=(java/'StreamQuality.java').read_text()
 assert 'player/wbi/playurl?bvid=' in source and 'setQueryParameter("platform","pc")' not in play
-assert 'BiliPlaySession.API_UA' in source and 'BiliPlaySession.PLAYBACK_UA' in sources
+assert 'BiliPlaySession.API_UA' in source and 'BiliPlaySession.PLAYBACK_UA' in session
 assert '/x/frontend/finger/spi' in source and 'BiliCookie.withDevice' in source
 assert 'setQueryParameter("fnval","4048")' in play and 'setQueryParameter("web_location","1315873")' in play
 assert 'return playExact(fetch,path,pgc,qn,false)' in source and 'Math.min(requested,granted)' in source
@@ -160,7 +154,11 @@ assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'linesList=new Li
 assert 'list.addHeaderView(about,null,false)' in related and 'i-list.getHeaderViewsCount()' in related
 assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
 projection=(java/'SessionPlayer.java').read_text()
-assert 'setArtworkData' in projection and 'COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM' in projection and 'handleSeek(' in projection and 'session.seekAbsolute(position/1000.0)' in service and 'CoverLoader.load(this,m.cover' in service
+assert 'extends SimpleBasePlayer' in projection and 'setArtworkData' in projection and 'handleSeek(' in projection
+assert 'session.seekAbsolute(position/1000.0)' in service and 'CoverLoader.load(this,m.cover' in service
+assert 'androidx.media3.session.MediaSession.Builder' in service and 'getPlatformToken()' in service
+assert 'sessionPlayer.release()' in service and 'sessionPlayer.update(state,seconds,speed)' in service
+assert 'media3-exoplayer' not in (root/'android-tts-bridge/app/build.gradle').read_text()
 picture=(java/'PictureControls.java').read_text()
 assert 'builder.setActions(actions)' in picture and 'PendingIntent.getService' in picture and 'FLAG_IMMUTABLE' in picture
 assert 'AUDIO_ONLY' in picture and 'putExtra("session",id)' in picture
@@ -171,16 +169,16 @@ print('PASS dedicated search, draggable sheets and native system-menu PiP action
 assert 'setAutoEnterEnabled' in overlay and 'setSourceRectHint(rect)' in overlay
 assert 'if(!inSystemPip())return; // keep original bounds' in overlay
 assert 'if(pipChromeHidden())' in overlay and 'hidePipChrome()' in overlay
-assert 'Player.DISCONTINUITY_REASON_SEEK' in session and 'Player.STATE_READY)restartEvent' in session
+assert 'VIDEO_RECONFIG=17, SEEK=20, PLAYBACK_RESTART=21' in session
 assert 'timing.sample(real,r,now,seekNow,seekEvent,restartEvent)' in session
 assert 'put("seek",jumped)' in session
 assert 'Boolean.TRUE.equals(buffering),waiting&&timing.requested()' in session
 assert 'if(attachedGeneration==generation)detach()' in session
-print("PASS native PiP preparation, distinct buffering/seek, Media3 restart tracking and generation-exact retire")
+print("PASS native PiP preparation, distinct buffering/seek, MPV restart tracking and generation-exact retire")
 
 # Review 2: no native worker wait on the UI, no PiP-sized hint, no watchdog on transition.
 retire=session.split('void surfaceDestroyed(long generation)',1)[1].split('void surfaceSize(',1)[0]
-assert '.get(' not in retire and 'worker.post(' in retire and 'if(attachedGeneration==generation)detach()' in retire
+assert '.get(' not in retire and 'worker.execute(' in retire and 'if(attachedGeneration==generation)detach()' in retire
 assert 'current.canCheckOutput()' in session and 'current!=observedPresentation' in session
 assert 'attachedHeight=target.height;outputTransition()' in session
 assert 'pipChromeHidden()||pipBoundsPending' in overlay and 'OnPreDrawListener' in overlay
@@ -206,13 +204,13 @@ assert (root/'android-tts-bridge/app/src/main/res/drawable/ic_pip_audio.xml').ex
 print('PASS native headphone action, retained audio-only session and geometry-first reattachment')
 
 # Independent DASH audio is not globally sought when the real Surface disappears.
-resume=session.split('private void attach(){',1)[1].split('private void detach(){',1)[0]
-assert 'outputMode()!=MediaMode.VIDEO' in resume and 'target.surface.isValid()' in resume
-assert 'setVideoSurface' in resume and 'if(!target.hasGeometry())return' in resume
-assert all(x not in resume for x in ('setMediaSource','seekTo','pause()','stop()','release()'))
-assert 'androidx.media3.session.MediaSession.Builder' in service and 'getPlatformToken()' in service
-assert 'sessionPlayer.release()' in service and 'sessionPlayer.update(state,seconds,speed)' in service
-assert 'extends SimpleBasePlayer' in (java/'SessionPlayer.java').read_text()
+suspend=session.split('private boolean suspendIndependentVideo(',1)[1].split('String videoDecoder()',1)[0]
+assert 'selected.audio.isEmpty()' in suspend and '!hasAudio(m)' in suspend and 'changingQuality' in suspend
+assert suspend.index('videoProperty(m,"force-window","no")') < suspend.index('videoProperty(m,"vid","no")')
+assert 'if(outputMode()!=MediaMode.VIDEO||!suspendIndependentVideo(m))' in detach
+resume=session.split('if(suspendedVideoTrack!=null){',1)[1].split('}else{',1)[0]
+assert 'videoProperty(m,"vid",track)' in resume and 'videoProperty(m,"vo"' not in resume
+assert all(x not in suspend+resume for x in ('"aid"','"pause"','loadfile','seekCommand('))
 assert 'host.dismissUiDialogs();' in overlay.split('private void hidePipChrome(){',1)[1].split('private boolean pipAvailable()',1)[0]
 assert 'onPause(){resumed=false;dismissUiDialogs();' in main and 'if(pip)dismissUiDialogs();' in main
 assert 'new android.app.AlertDialog.Builder(host)' not in overlay
@@ -342,8 +340,8 @@ assert 'if(resetTab)transcript.setTranslationY(0)' in overlay and 'old.cancel()'
 print('PASS relative seek and synchronized tab minimize presentation')
 
 # Manual modes: audio opens only a separately returned DASH URL; synthetic TTS clock never opens a transport.
-assert 'if(mode==MediaMode.AUDIO)return track(factory,source.audio)' in sources
-assert 'output==MediaMode.VIDEO&&!source.audio.isEmpty()' in session
+assert 'mpv.command("loadfile",source.audio,"replace")' in session
+assert 'mode==MediaMode.VIDEO&&!selected.audio.isEmpty()' in session
 assert 'releaseTransport();' in session and 'sampleNarration();return;' in session
 assert 'void modeMenu()' in overlay and 'void playbackMenu()' in overlay
 

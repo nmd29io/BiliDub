@@ -15,7 +15,7 @@ public final class RuntimeManagerActivity extends Activity {
 
     private final EnumMap<RuntimeModule,Card> cards=new EnumMap<>(RuntimeModule.class);
     private PiperCatalog.Job task;
-    private Button cancel,asr,models;
+    private Button cancel,continueButton,asr,models;
     private ProgressBar progress;
     private TextView status;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -40,6 +40,7 @@ public final class RuntimeManagerActivity extends Activity {
             if(module==RuntimeModule.PIPER)models=button(root,"Quản lý model Piper",()->TtsChoices.piperModels(this),false);
         }
         divider(root);label(root,"Sherpa-ONNX · TTS / ASR / VAD",18);asr=button(root,"Runtime dùng chung và model ASR",()->startActivity(new Intent(this,AsrModelsActivity.class)),false);
+        continueButton=button(root,"Mở video",this::continueVideo,false);
         button(root,"Quay lại",this::onBackPressed,false);refresh();
         if("PIPER".equals(getIntent().getStringExtra("module")))scroll.post(()->scroll.smoothScrollTo(0,cards.get(RuntimeModule.PIPER).heading.getTop()));
     }
@@ -56,8 +57,8 @@ public final class RuntimeManagerActivity extends Activity {
             more=button(actions,"Tùy chọn ⋮",()->options(this),true);
         }
         void refresh(){
-            boolean installed=module.installed(RuntimeManagerActivity.this),bundled=module.bundled(RuntimeManagerActivity.this),supported=PiperNativePack.supported();
-            state.setText(!supported?"Không hỗ trợ ARM64":bundled?"Đã tích hợp":module.damaged()?"Runtime lỗi · cần sửa":installed?String.format(Locale.US,"Đã cài · %.1f MiB",module.bytes(RuntimeManagerActivity.this)/1048576d):"Chưa cài");
+            boolean installed=module.installed(RuntimeManagerActivity.this),bundled=module.bundled(RuntimeManagerActivity.this),supported=MpvRuntime.supported();
+            state.setText(!supported?"Không hỗ trợ ARM64":bundled?"Đã tích hợp":module.damaged()?"Runtime lỗi · cần sửa":installed&&module==RuntimeModule.MPV&&MpvRuntime.restartRequired()?"Đã cài · buộc dừng app rồi mở lại":installed?String.format(Locale.US,"Đã cài · %.1f MiB",module.bytes(RuntimeManagerActivity.this)/1048576d):"Chưa cài");
             primary.setText(bundled?"Đã tích hợp":module.damaged()?"Sửa runtime":installed?"Kiểm tra":"Tải · "+module.downloadSize);
             primary.setEnabled(task==null&&supported&&!bundled);more.setEnabled(task==null&&supported&&!bundled);
         }
@@ -67,12 +68,13 @@ public final class RuntimeManagerActivity extends Activity {
         for(Card c:cards.values())c.refresh();
         boolean busy=task!=null;models.setEnabled(!busy);asr.setEnabled(!busy);
         cancel.setVisibility(busy?View.VISIBLE:View.GONE);cancel.setEnabled(busy);progress.setVisibility(busy?View.VISIBLE:View.GONE);
+        continueButton.setVisibility(MpvRuntime.available(this)&&getIntent().getStringExtra("raw")!=null?View.VISIBLE:View.GONE);continueButton.setEnabled(!busy&&MpvRuntime.usable(this));
     }
     private void primaryAction(Card c){
         if(c.module.damaged()||!c.module.installed(this)){
             if(!safeMutation())return;
             new AlertDialog.Builder(this).setTitle("Tải "+c.module.title+"?").setMessage("Dung lượng tải "+c.module.downloadSize+". Xác minh SHA-256 trước khi cài.").setPositiveButton("Tải",(d,i)->download(c)).setNegativeButton("Hủy",null).show();
-        }else run(c,"Đang kiểm tra…",j->c.module.verify(this),"Runtime hợp lệ",true);
+        }else run(c,"Đang kiểm tra…",j->c.module.verify(this),"Runtime hợp lệ",true,false);
     }
     private boolean safeMutation(){
         if(task!=null)return false;
@@ -83,17 +85,17 @@ public final class RuntimeManagerActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(c.module.title).setItems(choices.toArray(new String[0]),(d,i)->{
             if(!safeMutation())return;
             if(i==0){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),20+c.module.ordinal());}catch(Exception e){status.setText("Không mở được trình chọn tệp");status.setVisibility(View.VISIBLE);}}
-            else new AlertDialog.Builder(this).setTitle("Xóa "+c.module.title+"?").setMessage("Giữ nguyên model, lịch sử và cache. Cần cài lại runtime để sử dụng.").setPositiveButton("Xóa",(x,y)->{if(safeMutation())run(c,"Đang xóa…",j->c.module.remove(this),"Đã xóa runtime",false);}).setNegativeButton("Hủy",null).show();
+            else new AlertDialog.Builder(this).setTitle("Xóa "+c.module.title+"?").setMessage("Giữ nguyên model, lịch sử và cache. Cần cài lại runtime để sử dụng.").setPositiveButton("Xóa",(x,y)->{if(safeMutation())run(c,"Đang xóa…",j->c.module.remove(this),"Đã xóa runtime",false,false);}).setNegativeButton("Hủy",null).show();
         }).show();
     }
     private void download(Card c){
         if(!safeMutation())return;
         run(c,"Đang tải…",j->c.module.download(this,j,(n,t)->runOnUiThread(()->{
             if(task!=j||isDestroyed()||j.canceled)return;progress.setIndeterminate(false);progress.setProgress((int)(100*n/Math.max(1,t)));status.setText(String.format(Locale.US,"%s · %.1f / %.1f MiB",c.module.title,n/1048576d,t/1048576d));
-        })),"Đã sẵn sàng",false);
+        })),"Đã sẵn sàng",false,true);
     }
     interface Work {void run(PiperCatalog.Job j)throws Exception;}
-    private void run(Card c,String message,Work work,String success,boolean verification){
+    private void run(Card c,String message,Work work,String success,boolean verification,boolean resumeVideo){
         if(task!=null)return;boolean mutation=!verification;if(mutation&&!RuntimeAccess.beginMutation(PlaybackService.currentMedia()!=null)){status.setText("Runtime đang được sử dụng");status.setVisibility(View.VISIBLE);return;}PiperCatalog.Job j=new PiperCatalog.Job();task=j;status.setText(c.module.title+" · "+message);status.setVisibility(View.VISIBLE);refresh();progress.setIndeterminate(true);
         new Thread(()->{
             String result;boolean ok=false;
@@ -105,15 +107,18 @@ public final class RuntimeManagerActivity extends Activity {
             runOnUiThread(()->{if(isDestroyed()||isFinishing()||task!=j)return;
                 task=null;
                 status.setText(c.module.title+" · "+note);Toast.makeText(this,status.getText(),Toast.LENGTH_SHORT).show();refresh();
+                if(done&&resumeVideo&&c.module==RuntimeModule.MPV)continueVideo();
             });
         },"runtime-"+c.module.name().toLowerCase(Locale.ROOT)).start();
     }
-
+    private void continueVideo(){
+        String raw=getIntent().getStringExtra("raw");if(raw!=null&&task==null&&MpvRuntime.usable(this)){MediaOpenCoordinator.open(this,raw,getIntent().getDoubleExtra("resumeAt",-1));finish();}
+    }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);int index=code-20;
         if(index<0||index>=RuntimeModule.values().length||result!=RESULT_OK||data==null||data.getData()==null||!safeMutation())return;
         Card c=cards.get(RuntimeModule.values()[index]);Uri uri=data.getData();
-        run(c,"Đang xác minh…",j->{try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Không đọc được ZIP");c.module.install(this,in,j);}},"Đã sẵn sàng",false);
+        run(c,"Đang xác minh…",j->{try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Không đọc được ZIP");c.module.install(this,in,j);}},"Đã sẵn sàng",false,true);
     }
     @Override public void onBackPressed(){if(task!=null){Toast.makeText(this,"Hủy tác vụ trước khi quay lại",Toast.LENGTH_SHORT).show();return;}super.onBackPressed();}
     @Override protected void onDestroy(){if(task!=null)task.cancel();super.onDestroy();}

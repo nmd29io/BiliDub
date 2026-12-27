@@ -33,6 +33,7 @@ get(){
 }
 get okhttp.jar "$central/com/squareup/okhttp3/okhttp/3.14.9/okhttp-3.14.9.jar" 2570fab55515cbf881d7a4ceef49fc515490bc027057e666776a2832465aeca0
 get okio.jar "$central/com/squareup/okio/okio/1.17.2/okio-1.17.2.jar" f80ce42d2ffac47ad4c47e1d6f980d604d247ceb1a886705cf4581ab0c9fe2b8
+get mpv.aar "$central/io/github/abdallahmehiz/mpv-android-lib-android/0.2.1/mpv-android-lib-android-0.2.1.aar" 2d52aae094ae873e09441f9936b381a119e38c48b7a645c63cb9a049a20dab9a
 get sherpa.aar 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar' 0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087
 
 get jsoup.jar "$central/org/jsoup/jsoup/1.21.2/jsoup-1.21.2.jar" f05496e255734759f0d4b5632da7b24f81313147c78c69e90ad045d096191344

@@ -8,7 +8,7 @@ import java.util.function.LongSupplier;
 final class SessionTrace {
     static final String PREF="deepDiagnostics";
     enum Count { PLAYURL, OTHER_HTTP, STREAM_HIT, STREAM_WRITE, SUB_START, SUB_END, SUB_CANCEL,
-        PLAYER_INIT, PLAYER_CLOSE, VIDEO_LOAD, AUDIO_ADD, FALLBACK, REFRESH, QUALITY, SEEK,
+        MPV_INIT, MPV_CLOSE, VIDEO_LOAD, AUDIO_ADD, FALLBACK, REFRESH, QUALITY, SEEK,
         SURFACE_CREATE, SURFACE_ATTACH, SURFACE_DESTROY, SURFACE_DETACH, OUTPUT_RECOVERY,
         CUE_RENDER, CUE_CANCEL, MEMORY_HIT, TRANSLATE_REQUEST, TRANSLATE_HIT, TRANSLATE_WRITE,
         TTS_SYNTH, TTS_HIT, TTS_WRITE, HISTORY_OPEN, HISTORY_SAVE }
@@ -21,7 +21,7 @@ final class SessionTrace {
     private final long start,startCpu;
     private final long[] counts;
     private long resolved=-1,handoff=-1,ready=-1,workerCount,workerTotal,workerMax,queueMax;
-    private boolean ended,failed,playerDone,serviceDone;
+    private boolean ended,failed,mpvDone,serviceDone;
     SessionTrace(boolean enabled,LongSupplier clock,LongSupplier cpu,Consumer<String> output){
         this.enabled=enabled;this.clock=clock;this.cpu=cpu;this.output=output;
         id=enabled?NEXT.incrementAndGet():0;start=enabled?clock.getAsLong():0;startCpu=enabled?cpu.getAsLong():0;
@@ -37,7 +37,7 @@ final class SessionTrace {
     void ready(){if(enabled)synchronized(this){if(!ended&&ready<0){ready=elapsed();report("ready");}}}
     void failed(){if(enabled)synchronized(this){if(!ended&&!failed){failed=true;report("error");}}}
     void finish(String state){if(enabled)synchronized(this){if(!ended){ended=true;report(state);}}}
-    void closePart(boolean player){if(enabled)synchronized(this){if(player)playerDone=true;else serviceDone=true;if(playerDone&&serviceDone)finish("closed");}}
+    void closePart(boolean mpv){if(enabled)synchronized(this){if(mpv)mpvDone=true;else serviceDone=true;if(mpvDone&&serviceDone)finish("closed");}}
     private long elapsed(){return Math.max(0,clock.getAsLong()-start);}
     private long n(Count c){return counts[c.ordinal()];}
     private void line(String s){output.accept("Trace #"+id+" · "+s);}
@@ -45,11 +45,11 @@ final class SessionTrace {
         Runtime rt=Runtime.getRuntime();long heap=(rt.totalMemory()-rt.freeMemory())/1048576L;
         line(state+" · resolve="+resolved+"ms handoff="+handoff+"ms ready="+ready+"ms elapsed="+elapsed()+"ms processCPU="+Math.max(0,cpu.getAsLong()-startCpu)+"ms javaHeap="+heap+"MiB");
         line("HTTP · playurl="+n(Count.PLAYURL)+" other="+n(Count.OTHER_HTTP)+" streamHit="+n(Count.STREAM_HIT)+" store="+n(Count.STREAM_WRITE)+" refresh="+n(Count.REFRESH)+" subStart/Done/Cancel="+n(Count.SUB_START)+"/"+n(Count.SUB_END)+"/"+n(Count.SUB_CANCEL));
-        line("Media3 · init/close="+n(Count.PLAYER_INIT)+"/"+n(Count.PLAYER_CLOSE)+" prepare="+n(Count.VIDEO_LOAD)+" mergedAudio="+n(Count.AUDIO_ADD)+" fallback="+n(Count.FALLBACK)+" quality="+n(Count.QUALITY)+" seek="+n(Count.SEEK)+" outputRecovery="+n(Count.OUTPUT_RECOVERY));
+        line("MPV · init/close="+n(Count.MPV_INIT)+"/"+n(Count.MPV_CLOSE)+" loadfile="+n(Count.VIDEO_LOAD)+" audio-add="+n(Count.AUDIO_ADD)+" fallback="+n(Count.FALLBACK)+" quality="+n(Count.QUALITY)+" seek="+n(Count.SEEK)+" outputRecovery="+n(Count.OUTPUT_RECOVERY));
         line("Surface · create/attach/detach/destroy="+n(Count.SURFACE_CREATE)+"/"+n(Count.SURFACE_ATTACH)+"/"+n(Count.SURFACE_DETACH)+"/"+n(Count.SURFACE_DESTROY)+" · worker n="+workerCount+" total="+workerTotal+"ms max="+workerMax+"ms queueMax="+queueMax+"ms");
         line("Speech · cue="+n(Count.CUE_RENDER)+" cancel="+n(Count.CUE_CANCEL)+" RAMhit="+n(Count.MEMORY_HIT)+" translateBatch/hit/writeCall="+n(Count.TRANSLATE_REQUEST)+"/"+n(Count.TRANSLATE_HIT)+"/"+n(Count.TRANSLATE_WRITE)+" TTS synth/hit/write="+n(Count.TTS_SYNTH)+"/"+n(Count.TTS_HIT)+"/"+n(Count.TTS_WRITE));
         line("History · open/save="+n(Count.HISTORY_OPEN)+"/"+n(Count.HISTORY_SAVE));
         if(n(Count.SUB_START)>n(Count.SUB_END))line("Kiểm tra · subtitle worker chưa báo kết thúc tại mốc này");
-        if(n(Count.VIDEO_LOAD)>1+n(Count.FALLBACK)+n(Count.QUALITY)||n(Count.PLAYER_INIT)>1)line("Kiểm tra · có thể mở luồng/runtime lặp; đối chiếu lần đổi chất lượng và phục hồi");
+        if(n(Count.VIDEO_LOAD)>1+n(Count.FALLBACK)+n(Count.QUALITY)||n(Count.MPV_INIT)>1)line("Kiểm tra · có thể mở luồng/runtime lặp; đối chiếu lần đổi chất lượng và phục hồi");
     }
 }

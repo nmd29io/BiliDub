@@ -7,7 +7,6 @@ import java.util.*;
 
 /** Read-only inventory plus opt-in/startup cleanup of explicitly recognized abandoned transfer files. */
 final class StorageInventory {
-    private static final String LEGACY_PLAYER="mpv-0.2.1-arm64-r1";
     private static final long AGE=24L*60*60*1000;
     private static final String UUID="[a-fA-F0-9-]{32,36}";
     static long bytes(File f){
@@ -23,7 +22,7 @@ final class StorageInventory {
     private static boolean runtimeTemp(String name,String base){return name.matches(java.util.regex.Pattern.quote(base)+"\\.(?:stage|old|deleted)-"+UUID);}
     private static boolean temp(File f,File files,File cache){
         String n=f.getName();File parent=f.getParentFile();
-        if(files.equals(parent))return runtimeTemp(n,LEGACY_PLAYER)||runtimeTemp(n,PiperNativePack.ID)||"piper-espeak-stage".equals(n)||"settings.tmp".equals(n)||"piperhub-vi.json.tmp".equals(n)||"nghitts-vi.json.tmp".equals(n);
+        if(files.equals(parent))return runtimeTemp(n,MpvRuntimePack.ID)||runtimeTemp(n,PiperNativePack.ID)||"piper-espeak-stage".equals(n)||"settings.tmp".equals(n)||"piperhub-vi.json.tmp".equals(n)||"nghitts-vi.json.tmp".equals(n);
         if(new File(files,"piper-models").equals(parent)||new File(files,"asr-models").equals(parent))return n.matches("tmp-"+UUID);
         if(new File(files,"asr-runtime-"+AsrRuntime.VERSION).equals(parent))return n.matches("sherpa-[0-9]+\\.(?:aar|so)");
         if(new File(files,AudioCacheMigration.DIRECTORY).equals(parent)||new File(cache,AudioCacheMigration.DIRECTORY).equals(parent))return n.endsWith(".tmp")||n.endsWith(".new");
@@ -43,7 +42,7 @@ final class StorageInventory {
     private static boolean safe(Context c,File f,long now){
         if(newest(f)<=0||now-newest(f)<AGE)return false;
         String n=f.getName();
-        if(runtimeTemp(n,LEGACY_PLAYER)&&!n.contains(".deleted-"))return false;
+        if(runtimeTemp(n,MpvRuntimePack.ID)&&!n.contains(".deleted-"))return MpvRuntimePack.available(MpvRuntime.directory(c));
         if(runtimeTemp(n,PiperNativePack.ID)&&!n.contains(".deleted-"))return PiperNativePack.available(c);
         // A completed stage or model could be recoverable; don't erase it automatically.
         if(new File(f,".complete").exists()||new File(f,"verified").exists())return false;
@@ -77,7 +76,7 @@ final class StorageInventory {
         File files=c.getFilesDir(),cache=c.getCacheDir(),root=c.getDataDir();
         Snapshot s=new Snapshot();
         long total=bytes(root);s.cache=bytes(cache)+bytes(c.getCodeCacheDir());s.data=Math.max(0,total-s.cache);
-        s.put("mpv",bytes(new File(c.getFilesDir(),LEGACY_PLAYER)));s.put("piper",bytes(PiperNativePack.directory(c)));
+        s.put("mpv",bytes(MpvRuntime.directory(c)));s.put("piper",bytes(PiperNativePack.directory(c)));
         s.put("sherpa",bytes(new File(files,"asr-runtime-"+AsrRuntime.VERSION)));s.put("espeak",bytes(new File(files,"piper-espeak-0295dce")));
         s.put("asrModels",bytes(new File(files,"asr-models")));s.put("piperModels",bytes(new File(files,"piper-models")));
         Map<String,String> seen=new HashMap<>();
@@ -112,4 +111,3 @@ final class StorageInventory {
         return s;
     }
 }
-

@@ -37,7 +37,7 @@ final class CacheOptions {
             TextView hint=text("Model, runtime và tài khoản được giữ riêng; cache Android có thể tự dọn khi thiếu bộ nhớ.",12,false);hint.setPadding(0,dp(7),0,0);summary.addView(hint);
             groups=column();box.addView(groups);
             LinearLayout runtime=group("runtime","Runtime",false);
-            item(runtime,"mpv","MPV cũ",null,null);item(runtime,"piper","Piper",null,null);item(runtime,"sherpa","Sherpa",null,null);item(runtime,"espeak","eSpeak riêng",null,null);
+            item(runtime,"mpv","MPV",null,null);item(runtime,"piper","Piper",null,null);item(runtime,"sherpa","Sherpa",null,null);item(runtime,"espeak","eSpeak riêng",null,null);
             action(runtime,"Quản lý runtime",()->a.startActivity(new Intent(a,RuntimeManagerActivity.class)));
             LinearLayout models=group("models","Model offline",false);
             item(models,"asrModels","ASR", "Quản lý",()->a.startActivity(new Intent(a,AsrModelsActivity.class)));
@@ -51,7 +51,7 @@ final class CacheOptions {
             action(caches,"Xóa cache Bilibili / X / web",()->confirm("Xóa cache Bilibili / X / web?","Xóa danh sách, vị trí cuộn, ảnh và dịch tiêu đề. Không xóa lịch sử xem.",()->FeedCache.clearAll(a)));
             item(caches,"subtitles","Phụ đề gốc","Xóa",()->confirm("Xóa phụ đề gốc?","Giữ bản dịch, TTS và lịch sử.",subtitles::clear));
             item(caches,"asr","Kết quả ASR","Xóa",()->confirm("Xóa cache ASR?","Giữ model ASR và TTS.",()->AsrSegmentCache.clear(a)));
-            item(caches,"mpvCache","Bộ đệm MPV cũ",null,null);item(caches,"otherCache","Cache khác",null,null);
+            item(caches,"mpvCache","Bộ đệm MPV",null,null);item(caches,"otherCache","Cache khác",null,null);
             item(caches,"audioOther","File phụ cache audio",null,null);
             LinearLayout persistent=group("data","Dữ liệu khác",false);
             item(persistent,"translation","Database bản dịch","Xóa",()->confirm("Xóa bản dịch đã lưu?","Không xóa lịch sử, model hoặc cài đặt.",disk::clearTranslation));
@@ -66,7 +66,7 @@ final class CacheOptions {
             details=column();extra.addView(details);
             TextView settings=text("Giới hạn cache TTS",14,true);settings.setPadding(0,dp(14),0,dp(5));box.addView(settings);
             audio=spinner(a,box,limits,prefs.getInt("audioCacheMB",128));
-            TextView note=text("Dung lượng là chiều dài file thực tế, có thể chênh lệch với số liệu Android. Media3 không dùng runtime MPV cũ.",12,false);note.setPadding(0,dp(6),0,0);box.addView(note);
+            TextView note=text("Dung lượng là chiều dài file thực tế, có thể chênh lệch với số liệu Android. MPV giữ bộ đệm mặc định.",12,false);note.setPadding(0,dp(6),0,0);box.addView(note);
         }
         int dp(int n){return UiStyle.dp(a,n);}
         LinearLayout column(){LinearLayout x=new LinearLayout(a);x.setOrientation(LinearLayout.VERTICAL);return x;}
