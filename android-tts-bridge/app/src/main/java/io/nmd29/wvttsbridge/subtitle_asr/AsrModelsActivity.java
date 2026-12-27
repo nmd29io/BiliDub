@@ -28,12 +28,12 @@ public final class AsrModelsActivity extends Activity {
     private TextView message;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private TextView text(String s,int size){TextView t=new TextView(this);t.setTextSize(size);t.setText(s);return t;}
-    private Button button(String s,Runnable r){Button b=UiStyle.action(this);b.setAllCaps(false);b.setMinHeight(dp(48));b.setText(s);b.setOnClickListener(v->r.run());return b;}
+    private Button button(String s,Runnable r){Button b=UiStyle.action(this);b.setAllCaps(false);b.setMinHeight(dp(UiStyle.uiNumber(this,"managerButtonDp")));b.setText(s);b.setOnClickListener(v->r.run());return b;}
     @Override protected void onCreate(Bundle b){super.onCreate(b);UiStyle.window(this);render("");}
     private void render(String note){
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(16),dp(18),dp(16),dp(16));scroll.addView(body);setContentView(scroll);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout body=new LinearLayout(this);body.setOrientation(1);int pad=dp(UiStyle.uiNumber(this,"managerPaddingDp"));body.setPadding(pad,dp(18),pad,dp(16));scroll.addView(body);setContentView(scroll);
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=text("Nhận dạng âm thanh",24);title.setTypeface(null,android.graphics.Typeface.BOLD);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));head.addView(button("Đóng",this::finish));body.addView(head);
+        TextView title=text("Nhận dạng âm thanh",24);title.setTypeface(null,android.graphics.Typeface.BOLD);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));Button close=button("Đóng",this::finish);head.addView(close);UiStyle.orderViews(head,"asr.header",title,close);body.addView(head);
         body.addView(text("Tự nhận dạng khi video không có phụ đề · cấu hình áp dụng từ video tiếp theo",14));
         AsrConfig config=AsrConfig.read(this);
         body.addView(button("ASR · "+("api".equals(config.mode)?"API tùy chỉnh":"offline".equals(config.mode)?"Sherpa-ONNX offline":"Tắt"),this::configure));
@@ -51,6 +51,7 @@ public final class AsrModelsActivity extends Activity {
         }));
         body.addView(text(vadInstalled?(runtime?"VAD dùng khi bật · áp dụng từ video tiếp theo":"Cần cài Sherpa runtime để dùng VAD"):"Chưa tải VAD · nhận dạng như trước, không chặn phát video.",13));
         message=text(note,14);body.addView(message);
+        View[] configNodes=new View[8];for(int i=0;i<8;i++)configNodes[i]=body.getChildAt(i+2);UiStyle.orderViews(body,"asr.configuration",configNodes);
         try{
             List<AsrModels.Pack> packs=AsrModels.list(this);File root=AsrModels.root(this);long used=0;int count=0;
             for(AsrModels.Pack p:packs)if(AsrModels.installed(root,p)){used+=p.size;count++;}
@@ -60,8 +61,8 @@ public final class AsrModelsActivity extends Activity {
                 LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(12),0,dp(12));
                 LinearLayout info=new LinearLayout(this);info.setOrientation(1);TextView label=text(p.name,17);label.setTypeface(null,android.graphics.Typeface.BOLD);info.addView(label);
                 info.addView(text(p.languages+" · "+p.mode,14));if(!compatible)info.addView(text("Không hỗ trợ ngôn ngữ đang chọn",13));info.addView(text((p.size/1048576)+" MiB · "+(installed?"Đã cài":"Chưa cài"),13));row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-                if(installed){Button choose=button(p.id.equals(config.model)?"Đang chọn":"Chọn",()->{TtsChoices.prefs(this).edit().putString("asrModel",p.id).apply();ModelMemory.asrSettingsChanged(this);render("Đã chọn "+p.name);});choose.setEnabled(compatible);row.addView(choose); }
-                row.addView(button(installed?"Xóa":"Tải",()->{if(slot.busy())return;if(installed)new AlertDialog.Builder(this).setTitle("Xóa "+p.name+"?").setMessage("Chỉ xóa file ASR đã tải, không ảnh hưởng TTS.").setPositiveButton("Xóa",(d,i)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa model");return;}changeFiles(()->AsrModels.delete(root,p),"Đã xóa "+p.name);}).setNegativeButton("Hủy",null).show();else confirm(p);}));
+                Button choose=null;if(installed){choose=button(p.id.equals(config.model)?"Đang chọn":"Chọn",()->{TtsChoices.prefs(this).edit().putString("asrModel",p.id).apply();ModelMemory.asrSettingsChanged(this);render("Đã chọn "+p.name);});choose.setEnabled(compatible);row.addView(choose); }
+                Button operation=button(installed?"Xóa":"Tải",()->{if(slot.busy())return;if(installed)new AlertDialog.Builder(this).setTitle("Xóa "+p.name+"?").setMessage("Chỉ xóa file ASR đã tải, không ảnh hưởng TTS.").setPositiveButton("Xóa",(d,i)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa model");return;}changeFiles(()->AsrModels.delete(root,p),"Đã xóa "+p.name);}).setNegativeButton("Hủy",null).show();else confirm(p);});row.addView(operation);UiStyle.orderViews(row,"asr.modelRow",info,choose,operation);
                 body.addView(row);View line=new View(this);line.setBackgroundColor(0x33777777);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
             }
         }catch(Exception e){message.setText("Lỗi danh mục ASR · "+e.getMessage());}

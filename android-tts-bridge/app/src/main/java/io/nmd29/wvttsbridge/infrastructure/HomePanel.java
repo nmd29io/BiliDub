@@ -42,6 +42,10 @@ public final class HomePanel {
     private View[] menuNodes,dashboardNodes,toolNodes;
     private final java.util.List<LinearLayout> categoryRows=new java.util.ArrayList<>(),optionRows=new java.util.ArrayList<>();
     private int extraInset;
+    private final java.util.Map<String,View[]> settingsNodes=new java.util.LinkedHashMap<>();
+    private final java.util.Map<String,ViewGroup> settingsParents=new java.util.LinkedHashMap<>();
+    private View rowView(TextView value){return (View)value.getParent();}
+    private void register(String surface,ViewGroup parent,View... nodes){settingsNodes.put(surface,nodes);settingsParents.put(surface,parent);}
     private int menuScroll;
     final Slider ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final PreferenceStore prefs;
@@ -74,29 +78,32 @@ public final class HomePanel {
         group("Tài khoản và nền tảng","Bilibili · X");
         section("Bilibili");
         account=row("Tài khoản Bilibili",()->a.startActivity(new android.content.Intent(a,BiliAccountActivity.class)));
-        defaultQuality=row("Chất lượng Bilibili mặc định",this::chooseDefaultQuality);
+        defaultQuality=row("Chất lượng Bilibili mặc định",this::chooseDefaultQuality);register("settings.bilibili",target,rowView(account),rowView(defaultQuality));
         section("X");
         xAccount=row("Tài khoản X",()->XAccountOptions.show(a,this::refresh));
-        xQuality=row("Chất lượng X mặc định",this::chooseXQuality);
+        xQuality=row("Chất lượng X mặc định",this::chooseXQuality);register("settings.x",target,rowView(xAccount),rowView(xQuality));
 
         group("Trình phát","Chế độ, thu nhỏ, phát nền, âm lượng");
         defaultMode=row("Chế độ phát mặc định",this::chooseDefaultMode);
         decoder=row("Giải mã video",this::chooseDecoder);
-        miniStyle=row("Kiểu trình thu nhỏ",this::chooseMiniStyle);
+        miniStyle=row("Kiểu trình thu nhỏ",this::chooseMiniStyle);register("settings.player",target,rowView(defaultMode),rowView(decoder),rowView(miniStyle));
         section("Phát nền");
         autoPip=toggle("Tự mở cửa sổ nổi khi rời ứng dụng",PreferenceStore.AUTO_PIP);
-        backgroundAudio=toggle("Tiếp tục nghe khi tắt màn hình",PreferenceStore.BACKGROUND_AUDIO);
+        backgroundAudio=toggle("Tiếp tục nghe khi tắt màn hình",PreferenceStore.BACKGROUND_AUDIO);register("settings.background",target,autoPip,backgroundAudio);
         section("Âm lượng mặc định");
-        videoLabel=new TextView(a);videoLabel.setTextSize(15);target.addView(videoLabel);
+        LinearLayout playerPage=target,videoBlock=column(),ttsBlock=column();playerPage.addView(videoBlock);playerPage.addView(ttsBlock);
+        target=videoBlock;videoLabel=new TextView(a);videoLabel.setTextSize(15);target.addView(videoLabel);
         videoVolume=slider(PreferenceStore.ORIGINAL_VOLUME,videoLabel,"Âm lượng video");
-        ttsLabel=new TextView(a);ttsLabel.setTextSize(15);target.addView(ttsLabel);
-        ttsVolume=slider(PreferenceStore.VOICE_VOLUME,ttsLabel,"Âm lượng giọng đọc");
-        duckVideo=toggle("Giảm âm video khi TTS đọc",PreferenceStore.DUCK_VIDEO);
+        target=ttsBlock;ttsLabel=new TextView(a);ttsLabel.setTextSize(15);target.addView(ttsLabel);
+        ttsVolume=slider(PreferenceStore.VOICE_VOLUME,ttsLabel,"Âm lượng giọng đọc");target=playerPage;
+        duckVideo=toggle("Giảm âm video khi TTS đọc",PreferenceStore.DUCK_VIDEO);register("settings.volume",target,videoBlock,ttsBlock,duckVideo);
 
         translationSummary=group("Dịch thuật","Bộ dịch, model, phong cách");
         translator=row("Bộ dịch",()->TtsChoices.translation(a,this::refresh));
-        row("Ngữ cảnh và phong cách dịch",()->TranslationOptions.style(a,this::refresh)).setText("Cài đặt");
-        row("Thử dịch",translateTest).setText("Kiểm tra");translationFeedback=feedback();
+        TextView translationStyle=row("Ngữ cảnh và phong cách dịch",()->TranslationOptions.style(a,this::refresh));translationStyle.setText("Cài đặt");
+        LinearLayout translationPage=target,translationTestBlock=column();translationPage.addView(translationTestBlock);target=translationTestBlock;
+        row("Thử dịch",translateTest).setText("Kiểm tra");translationFeedback=feedback();target=translationPage;
+        register("settings.translation",target,rowView(translator),rowView(translationStyle),translationTestBlock);
 
         voiceSummary=group("Giọng đọc","Bộ máy TTS, giọng đọc, đồng bộ");
         engine=row("Bộ máy TTS",()->TtsChoices.engines(a,this::refresh));
@@ -104,30 +111,33 @@ public final class HomePanel {
         LinearLayout voicePage=target;systemTts=column();target.addView(systemTts);target=systemTts;
         row("Cài đặt TTS Android",()->TtsChoices.androidSettings(a)).setText("Mở");
         target=voicePage;
-        row("Xử lý văn bản",()->SpeechTextOptions.show(a,this::refresh)).setText("Nhạc · lọc · thay thế");
-        row("Thử TTS",preview).setText("Nghe thử");ttsFeedback=feedback();
+        TextView speechRules=row("Xử lý văn bản",()->SpeechTextOptions.show(a,this::refresh));speechRules.setText("Nhạc · lọc · thay thế");
+        LinearLayout previewBlock=column();voicePage.addView(previewBlock);target=previewBlock;
+        row("Thử TTS",preview).setText("Nghe thử");ttsFeedback=feedback();target=voicePage;
+        register("settings.voice",target,rowView(engine),rowView(voice),systemTts,rowView(speechRules),previewBlock);
         section("Đồng bộ");
         mergeStyle=row("Gộp câu TTS",this::chooseMerge);
-        adaptiveSlow=toggle("Giảm tốc video khi TTS chậm",PreferenceStore.ADAPTIVE_SLOW);
+        adaptiveSlow=toggle("Giảm tốc video khi TTS chậm",PreferenceStore.ADAPTIVE_SLOW);register("settings.sync",target,rowView(mergeStyle),adaptiveSlow);
 
         asrSummary=category("Nhận dạng âm thanh (ASR)","",()->a.startActivity(new android.content.Intent(a,AsrModelsActivity.class)));
 
         group("Phụ đề","Hiển thị, kích thước, vị trí");
         defaultCaptions=toggle("Hiển thị phụ đề",PreferenceStore.CAPTIONS);
-        captionStyle=row("Kích thước và vị trí",this::chooseCaptionStyle);
+        captionStyle=row("Kích thước và vị trí",this::chooseCaptionStyle);register("settings.captions",target,defaultCaptions,rowView(captionStyle));
 
         group("Dữ liệu và bộ nhớ","Lịch sử, runtime, model, cache");
-        row("Lịch sử xem",()->HistoryOptions.show(a)).setText("Quản lý");
-        row("Quản lý runtime và model",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class))).setText("MPV · Sherpa · eSpeak");
-        row("Quản lý bộ nhớ",()->CacheOptions.show(a)).setText("Quản lý");
-        row("Model trong RAM",()->ModelMemory.show(a)).setText("Nạp / giải phóng");
+        TextView historyRow=row("Lịch sử xem",()->HistoryOptions.show(a));historyRow.setText("Quản lý");
+        TextView runtimeRow=row("Quản lý runtime và model",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class)));runtimeRow.setText("MPV · Sherpa · eSpeak");
+        TextView cacheRow=row("Quản lý bộ nhớ",()->CacheOptions.show(a));cacheRow.setText("Quản lý");
+        TextView ramRow=row("Model trong RAM",()->ModelMemory.show(a));ramRow.setText("Nạp / giải phóng");
+        register("settings.storage",target,rowView(historyRow),rowView(runtimeRow),rowView(cacheRow),rowView(ramRow));
 
         TextView appearance=category("Giao diện",UiStyle.THEMES[UiStyle.theme(a)],()->chooseTheme());
         appearance.setTag("theme");
         category("UI Studio · JSON","Bố cục toàn ứng dụng · nhập, xuất, khôi phục",studio);
         group("Chẩn đoán","Nhật ký, kiểm tra lỗi");
-        row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
-        deepDiagnostics=toggle("Chẩn đoán sâu · từ video tiếp theo",PreferenceStore.DEEP_DIAGNOSTICS);
+        TextView logRow=row("Nhật ký",()->TtsChoices.log(a));logRow.setText("Xem");
+        deepDiagnostics=toggle("Chẩn đoán sâu · từ video tiếp theo",PreferenceStore.DEEP_DIAGNOSTICS);register("settings.diagnostics",target,rowView(logRow),deepDiagnostics);
         category("Thông tin ứng dụng","BiliDub · phiên bản và giấy phép",()->{
             String version="";
             try{version=a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}catch(Exception ignored){}
@@ -144,6 +154,7 @@ public final class HomePanel {
         if(menuNodes!=null)UiStyle.orderViews(menu,"home.settings",menuNodes);
         if(dashboardNodes!=null)UiStyle.orderViews(dashboard,"home.dashboard",dashboardNodes);
         if(toolNodes!=null)UiStyle.orderViews(toolsBox,"home.tools",toolNodes);
+        for(String surface:settingsNodes.keySet())UiStyle.orderViews(settingsParents.get(surface),surface,settingsNodes.get(surface));
         int radius=UiStyle.uiNumber(a,"homeCategoryRadiusDp"),min=dp(UiStyle.uiNumber(a,"homeCategoryMinDp"));
         for(LinearLayout row:categoryRows){row.setBackground(UiStyle.ripple(a,UiStyle.surface(a),radius));row.setMinimumHeight(min);}
         for(LinearLayout row:optionRows)row.setMinimumHeight(dp(UiStyle.uiNumber(a,"homeRowMinDp")));

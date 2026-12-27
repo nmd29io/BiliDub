@@ -32,26 +32,30 @@ public final class RuntimeManagerActivity extends Activity {
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setPadding(0,dp(4),0,dp(4));parent.addView(t);return t;
     }
     private Button button(LinearLayout parent,String name,Runnable action,boolean row){
-        Button b=UiStyle.action(this);b.setText(name);b.setAllCaps(false);b.setMinHeight(dp(48));b.setOnClickListener(v->action.run());
+        Button b=UiStyle.action(this);b.setText(name);b.setAllCaps(false);b.setMinHeight(dp(UiStyle.uiNumber(this,"managerButtonDp")));b.setOnClickListener(v->action.run());
         parent.addView(b,row?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));return b;
     }
     private void divider(LinearLayout root){View line=new View(this);line.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.setMargins(0,dp(12),0,dp(12));root.addView(line,p);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);UiStyle.window(this);
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(12),dp(16),dp(16));scroll.addView(root);setContentView(scroll);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout root=new LinearLayout(this);root.setOrientation(1);int pad=dp(UiStyle.uiNumber(this,"managerPaddingDp"));root.setPadding(pad,dp(12),pad,dp(16));scroll.addView(root);setContentView(scroll);
         label(root,"Quản lý runtime",24);
         label(root,"Cài một lần, giữ lại khi cập nhật BiliDub.",14);
         status=label(root,"",14);status.setVisibility(View.GONE);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);root.addView(progress);
         cancel=button(root,"Hủy tác vụ",()->{if(task!=null){task.cancel();cancel.setEnabled(false);status.setText("Đang hủy…");}},false);
+        View[] moduleNodes=new View[3];
         for(RuntimeModule module:RuntimeModule.values()){
-            divider(root);cards.put(module,new Card(root,module));
-            if(module==RuntimeModule.PIPER)models=button(root,"Quản lý model Piper",()->TtsChoices.piperModels(this),false);
+            LinearLayout group=new LinearLayout(this);group.setOrientation(1);root.addView(group);moduleNodes[module.ordinal()]=group;
+            divider(group);cards.put(module,new Card(group,module));
+            if(module==RuntimeModule.PIPER)models=button(group,"Quản lý model Piper",()->TtsChoices.piperModels(this),false);
         }
-        divider(root);label(root,"Sherpa-ONNX · TTS / ASR / VAD",18);asr=button(root,"Runtime dùng chung và model ASR",()->startActivity(new Intent(this,AsrModelsActivity.class)),false);
+        LinearLayout sherpa=new LinearLayout(this);sherpa.setOrientation(1);root.addView(sherpa);moduleNodes[2]=sherpa;
+        divider(sherpa);label(sherpa,"Sherpa-ONNX · TTS / ASR / VAD",18);asr=button(sherpa,"Runtime dùng chung và model ASR",()->startActivity(new Intent(this,AsrModelsActivity.class)),false);
+        UiStyle.orderViews(root,"runtime.modules",moduleNodes);
         continueButton=button(root,"Mở video",this::continueVideo,false);
         button(root,"Quay lại",this::onBackPressed,false);refresh();
-        if("PIPER".equals(getIntent().getStringExtra("module")))scroll.post(()->scroll.smoothScrollTo(0,cards.get(RuntimeModule.PIPER).heading.getTop()));
+        if("PIPER".equals(getIntent().getStringExtra("module")))scroll.post(()->scroll.smoothScrollTo(0,((View)cards.get(RuntimeModule.PIPER).heading.getParent()).getTop()+cards.get(RuntimeModule.PIPER).heading.getTop()));
     }
     public static Intent piperIntent(Context c){return new Intent(c,RuntimeManagerActivity.class).putExtra("module","PIPER");}
     @Override protected void onResume(){super.onResume();refresh();}
@@ -63,7 +67,7 @@ public final class RuntimeManagerActivity extends Activity {
             this.module=module;heading=label(root,module.title+" · "+module.version,18);state=label(root,"",14);
             LinearLayout actions=new LinearLayout(RuntimeManagerActivity.this);root.addView(actions);
             primary=button(actions,"",()->primaryAction(this),true);
-            more=button(actions,"Tùy chọn ⋮",()->options(this),true);
+            more=button(actions,"Tùy chọn ⋮",()->options(this),true);UiStyle.orderViews(actions,"runtime.actions",primary,more);
         }
         void refresh(){
             boolean installed=module.installed(RuntimeManagerActivity.this),bundled=module.bundled(RuntimeManagerActivity.this),supported=MpvRuntime.supported();
