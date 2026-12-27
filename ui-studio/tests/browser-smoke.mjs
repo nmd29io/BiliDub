@@ -14,6 +14,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
  await page.waitForSelector('.device');
+ assert.equal(await page.evaluate(()=>typeof window.Sortable),'function');
  assert.equal(await page.locator('.chip').count(),8);
  await page.locator('.palette-item[title="volume"]').click();
  await page.getByRole('button',{name:'Thêm vào bố cục'}).click();

@@ -5,7 +5,7 @@ Standalone visual editor for the actual **BiliDub Player UI schema v1** (Android
 ## Open the editor
 - Download and open [BiliDub-UI-Studio.html](dist/BiliDub-UI-Studio.html) in a browser. The single-file distribution works offline.
 - Or from a clone: `cd ui-studio && python3 -m http.server 8080`, then open `http://localhost:8080`.
-- Source requires a modern browser supporting ES modules, HTML drag-and-drop, and dialog. Touch/keyboard alternative: select an item from the palette, choose the slot and use **Thêm vào bố cục**, **Trước**, **Sau**, **Xóa**.
+- Source requires a modern browser supporting ES modules, HTML drag-and-drop, and dialog. Touch drag uses vendored SortableJS 1.15.6. Keyboard/touch-button alternative: select an item from the palette, choose the slot and use **Thêm vào bố cục**, **Trước**, **Sau**, **Xóa**.
 
 ## Editing
 - Pick Portrait, Fullscreen, Mini or Floating. Drag from the registry palette onto a row, or reorder within/between allowed rows. Protected native controls cannot be removed or invalidly rebound.
@@ -29,9 +29,12 @@ This uses the existing native importer and its validation/persistence; no APK re
 - `model.js`: bounded parser, validation and immutable layout/config edits.
 - `simulator.js`: pure local state projection and ordered action dispatch.
 - `studio.js`: browser adapter, drag/drop, inspector, rendering and file handling.
-- `tools/build-standalone.mjs`: produces static offline HTML. No runtime dependencies.
+- `tools/build-standalone.mjs`: produces static offline HTML. No network or Android dependencies. SortableJS is vendored and used only in touch-capable web browsers.
 - `tools/sync-contract.mjs --check`: validates registries and canonical defaults against source. Any new native behavior/limits also require reviewing model validation, preview and tests.
 - `tests/`: Node policy tests + optional Playwright browser smoke (open source; dev/test only).
+
+## Open-source reuse
+[SortableJS 1.15.6](https://github.com/SortableJS/Sortable/tree/1.15.6) (MIT) supplies touch clone/reordering; exact upstream distribution and [license](vendor/sortablejs/LICENSE) are included. Desktop native drag-and-drop and the Java registry remain the primary engine-compatible model. Playwright is used only for browser tests.
 
 ## Verify and build
 ```sh
