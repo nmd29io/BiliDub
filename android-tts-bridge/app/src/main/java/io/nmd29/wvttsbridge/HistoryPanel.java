@@ -105,11 +105,11 @@ final class HistoryPanel implements AutoCloseable {
     private String session(){return x?XSessionStore.scope(host):BiliAccountStore.feedScope(host);}
     void prepareScope(){
         String now=session();if(now.equals(platformSession))return;
-        platformSession=now;readGeneration++;cancel();cancelHistorySwipe();shownScope="";lastPull=0;localOnly=x&&logged();
+        platformSession=now;readGeneration++;cancel();cancelHistorySwipe();shownScope="";lastPull=0;localOnly=x||!logged();
         all.clear();visible.clear();titles.clear();attempted.clear();rowsByScope.clear();revisionByScope.clear();titlesByScope.clear();attemptedByScope.clear();scrollByScope.clear();
         render();
     }
-    private boolean canSwipe(int direction){return active&&!closed&&logged()&&direction==(localOnly?-1:1);}
+    private boolean canSwipe(int direction){return false;}
     boolean handlesSwipe(int direction,float x,float y){
         int[] loc=new int[2];pager.getLocationOnScreen(loc);
         return canSwipe(direction)&&x>=loc[0]&&x<loc[0]+pager.getWidth()&&y>=loc[1]&&y<loc[1]+pager.getHeight();
@@ -183,9 +183,9 @@ final class HistoryPanel implements AutoCloseable {
         }
     }
     private void reload(){
-        prepareScope();boolean logged=logged();if(!logged)localOnly=false;
+        prepareScope();boolean logged=logged();localOnly=x||!logged;
         String scope=localOnly?HistoryRepository.LOCAL:accountScope();
-        tabs.setVisibility(logged?View.VISIBLE:View.GONE);
+        tabs.setVisibility(View.GONE);
         tabs.style(account,!localOnly);tabs.style(device,localOnly);if(preview==null)tabs.position(localOnly?1:0,true);
         final int token=++readGeneration;
         if(!scope.equals(shownScope)){
