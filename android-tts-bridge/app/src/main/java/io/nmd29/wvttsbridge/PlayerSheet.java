@@ -13,6 +13,13 @@ final class PlayerSheet extends LinearLayout {
     private final Runnable dismiss;
     private View content;
     private boolean selecting;
+    private boolean expanded;
+    private int lowerTop;
+    boolean isExpanded(){return expanded;}
+    void setLowerTop(int top){lowerTop=Math.max(0,top);if(getVisibility()==VISIBLE&&!expanded&&getTranslationY()==0)position(lowerTop);}
+    private void position(int top){if(getLayoutParams() instanceof FrameLayout.LayoutParams){FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)getLayoutParams();if(p.topMargin!=top){p.topMargin=top;setLayoutParams(p);}}}
+    void collapse(){snap(false);}
+    private void snap(boolean full){expanded=full;motionGeneration++;animate().cancel();int old=getTop();float offset=getTranslationY();int target=full?0:lowerTop;position(target);setTranslationY(old+offset-target);animate().translationY(0).setDuration(NativeMotion.enabled()?220:0).start();}
     void setSelectionActive(boolean value){selecting=value;}
     PlayerSheet(Context c,Runnable dismiss){
         super(c);this.dismiss=dismiss;setOrientation(VERTICAL);
@@ -45,7 +52,7 @@ final class PlayerSheet extends LinearLayout {
         action.setOnClickListener(run==null?null:v->run.run());
     }
     void show(String heading,View view){
-        reset();title.setText(heading);
+        reset();expanded=false;position(lowerTop);title.setText(heading);title.setVisibility(heading.isEmpty()?GONE:VISIBLE);
         if(content!=view){body.removeAllViews();body.addView(view,new FrameLayout.LayoutParams(-1,-1));content=view;}
         setVisibility(VISIBLE);bringToFront();
         if(NativeMotion.enabled()){
@@ -67,9 +74,9 @@ final class PlayerSheet extends LinearLayout {
             if(token==motionGeneration){setVisibility(GONE);setTranslationY(0);}
         }).start();
     }
-    private void drag(float y){motionGeneration++;animate().cancel();setTranslationY(Math.max(0,Math.min(getHeight(),y)));}
+    private void drag(float y){motionGeneration++;animate().cancel();setTranslationY(Math.max(expanded?0:-lowerTop,Math.min(getHeight(),y)));}
     private void reset(){motionGeneration++;animate().cancel();setTranslationY(0);}
-    private void release(float y){if(y>dp(56)){dismiss.run();}else animate().translationY(0).setDuration(140).start();}
+    private void release(float y){if(y< -dp(56)&&!expanded){snap(true);}else if(y>dp(56)){if(expanded)snap(false);else dismiss.run();}else animate().translationY(0).setDuration(140).start();}
     ListView newList(){ListView list=new ListView(getContext()){
         float x,y;boolean eligible,pulling;
         @Override public boolean dispatchTouchEvent(MotionEvent e){
