@@ -63,7 +63,7 @@ final class TtsChoices {
             int at=keys.indexOf(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_VOICE));AlertDialog.Builder b=new PlayerDialogs.Builder(a).setTitle("Giọng đọc");
             if(keys.size()==1)b.setMessage(status==TextToSpeech.SUCCESS?"Engine không công bố giọng Việt/Trung riêng. Chọn model trong ứng dụng TTS.":"Không đọc được danh sách giọng. Kiểm tra engine.");
             // AlertDialog cannot display both a message and list reliably: use the default action when no voices exist.
-            if(keys.size()==1)b.setPositiveButton("Dùng mặc định",(d,i)->{prefs(a).edit().remove(PreferenceStore.TTS_VOICE).apply();changed.run();});
+            if(keys.size()==1)b.setPositiveButton("Dùng mặc định",(d,i)->{new AndroidPreferenceStore(a).edit().remove(PreferenceStore.TTS_VOICE).apply();changed.run();});
             else b.setSingleChoiceItems(labels.toArray(new String[0]),at,(d,i)->{new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_VOICE,keys.get(i)).apply();changed.run();d.dismiss();});
             b.setNegativeButton("Hủy",null).show();
         });

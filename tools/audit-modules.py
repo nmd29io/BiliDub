@@ -68,3 +68,9 @@ for n in ('PlaybackService','PlaybackSession'):
     if 'PictureControls' in refs[n]:raise SystemExit('Playback references PiP UI: '+n)
 if refs['HistoryViewModel']&{'HistoryRepository','BiliFeed'}:raise SystemExit('History view model storage leak')
 print('PASS history, media clock, cover and PiP dependency boundaries')
+
+# Typed keys cannot be sent to legacy SharedPreferences editor methods.
+for n in ('TtsChoices',):
+    if re.search(r'\bprefs\([^)]*\)\.edit\(\)\.(?:remove|putBoolean|putInt|putString)\(PreferenceStore\.', files[n]):
+        raise SystemExit('Typed key passed to raw preferences: '+n)
+print('PASS typed preference writer compatibility')
