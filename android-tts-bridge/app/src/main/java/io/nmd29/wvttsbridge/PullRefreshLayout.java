@@ -9,7 +9,7 @@ import java.util.function.BooleanSupplier;
 
 /** A single pull-to-refresh gesture and indicator for native lists. */
 final class PullRefreshLayout extends FrameLayout {
-    private final ListView list;
+    private final View list;
     private final BooleanSupplier canRefresh;
     private final Runnable refresh;
     private final LinearLayout indicator;
@@ -20,7 +20,7 @@ final class PullRefreshLayout extends FrameLayout {
     private float downX, downY;
     private boolean candidate, dragging, armed, refreshing, settling;
 
-    PullRefreshLayout(Context c,ListView list,BooleanSupplier canRefresh,Runnable refresh){
+    PullRefreshLayout(Context c,View list,BooleanSupplier canRefresh,Runnable refresh){
         super(c);this.list=list;this.canRefresh=canRefresh;this.refresh=refresh;
         threshold=UiStyle.dp(c,80);slop=ViewConfiguration.get(c).getScaledTouchSlop();
         addView(list,new FrameLayout.LayoutParams(-1,-1));

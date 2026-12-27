@@ -8,7 +8,7 @@ import java.util.function.*;
 /** Platform feeds and account video lists use the same renderer, layouts and title cache as Bilibili. */
 final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     private final List<VideoListItem> rows;
-    private final ListView list;
+    private ListView list;private StreamList stream;
     private final String preference;
     private final Supplier<String> accountScope;
     private final AutoCloseable events;
@@ -19,22 +19,30 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     private long epoch=-1;
     private boolean active,accounts,closed;
     PlatformVideoRows(Activity host,ListView list,List<VideoListItem> rows,String preference,Supplier<String> accountScope,IntConsumer click){
-        super(host,VideoRows.preference(host,preference),144,81,3,15,false,click,null);
-        this.list=list;this.rows=rows;this.preference=preference;this.accountScope=accountScope;
-        list.setAdapter(this);list.setOnItemClickListener((p,v,i,id)->activate(i-list.getHeaderViewsCount(),false));
-        events=AppEvents.observe(change->{if(closed)return;cancel();attempted.clear();if(validScope())sync();notifyDataSetChanged();translate();});
+        this(host,rows,preference,accountScope,click,null);
+        this.list=list;list.setAdapter(this);list.setOnItemClickListener((p,v,i,id)->activate(i-list.getHeaderViewsCount(),false));
     }
+    PlatformVideoRows(Activity host,List<VideoListItem> rows,String preference,Supplier<String> accountScope,IntConsumer click,IntConsumer longClick){
+        super(host,VideoRows.preference(host,preference),144,81,3,15,false,click,longClick);
+        this.rows=rows;this.preference=preference;this.accountScope=accountScope;
+        events=AppEvents.observe(change->{if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(closed)return;cancel();attempted.clear();if(validScope())sync();notifyDataSetChanged();translate();});
+    }
+    void attach(StreamList stream){this.stream=stream;}
+    private void changeLayout(VideoLayout next){if(stream!=null)change(stream,next);else if(list!=null)change(list,next);}
     int size(){return rows.size();}
     Object entry(int i){return rows.get(i);}
     @Override public boolean hasStableIds(){return false;}
     long stableId(int i){return rows.get(i).key().hashCode();}
-    String title(int i){VideoListItem r=rows.get(i);return TitleRepository.enabled(host)?translated.getOrDefault(r.key(),r.title()):r.title();}
+    String title(int i){VideoListItem r=rows.get(i);return shownTitle(r,translation(i));}
+    private String translation(int i){return TitleRepository.enabled(host)?translated.get(rows.get(i).key()):null;}
+    void bindToggle(int i,TextView link){titleAction(link,rows.get(i),translation(i));}
+    int subtitleState(int i){return rows.get(i) instanceof BiliFeed.Item&&VideoRows.EXPLORE.equals(preference)?SubtitleStatus.state(accountScope.get(),(BiliFeed.Item)rows.get(i)):-1;}
     String detail(int i){return rows.get(i).detail();}
     boolean hasCoverSlot(int i){return !rows.get(i).url().isEmpty();}
     void cover(int i,ImageView target){String url=rows.get(i).cover();if(active&&validScope()){if(rows.get(i) instanceof WebVideoMetadata.Item)CoverLoader.bindWeb(target,url,FeedCache.epoch());else CoverLoader.bind(target,url,FeedCache.epoch());}else{target.setTag(null);target.setImageBitmap(FeedCovers.get(url));}}
     boolean validScope(){return scope.equals(accountScope.get());}
-    PlayerIconButton chooser(String text){return VideoRows.chooser(host,text,()->layout,next->{if(!accounts&&!closed){VideoRows.save(host,preference,next);change(list,next);}});}
-    void accounts(boolean value){accounts=value;change(list,value?VideoLayout.LIST:VideoRows.preference(host,preference));}
+    PlayerIconButton chooser(String text){return VideoRows.chooser(host,text,()->layout,next->{if(!accounts&&!closed){VideoRows.save(host,preference,next);changeLayout(next);}});}
+    void accounts(boolean value){accounts=value;changeLayout(value?VideoLayout.LIST:VideoRows.preference(host,preference));}
     void active(boolean value){
         if(closed)return;
         boolean changed=active!=value;active=value;

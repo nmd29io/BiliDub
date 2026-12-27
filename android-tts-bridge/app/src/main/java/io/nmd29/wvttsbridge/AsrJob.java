@@ -39,26 +39,26 @@ final class AsrJob implements Runnable,AutoCloseable {
     private final Context app;
     private final NativeMedia media;
     private final Playback playback;
-    private final AsrConfig config;
+    private final AsrConfig config;private final long epoch;
     private volatile boolean stopped,failed;
     boolean failed(){return failed&&!stopped;}
     AsrJob restart(){return new AsrJob(app,media,playback,config);}
     private void fail(String stage,Throwable e){
         String label="ASR · "+stage+" · "+AsrAudio.error(e);
-        media.subtitleError=label;failed=true;media.asrRetryable=true;media.asrStage="";media.subtitlePending=false;
+        synchronized(media){if(stopped||epoch!=media.asrEpoch)return;media.subtitleError=label;failed=true;media.asrRetryable=true;media.asrStage="";media.subtitlePending=false;}
         BridgeLog.add(label);
     }
     private volatile AsrRecognizer recognizer;
     private volatile AsrHttpDataSource audioRange;
     private volatile java.util.concurrent.Future<?> future;
-    AsrJob(Context c,NativeMedia m,Playback p,AsrConfig cfg){app=c.getApplicationContext();media=m;playback=p;config=cfg;}
+    AsrJob(Context c,NativeMedia m,Playback p,AsrConfig cfg){app=c.getApplicationContext();media=m;playback=p;config=cfg;epoch=m.nextAsrEpoch();}
     void start(){playback.onAsrSeek(media.id,()->{AsrRecognizer r=recognizer;if(r!=null)r.cancelRequest();});future=WORK.submit(this);}
-    public void close(){stopped=true;AsrHttpDataSource source=audioRange;if(source!=null)source.close();AsrRecognizer r=recognizer;if(r!=null)r.cancel();java.util.concurrent.Future<?> f=future;if(f!=null)f.cancel(true);}
-    private boolean valid(){return !stopped&&!Thread.currentThread().isInterrupted()&&playback.asrGeneration(media.id)>=0;}
+    public void close(){stopped=true;synchronized(media){if(epoch==media.asrEpoch){media.nextAsrEpoch();media.asrStage="";}}AsrHttpDataSource source=audioRange;if(source!=null)source.close();AsrRecognizer r=recognizer;if(r!=null)r.cancel();java.util.concurrent.Future<?> f=future;if(f!=null)f.cancel(true);}
+    private boolean valid(){return !stopped&&epoch==media.asrEpoch&&!Thread.currentThread().isInterrupted()&&playback.asrGeneration(media.id)>=0;}
     public void run(){
         if(!valid())return;
         String stage="chuẩn bị nhận dạng";
-        media.asrStage="Đang chuẩn bị ASR…";
+        media.asrStage(epoch,"Đang chuẩn bị ASR…");
         BridgeLog.add("ASR · "+config.mode+" · "+("offline".equals(config.mode)?config.model:"API")+" · "+config.language+" · "+stage);
         BridgeLog.flushNow(); // preserve the stage before entering native model loading
         AsrRecognizer engine=null;AsrAudio audio=null;AsrVad vad=null;
@@ -73,7 +73,7 @@ final class AsrJob implements Runnable,AutoCloseable {
             String cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null);long cacheEpoch=AsrSegmentCache.epoch();
             if(!valid())return;
                 long generation=-1;double cursor=0,cost=0;boolean first=true;
-                media.subtitleError="";
+                synchronized(media){if(epoch!=media.asrEpoch||stopped)return;media.subtitleError="";}
                 BridgeLog.add("ASR · "+config.mode+" · "+config.language+" · sẵn sàng");
                 while(valid()){
                     long g=playback.asrGeneration(media.id);
@@ -91,7 +91,7 @@ final class AsrJob implements Runnable,AutoCloseable {
                         if(first){BridgeLog.add("ASR · khôi phục đoạn đã lưu");first=false;}
                     }else{
                         if(audio==null){stage="mở audio nguồn";audio=new AsrAudio(media,source->{audioRange=source;if(stopped)source.close();});}
-                        stage="giải mã PCM";media.asrStage="ASR · Đang giải mã audio…";float[] samples=audio.read(start,end);
+                        stage="giải mã PCM";media.asrStage(epoch,"ASR · Đang giải mã audio…");float[] samples=audio.read(start,end);
                         if(!valid()||generation!=playback.asrGeneration(media.id))continue;
                         boolean quiet=AsrWindow.quiet(samples);
                         VadWindow window=VadWindow.whole(samples.length);
@@ -105,8 +105,8 @@ final class AsrJob implements Runnable,AutoCloseable {
                         bounds=vad==null||quiet?AsrWindow.bounds(samples,start,end):window.bounds(start,end);
                         if(skip){text="";if(!quiet)BridgeLog.add("VAD · bỏ đoạn không phát hiện lời nói");}
                         else{
-                            if(engine==null){stage="nạp runtime/model";media.asrStage="ASR · Đang chuẩn bị model/engine…";engine="offline".equals(config.mode)?local(app,config):AsrRecognizer.open(app,config);recognizer=engine;if(!valid())return;BridgeLog.add("ASR · model/engine sẵn sàng");}
-                            stage="nhận dạng";media.asrStage="Đang nhận dạng giọng nói (ASR)…";try{text=Playback.cleanAsrText(engine.recognize(window.audio(samples)));}
+                            if(engine==null){stage="nạp runtime/model";media.asrStage(epoch,"ASR · Đang chuẩn bị model/engine…");engine="offline".equals(config.mode)?local(app,config):AsrRecognizer.open(app,config);recognizer=engine;if(!valid())return;BridgeLog.add("ASR · model/engine sẵn sàng");}
+                            stage="nhận dạng";media.asrStage(epoch,"Đang nhận dạng giọng nói (ASR)…");try{text=Playback.cleanAsrText(engine.recognize(window.audio(samples)));}
                             catch(InterruptedException e){throw e;} // A canceled stream is released by Local; keep the recognizer for the next video.
                             catch(Exception e){if(valid()&&generation!=playback.asrGeneration(media.id))continue;if("offline".equals(config.mode)){LOCAL.clear();engine=null;recognizer=null;}throw e;}
                         }
@@ -116,10 +116,10 @@ final class AsrJob implements Runnable,AutoCloseable {
                     }
                     if(!valid()||generation!=playback.asrGeneration(media.id))continue;
                     if(!text.isEmpty()&&AsrWindow.publish(bounds[1],playback.asrPosition(media.id))&&playback.appendAsr(media.id,generation,bounds[0],bounds[1],text)){
-                        media.hasSubtitles=true;BridgeLog.add(String.format(java.util.Locale.ROOT,"ASR · %d ms · ahead %.2fs",SystemClock.elapsedRealtime()-started,bounds[0]-playback.asrPosition(media.id)));
+                        synchronized(media){if(epoch!=media.asrEpoch||stopped)return;media.hasSubtitles=true;}BridgeLog.add(String.format(java.util.Locale.ROOT,"ASR · %d ms · ahead %.2fs",SystemClock.elapsedRealtime()-started,bounds[0]-playback.asrPosition(media.id)));
                     }
                     double elapsed=(SystemClock.elapsedRealtime()-started)/1000.0;cost=cost==0?elapsed:.75*cost+.25*elapsed;
-                    media.asrStage="";media.subtitlePending=false;cursor=end;
+                    synchronized(media){if(epoch==media.asrEpoch&&!stopped){media.asrStage="";media.subtitlePending=false;}}cursor=end;
                 }
         }catch(InterruptedException e){if(valid())fail(stage,e);Thread.currentThread().interrupt();}
         catch(Exception|LinkageError e){if(e instanceof LinkageError&&"offline".equals(config.mode))LOCAL.clear();if(valid()){

@@ -102,7 +102,7 @@ final class HistoryPanel implements AutoCloseable {
     void inset(int px){bottom=px;list.setPadding(0,0,0,px);}
     private boolean logged(){return x?XSessionStore.present(host):BiliAccountStore.exists(host);}
     private String accountScope(){return HistoryRepository.mediaScope(host.getApplicationContext(),x);}
-    private String session(){return x?XSessionStore.scope(host):BiliAccountStore.feedScope(host);}
+    private String session(){return x?"device-x":BiliAccountStore.feedScope(host);}
     void prepareScope(){
         String now=session();if(now.equals(platformSession))return;
         platformSession=now;readGeneration++;cancel();cancelHistorySwipe();shownScope="";lastPull=0;localOnly=x||!logged();
@@ -176,7 +176,7 @@ final class HistoryPanel implements AutoCloseable {
         if(value){
             String current=TitleRepository.profile(host);long g=FeedCache.epoch();if(!current.equals(profile)||epoch!=g){titles.clear();attempted.clear();}profile=current;epoch=g;
             HistoryRepository.prefs(host).registerOnSharedPreferenceChangeListener(historyListener);
-            events=AppEvents.observe(change->{if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();profile=next;epoch=latestEpoch;render();translate();}});
+            events=AppEvents.observe(change->{if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();profile=next;epoch=latestEpoch;render();translate();}});
             reload();if(!x&&HistoryRepository.syncEnabled(host)&&BiliAccountStore.exists(host)&&!localOnly&&lastPull==0)pull(false);
         }else{
             cancelHistorySwipe();pullRefresh.setRefreshing(false);refreshingLocal=false;readGeneration++;HistoryRepository.prefs(host).unregisterOnSharedPreferenceChangeListener(historyListener);AppEvents.forget(events);events=null;cancel();

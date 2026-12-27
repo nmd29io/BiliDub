@@ -18,7 +18,7 @@ final class RecentShelf {
     private final Consumer<VideoOpenRequest> open;
     private final Rows rows=new Rows();
     private int revision;
-    private String shownScope="";
+    private String shownScope="";private boolean x;
     private int dp(int n){return UiStyle.dp(host,n);}
     RecentShelf(Activity a,Consumer<VideoOpenRequest> open,IntConsumer library){
         host=a;this.open=open;
@@ -43,15 +43,15 @@ final class RecentShelf {
         strip.setVisibility(View.GONE);view.addView(strip,new LinearLayout.LayoutParams(-1,-2));
     }
     void hide(){revision++;shownScope="";heading.setVisibility(View.GONE);strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
-    void show(){
-        hide();int token=revision;Context app=host.getApplicationContext();
+    void show(boolean x){
+        hide();this.x=x;int token=revision;Context app=host.getApplicationContext();
         HistoryRecorder.afterPending(()->{
             try{
-                String scope=HistoryRepository.scope(app);
-                List<WatchEntry> list=HistoryViewModel.platform(HistoryRepository.entries(app,scope),false);
+                String scope=HistoryRepository.mediaScope(app,x);
+                List<WatchEntry> list=HistoryViewModel.platform(HistoryRepository.entries(app,scope),x);
                 List<WatchEntry> top=new ArrayList<>(list.subList(0,Math.min(10,list.size())));
                 host.runOnUiThread(()->{
-                    if(token!=revision||host.isDestroyed()||top.isEmpty()||!scope.equals(HistoryRepository.scope(app)))return;
+                    if(token!=revision||host.isDestroyed()||top.isEmpty()||!scope.equals(HistoryRepository.mediaScope(app,x)))return;
                     shownScope=scope;rows.submitList(top);heading.setVisibility(View.VISIBLE);strip.setVisibility(View.VISIBLE);
                 });
             }catch(RuntimeException e){BridgeLog.add("Lịch sử gần đây · "+e.getClass().getSimpleName());}
@@ -82,7 +82,7 @@ final class RecentShelf {
         public void onBindViewHolder(Tile tile,int index){
             WatchEntry e=getItem(index);tile.title.setText(e.title);TextActions.bind(host,tile.title);
             View.OnClickListener play=v->{
-                if(!shownScope.equals(HistoryRepository.scope(host))){show();return;}
+                if(!shownScope.equals(HistoryRepository.mediaScope(host,x))){show(x);return;}
                 open.accept(VideoOpenRequest.resume(e.url,e.position));
             };
             tile.itemView.setOnClickListener(play);tile.title.setOnClickListener(play);

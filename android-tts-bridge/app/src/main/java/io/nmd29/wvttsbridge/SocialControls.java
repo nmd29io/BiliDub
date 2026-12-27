@@ -1,0 +1,134 @@
+package io.nmd29.wvttsbridge;
+
+import android.app.Activity;
+import android.widget.*;
+import android.view.*;
+import java.util.Locale;
+import java.util.function.Consumer;
+
+/** Shared UI for video and author interactions. A single cache/in-flight operation
+ * per entity projects confirmed state into every currently visible control. */
+final class SocialControls implements AutoCloseable {
+    final LinearLayout view;
+    private final Activity host;
+    private final SocialProvider provider;
+    private final String post,author;
+    private final Button like,save,follow;
+    private final Consumer<SocialProvider.Author> profile;
+    private final AutoCloseable events;
+    private String scope="";
+    private boolean closed,active;
+    private SocialProvider.Author displayed;
+    SocialControls(Activity host,SocialProvider provider,String post,String author,Consumer<SocialProvider.Author> profile){
+        this.host=host;this.provider=provider;this.post=post;this.author=author;this.profile=profile;
+        view=new LinearLayout(host);view.setGravity(Gravity.CENTER_VERTICAL);
+        like=post.isEmpty()?null:button("Thích",SocialProvider.Kind.LIKE);
+        save=post.isEmpty()?null:button("Lưu",SocialProvider.Kind.SAVE);
+        follow=author.isEmpty()?null:button("Theo dõi",SocialProvider.Kind.FOLLOW);
+        events=AppEvents.observe(change->{if(change==AppEvents.Change.SOCIAL_STATE&&active&&!closed)render();});
+        render();
+    }
+    private Button button(String title,SocialProvider.Kind kind){
+        Button b=UiStyle.action(host);b.setAllCaps(false);b.setText(title);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);
+        view.addView(b,new LinearLayout.LayoutParams(0,UiStyle.dp(host,44),1));b.setOnClickListener(v->click(kind));return b;
+    }
+    private String key(boolean isAuthor){
+        String id=isAuthor?author.toLowerCase(Locale.ROOT):post;
+        return SocialRepository.key(provider.platform(),scope,isAuthor?"author":"video",id);
+    }
+    private SocialProvider.Post post(){return (SocialProvider.Post)SocialRepository.get(key(false));}
+    private SocialProvider.Author author(){return (SocialProvider.Author)SocialRepository.get(key(true));}
+    private boolean current(){return !closed&&active&&scope.equals(provider.scope());}
+    private void display(Button b,Boolean state,String off,String on,boolean busy,boolean allowed){
+        if(b==null)return;
+        b.setText(busy?"Đang tải…":Boolean.TRUE.equals(state)?on:state==null&&provider.signed()?off+" …":off);
+        b.setEnabled(current()&&!busy&&allowed);
+        b.setAlpha(Boolean.TRUE.equals(state)?1f:.85f);
+        b.setTextColor(Boolean.TRUE.equals(state)?UiStyle.accent(host):UiStyle.dark(host)?0xffe4e9ea:0xff273138);
+    }
+    private void render(){
+        SocialProvider.Post p=current()?post():null;SocialProvider.Author a=current()?author():null;
+        boolean postBusy=SocialRepository.pending(key(false)),authorBusy=SocialRepository.pending(key(true));
+        display(like,p==null?null:p.liked,"♡ Thích","♥ Đã thích",postBusy,true);
+        display(save,p==null?null:p.saved,"Lưu","Đã lưu",postBusy,true);
+        int relation=a==null?-1:a.relation;
+        display(follow,relation<0?null:BiliCommunity.followed(relation),"Theo dõi","Đã theo dõi",authorBusy,relation!=-2&&relation!=128&&relation!=1);
+        if(follow!=null&&!authorBusy){
+            if(relation==-2)follow.setText("Kênh của bạn");
+            else if(relation==128)follow.setText("Không khả dụng");
+            else if(relation==1)follow.setText("Theo dõi riêng");
+        }
+        if(a!=null&&profile!=null&&current()&&a!=displayed){displayed=a;profile.accept(a);}
+    }
+    void active(boolean value){
+        if(closed)return;
+        String next=provider.scope();boolean changed=!next.equals(scope)||active!=value;
+        if(!next.equals(scope))displayed=null;scope=next;active=value;
+        if(value&&changed){
+            if(!author.isEmpty())request(true,false,null);
+            if(!post.isEmpty()&&provider.signed())request(false,false,null);
+        }
+        render();
+    }
+    private void click(SocialProvider.Kind kind){
+        if(!current())return;
+        if(!provider.signed()){Toast.makeText(host,"Đăng nhập trong Cài đặt để tương tác",Toast.LENGTH_SHORT).show();return;}
+        boolean isAuthor=kind==SocialProvider.Kind.FOLLOW;
+        if(SocialRepository.pending(key(isAuthor)))return;
+        if(isAuthor){
+            SocialProvider.Author a=author();
+            if(a==null||a.relation==-1){
+                String expected=scope;
+                PlayerDialogs.Builder dialog=new PlayerDialogs.Builder(host);
+                dialog.setMessage("Chưa xác minh trạng thái theo dõi.")
+                    .setNeutralButton("Kiểm tra lại",(d,i)->{if(current()&&expected.equals(scope))request(true,true,null);}).setNegativeButton("Hủy",null);
+                if(provider.explicitUnknownFollow()){
+                    SocialProvider.Author before=a==null?new SocialProvider.Author(author,"","","",-1,-1,-1):a;
+                    dialog.setPositiveButton("Theo dõi",(d,i)->{if(current()&&expected.equals(scope))request(true,true,()->provider.follow(author,before,true,expected));});
+                }
+                dialog.show();return;
+            }
+            if(!BiliCommunity.canModify(a.relation))return;
+            boolean on=!BiliCommunity.followed(a.relation);
+            String expected=scope;
+            Runnable change=()->{if(current()&&expected.equals(scope))request(true,true,()->provider.follow(author,a,on,expected));};
+            if(on)change.run();else new PlayerDialogs.Builder(host).setMessage("Bỏ theo dõi tài khoản này?")
+                .setPositiveButton("Bỏ theo dõi",(d,i)->change.run()).setNegativeButton("Hủy",null).show();
+            return;
+        }
+        SocialProvider.Post p=post();Boolean state=p==null?null:kind==SocialProvider.Kind.LIKE?p.liked:p.saved;
+        if(state==null){request(false,true,null);return;}
+        String expected=scope;
+        if(kind==SocialProvider.Kind.SAVE&&provider.folderSave()){
+            if(p.folders.isEmpty()){Toast.makeText(host,"Không có thư mục lưu khả dụng",Toast.LENGTH_SHORT).show();return;}
+            String[] labels=new String[p.folders.size()];
+            for(int n=0;n<labels.length;n++){SocialProvider.Folder item=p.folders.get(n);labels[n]=(item.selected?"✓ ":"")+item.title;}
+            new PlayerDialogs.Builder(host).setTitle("Lưu vào thư mục").setItems(labels,(d,i)->{
+                if(!current()||!expected.equals(scope))return;SocialProvider.Folder item=p.folders.get(i);
+                request(false,true,()->provider.changePost(kind,post,!item.selected,item.id,expected));
+            }).setNegativeButton("Hủy",null).show();
+        }else request(false,true,()->provider.changePost(kind,post,!state,"",expected));
+    }
+    private void request(boolean isAuthor,boolean force,java.util.concurrent.Callable<Object> mutation){
+        if(!current())return;
+        final String expected=scope,key=key(isAuthor);
+        if(!SocialRepository.begin(key,force))return;
+        AppEvents.publish(AppEvents.Change.SOCIAL_STATE);
+        new Thread(()->{
+            Object result=null;boolean failed=false;
+            try{
+                if(!expected.equals(provider.scope()))throw new java.io.IOException("Phiên thay đổi");
+                result=mutation!=null?mutation.call():isAuthor?provider.author(author):provider.post(post);
+                if(!expected.equals(provider.scope()))result=null;
+            }catch(Exception e){failed=true;BridgeLog.add("Tương tác · "+provider.platform()+" · "+e.getClass().getSimpleName());}
+            final Object confirmed=result;final boolean error=failed;
+            host.runOnUiThread(()->{
+                SocialRepository.finish(key,expected.equals(provider.scope())?confirmed:null);
+                AppEvents.publish(AppEvents.Change.SOCIAL_STATE);
+                if(current()&&scope.equals(expected)&&error&&mutation!=null)
+                    Toast.makeText(host,"Chưa xác nhận thao tác · chạm để kiểm tra lại",Toast.LENGTH_LONG).show();
+            });
+        },"social-state").start();
+    }
+    public void close(){if(closed)return;closed=true;active=false;AppEvents.forget(events);}
+}

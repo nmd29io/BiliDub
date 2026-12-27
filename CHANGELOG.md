@@ -2,6 +2,11 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.13.5
+- Consolidate Bilibili and X discovery, video lists, author profiles, comments, social actions and player sheets into shared components and platform adapters.
+- Add account-scoped confirmed social state, Bilibili favorite-folder selection, three-state player sheets and ASR callback fencing.
+- Bilibili history syncs when signed in; X history remains local. Move Library under Personal; keep Media3 and voice runtimes. Main builds upload separate artifacts without publishing a release.
+
 ## v0.13.3
 - Replace MPV with bundled Jetpack Media3 ExoPlayer and MediaSession. Merge separate Bilibili audio/video, support progressive, HLS and DASH sources, and remove the video runtime install step.
 - Keep Sherpa, eSpeak, local models, history and older runtime files intact. Codec availability now depends on Android decoders.

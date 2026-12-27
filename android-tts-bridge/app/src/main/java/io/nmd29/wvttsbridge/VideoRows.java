@@ -24,14 +24,14 @@ abstract class VideoRows extends BaseAdapter {
     abstract long stableId(int i);
     private final java.util.Set<String> originals=new java.util.HashSet<>();
     void bindToggle(int i,TextView link){}
-    final void titleAction(TextView link,BiliFeed.Item item,String translated){
-        boolean show=translated!=null&&!item.title.equals(translated);
+    final void titleAction(TextView link,VideoListItem item,String translated){
+        boolean show=translated!=null&&!item.title().equals(translated);
         link.setVisibility(show?View.VISIBLE:View.GONE);
-        link.setText(originals.contains(item.id)?"Xem bản dịch":"Xem bản gốc");
-        link.setOnClickListener(v->{if(!originals.add(item.id))originals.remove(item.id);notifyDataSetChanged();});
+        link.setText(originals.contains(item.key())?"Xem bản dịch":"Xem bản gốc");
+        link.setOnClickListener(v->{if(!originals.add(item.key()))originals.remove(item.key());notifyDataSetChanged();});
     }
-    final String shownTitle(BiliFeed.Item item,String translation){
-        return translation==null||originals.contains(item.id)?item.title:translation;
+    final String shownTitle(VideoListItem item,String translation){
+        return translation==null||originals.contains(item.key())?item.title():translation;
     }
     abstract String title(int i);
     abstract String detail(int i);

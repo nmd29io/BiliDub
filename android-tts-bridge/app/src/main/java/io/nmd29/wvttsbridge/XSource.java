@@ -99,23 +99,25 @@ final class XSource implements AutoCloseable {
         if(session==null)throw new IOException("X · cần đăng nhập");
         return new XActions.TweetState(get(auth(XGraphql.tweet(XActions.id(id),"")),"X · trạng thái"),id);
     }
-    boolean changeTweet(XActions.Kind kind,String id,boolean on)throws Exception{
+    boolean changeTweet(XActions.Kind kind,String id,boolean on)throws Exception{return changeTweetState(kind,id,on).value(kind);}
+    XActions.TweetState changeTweetState(XActions.Kind kind,String id,boolean on)throws Exception{
         if(session==null||kind==XActions.Kind.FOLLOW)throw new IOException("X · cần đăng nhập");
-        Boolean before=tweetState(id).value(kind);if(before==null)throw new IOException("X · không đọc được trạng thái");
-        if(before==on)return on;
+        XActions.TweetState original=tweetState(id);Boolean before=original.value(kind);if(before==null)throw new IOException("X · không đọc được trạng thái");
+        if(before==on)return original;
         XActions.accepted(get(auth(XActions.mutation(kind,id,on)),"X · tương tác"),kind,id);
-        Boolean after=tweetState(id).value(kind);if(after==null||after!=on)throw new IOException("X · chưa xác nhận tương tác, hãy làm mới");
-        return after;
+        XActions.TweetState result=tweetState(id);Boolean after=result.value(kind);if(after==null||after!=on)throw new IOException("X · chưa xác nhận tương tác, hãy làm mới");
+        return result;
     }
-    boolean changeFollow(String handle,String expected,boolean on)throws Exception{
+    boolean changeFollow(String handle,String expected,boolean on)throws Exception{return changeFollowProfile(handle,expected,on).following;}
+    XActions.Profile changeFollowProfile(String handle,String expected,boolean on)throws Exception{
         if(session==null)throw new IOException("X · cần đăng nhập");
         XActions.Profile p=profile(handle);
         if(!p.id.equals(expected)||p.id.equals(session.userId)||p.restricted||p.following==null)throw new IOException("X · chưa xác minh quan hệ");
-        if(p.following==on)return on;
+        if(p.following==on)return p;
         XActions.accepted(get(auth(XActions.mutation(XActions.Kind.FOLLOW,p.id,on)),"X · theo dõi"),XActions.Kind.FOLLOW,p.id);
         XActions.Profile after=profile(handle);
         if(!after.id.equals(expected)||after.following==null||after.following!=on)throw new IOException("X · chưa xác nhận theo dõi, hãy làm mới");
-        return after.following;
+        return after;
     }
     XTimeline.Page comments(String id,String cursor)throws Exception{
         if(session==null)throw new IOException("X · cần đăng nhập để xem bình luận");

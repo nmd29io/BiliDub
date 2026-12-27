@@ -153,11 +153,11 @@ print('PASS highest permitted Auto quality and process-owned Piper retention')
 assert 'advertised.contains(q)' in play and 'restricted.contains(q)' in play
 print('PASS native default buffering and actual response quality menu')
 
-feed=(java/'FeedPanel.java').read_text();browse=(java/'BrowsePanel.java').read_text()
+feed=(java/'PlatformVideoPanel.java').read_text();browse=(java/'BrowsePanel.java').read_text()
 assert 'addTab("Tìm kiếm"' not in feed and 'PlayerIconButton.SEARCH' in browse
-sheet=(java/'PlayerSheet.java').read_text();related=(java/'RelatedPanel.java').read_text()
+sheet=(java/'PlayerSheet.java').read_text();related=(java/'PlatformVideoPanel.java').read_text()
 assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'linesList=new ListView(host)' in overlay and 'media.series.current' in overlay
-assert 'list.addHeaderView(about,null,false)' in related and 'i-list.getHeaderViewsCount()' in related
+assert 'new StreamList(host,adapter,header,footer,null)' in related and 'relatedPanel=new PlatformVideoPanel(host,media,about,relatedHeading' in overlay
 assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
 projection=(java/'SessionPlayer.java').read_text()
 assert 'setArtworkData' in projection and 'COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM' in projection and 'handleSeek(' in projection and 'session.seekAbsolute(position/1000.0)' in service and 'CoverLoader.load(this,m.cover' in service
@@ -238,11 +238,11 @@ print('PASS review 105 cover fallback/recycle guards, cache UI, interactive gest
 history=(java/'HistoryPanel.java').read_text();videoRows=(java/'VideoRows.java').read_text()
 assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in sheet
 assert 'VideoRows.EXPLORE' in feed and 'VideoRows.HISTORY' in history and 'VideoRows.RELATED' in related
-assert 'VideoRows cachedRows=rows(' in history and 'VideoRows cachedRows=rows(' in feed
+assert 'VideoRows cachedRows=rows(' in history and 'PlayerContentTabs' in (java/'ExplorePanel.java').read_text()
 assert 'adapter.firstItem(list)' in feed and 'adapter.firstItem(list)' in history
 assert 'adapter.updateDetail(list,offset' in history and 'list.getHeaderViewsCount()+layout.row' in videoRows
 assert 'layout==VideoLayout.GRID&&click!=null' in videoRows and 'index>=size()' in videoRows
-assert 'if(cachedOnly)' in feed and 'if(cachedOnly)' in history and 'FeedCovers.get(url)' in history
+assert 'if(active&&validScope())' in (java/'PlatformVideoRows.java').read_text() and 'if(cachedOnly)' in history and 'FeedCovers.get(url)' in history
 assert 'android.content.Context c){super(c);}' in videoRows and 'width*9/16' in videoRows
 print('PASS review 106 independent layout preferences, shared previews, logical scroll and per-card actions')
 
@@ -252,8 +252,8 @@ recorder=(java/'HistoryRecorder.java').read_text();sync=(java/'HistorySync.java'
 assert 'new TabLayout(' in tabs and 'dp(48)' in tabs and 'bar.setScrollPosition(' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
 assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(active+' in tabs
 assert 'new View[]{info,comments,transcript}' in tabs and 'hasSeries?seriesBody:null' in overlay
-assert 'contentTabs.body.addView(sheet' in overlay and 'contentTabs.barVisible(inline||fullscreenPanel)' in overlay
-assert 'seriesActive)CoverLoader.bind' in overlay and 'previewOnly' in related
+assert 'shell.addView(sheet' in overlay and 'contentTabs.barVisible(inline||fullscreenPanel)' in overlay
+assert 'seriesActive)CoverLoader.bind' in overlay and 'adapter.active(value)' in related
 assert 'historyRecorder.observe(app,position,now,run' in session
 assert 'cadence.due(' in recorder and 'HistoryRepository.syncEnabled' in sync and 'HistoryRepository.isLatest' in sync
 assert '/x/click-interface/web/heartbeat' in historyApi and '.add("played_time"' in historyApi
@@ -280,14 +280,14 @@ print('PASS review 108 full-width seek, center double tap, constrained popup, se
 # Integration 110: retain native lifecycle and review tabs.
 assert 'portraitFullscreen||host.getResources()' in overlay
 assert 'void enterFullscreen(boolean portrait)' in overlay and 'void exitFullscreen()' in overlay
-assert '"Bình luận"' in tabs and 'commentsPanel.show()' in overlay
+assert '"Bình luận"' in tabs and 'commentsPanel.active(visible&&contentPage==1)' in overlay
 assert 'SheetMode.CHANNEL' in overlay and 'media.ownerMid' in overlay
-assert 'commentsPanel.close()' in overlay and 'channelPanel.close()' in overlay and 'channelFollow.close()' in overlay
+assert 'commentsPanel.close()' in overlay and 'authorPanel.close()' in overlay and 'social.close()' in overlay
 assert 'staleFollowing(updated)' in feed and 'FeedCache.markFollowingChanged' in source
 print('PASS portrait fullscreen, lazy community tabs and scoped follow refresh')
 audio_output=(java/'AudioOutput.java').read_text()
 assert 'v.adaptive&&v.started&&duration<=0' in audio_output
-assert 'new PlayerDialogs.Builder(host)' in (java/'FollowControl.java').read_text()
+assert 'new PlayerDialogs.Builder(host)' in (java/'SocialControls.java').read_text()
 print('PASS completed narration guard and managed follow confirmation')
 
 # 111: presentation-only fullscreen and selection tools.
@@ -299,8 +299,8 @@ assert 'player.wordTouch(e)' in main and 'selection.moveLeft(offset)' in popup a
 assert 'PlayerIconButton.FOLLOW' in overlay and 'Switch followBox' not in overlay
 community=(java/'CommunityPanel.java').read_text()
 assert 'community-comment-v1' in community and 'translationAllowed.getAsBoolean()' in community
-assert 'commentsPanel.active(page==1)' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
-assert 'commentsPanel=new CommunityPanel(host,media)' in overlay and '((XSource)source).comments(id,offset)' in community
+assert 'commentsPanel.active(visible&&contentPage==1)' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
+assert 'commentsPanel=new CommunityPanel(host,media)' in overlay and 'source.comments(id,next,offset,latest)' in community and 'x.comments(id,cursor)' in (java/'PlatformCatalog.java').read_text()
 assert 'TitleRepository.needsTranslation(r.message,isX)' in community and 'xComments' not in overlay
 print('PASS fullscreen panel, hold lock, anchored rule toolbar, visible comment translation wiring')
 
@@ -308,9 +308,9 @@ print('PASS fullscreen panel, hold lock, anchored rule toolbar, visible comment 
 assert 'layoutInlineRail(vp.height)' in overlay and 'bounds.topMargin=videoHeight-(dp(32)+dp(8))/2' in overlay
 assert 'layoutTransport(!mini&&!immersive());updateCaptionPosition()' in overlay
 assert 'else text.performClick()' in overlay and 'text.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);})' in overlay
-follow_control=(java/'FollowControl.java').read_text()
-assert 'if(state==-1)' in follow_control and 'setNeutralButton("Kiểm tra lại"' in follow_control
-assert 'confirmed=follow?2:0' in follow_control and 'BiliCommunity.followError(ex)' in follow_control
+follow_control=(java/'SocialControls.java').read_text()
+assert 'a==null||a.relation==-1' in follow_control and 'setNeutralButton("Kiểm tra lại"' in follow_control
+assert 'relation=on?2:0' in (java/'SocialProvider.java').read_text() and 'e.getClass().getSimpleName()' in follow_control
 print('PASS bottom aligned inline rail, short tap seek, confirmed follow and bounded diagnostics')
 
 # 112: transcript is a retained peer tab, not a nested sheet.
@@ -379,13 +379,14 @@ assert 'job.sameAccount()' in svc and 'expected.cid.equals(track.cid)' in svc
 print("PASS parallel CID-first subtitle handoff, single owner, cache path and cancellation guards")
 
 # X thumbnails and portrait minimize retain the existing cover/session and drag pipelines.
-xp=(java/'XProfilePanel.java').read_text()
+xp=(java/'ExplorePanel.java').read_text()
 x_rows=(java/'PlatformVideoRows.java').read_text()
 x_panel=(java/'PlatformVideoPanel.java').read_text()
 assert 'new PlatformVideoPanel(a,XTimeline.Mode.FOR_YOU,select)' in xp and 'new PlatformVideoPanel(a,XTimeline.Mode.FOLLOWING,select)' in xp and 'new PlatformVideoPanel(host,media,about,relatedHeading,' in overlay
-assert 'new PlatformVideoRows(host,list,rows,related?VideoRows.RELATED:' in x_panel
+assert 'new PlatformVideoRows(host,rows,related?VideoRows.RELATED:' in x_panel
 assert 'new XSource(' not in xp and '.browse(' not in xp
-assert x_panel.count('new XSource(')==1 and x_panel.count('((XSource)source).browse(')==1
+catalog=(java/'PlatformCatalog.java').read_text()
+assert 'new XSource(' not in x_panel and 'source.videos(' in x_panel and catalog.count('new XSource(')==1 and 'x.browse(mode,query,cursor)' in catalog
 assert 'job==source&&scope.equals(session)&&session.equals(accountScope())' in x_panel
 assert 'previous=job;job=null;closeSource(previous)' in x_panel
 assert 'boolean prepareScope(){' in x_panel and 'rows.clear();seen.clear();cursor="";loaded=false' in x_panel
@@ -394,17 +395,17 @@ assert 'if(active&&scope.equals(accountScope())' in x_panel
 assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
 assert 'CoverLoader.bind(target,url,FeedCache.epoch())' in x_rows and 'TitleRepository.Job' in x_rows
 assert 'if(!web&&XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
-assert 'media.isX&&media.portraitVideo&&portraitFullscreen' in overlay
-assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),xPortraitFullscreen())' in overlay
-assert '(immersive()&&!xPortraitFullscreen())' in overlay
+assert 'return media.portraitVideo&&portraitFullscreen' in overlay
+assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),portraitVideoFullscreen())' in overlay
+assert '(immersive()&&!portraitVideoFullscreen())' in overlay
 print('PASS X cover recycling and portrait-only minimize wiring')
-assert 'xRelated.contentList()' in overlay and 'relatedPanel.contentList()' in overlay
+assert 'xRelated' not in overlay and 'relatedPanel.contentList()' in overlay
 assert 'commentsPanel.contentList()' in overlay and 'GesturePolicy.draggedHeight(' in overlay
 assert 'player.portraitTouch(e)' in main and 'super.dispatchTouchEvent(cancel)' in main
 assert 'SCROLL_STATE_TOUCH_SCROLL&&follow' in overlay and 'smoothScrollToPositionFromTop' in overlay
 assert 'Intent.ACTION_PROCESS_TEXT' in (java/'TextActions.java').read_text() and 'TextActions.lookup' in popup
 assert 'int vh=inlineVideoHeight(w,h)' in overlay
-assert 'xRelated.active(visible&&contentPage==0)' in overlay and 'commentsPanel.active(visible&&contentPage==1)' in overlay
+assert 'relatedPanel.active(visible&&contentPage==0)' in overlay and 'commentsPanel.active(visible&&contentPage==1)' in overlay
 assert 'animateMini(previous,tabTop)' in overlay and 'transcript.animate().translationY(0)' in overlay
 assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view}' in xp
 assert 'BottomNavigationView' in browse and 'new SwipePager(' not in browse and 'setOnItemSelectedListener' in browse
@@ -449,7 +450,7 @@ assert 'if(target==HISTORY&&library()!=null)library().prepareScope()' in browse
 assert 'if(!searching)return false;hideKeyboard()' in xp and 'new String[]{"Dành cho bạn","Đang theo dõi"}' in xp
 assert 'HistoryViewModel.platform(HistoryRepository.entries(' in history and 'if(x||pulling||closed' in history
 assert 'HistoryRepository.mediaScope(this,nativeMedia.isX)' in service
-assert 'return "xuid:"+session.userId' in historyRepo and 'clearPlatform(Context c,String scope,boolean x)' in historyRepo
+assert 'static String xScope(Context c){return LOCAL;}' in historyRepo and 'clearPlatform(Context c,String scope,boolean x)' in historyRepo
 assert 'if(media.isX||!HistoryRepository.syncEnabled' in sync
 assert 'mode==XTimeline.Mode.LIKES?session.userId' in x_source
 print('PASS account library, platform history separation, one X search screen and read-only session scope')
@@ -483,14 +484,15 @@ print('PASS isolated web source list/cache, cancellation, public URL policy and 
 
 # X profile and explicit social actions: separate account scope and playback.
 x_actions=(java/'XActions.java').read_text()
-x_controls=(java/'XInteractionControls.java').read_text()
-x_account=(java/'XAccountPanel.java').read_text()
+x_controls=(java/'SocialControls.java').read_text()
+social_provider=(java/'SocialProvider.java').read_text()
+x_account=(java/'AuthorPanel.java').read_text()
 x_social=(java/'XSocialRefresh.java').read_text()
-assert 'new XAccountPanel(host,media.xHandle' in overlay and 'new XInteractionControls(host,identity[0]' in overlay
+assert 'new AuthorPanel(host,media.isX?SocialProvider.x(host):SocialProvider.bili(host)' in overlay and 'new SocialControls(host,provider,post,authorId,null)' in overlay
 assert 'XTimeline.Mode.FOLLOWED_USERS' in x_account and 'XTimeline.Mode.FOLLOWERS' in x_account
-assert 'changeTweet(kind,post,on)' in x_controls and 'changeFollow(handle,expected,on)' in x_controls
-assert 'tweetState(id).value(kind)' in x_source and 'XActions.accepted' in x_source
-assert 'session==null' in x_source and 'expectedScope.equals(XSessionStore.scope(host))' in x_controls
+assert 'changeTweetState(action,id,on)' in social_provider and 'changeFollowProfile(id,before.id,on)' in social_provider
+assert 'original.value(kind)' in x_source and 'result.value(kind)' in x_source and 'XActions.accepted' in x_source
+assert 'session==null' in x_source and 'expected.equals(provider.scope())' in x_controls
 assert 'FeedCache.removePlatform' in x_social and 'clearAll' not in x_social and 'clearLists' not in x_social
 print('PASS native X profile/interaction UI, account-scope refresh and confirmed action wiring')
 
@@ -517,7 +519,7 @@ assert 'catch(InterruptedException e){throw e;} // A canceled stream' in vad_job
 assert 'release("thủ công")' in piper and 'Giải phóng tất cả' in memory
 print('PASS model startup warmup, serial retention, idle manual unload and playback gate')
 
-checks=(java/'SubtitleFeedChecks.java').read_text();status=(java/'SubtitleStatus.java').read_text();feed=(java/'FeedPanel.java').read_text()
+checks=(java/'SubtitleFeedChecks.java').read_text();status=(java/'SubtitleStatus.java').read_text();feed=(java/'PlatformVideoPanel.java').read_text()
 assert 'newFixedThreadPool(2' in checks and 'active.size()>=2' in checks
 assert 'checkVisibleSubtitles()' in feed and 'subtitleChecks.suspend()' in feed
 assert 'prefetched.size()<2' in checks and 'feedIdentity(item,true)' in bili
@@ -527,23 +529,23 @@ print('PASS visible-card subtitle probing, bounded raw prefetch, account/part hi
 
 # 0.13: only the committed Bilibili following page may open its feed.
 assert 'FOLLOWING=1,HISTORY=2,SETTINGS=3' in browse and 'browsePageV2' in browse
-assert 'FeedPanel.following(' in browse and 'if(!followingOnly)edit.putString' in feed
-assert 'FeedPanel.following(' in browse.split('private void attach()')[1] and 'dragPage(' not in browse
+assert 'new PlatformVideoPanel(a,BiliFeed.Mode.FOLLOWING,play)' in browse and 'new PlatformVideoPanel(a,XTimeline.Mode.FOLLOWING,play)' in browse
+assert 'new PlatformVideoPanel(a,BiliFeed.Mode.FOLLOWING,play)' in browse.split('private void attach()')[1] and 'dragPage(' not in browse
 assert 'surface.getHolder().setFixedSize' in overlay and 'surface.getHolder().setSizeFromLayout()' in overlay
 assert 'pinch.onTouchEvent(e)' in overlay and 'videoRoot.getHeight(),shell.getHeight(),dp(6)' in overlay
 print('PASS navigation migration, following isolation and inline buffer wiring')
 
 shelf=(java/'RecentShelf.java').read_text()
 assert 'HistoryRecorder.afterPending(' in shelf and 'token!=revision' in shelf
-assert 'HistoryViewModel.platform(' in shelf and 'shownScope.equals(HistoryRepository.scope(host))' in shelf
-assert 'TabLayout' in feed and 'SwipeRefreshLayout' in feed and 'setRefreshing(false)' in feed
+assert 'HistoryViewModel.platform(' in shelf and 'shownScope.equals(HistoryRepository.mediaScope(host,x))' in shelf
+assert 'new PlayerContentTabs' in xp and 'new PullRefreshLayout' in feed and 'pull.finish()' in feed
 assert 'minifyEnabled true' in gradle and 'shrinkResources true' in gradle
 print('PASS scoped recent history, Material tabs, AndroidX refresh and release shrinking')
 
 stream=(java/'StreamList.java').read_text()
 assert 'extends RecyclerView' in stream and 'getBindingAdapterPosition()' in stream
 assert 'scrollToPositionWithOffset' in stream and 'isComputingLayout()' in stream
-for name in ('FeedPanel','HistoryPanel','CommunityPanel'):
+for name in ('PlatformVideoPanel','HistoryPanel','CommunityPanel'):
     assert 'new StreamList(' in (java/(name+'.java')).read_text()
 assert 'showSettings()' in general and 'dashboard.addView(shelf)' in general
 assert 'new Slider(' in general and 'new MaterialSwitch(' in general

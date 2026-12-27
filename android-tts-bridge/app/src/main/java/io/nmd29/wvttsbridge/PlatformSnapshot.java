@@ -23,7 +23,7 @@ final class PlatformSnapshot {
     byte[] encode()throws Exception{
         JSONArray a=new JSONArray(),f=new JSONArray();
         for(VideoListItem row:rows){
-            if(row instanceof BiliFeed.Item){BiliFeed.Item b=(BiliFeed.Item)row;a.put(new JSONArray().put(b.id).put(b.title).put(b.author).put(b.cover).put(b.duration));}
+            if(row instanceof BiliFeed.Item){BiliFeed.Item b=(BiliFeed.Item)row;a.put(new JSONArray().put(b.id).put(b.title).put(b.author).put(b.cover).put(b.duration).put(b.aid).put(b.cid).put(b.views));}
             else if(row instanceof XTimeline.Row){XTimeline.Row x=(XTimeline.Row)row;a.put(new JSONArray().put(x.label).put(x.url).put(x.handle).put(x.cover));}
             else throw new IOException("Unknown list type");
         }
@@ -48,10 +48,10 @@ final class PlatformSnapshot {
                 if(label.isEmpty()||label.length()>512||(!url.isEmpty()&&!url.matches("https://x\\.com/i/status/[1-9][0-9]{0,19}/video/[1-9][0-9]?"))||(!url.isEmpty()&&!handle.isEmpty())||url.isEmpty()&&!handle.matches("[A-Za-z0-9_]{1,15}"))throw new IOException("Invalid X identity");
                 item=new XTimeline.Row(label,url,handle,XMetadata.cover(cover));
             }else{
-                if(r.length()!=5)throw new IOException("Invalid Bilibili row");
+                if(r.length()!=5&&r.length()!=8)throw new IOException("Invalid Bilibili row");
                 String id=r.getString(0),title=r.getString(1),author=r.getString(2),cover=r.getString(3),duration=r.getString(4);
                 if(!id.matches("BV[0-9A-Za-z]{10}")||title.isEmpty()||title.length()>250||author.length()>250||(!duration.isEmpty()&&!duration.matches("[0-9]{1,5}:[0-9]{2}(:[0-9]{2})?")))throw new IOException("Invalid Bilibili identity");
-                item=new BiliFeed.Item(id,title,author,BiliFeed.cover(cover),duration);
+                item=new BiliFeed.Item(id,title,author,BiliFeed.cover(cover),duration,r.optString(5),r.optString(6),r.optLong(7,-1));
             }
             if(!seen.add(item.key()))throw new IOException("Duplicate row");rows.add(item);
         }

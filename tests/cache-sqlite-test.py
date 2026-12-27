@@ -1,6 +1,6 @@
 """Check the actual cache schema and combined LRU/stat SQL against file-backed SQLite."""
 import sqlite3, re, pathlib, tempfile
-s=pathlib.Path('project/android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/DiskCache.java').read_text()
+s=(pathlib.Path(__file__).resolve().parent.parent / 'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/DiskCache.java').read_text()
 sql=re.findall(r'db\.execSQL\("((?:CREATE TABLE|CREATE INDEX)[^"]+)"\)',s)
 with tempfile.TemporaryDirectory() as d:
     path=d+'/cache.db'

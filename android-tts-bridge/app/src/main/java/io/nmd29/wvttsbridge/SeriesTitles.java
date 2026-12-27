@@ -19,7 +19,7 @@ final class SeriesTitles implements AutoCloseable {
     private boolean active,closed;
     SeriesTitles(Activity host,ListView list,List<SeriesInfo.Episode> rows,BiConsumer<View,SeriesInfo.Episode> bind){
         this.host=host;this.list=list;this.rows=rows;this.bind=bind;
-        events=AppEvents.observe(change->{cancel();values.clear();attempted.clear();redraw();visible();});
+        events=AppEvents.observe(change->{if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;cancel();values.clear();attempted.clear();redraw();visible();});
     }
     String display(SeriesInfo.Episode e){return TitleRepository.enabled(host)?values.getOrDefault(e.route,e.title):e.title;}
     void active(boolean value){if(active==value)return;active=value;if(!value){cancel();attempted.clear();}else visible();}

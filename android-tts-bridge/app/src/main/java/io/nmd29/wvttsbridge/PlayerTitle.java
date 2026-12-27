@@ -17,7 +17,7 @@ final class PlayerTitle implements AutoCloseable {
 
     PlayerTitle(Activity host,NativeMedia media,Consumer<String> display){
         this.host=host;this.display=display;
-        item=media;subscription=AppEvents.observe(change->{if(change==AppEvents.Change.TITLES)refresh();else cancel();});
+        item=media;subscription=AppEvents.observe(change->{if(change==AppEvents.Change.TITLES)refresh();else if(change==AppEvents.Change.FEED_CACHE)cancel();});
     }
     void refresh(){
         if(closed)return;

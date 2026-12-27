@@ -174,6 +174,58 @@ final class BiliSource implements AutoCloseable {
     BiliFeed.Page library(BiliLibrary.Mode mode,String folder,int page)throws Exception{
         return BiliLibrary.parse(mode,folder,rawJson(BiliLibrary.videos(mode,libraryUid(),folder,page),2*1024*1024),page);
     }
+    SocialProvider.Post socialPost(String aid)throws Exception{
+        aid=id(aid);String uid=libraryUid();
+        Boolean liked=null,saved=null;
+        List<SocialProvider.Folder> folders=new ArrayList<>();
+        try{
+            JSONObject state=rawJson(BiliCommunity.api("/x/web-interface/archive/has/like").addQueryParameter("aid",aid).build(),65536);
+            int value=state.optInt("data",-1);if(state.optInt("code",-1)==0&&(value==0||value==1))liked=value==1;
+        }catch(Exception ignored){}
+        try{
+            JSONObject state=data(rawJson(BiliCommunity.api("/x/v3/fav/folder/created/list-all").addQueryParameter("up_mid",uid)
+                .addQueryParameter("type","2").addQueryParameter("rid",aid).build(),1024*1024),"Thư mục");
+            JSONArray list=state.optJSONArray("list");Set<String> seen=new HashSet<>();
+            if(list!=null&&list.length()<=200){
+                boolean valid=true;for(int i=0;i<list.length();i++){
+                    JSONObject row=list.optJSONObject(i);if(row==null){valid=false;break;}
+                    String folder=row.optString("id"),title=BiliFeed.clean(row.optString("title"));int flag=row.optInt("fav_state",-1);
+                    if(!folder.matches("[1-9][0-9]{0,19}")||!uid.equals(row.optString("mid",uid))||title.isEmpty()||!seen.add(folder)||(flag!=0&&flag!=1)){valid=false;break;}
+                    folders.add(new SocialProvider.Folder(folder,title,flag==1));
+                }
+                if(valid){saved=false;for(SocialProvider.Folder folder:folders)if(folder.selected)saved=true;}else folders.clear();
+            }else if(state.optInt("count",-1)==0)saved=false;
+        }catch(Exception ignored){}
+        return new SocialProvider.Post(liked,saved,folders);
+    }
+    SocialProvider.Post changeSocialPost(SocialProvider.Kind kind,String aid,boolean on,String folder,String expected)throws Exception{
+        aid=id(aid);if(accountContext==null||!expected.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên thay đổi");
+        String auth=credential(),csrf=BiliCookie.value(auth,"bili_jct");if(auth.isEmpty()||csrf.isEmpty())throw new IOException("Cần đăng nhập lại");
+        SocialProvider.Post before=socialPost(aid);
+        FormBody.Builder form=new FormBody.Builder().add("csrf",csrf);String path;
+        if(kind==SocialProvider.Kind.LIKE){
+            if(before.liked==null)throw new IOException("Chưa xác minh trạng thái");
+            if(before.liked==on)return before;
+            path="/x/web-interface/archive/like";form.add("aid",aid).add("like",on?"1":"2");
+        }else if(kind==SocialProvider.Kind.SAVE){
+            SocialProvider.Folder choice=null;for(SocialProvider.Folder item:before.folders)if(item.id.equals(folder))choice=item;
+            if(choice==null)throw new IOException("Thư mục không hợp lệ");if(choice.selected==on)return before;
+            path="/x/v3/fav/resource/deal";form.add("rid",aid).add("type","2").add(on?"add_media_ids":"del_media_ids",folder);
+        }else throw new IOException("Thao tác không hỗ trợ");
+        HttpUrl url=BiliCommunity.api(path).build();if(!BiliCookie.api(url)||!expected.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên thay đổi");
+        Request req=new Request.Builder().url(url).post(form.build()).header("Cookie",deviceCookie(auth)).header("User-Agent",WEB_UA)
+            .header("Origin","https://www.bilibili.com").header("Referer","https://www.bilibili.com/video/av"+aid+"/").build();
+        try(Response r=execute(req)){
+            if(!r.isSuccessful())throw new IOException("Tương tác · HTTP "+r.code());
+            ResponseBody b=r.body();if(b==null||b.contentLength()>1024*1024||b.source().request(1024*1024+1L))throw new IOException("Phản hồi không hợp lệ");
+            JSONObject result=new JSONObject(b.string());if(result.optInt("code",-1)!=0)throw new IOException("Tương tác · API "+result.optInt("code",-1));
+        }
+        if(!expected.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên thay đổi");
+        SocialProvider.Post after=socialPost(aid);
+        if(kind==SocialProvider.Kind.LIKE&&Boolean.valueOf(on).equals(after.liked))return after;
+        if(kind==SocialProvider.Kind.SAVE)for(SocialProvider.Folder item:after.folders)if(item.id.equals(folder)&&item.selected==on)return after;
+        throw new IOException("Chưa xác nhận tương tác");
+    }
     long followers(String mid)throws Exception{
         HttpUrl url=BiliCommunity.api("/x/relation/stat").addQueryParameter("vmid",BiliCommunity.mid(mid)).build();
         return BiliCommunity.followers(rawJson(url,65536,"",BiliPlaySession.REFERER),mid);
@@ -397,7 +449,7 @@ final class BiliSource implements AutoCloseable {
         JSONObject meta=emptyMeta(bvid,aid,cid,v.part,duration,title).put("cover",BiliFeed.cover(info.optString("pic","")));
         JSONObject dim=page.optJSONObject("dimension");if(dim==null)dim=info.optJSONObject("dimension");
         if(dim!=null){int w=dim.optInt("width"),h=dim.optInt("height");if(w>0&&h>0)meta.put("portraitVideo",h>w);}
-        JSONObject owner=info.optJSONObject("owner");if(owner!=null){String mid=owner.optString("mid");if(mid.matches("[1-9][0-9]{0,19}"))meta.put("ownerMid",mid);}
+        JSONObject owner=info.optJSONObject("owner");if(owner!=null){String mid=owner.optString("mid");if(mid.matches("[1-9][0-9]{0,19}"))meta.put("ownerMid",mid);meta.put("ownerAvatar",BiliFeed.cover(owner.optString("face")));}
         try{SeriesInfo.video(meta,info,pages,bvid);}catch(org.json.JSONException ignored){}
         early.accept(subtitleIdentity("/video/"+bvid+"/?p="+v.part,meta));
         progress.accept("Đang lấy video/audio · "+bvid+" · P"+v.part);

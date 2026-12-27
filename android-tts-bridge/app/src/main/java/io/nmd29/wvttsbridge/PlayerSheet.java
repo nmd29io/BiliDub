@@ -13,13 +13,16 @@ final class PlayerSheet extends LinearLayout {
     private final Runnable dismiss;
     private View content;
     private boolean selecting;
-    private boolean expanded;
+    private enum State{CLOSED,LOWER,FULL}
+    private State state=State.CLOSED;
+    private boolean dragging,bodyPulling;
+    private float touchX,touchY;private View scrollTarget;
     private int lowerTop;
-    boolean isExpanded(){return expanded;}
-    void setLowerTop(int top){lowerTop=Math.max(0,top);if(getVisibility()==VISIBLE&&!expanded)position(lowerTop);}
+    boolean isExpanded(){return state==State.FULL;}
+    void setLowerTop(int top){lowerTop=Math.max(0,top);if(state==State.LOWER&&!dragging)position(lowerTop);}
     private void position(int top){if(getLayoutParams() instanceof FrameLayout.LayoutParams){FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)getLayoutParams();if(p.topMargin!=top){p.topMargin=top;setLayoutParams(p);}}}
     void collapse(){snap(false);}
-    private void snap(boolean full){expanded=full;motionGeneration++;animate().cancel();int old=getLayoutParams() instanceof FrameLayout.LayoutParams?((FrameLayout.LayoutParams)getLayoutParams()).topMargin:getTop();float offset=getTranslationY();int target=full?0:lowerTop;position(target);setTranslationY(old+offset-target);animate().translationY(0).setDuration(NativeMotion.enabled()?220:0).start();}
+    private void snap(boolean full){dragging=false;state=full?State.FULL:State.LOWER;motionGeneration++;animate().cancel();int old=getLayoutParams() instanceof FrameLayout.LayoutParams?((FrameLayout.LayoutParams)getLayoutParams()).topMargin:getTop();float offset=getTranslationY();int target=full?0:lowerTop;position(target);setTranslationY(old+offset-target);animate().translationY(0).setDuration(NativeMotion.enabled()?220:0).start();}
     void setSelectionActive(boolean value){selecting=value;}
     PlayerSheet(Context c,Runnable dismiss){
         super(c);this.dismiss=dismiss;setOrientation(VERTICAL);
@@ -33,12 +36,12 @@ final class PlayerSheet extends LinearLayout {
         action=new PlayerIconButton(c,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");
         action.setTextColor(UiStyle.accent(c));action.setBackgroundColor(android.graphics.Color.TRANSPARENT);action.setVisibility(GONE);
         headingRow.addView(action,new LinearLayout.LayoutParams(dp(48),dp(48)));header.addView(headingRow,new LinearLayout.LayoutParams(-1,-2));
-        header.setContentDescription("Kéo lên để mở rộng, kéo xuống để thu gọn hoặc đóng");header.setOnClickListener(v->dismiss.run());
+        header.setContentDescription("Kéo lên để mở rộng, kéo xuống để thu gọn hoặc đóng");header.setOnClickListener(v->{if(isExpanded())collapse();else dismiss.run();});
         header.setOnTouchListener(new OnTouchListener(){float down;public boolean onTouch(View v,MotionEvent e){
             switch(e.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:down=e.getRawY();return true;
                 case MotionEvent.ACTION_MOVE:drag(e.getRawY()-down);return true;
-                case MotionEvent.ACTION_UP:float dy=e.getRawY()-down;release(dy);if(Math.abs(dy)<dp(8))v.performClick();return true;
+                case MotionEvent.ACTION_UP:float dy=e.getRawY()-down;if(Math.abs(dy)<dp(8))v.performClick();else release(dy);return true;
                 case MotionEvent.ACTION_CANCEL:case MotionEvent.ACTION_POINTER_DOWN:reset();return true;
                 default:return true;
             }
@@ -52,7 +55,7 @@ final class PlayerSheet extends LinearLayout {
         action.setOnClickListener(run==null?null:v->run.run());
     }
     void show(String heading,View view){
-        reset();expanded=false;position(lowerTop);title.setText(heading);title.setVisibility(heading.isEmpty()?GONE:VISIBLE);
+        reset();state=State.LOWER;position(lowerTop);title.setText(heading);title.setVisibility(heading.isEmpty()?GONE:VISIBLE);
         if(content!=view){body.removeAllViews();body.addView(view,new FrameLayout.LayoutParams(-1,-1));content=view;}
         setVisibility(VISIBLE);bringToFront();
         if(NativeMotion.enabled()){
@@ -67,29 +70,46 @@ final class PlayerSheet extends LinearLayout {
         }
     }
     void hide(){
-        selecting=false;motionGeneration++;animate().cancel();
+        selecting=false;dragging=false;bodyPulling=false;scrollTarget=null;state=State.CLOSED;motionGeneration++;animate().cancel();
         if(getVisibility()!=VISIBLE||!NativeMotion.enabled()){setVisibility(GONE);setTranslationY(0);return;}
         final int token=motionGeneration;
         animate().translationY(getHeight()).setDuration(180).withEndAction(()->{
             if(token==motionGeneration){setVisibility(GONE);setTranslationY(0);}
         }).start();
     }
-    private void drag(float y){motionGeneration++;animate().cancel();int base=expanded?0:lowerTop;int top=Math.max(0,base+Math.round(y));int bottom=getParent() instanceof View?((View)getParent()).getHeight():base+getHeight();position(Math.min(top,bottom));setTranslationY(0);}
-    private void reset(){motionGeneration++;animate().cancel();position(expanded?0:lowerTop);setTranslationY(0);}
-    private void release(float y){if(y< -dp(56)&&!expanded){snap(true);}else if(y>dp(56)){if(expanded)snap(false);else dismiss.run();}else snap(expanded);}
-    ListView newList(){ListView list=new ListView(getContext()){
-        float x,y;boolean eligible,pulling;
-        @Override public boolean dispatchTouchEvent(MotionEvent e){
-            int a=e.getActionMasked();
-            if(a==MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();eligible=!selecting&&!canScrollVertically(-1);pulling=false;}
-            else if(a==MotionEvent.ACTION_POINTER_DOWN){eligible=false;if(pulling){pulling=false;reset();return true;}}
-            else if(a==MotionEvent.ACTION_MOVE&&eligible&&!selecting){float dy=e.getRawY()-y,dx=e.getRawX()-x;
-                if(!pulling&&(dy>dp(18)||(!expanded&&dy< -dp(18)))&&Math.abs(dy)>Math.abs(dx)*1.5f){pulling=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();}
-                if(pulling){drag(dy);return true;}
-                if(Math.abs(dx)>dp(18)||(expanded&&dy< -dp(18)))eligible=false;
-            }else if((a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)&&pulling){pulling=false;eligible=false;if(a==MotionEvent.ACTION_UP)release(e.getRawY()-y);else reset();return true;}
-            return super.dispatchTouchEvent(e);
+    private void drag(float y){motionGeneration++;animate().cancel();dragging=true;int base=isExpanded()?0:lowerTop;int top=Math.max(0,base+Math.round(y));int bottom=getParent() instanceof View?((View)getParent()).getHeight():base+getHeight();position(Math.min(top,bottom));setTranslationY(0);}
+    private void reset(){motionGeneration++;animate().cancel();dragging=false;position(isExpanded()?0:lowerTop);setTranslationY(0);}
+    private void release(float y){if(y< -dp(56)&&!isExpanded()){snap(true);}else if(y>dp(56)){if(isExpanded())snap(false);else dismiss.run();}else snap(isExpanded());}
+    /** Intercept only a vertical gesture that begins in a scroller at its edge.
+     * The existing child retains horizontal gestures, taps and ordinary list scrolling. */
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            bodyPulling=false;touchX=e.getRawX();touchY=e.getRawY();
+            scrollTarget=scrollAt(body,touchX,touchY);
+        }else if(action==MotionEvent.ACTION_MOVE&&state!=State.CLOSED&&!selecting&&scrollTarget!=null){
+            float dy=e.getRawY()-touchY,dx=e.getRawX()-touchX;
+            if(!bodyPulling&&!scrollTarget.canScrollVertically(-1)&&
+                    (dy>dp(18)||!isExpanded()&&dy< -dp(18))&&Math.abs(dy)>Math.abs(dx)*1.5f){
+                bodyPulling=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);cancel.recycle();
+            }
+            if(bodyPulling){drag(dy);return true;}
+            if(Math.abs(dx)>dp(18)||isExpanded()&&dy< -dp(18))scrollTarget=null;
+        }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){
+            scrollTarget=null;
+            if(bodyPulling){bodyPulling=false;if(action==MotionEvent.ACTION_UP)release(e.getRawY()-touchY);else reset();return true;}
         }
-    };list.setBackgroundColor(UiStyle.bg(getContext()));list.setVerticalFadingEdgeEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);return list;}
+        return super.dispatchTouchEvent(e);
+    }
+    private View scrollAt(View view,float x,float y){
+        if(view.getVisibility()!=VISIBLE)return null;
+        int[] at=new int[2];view.getLocationOnScreen(at);
+        if(x<at[0]||x>=at[0]+view.getWidth()||y<at[1]||y>=at[1]+view.getHeight())return null;
+        if(view instanceof AbsListView||view instanceof androidx.recyclerview.widget.RecyclerView||view instanceof ScrollView)return view;
+        if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;
+            for(int i=group.getChildCount()-1;i>=0;i--){View result=scrollAt(group.getChildAt(i),x,y);if(result!=null)return result;}
+        }
+        return null;
+    }
 }
-
