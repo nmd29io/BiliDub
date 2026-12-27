@@ -48,6 +48,13 @@ try{
  await page.locator('#dialog').getByRole('button',{name:'×'}).click();
  await page.locator('#import').click();await page.locator('#dialog textarea').fill(json);await page.locator('#dialog').getByRole('button',{name:'Áp dụng'}).click();
  assert.equal(await page.locator('#appTokens [data-token="navLabels"]').isChecked(),false);
+ await page.locator('#appSurfaces [data-surface="player.sheet"]').click();
+ await page.locator('.native-sheet-states [data-state="FULL"]').click();
+ assert.equal(await page.locator('.native-sheet').getAttribute('data-state'),'FULL');
+ await page.locator('.native-sheet-states [data-state="CLOSED"]').click();
+ assert.equal(await page.locator('.native-sheet').getAttribute('data-state'),'CLOSED');
+ await page.locator('.native-sheet-states [data-state="LOWER"]').click();
+ assert.equal(await page.locator('.native-sheet').getAttribute('data-state'),'LOWER');
  await page.setViewportSize({width:390,height:844});assert.ok(await page.locator('#appPhone').isVisible());
  await page.locator('#studioAreas [data-area="player"]').click();
  await page.setViewportSize({width:390,height:844});assert.ok(await page.locator('.device').isVisible());assert.equal(errors.length,0,errors.join('\n'));
