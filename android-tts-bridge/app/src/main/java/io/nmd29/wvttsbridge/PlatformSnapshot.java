@@ -11,10 +11,10 @@ final class PlatformSnapshot {
     private static final int MAX=500,MAX_BYTES=1024*1024;
     final List<VideoListItem> rows;
     final String cursor,folder;
-    final List<BiliLibrary.Folder> folders;
+    final List<CatalogPort.Folder> folders;
     final int first,top;
     final long updated;
-    PlatformSnapshot(List<VideoListItem> items,String cursor,int first,int top,long updated,List<BiliLibrary.Folder> folders,String folder){
+    PlatformSnapshot(List<VideoListItem> items,String cursor,int first,int top,long updated,List<CatalogPort.Folder> folders,String folder){
         rows=new ArrayList<>(items.subList(0,Math.min(MAX,items.size())));this.cursor=cursor;
         this.first=Math.max(0,Math.min(first,Math.max(0,rows.size()-1)));this.top=Math.max(-10000,Math.min(10000,top));
         this.updated=updated;this.folders=new ArrayList<>(folders);this.folder=folder;
@@ -27,7 +27,7 @@ final class PlatformSnapshot {
             else if(row instanceof XTimeline.Row){XTimeline.Row x=(XTimeline.Row)row;a.put(new JSONArray().put(x.label).put(x.url).put(x.handle).put(x.cover));}
             else throw new IOException("Unknown list type");
         }
-        for(BiliLibrary.Folder item:folders)f.put(new JSONArray().put(item.id).put(item.title));
+        for(CatalogPort.Folder item:folders)f.put(new JSONArray().put(item.id).put(item.title));
         return new JSONObject().put("v",1).put("rows",a).put("cursor",cursor).put("first",first).put("top",top).put("updated",updated).put("folders",f).put("folder",folder).toString().getBytes(StandardCharsets.UTF_8);
     }
     private static boolean folderId(String id){return id.isEmpty()||"later".equals(id)||id.matches("[1-9][0-9]{0,19}");}
@@ -55,8 +55,8 @@ final class PlatformSnapshot {
             }
             if(!seen.add(item.key()))throw new IOException("Duplicate row");rows.add(item);
         }
-        List<BiliLibrary.Folder> folders=new ArrayList<>();seen.clear();
-        for(int i=0;i<fs.length();i++){JSONArray f=fs.getJSONArray(i);String id=f.getString(0),name=f.getString(1);if(id.isEmpty()||!folderId(id)||name.length()>250||!seen.add(id))throw new IOException("Invalid folder");folders.add(new BiliLibrary.Folder(id,name));}
+        List<CatalogPort.Folder> folders=new ArrayList<>();seen.clear();
+        for(int i=0;i<fs.length();i++){JSONArray f=fs.getJSONArray(i);String id=f.getString(0),name=f.getString(1);if(id.isEmpty()||!folderId(id)||name.length()>250||!seen.add(id))throw new IOException("Invalid folder");folders.add(new CatalogPort.Folder(id,name));}
         return new PlatformSnapshot(rows,rows.size()>=MAX?"":cursor,j.getInt("first"),j.getInt("top"),updated,folders,folder);
     }
 }

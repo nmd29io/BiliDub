@@ -15,20 +15,21 @@ final class ExplorePanel {
     private final Button account;private final Consumer<String> open;
     private final LinearLayout searchArea;
     private final PlatformVideoPanel[] videos;
+    private final CatalogPort.Access catalog;
     private final PlayerContentTabs tabs;
     private final android.widget.CompoundButton translateTitles;
     private boolean syncingTitles,resumed,searching;
     private int page;
     private String restoredScope="";
     ExplorePanel(Activity a,boolean x,Consumer<String> open){
-        host=a;this.x=x;this.open=open;view=new LinearLayout(a);view.setOrientation(1);view.setPadding(dp(12),0,dp(12),dp(4));view.setBackgroundColor(UiStyle.bg(a));
+        host=a;this.x=x;this.open=open;this.catalog=PlatformCatalog.access(a,x?CatalogMode.Platform.X:CatalogMode.Platform.BILIBILI);view=new LinearLayout(a);view.setOrientation(1);view.setPadding(dp(12),0,dp(12),dp(4));view.setBackgroundColor(UiStyle.bg(a));
         LinearLayout options=new LinearLayout(a);options.setGravity(Gravity.CENTER_VERTICAL);
         translateTitles=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));translateTitles.setText("Dịch tiêu đề");translateTitles.setTextSize(14);translateTitles.setChecked(TitleRepository.enabled(a));options.addView(translateTitles,new LinearLayout.LayoutParams(0,dp(44),1));
         translateTitles.setOnCheckedChangeListener((v,on)->{if(!syncingTitles)TitleRepository.setEnabled(a,on);});
         account=button("Đăng nhập",this::account);options.addView(account);view.addView(options);
         Consumer<VideoListItem> select=r->{if(!r.url().isEmpty())open.accept(r.url());else profile(r.handle());};
-        videos=x?new PlatformVideoPanel[]{new PlatformVideoPanel(a,XTimeline.Mode.FOR_YOU,select),new PlatformVideoPanel(a,XTimeline.Mode.FOLLOWING,select),new PlatformVideoPanel(a,XTimeline.Mode.VIDEO_SEARCH,select)}
-            :new PlatformVideoPanel[]{new PlatformVideoPanel(a,BiliFeed.Mode.RECOMMEND,select),new PlatformVideoPanel(a,BiliFeed.Mode.POPULAR,select),new PlatformVideoPanel(a,BiliFeed.Mode.SEARCH,select)};
+        videos=x?new PlatformVideoPanel[]{new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOR_YOU,select),new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,select),new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.VIDEO_SEARCH,select)}
+            :new PlatformVideoPanel[]{new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.RECOMMEND,select),new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.POPULAR,select),new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.SEARCH,select)};
         tabs=new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view},x?new String[]{"Dành cho bạn","Đang theo dõi"}:new String[]{"Đề xuất","Thịnh hành"},()->{},this::selectPage);
         view.addView(tabs,new LinearLayout.LayoutParams(-1,0,1));
         searchArea=new LinearLayout(a);searchArea.setOrientation(1);
@@ -49,8 +50,8 @@ final class ExplorePanel {
     boolean handlesSwipe(int direction,float x,float y){return !searching&&tabs.handlesSwipe(direction,x,y);}
     boolean back(){if(!searching)return false;hideKeyboard();videos[2].active(false);searching=false;rememberNavigation();searchArea.setVisibility(View.GONE);tabs.setVisibility(View.VISIBLE);style();if(resumed)videos[page].active(true);return true;}
     private void style(){
-        account.setVisibility(View.VISIBLE);account.setText((x?XSessionStore.present(host):BiliAccountStore.exists(host))?"Tài khoản":"Đăng nhập");
-        translateTitles.setVisibility(videos[current()].mode()==XTimeline.Mode.PEOPLE_SEARCH?View.GONE:View.VISIBLE);
+        account.setVisibility(View.VISIBLE);account.setText(catalog.signedIn()?"Tài khoản":"Đăng nhập");
+        translateTitles.setVisibility(videos[current()].mode()==CatalogMode.PEOPLE_SEARCH?View.GONE:View.VISIBLE);
     }
     private void selectPage(int index){
         videos[page].active(false);page=index;rememberNavigation();style();if(resumed&&!searching)videos[page].active(true);
@@ -67,25 +68,25 @@ final class ExplorePanel {
             int saved=Math.max(0,Math.min(1,prefs.getInt(navKey(next,"page"),!x&&"POPULAR".equals(old)?1:0)));
             boolean search=prefs.getBoolean(navKey(next,"searching"),!x&&"SEARCH".equals(old));
             String q=prefs.getString(navKey(next,"query"),x?"":legacy.getString(next+"-search",""));
-            XTimeline.Mode mode=XTimeline.Mode.VIDEO_SEARCH;
-            try{mode=XTimeline.Mode.valueOf(prefs.getString(navKey(next,"mode"),"VIDEO_SEARCH"));}catch(Exception ignored){}
-            if(mode!=XTimeline.Mode.VIDEO_SEARCH&&mode!=XTimeline.Mode.PEOPLE_SEARCH&&mode!=XTimeline.Mode.PROFILE)mode=XTimeline.Mode.VIDEO_SEARCH;
+            CatalogMode mode=CatalogMode.VIDEO_SEARCH;
+            try{mode=CatalogMode.valueOf(prefs.getString(navKey(next,"mode"),"VIDEO_SEARCH"));}catch(Exception ignored){}
+            if(mode!=CatalogMode.VIDEO_SEARCH&&mode!=CatalogMode.PEOPLE_SEARCH&&mode!=CatalogMode.PROFILE)mode=CatalogMode.VIDEO_SEARCH;
             if(q.length()>(x?300:100))q="";
             boolean was=resumed;resumed=false;for(PlatformVideoPanel panel:videos)panel.active(false);
             searching=search;tabs.selectPage(saved);page=saved;
             tabs.setVisibility(search?View.GONE:View.VISIBLE);searchArea.setVisibility(search?View.VISIBLE:View.GONE);
-            handle.setText(mode==XTimeline.Mode.PROFILE&&!q.isEmpty()?"@"+q:q);
+            handle.setText(mode==CatalogMode.PROFILE&&!q.isEmpty()?"@"+q:q);
             if(x)videos[2].select(mode,q);else videos[2].selectBiliQuery(q);resumed=was;style();
             // selectPage may have emitted an intermediate update; persist the restored values.
             rememberNavigation(mode,q);return true;
         }
         return changed;
     }
-    private String scope(){return x?XSessionStore.scope(host):BiliAccountStore.feedScope(host);}
+    private String scope(){return catalog.scope();}
     private String navKey(String scope,String key){return scope+(x?"-x-":"-bili-")+key;}
     private android.content.SharedPreferences nav(){return host.getSharedPreferences("platform_nav",0);}
     private void rememberNavigation(){if(!restoredScope.equals(scope()))return;nav().edit().putInt(navKey(restoredScope,"page"),page).putBoolean(navKey(restoredScope,"searching"),searching).apply();}
-    private void rememberNavigation(XTimeline.Mode mode,String query){rememberNavigation();if(restoredScope.equals(scope()))nav().edit().putString(navKey(restoredScope,"mode"),mode.name()).putString(navKey(restoredScope,"query"),query).apply();}
+    private void rememberNavigation(CatalogMode mode,String query){rememberNavigation();if(restoredScope.equals(scope()))nav().edit().putString(navKey(restoredScope,"mode"),mode.name()).putString(navKey(restoredScope,"query"),query).apply();}
     void resume(){
         prepareScope();resumed=true;
         syncingTitles=true;translateTitles.setChecked(TitleRepository.enabled(host));syncingTitles=false;
@@ -93,17 +94,17 @@ final class ExplorePanel {
     }
     void suspend(){resumed=false;tabs.cancel();for(PlatformVideoPanel panel:videos)panel.active(false);}
     void close(){suspend();for(PlatformVideoPanel panel:videos)panel.close();}
-    private void account(){if(!x){host.startActivity(new android.content.Intent(host,BiliAccountActivity.class));return;}if(!XSessionStore.present(host)){XAccountOptions.show(host,this::resume);return;}new AlertDialog.Builder(host).setTitle("Tài khoản X").setItems(new String[]{"Đang theo dõi / Người theo dõi","Quản lý phiên đăng nhập"},(d,i)->{if(i==0)AuthorPanel.show(host,"",open);else XAccountOptions.show(host,this::resume);}).setNegativeButton("Đóng",null).show();}
+    private void account(){if(!x){host.startActivity(new android.content.Intent(host,BiliAccountActivity.class));return;}if(!catalog.signedIn()){XAccountOptions.show(host,this::resume);return;}new AlertDialog.Builder(host).setTitle("Tài khoản X").setItems(new String[]{"Đang theo dõi / Người theo dõi","Quản lý phiên đăng nhập"},(d,i)->{if(i==0)AuthorPanel.show(host,"",open);else XAccountOptions.show(host,this::resume);}).setNegativeButton("Đóng",null).show();}
     private void profile(String name){hideKeyboard();AuthorPanel.show(host,name,open);}
-    private void select(XTimeline.Mode mode,String query){showSearch();videos[2].select(mode,query);rememberNavigation(mode,query);style();}
+    private void select(CatalogMode mode,String query){showSearch();videos[2].select(mode,query);rememberNavigation(mode,query);style();}
     private void search(){
         String q=handle.getText().toString().trim();
         if(q.isEmpty()||q.length()>300){handle.setError("Nhập từ khóa hoặc @tài khoản");return;}
         hideKeyboard();
-        if(!x){videos[2].selectBiliQuery(q);rememberNavigation(XTimeline.Mode.VIDEO_SEARCH,q);return;}
+        if(!x){videos[2].selectBiliQuery(q);rememberNavigation(CatalogMode.VIDEO_SEARCH,q);return;}
         if(q.startsWith("@")&&q.substring(1).matches("[A-Za-z0-9_]{1,15}")){profile(q.substring(1));return;}
-        if(!XSessionStore.present(host)){videos[2].message("Cần đăng nhập X để tìm kiếm.");return;}
-        new AlertDialog.Builder(host).setTitle("Tìm kiếm X").setItems(new String[]{"Video","Tài khoản"},(d,i)->select(i==0?XTimeline.Mode.VIDEO_SEARCH:XTimeline.Mode.PEOPLE_SEARCH,q)).setNegativeButton("Hủy",null).show();
+        if(!catalog.signedIn()){videos[2].message("Cần đăng nhập X để tìm kiếm.");return;}
+        new AlertDialog.Builder(host).setTitle("Tìm kiếm X").setItems(new String[]{"Video","Tài khoản"},(d,i)->select(i==0?CatalogMode.VIDEO_SEARCH:CatalogMode.PEOPLE_SEARCH,q)).setNegativeButton("Hủy",null).show();
     }
 }
 

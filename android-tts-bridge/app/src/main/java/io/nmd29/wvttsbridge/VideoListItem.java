@@ -6,5 +6,6 @@ interface VideoListItem extends TitleRef {
     String detail();
     String url();
     String cover();
+    default boolean webCover(){return false;}
     default String handle(){return "";}
 }

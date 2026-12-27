@@ -13,7 +13,8 @@ interface TitleRef {
             return script==Character.UnicodeScript.HIRAGANA||script==Character.UnicodeScript.KATAKANA||script==Character.UnicodeScript.HANGUL;
         })));
     }
+    static String clean(String v){String s=v.replaceAll("<[^>]{0,200}>","").replace("&amp;","&").replace("&quot;","\"").replace("&#39;","'").replace("&lt;","<").replace("&gt;",">").trim();return s.substring(0,Math.min(250,s.length()));}
     static String normalize(String input){
-        return BiliFeed.clean(input==null?"":input).replaceAll("\\s+"," ").trim();
+        return clean(input==null?"":input).replaceAll("\\s+"," ").trim();
     }
 }

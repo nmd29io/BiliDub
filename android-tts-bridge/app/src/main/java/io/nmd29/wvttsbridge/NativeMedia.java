@@ -5,7 +5,7 @@ import java.util.Locale;
 import org.json.JSONObject;
 
 /** Authenticated, short-lived handoff of public Bilibili streams; never a blob URL. */
-final class NativeMedia implements TitleRef {
+final class NativeMedia implements PlayerMediaView {
     final String id,route,title,video,audio,aid,cid,bvid,cover;
     volatile String historyScope="";
     SessionTrace trace=SessionTrace.OFF;
@@ -26,8 +26,38 @@ final class NativeMedia implements TitleRef {
     synchronized long nextAsrEpoch(){return ++asrEpoch;}
     synchronized void asrStage(long epoch,String label){if(epoch==asrEpoch)asrStage=label;}
     volatile String subtitleError="";
-    String subtitleLabel(){return !subtitleError.isEmpty()?subtitleError:!asrStage.isEmpty()?asrStage:subtitlePending?"Đang tải phụ đề…":hasSubtitles?"":"Không có phụ đề";}
+    public String subtitleLabel(){return !subtitleError.isEmpty()?subtitleError:!asrStage.isEmpty()?asrStage:subtitlePending?"Đang tải phụ đề…":hasSubtitles?"":"Không có phụ đề";}
     volatile double duration;
+    public String id(){return id;}
+    public String route(){return route;}
+    public String title(){return title;}
+    public String displayTitle(){return displayTitle;}
+    public VideoId videoId(){return videoId;}
+    public boolean isX(){return isX;}
+    public boolean isWeb(){return isWeb;}
+    public String description(){return description;}
+    public String author(){return author;}
+    public String authorAvatar(){return authorAvatar;}
+    public String cover(){return cover;}
+    public String cid(){return cid;}
+    public String aid(){return aid;}
+    public String bvid(){return bvid;}
+    public long views(){return views;}
+    public long published(){return published;}
+    public boolean portraitVideo(){return portraitVideo;}
+    public SeriesInfo series(){return series;}
+    public double duration(){return duration;}
+    public boolean hasSubtitles(){return hasSubtitles;}
+    public boolean subtitlePending(){return subtitlePending;}
+    public boolean asrRetryable(){return asrRetryable;}
+    public String authorId(){return isX?xHandle:ownerMid;}
+    public String postId(){String[] identity=isX?XSource.identity(videoId.url()):null;return isX?(identity==null?"":identity[0]):aid;}
+    public String relatedId(){return isX?postId():bvid;}
+    public String fullText(){return xText;}
+    public long likes(){return isX?xLikes:-1;}
+    public long replies(){return isX?xReplies:-1;}
+    public long reposts(){return isX?xReposts:-1;}
+    public boolean canRetryAsr(){return asrRetryable&&(!isWeb||"file".equals(webFormat));}
     NativeMedia(String id,String route,JSONObject metadata,JSONObject stream)throws Exception {
         TrackInfo info=new TrackInfo(metadata,route);
         this.id=id;this.route=route;isX="x".equals(metadata.optString("platform"));isWeb="web".equals(metadata.optString("platform"));videoId=isWeb?VideoId.web(metadata.getString("page")):VideoId.fromRoute(route);if(isWeb&&!route.equals(videoId.route()))throw new IllegalArgumentException("Web identity mismatch");webFormat=isWeb?stream.optString("format"):"";if(isWeb&&!java.util.Arrays.asList("file","HLS","DASH").contains(webFormat))throw new IllegalArgumentException("Invalid web format");description=isWeb?TrackInfo.bounded(metadata.optString("description"),1800):"";title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);

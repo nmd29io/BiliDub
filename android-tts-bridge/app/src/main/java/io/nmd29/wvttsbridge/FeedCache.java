@@ -27,6 +27,10 @@ final class FeedCache {
         c.getSharedPreferences("feed_nav",0).edit().putLong(scope+"-following-changed",now).apply();
     }
     static String key(String scope,BiliFeed.Mode mode,String query){return CueContext.hash("feed-list-v1",scope,mode.name(),query==null?"":query);}
+    static String key(String scope,CatalogMode mode,String query){return key(scope,BiliFeed.Mode.valueOf(mode.name()),query);}
+    static void saveCatalog(Context c,String key,List<VideoListItem> rows,String cursor,int page,boolean more,int first,int top,long updated,long epoch){
+        List<BiliFeed.Item> items=new ArrayList<>();for(VideoListItem row:rows){if(!(row instanceof BiliFeed.Item))return;items.add((BiliFeed.Item)row);}save(c,key,new Snapshot(items,cursor,page,more,first,top,updated),epoch);
+    }
     static final class Snapshot {
         final List<BiliFeed.Item> items;final String cursor;final int page,first,top;final boolean more;final long updated;
         // Transient UI state only; never written to the disk feed format.

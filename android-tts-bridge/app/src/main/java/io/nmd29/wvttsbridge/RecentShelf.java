@@ -18,7 +18,7 @@ final class RecentShelf {
     private final Consumer<VideoOpenRequest> open;
     private final Rows rows=new Rows();
     private int revision;
-    private String shownScope="";private boolean x;
+    private String shownScope="";private boolean x;private HistoryAccess history;
     private int dp(int n){return UiStyle.dp(host,n);}
     RecentShelf(Activity a,Consumer<VideoOpenRequest> open,IntConsumer library){
         host=a;this.open=open;
@@ -44,18 +44,11 @@ final class RecentShelf {
     }
     void hide(){revision++;shownScope="";heading.setVisibility(View.GONE);strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
     void show(boolean x){
-        hide();this.x=x;int token=revision;Context app=host.getApplicationContext();
-        HistoryRecorder.afterPending(()->{
-            try{
-                String scope=HistoryRepository.mediaScope(app,x);
-                List<WatchEntry> list=HistoryViewModel.platform(HistoryRepository.entries(app,scope),x);
-                List<WatchEntry> top=new ArrayList<>(list.subList(0,Math.min(10,list.size())));
-                host.runOnUiThread(()->{
-                    if(token!=revision||host.isDestroyed()||top.isEmpty()||!scope.equals(HistoryRepository.mediaScope(app,x)))return;
-                    shownScope=scope;rows.submitList(top);heading.setVisibility(View.VISIBLE);strip.setVisibility(View.VISIBLE);
-                });
-            }catch(RuntimeException e){BridgeLog.add("Lịch sử gần đây · "+e.getClass().getSimpleName());}
-        });
+        hide();this.x=x;int token=revision;HistoryAccess access=new StoreHistoryAccess(host,x);history=access;
+        access.read(null,(scope,list)->{
+            List<WatchEntry> top=new ArrayList<>(list.subList(0,Math.min(10,list.size())));
+            host.runOnUiThread(()->{if(token!=revision||host.isDestroyed()||top.isEmpty()||!scope.equals(access.scope(false)))return;shownScope=scope;rows.submitList(top);heading.setVisibility(View.VISIBLE);strip.setVisibility(View.VISIBLE);});
+        },error->BridgeLog.add("Lịch sử gần đây · "+error.getClass().getSimpleName()));
     }
     private final class Tile extends RecyclerView.ViewHolder{
         final ImageView image;
@@ -82,7 +75,7 @@ final class RecentShelf {
         public void onBindViewHolder(Tile tile,int index){
             WatchEntry e=getItem(index);tile.title.setText(e.title);TextActions.bind(host,tile.title);
             View.OnClickListener play=v->{
-                if(!shownScope.equals(HistoryRepository.mediaScope(host,x))){show(x);return;}
+                if(history==null||!shownScope.equals(history.scope(false))){show(x);return;}
                 open.accept(VideoOpenRequest.resume(e.url,e.position));
             };
             tile.itemView.setOnClickListener(play);tile.title.setOnClickListener(play);

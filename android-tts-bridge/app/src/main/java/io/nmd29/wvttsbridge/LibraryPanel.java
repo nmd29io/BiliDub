@@ -15,8 +15,8 @@ final class LibraryPanel implements AutoCloseable {
     LibraryPanel(Activity host,Consumer<VideoOpenRequest> open,boolean x){
         this.host=host;this.x=x;history=new HistoryPanel(host,open,x);
         Consumer<VideoListItem> play=row->open.accept(VideoOpenRequest.open(row.url()));
-        likes=x?new PlatformVideoPanel(host,XTimeline.Mode.LIKES,play):new PlatformVideoPanel(host,BiliLibrary.Mode.LIKES,play);
-        saved=x?new PlatformVideoPanel(host,XTimeline.Mode.BOOKMARKS,play):new PlatformVideoPanel(host,BiliLibrary.Mode.SAVED,play);
+        likes=x?new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.LIKES,play):new PlatformVideoPanel(host,CatalogMode.Platform.BILIBILI,CatalogMode.LIKES,play);
+        saved=x?new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.BOOKMARKS,play):new PlatformVideoPanel(host,CatalogMode.Platform.BILIBILI,CatalogMode.SAVED,play);
         view=new PlayerContentTabs(host,new View[]{history.view,likes.view,saved.view},new String[]{"Đã xem","Đã thích","Đã lưu"},this::prepareScope,this::select);
     }
     void prepareScope(){

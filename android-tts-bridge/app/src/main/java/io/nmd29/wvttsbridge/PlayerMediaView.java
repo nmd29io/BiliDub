@@ -1,0 +1,27 @@
+package io.nmd29.wvttsbridge;
+/** Read-only metadata; no signed transport URLs. */
+interface PlayerMediaView extends TitleRef {
+    String id();
+    String route();
+    String title();
+    String displayTitle();
+    VideoId videoId();
+    boolean isX();
+    boolean isWeb();
+    String description();
+    String author();
+    String authorAvatar();
+    String cover();
+    String cid();
+    String aid();
+    String bvid();
+    long views();
+    long published();
+    boolean portraitVideo();
+    SeriesInfo series();
+    double duration();
+    boolean hasSubtitles();
+    boolean subtitlePending();
+    boolean asrRetryable();
+    String authorId();String postId();String relatedId();String fullText();long likes();long replies();long reposts();boolean canRetryAsr();String subtitleLabel();
+}

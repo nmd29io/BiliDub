@@ -50,7 +50,7 @@ final class BiliFeed {
         Page(List<Item> items,boolean more){this(items,more,"");}
         Page(List<Item> items,boolean more,String cursor){this.items=items;this.more=more;this.cursor=cursor;}
     }
-    static String clean(String v){String s=v.replaceAll("<[^>]{0,200}>","").replace("&amp;","&").replace("&quot;","\"").replace("&#39;","'").replace("&lt;","<").replace("&gt;",">").trim();return s.substring(0,Math.min(250,s.length()));}
+    static String clean(String v){return TitleRef.clean(v);}
     static String cover(String raw){
         if(raw==null||raw.length()>2048)return "";
         HttpUrl u=HttpUrl.parse(raw.startsWith("//")?"https:"+raw:raw);

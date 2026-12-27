@@ -36,10 +36,10 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     String title(int i){VideoListItem r=rows.get(i);return shownTitle(r,translation(i));}
     private String translation(int i){return TitleRepository.enabled(host)?translated.get(rows.get(i).key()):null;}
     void bindToggle(int i,TextView link){titleAction(link,rows.get(i),translation(i));}
-    int subtitleState(int i){return rows.get(i) instanceof BiliFeed.Item&&VideoRows.EXPLORE.equals(preference)?SubtitleStatus.state(accountScope.get(),(BiliFeed.Item)rows.get(i)):-1;}
+    int subtitleState(int i){return VideoRows.EXPLORE.equals(preference)?SubtitleStatus.state(accountScope.get(),rows.get(i)):-1;}
     String detail(int i){return rows.get(i).detail();}
     boolean hasCoverSlot(int i){return !rows.get(i).url().isEmpty();}
-    void cover(int i,ImageView target){String url=rows.get(i).cover();if(active&&validScope()){if(rows.get(i) instanceof WebVideoMetadata.Item)CoverLoader.bindWeb(target,url,FeedCache.epoch());else CoverLoader.bind(target,url,FeedCache.epoch());}else{target.setTag(null);target.setImageBitmap(FeedCovers.get(url));}}
+    void cover(int i,ImageView target){String url=rows.get(i).cover();if(active&&validScope()){if(rows.get(i).webCover())CoverLoader.bindWeb(target,url,FeedCache.epoch());else CoverLoader.bind(target,url,FeedCache.epoch());}else{target.setTag(null);target.setImageBitmap(FeedCovers.get(url));}}
     boolean validScope(){return scope.equals(accountScope.get());}
     PlayerIconButton chooser(String text){return VideoRows.chooser(host,text,()->layout,next->{if(!accounts&&!closed){VideoRows.save(host,preference,next);changeLayout(next);}});}
     void accounts(boolean value){accounts=value;changeLayout(value?VideoLayout.LIST:VideoRows.preference(host,preference));}

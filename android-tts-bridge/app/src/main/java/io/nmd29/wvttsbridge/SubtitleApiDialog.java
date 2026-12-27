@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** On-demand read-only check with the user's existing Bilibili session. */
 final class SubtitleApiDialog {
-    static void show(Activity activity,NativeMedia media){
+    static void show(Activity activity,PlayerMediaView media){
         TextView output=new TextView(activity);
         int padding=Math.round(20*activity.getResources().getDisplayMetrics().density);
         output.setPadding(padding,padding,padding,padding);output.setTextSize(14);output.setTextIsSelectable(true);

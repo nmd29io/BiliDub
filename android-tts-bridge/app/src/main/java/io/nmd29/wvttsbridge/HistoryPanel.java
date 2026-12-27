@@ -1,7 +1,6 @@
 package io.nmd29.wvttsbridge;
 
 import android.app.*;
-import android.content.SharedPreferences;
 import android.view.*;
 import android.widget.*;
 import android.text.*;
@@ -13,6 +12,7 @@ final class HistoryPanel implements AutoCloseable {
     final LinearLayout view;
     private final Activity host;
     private final boolean x;
+    private final HistoryAccess history;
     private String platformSession="";
     private final Consumer<VideoOpenRequest> open;
     private final EditText search;
@@ -41,10 +41,10 @@ final class HistoryPanel implements AutoCloseable {
     private boolean active,closed;
     private int readGeneration;
     private String profile="";private long epoch=-1;
-    private final SharedPreferences.OnSharedPreferenceChangeListener historyListener=this::historyChanged;
-    private void historyChanged(SharedPreferences prefs,String key){if(active&&!closed)host.runOnUiThread(()->{if(active&&!closed)reload();});}
+    private AutoCloseable historyEvents;
+    private void historyChanged(){if(active&&!closed)host.runOnUiThread(()->{if(active&&!closed)reload();});}
     HistoryPanel(Activity a,Consumer<VideoOpenRequest> open,boolean x){
-        host=a;this.x=x;this.open=open;view=new LinearLayout(a);view.setOrientation(1);
+        host=a;this.x=x;this.open=open;history=new StoreHistoryAccess(a,x);view=new LinearLayout(a);view.setOrientation(1);
         int pad=(int)(12*a.getResources().getDisplayMetrics().density);view.setPadding(pad,0,pad,pad);
         LinearLayout bar=new LinearLayout(a);
         search=new EditText(a);UiStyle.field(search);search.setSingleLine(true);search.setHint("Tìm video đã xem");
@@ -74,7 +74,7 @@ final class HistoryPanel implements AutoCloseable {
         java.util.function.IntConsumer longItem=i->{if(i<0||i>=visible.size())return;WatchEntry e=visible.get(i);String scope=shownScope;
             new AlertDialog.Builder(a).setTitle(display(e)).setItems(new String[]{"Phát lại từ đầu","Xóa khỏi lịch sử"},(d,k)->{
                 if(k==0)open.accept(VideoOpenRequest.restart(e.url));
-                else HistoryRecorder.afterPending(()->HistoryRepository.delete(a.getApplicationContext(),e,scope));
+                else history.delete(scope,e);
             }).show();};
         adapter=rows(visible,titles,VideoRows.preference(a,VideoRows.HISTORY),false,openItem,longItem);
         bar.addView(VideoRows.chooser(a,"Lịch sử",()->adapter.layout,this::changeLayout),new LinearLayout.LayoutParams(pad*4,pad*4));bar.removeView(menu);bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));
@@ -100,9 +100,8 @@ final class HistoryPanel implements AutoCloseable {
         };
     }
     void inset(int px){bottom=px;list.setPadding(0,0,0,px);}
-    private boolean logged(){return x?XSessionStore.present(host):BiliAccountStore.exists(host);}
-    private String accountScope(){return HistoryRepository.mediaScope(host.getApplicationContext(),x);}
-    private String session(){return x?"device-x":BiliAccountStore.feedScope(host);}
+    private boolean logged(){return history.signedIn();}
+    private String session(){return history.session();}
     void prepareScope(){
         String now=session();if(now.equals(platformSession))return;
         platformSession=now;readGeneration++;cancel();cancelHistorySwipe();shownScope="";lastPull=0;localOnly=x||!logged();
@@ -115,7 +114,7 @@ final class HistoryPanel implements AutoCloseable {
         return canSwipe(direction)&&x>=loc[0]&&x<loc[0]+pager.getWidth()&&y>=loc[1]&&y<loc[1]+pager.getHeight();
     }
     private View cachedPreview(){
-        String scope=localOnly?accountScope():HistoryRepository.LOCAL;
+        String scope=history.scope(!localOnly);
         Map<String,String> saved=titlesByScope.getOrDefault(scope,Collections.emptyMap());
         List<WatchEntry> rows=HistoryViewModel.filter(rowsByScope.getOrDefault(scope,Collections.emptyList()),saved,search.getText().toString());
         ListView cached=new ListView(host);cached.setBackgroundColor(UiStyle.bg(host));
@@ -156,7 +155,7 @@ final class HistoryPanel implements AutoCloseable {
     }
     private void options(View anchor){
         PopupMenu menu=new PopupMenu(host,anchor);
-        if(!x&&!localOnly&&BiliAccountStore.exists(host))menu.getMenu().add(0,1,0,pulling?"Đang đồng bộ…":"Lấy lịch sử Bilibili").setEnabled(!pulling);
+        if(!localOnly&&history.canSync())menu.getMenu().add(0,1,0,pulling?"Đang đồng bộ…":"Lấy lịch sử Bilibili").setEnabled(!pulling);
         menu.getMenu().add(0,2,1,"Cài đặt lịch sử");
         menu.getMenu().add(0,3,2,"Xóa lịch sử trên máy").setEnabled(!all.isEmpty());
         menu.setOnMenuItemClickListener(item->{
@@ -165,7 +164,7 @@ final class HistoryPanel implements AutoCloseable {
             else {
                 String scope=shownScope;
                 new AlertDialog.Builder(host).setMessage("Xóa lịch sử "+(x?"X":"Bilibili")+" của mục này trên máy? Dữ liệu trên nền tảng không bị xóa.")
-                    .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,k)->HistoryRecorder.afterPending(()->HistoryRepository.clearPlatform(host.getApplicationContext(),scope,x))).show();
+                    .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,k)->history.clear(scope)).show();
             }
             return true;
         });menu.show();
@@ -175,16 +174,16 @@ final class HistoryPanel implements AutoCloseable {
         if(closed)return;if(value)prepareScope();if(active==value)return;active=value;
         if(value){
             String current=TitleRepository.profile(host);long g=FeedCache.epoch();if(!current.equals(profile)||epoch!=g){titles.clear();attempted.clear();}profile=current;epoch=g;
-            HistoryRepository.prefs(host).registerOnSharedPreferenceChangeListener(historyListener);
+            historyEvents=history.observe(this::historyChanged);
             events=AppEvents.observe(change->{if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();profile=next;epoch=latestEpoch;render();translate();}});
-            reload();if(!x&&HistoryRepository.syncEnabled(host)&&BiliAccountStore.exists(host)&&!localOnly&&lastPull==0)pull(false);
+            reload();if(history.canSync()&&!localOnly&&lastPull==0)pull(false);
         }else{
-            cancelHistorySwipe();pullRefresh.setRefreshing(false);refreshingLocal=false;readGeneration++;HistoryRepository.prefs(host).unregisterOnSharedPreferenceChangeListener(historyListener);AppEvents.forget(events);events=null;cancel();
+            cancelHistorySwipe();pullRefresh.setRefreshing(false);refreshingLocal=false;readGeneration++;AppEvents.forget(historyEvents);historyEvents=null;AppEvents.forget(events);events=null;cancel();
         }
     }
     private void reload(){
         prepareScope();boolean logged=logged();localOnly=x||!logged;
-        String scope=localOnly?HistoryRepository.LOCAL:accountScope();
+        String scope=history.scope(localOnly);
         tabs.setVisibility(View.GONE);
         tabs.style(account,!localOnly);tabs.style(device,localOnly);if(preview==null)tabs.position(localOnly?1:0,true);
         final int token=++readGeneration;
@@ -206,18 +205,17 @@ final class HistoryPanel implements AutoCloseable {
             if(!visible.isEmpty())adapter.restore(list,scroll==null?0:scroll[0],scroll==null?0:scroll[1]);
             translate();
         }
-        long revision=HistoryRepository.prefs(host).getLong("revision",0);
+        long revision=history.revision();
         if(!refreshingLocal&&rowsByScope.containsKey(scope)&&Objects.equals(revisionByScope.get(scope),revision))return;
-        HistoryRecorder.afterPending(()->{
-            List<WatchEntry> next=HistoryViewModel.platform(HistoryRepository.entries(host.getApplicationContext(),scope),x);
+        history.read(scope,(readScope,next)->{
             host.runOnUiThread(()->{
-                if(!active||closed||token!=readGeneration||!scope.equals(shownScope)||!platformSession.equals(session()))return;
+                if(!active||closed||token!=readGeneration||!readScope.equals(shownScope)||!platformSession.equals(session()))return;
                 rowsByScope.put(scope,new ArrayList<>(next));
                 revisionByScope.put(scope,revision);
                 applyRows(next);
                 if(refreshingLocal){refreshingLocal=false;pullRefresh.setRefreshing(false);}
             });
-        });
+        },error->host.runOnUiThread(()->{if(active&&!closed&&token==readGeneration){refreshingLocal=false;pullRefresh.setRefreshing(false);BridgeLog.add("Lịch sử · "+error.getClass().getSimpleName());}}));
     }
     private void applyRows(List<WatchEntry> next){
         Map<String,String> previous=new HashMap<>();for(WatchEntry e:all)previous.put(e.url,e.title);
@@ -244,12 +242,12 @@ final class HistoryPanel implements AutoCloseable {
         adapter.notifyDataSetChanged();if(!visible.isEmpty())adapter.restore(list,first,top);
     }
     private void gestureRefresh(){
-        if(!x&&!localOnly&&BiliAccountStore.exists(host))pull(true);
+        if(!localOnly&&history.canSync())pull(true);
         else {refreshingLocal=true;reload();}
     }
     private void pull(boolean manual){
-        if(x||pulling||closed||!BiliAccountStore.exists(host))return;pulling=true;lastPull=System.currentTimeMillis();
-        HistorySync.pull(host,manual,message->host.runOnUiThread(()->{if(closed)return;pulling=false;pullRefresh.setRefreshing(false);if(active){reload();Toast.makeText(host,message,Toast.LENGTH_SHORT).show();}}));
+        if(pulling||closed||!history.canSync())return;pulling=true;lastPull=System.currentTimeMillis();
+        history.pull(manual,message->host.runOnUiThread(()->{if(closed)return;pulling=false;pullRefresh.setRefreshing(false);if(active){reload();Toast.makeText(host,message,Toast.LENGTH_SHORT).show();}}));
     }
     private void cancel(){if(job!=null){job.cancel();job=null;}}
     private void translate(){

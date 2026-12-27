@@ -42,6 +42,7 @@ final class WebVideoMetadata {
         public String titleId(){return CueContext.hash("web-title-v1",page);}
         public String originalTitle(){return title;}
         public boolean multilingual(){return true;}
+        public boolean webCover(){return true;}
     }
     static final class Selectors{
         final String item,title,link,image;

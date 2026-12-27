@@ -105,7 +105,7 @@ assert 'emit(l->l.holdSpeed(true))' in session and 'emit(l->l.holdSpeed(false))'
 assert '2× · Nhấn giữ' not in session
 print('PASS compact speed badge independent of ordinary gesture hints')
 
-assert 'titleRow' not in overlay and 'detailTitle.setText(media.displayTitle)' in overlay
+assert 'titleRow' not in overlay and 'detailTitle.setText(media.displayTitle())' in overlay
 assert 'panel.addView(seek' in overlay and 'tr.topMargin=vh;' in overlay
 assert 'progressGroup.getParent()' not in overlay and 'controls.getParent()' not in overlay
 assert 'if(controlsVisible)bottom=Math.max(bottom,panel.getHeight()+dp(5))' in overlay
@@ -150,7 +150,7 @@ print('PASS native default buffering and actual response quality menu')
 feed=(java/'PlatformVideoPanel.java').read_text();browse=(java/'BrowsePanel.java').read_text()
 assert 'addTab("Tìm kiếm"' not in feed and 'PlayerIconButton.SEARCH' in browse
 sheet=(java/'PlayerSheet.java').read_text();related=(java/'PlatformVideoPanel.java').read_text()
-assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'linesList=new ListView(host)' in overlay and 'media.series.current' in overlay
+assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'linesList=new ListView(host)' in overlay and 'media.series().current' in overlay
 assert 'new StreamList(host,adapter,header,footer,null)' in related and 'relatedPanel=new PlatformVideoPanel(host,media,about,relatedHeading' in overlay
 assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
 projection=(java/'SessionPlayer.java').read_text()
@@ -280,7 +280,7 @@ print('PASS review 108 full-width seek, center double tap, constrained popup, se
 assert 'portraitFullscreen||host.getResources()' in overlay
 assert 'void enterFullscreen(boolean portrait)' in overlay and 'void exitFullscreen()' in overlay
 assert '"Bình luận"' in tabs and 'commentsPanel.active(visible&&contentPage==1)' in overlay
-assert 'SheetMode.CHANNEL' in overlay and 'media.ownerMid' in overlay
+assert 'SheetMode.CHANNEL' in overlay and 'media.authorId()' in overlay
 assert 'commentsPanel.close()' in overlay and 'authorPanel.close()' in overlay and 'social.close()' in overlay
 assert 'staleFollowing(updated)' in feed and 'FeedCache.markFollowingChanged' in source
 print('PASS portrait fullscreen, lazy community tabs and scoped follow refresh')
@@ -381,11 +381,11 @@ print("PASS parallel CID-first subtitle handoff, single owner, cache path and ca
 xp=(java/'ExplorePanel.java').read_text()
 x_rows=(java/'PlatformVideoRows.java').read_text()
 x_panel=(java/'PlatformVideoPanel.java').read_text()
-assert 'new PlatformVideoPanel(a,XTimeline.Mode.FOR_YOU,select)' in xp and 'new PlatformVideoPanel(a,XTimeline.Mode.FOLLOWING,select)' in xp and 'new PlatformVideoPanel(host,media,about,relatedHeading,' in overlay
+assert 'new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOR_YOU,select)' in xp and 'new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,select)' in xp and 'new PlatformVideoPanel(host,media,about,relatedHeading,' in overlay
 assert 'new PlatformVideoRows(host,rows,related?VideoRows.RELATED:' in x_panel
 assert 'new XSource(' not in xp and '.browse(' not in xp
 catalog=(java/'PlatformCatalog.java').read_text()
-assert 'new XSource(' not in x_panel and 'source.videos(' in x_panel and catalog.count('new XSource(')==1 and 'x.browse(mode,query,cursor)' in catalog
+assert 'new XSource(' not in x_panel and 'source.videos(' in x_panel and catalog.count('new XSource(')==1 and 'x.browse(XTimeline.Mode.valueOf(q.mode.name()),q.subject,q.cursor)' in catalog
 assert 'job==source&&scope.equals(session)&&session.equals(accountScope())' in x_panel
 assert 'previous=job;job=null;closeSource(previous)' in x_panel
 assert 'boolean prepareScope(){' in x_panel and 'rows.clear();seen.clear();cursor="";loaded=false' in x_panel
@@ -394,7 +394,7 @@ assert 'if(active&&scope.equals(accountScope())' in x_panel
 assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
 assert 'CoverLoader.bind(target,url,FeedCache.epoch())' in x_rows and 'TitleRepository.Job' in x_rows
 assert 'if(!web&&XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
-assert 'return media.portraitVideo&&portraitFullscreen' in overlay
+assert 'return media.portraitVideo()&&portraitFullscreen' in overlay
 assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),portraitVideoFullscreen())' in overlay
 assert '(immersive()&&!portraitVideoFullscreen())' in overlay
 print('PASS X cover recycling and portrait-only minimize wiring')
@@ -443,11 +443,11 @@ print("PASS compact settings navigation and ASR model compatibility gate")
 # Shared account video library, device history separated by platform, read-only upstream calls.
 library=(java/'LibraryPanel.java').read_text()
 assert 'new String[]{"Đã xem","Đã thích","Đã lưu"}' in library
-assert 'new PlatformVideoPanel(host,XTimeline.Mode.LIKES,play)' in library and 'new PlatformVideoPanel(host,BiliLibrary.Mode.LIKES,play)' in library
-assert 'new PlatformVideoPanel(host,XTimeline.Mode.BOOKMARKS,play)' in library and 'new PlatformVideoPanel(host,BiliLibrary.Mode.SAVED,play)' in library
+assert 'new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.LIKES,play)' in library and 'new PlatformVideoPanel(host,CatalogMode.Platform.BILIBILI,CatalogMode.LIKES,play)' in library
+assert 'new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.BOOKMARKS,play)' in library and 'new PlatformVideoPanel(host,CatalogMode.Platform.BILIBILI,CatalogMode.SAVED,play)' in library
 assert 'if(target==HISTORY&&library()!=null)library().prepareScope()' in browse
 assert 'if(!searching)return false;hideKeyboard()' in xp and 'new String[]{"Dành cho bạn","Đang theo dõi"}' in xp
-assert 'HistoryViewModel.platform(HistoryRepository.entries(' in history and 'if(x||pulling||closed' in history
+assert 'HistoryViewModel.platform(HistoryRepository.entries(' in (java/'StoreHistoryAccess.java').read_text() and 'if(pulling||closed||!history.canSync())' in history
 assert 'HistoryRepository.mediaScope(this,nativeMedia.isX)' in service
 assert 'static String xScope(Context c){return LOCAL;}' in historyRepo and 'clearPlatform(Context c,String scope,boolean x)' in historyRepo
 assert 'if(media.isX||!HistoryRepository.syncEnabled' in sync
@@ -473,7 +473,7 @@ assert 'migrateAudio()' in cache and 'StorageInventory.snapshot(a)' in cache
 # v0.12.61: separate web-source configuration, bounded cache and no playback engine changes.
 web=(java/'WebSourcePanel.java').read_text();web_source=(java/'WebSource.java').read_text();web_cache=(java/'WebSnapshot.java').read_text()
 assert 'new WebSourcePanel(a,open)' in browse and 'putBoolean("browseWeb",webPlatform)' in browse
-assert 'new PlatformVideoRows(' in web and 'FeedCache.readWeb(' in web and 'FeedCache.saveWeb(' in web
+assert 'new PlatformVideoRows(' in web and 'catalog.read(' in web and 'catalog.save(' in web and 'FeedCache.readWeb(' in (java/'WebCatalogAccess.java').read_text() and 'FeedCache.saveWeb(' in (java/'WebCatalogAccess.java').read_text()
 assert 'generation==token' in web and 'FeedCache.usable(e)' in web and 'request.browse(config)' in web
 assert 'followRedirects(false)' in web_source and 'publicAddress(ip)' in web_source
 assert 'WebVideoMetadata.mediaLink(r.page)' in web_cache and '.put(r.media)' not in web_cache
@@ -487,8 +487,8 @@ x_controls=(java/'SocialControls.java').read_text()
 social_provider=(java/'SocialProvider.java').read_text()
 x_account=(java/'AuthorPanel.java').read_text()
 x_social=(java/'XSocialRefresh.java').read_text()
-assert 'new AuthorPanel(host,media.isX?SocialProvider.x(host):SocialProvider.bili(host)' in overlay and 'new SocialControls(host,provider,post,authorId,null)' in overlay
-assert 'XTimeline.Mode.FOLLOWED_USERS' in x_account and 'XTimeline.Mode.FOLLOWERS' in x_account
+assert 'new AuthorPanel(host,media.isX()?SocialProvider.x(host):SocialProvider.bili(host)' in overlay and 'new SocialControls(host,provider,post,authorId,null)' in overlay
+assert 'CatalogMode.FOLLOWED_USERS' in x_account and 'CatalogMode.FOLLOWERS' in x_account
 assert 'changeTweetState(action,id,on)' in social_provider and 'changeFollowProfile(id,before.id,on)' in social_provider
 assert 'original.value(kind)' in x_source and 'result.value(kind)' in x_source and 'XActions.accepted' in x_source
 assert 'session==null' in x_source and 'expected.equals(provider.scope())' in x_controls
@@ -528,15 +528,15 @@ print('PASS visible-card subtitle probing, bounded raw prefetch, account/part hi
 
 # 0.13: only the committed Bilibili following page may open its feed.
 assert 'FOLLOWING=1,HISTORY=2,SETTINGS=3' in browse and 'browsePageV2' in browse
-assert 'new PlatformVideoPanel(a,BiliFeed.Mode.FOLLOWING,play)' in browse and 'new PlatformVideoPanel(a,XTimeline.Mode.FOLLOWING,play)' in browse
-assert 'new PlatformVideoPanel(a,BiliFeed.Mode.FOLLOWING,play)' in browse.split('private void attach()')[1] and 'dragPage(' not in browse
+assert 'new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.FOLLOWING,play)' in browse and 'new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,play)' in browse
+assert 'new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.FOLLOWING,play)' in browse.split('private void attach()')[1] and 'dragPage(' not in browse
 assert 'surface.getHolder().setFixedSize' in overlay and 'surface.getHolder().setSizeFromLayout()' in overlay
 assert 'pinch.onTouchEvent(e)' in overlay and 'videoRoot.getHeight(),shell.getHeight(),dp(6)' in overlay
 print('PASS navigation migration, following isolation and inline buffer wiring')
 
 shelf=(java/'RecentShelf.java').read_text()
-assert 'HistoryRecorder.afterPending(' in shelf and 'token!=revision' in shelf
-assert 'HistoryViewModel.platform(' in shelf and 'shownScope.equals(HistoryRepository.mediaScope(host,x))' in shelf
+assert 'access.read(null,' in shelf and 'HistoryRecorder.afterPending(' in (java/'StoreHistoryAccess.java').read_text() and 'token!=revision' in shelf
+assert 'HistoryViewModel.platform(' in (java/'StoreHistoryAccess.java').read_text() and 'shownScope.equals(history.scope(false))' in shelf
 assert 'new PlayerContentTabs' in xp and 'new PullRefreshLayout' in feed and 'pull.finish()' in feed
 assert 'minifyEnabled true' in gradle and 'shrinkResources true' in gradle
 print('PASS scoped recent history, Material tabs, AndroidX refresh and release shrinking')

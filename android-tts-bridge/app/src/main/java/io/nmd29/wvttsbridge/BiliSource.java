@@ -504,12 +504,12 @@ final class BiliSource implements AutoCloseable {
         resolveSubtitles(identity,x->{},feedWbiUntil>System.currentTimeMillis()?feedWbi:"");
     }
     /** Standalone diagnostics client; never touches the playback request or subtitle cache. */
-    void probeSubtitles(NativeMedia media,Consumer<String> progress)throws Exception{
-        if(media.isX||media.isWeb)throw new IOException("Chỉ kiểm tra video Bilibili");
-        JSONObject meta=emptyMeta(media.bvid,media.aid,media.cid,media.videoId.part,media.duration,media.title);
-        if(media.route.startsWith("/bangumi/play/ep"))meta.put("ep",media.route.substring("/bangumi/play/ep".length()));
+    void probeSubtitles(PlayerMediaView media,Consumer<String> progress)throws Exception{
+        if(media.isX()||media.isWeb())throw new IOException("Chỉ kiểm tra video Bilibili");
+        JSONObject meta=emptyMeta(media.bvid(),media.aid(),media.cid(),media.videoId().part,media.duration(),media.title());
+        if(media.route().startsWith("/bangumi/play/ep"))meta.put("ep",media.route().substring("/bangumi/play/ep".length()));
         subtitleProbe=true;subtitleDeadline=android.os.SystemClock.elapsedRealtime()+65000;
-        BiliSubtitle.probe(subtitleIdentity(media.route,meta),this::subtitleJson,progress,true);
+        BiliSubtitle.probe(subtitleIdentity(media.route(),meta),this::subtitleJson,progress,true);
     }
     JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress)throws Exception{return resolveSubtitles(media,progress,"");}
     JSONObject resolveSubtitles(JSONObject media,Consumer<String> progress,String key)throws Exception{

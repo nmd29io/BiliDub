@@ -16,8 +16,8 @@ final class SubtitleFeedChecks {
     private final HashSet<String> prefetched=new HashSet<>();
     private boolean suspended;
     SubtitleFeedChecks(Context c,Runnable changed){app=c.getApplicationContext();scope=BiliAccountStore.feedScope(app);epoch=FeedCache.epoch();this.changed=changed;}
-    void visible(List<BiliFeed.Item> rows){
-        suspended=false;wanted.clear();for(BiliFeed.Item i:rows)wanted.put(i.id,i);pump();
+    void visible(List<? extends VideoListItem> rows){
+        suspended=false;wanted.clear();for(VideoListItem row:rows)if(row instanceof BiliFeed.Item){BiliFeed.Item i=(BiliFeed.Item)row;wanted.put(i.id,i);}pump();
     }
     void suspend(){suspended=true;wanted.clear();for(Map.Entry<String,BiliSource> job:active.entrySet()){tried.remove(job.getKey());job.getValue().close();}}
     private boolean valid(){return !suspended&&FeedCache.usable(epoch)&&scope.equals(BiliAccountStore.feedScope(app));}

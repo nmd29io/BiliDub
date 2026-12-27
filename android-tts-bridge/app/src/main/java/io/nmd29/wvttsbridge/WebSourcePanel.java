@@ -7,14 +7,13 @@ import android.view.*;
 import android.widget.*;
 import java.util.*;
 import java.util.function.Consumer;
-import org.json.*;
 
 /** Native source management / discovery; existing video row, thumbnail, title and cache infrastructure. */
 final class WebSourcePanel {
     final LinearLayout view;
     private final Activity host;
     private final Consumer<VideoOpenRequest> open;
-    private final android.content.SharedPreferences prefs;
+    private final WebCatalogAccess catalog;
     private final List<WebSource.Config> sources=new ArrayList<>();
     private final List<VideoListItem> rows=new ArrayList<>();
     private final ListView list;
@@ -26,14 +25,13 @@ final class WebSourcePanel {
     private final Runnable scroll=this::remember;
     private final AutoCloseable events;
     private WebSource.Config selected;
-    private WebSource job,detailJob;
+    private WebCatalogAccess.Request job;
     private AlertDialog detailDialog;
     private boolean active,closed,loaded,restoring;
     private long generation,updated,epoch=-1;
     WebSourcePanel(Activity host,Consumer<VideoOpenRequest> open){
-        this.host=host;this.open=open;prefs=host.getSharedPreferences("web_sources_v1",0);
-        try{JSONArray a=new JSONArray(prefs.getString("sources","[]"));Set<String> ids=new HashSet<>();for(int i=0;i<a.length()&&sources.size()<WebSource.MAX_SOURCES;i++)try{WebSource.Config c=WebSource.Config.read(a.getJSONObject(i));if(ids.add(c.id))sources.add(c);}catch(Exception ignored){}}catch(Exception ignored){}
-        String saved=prefs.getString("selected","");for(WebSource.Config c:sources)if(saved.equals(c.id))selected=c;if(selected==null&&!sources.isEmpty())selected=sources.get(0);
+        this.host=host;this.open=open;catalog=new WebCatalogAccess(host);sources.addAll(catalog.sources());
+        String saved=catalog.selected();for(WebSource.Config c:sources)if(saved.equals(c.id))selected=c;if(selected==null&&!sources.isEmpty())selected=sources.get(0);
         view=new LinearLayout(host);view.setOrientation(1);view.setBackgroundColor(UiStyle.bg(host));
         LinearLayout heading=new LinearLayout(host);heading.setGravity(Gravity.CENTER_VERTICAL);view.addView(heading);
         picker=button("Nguồn web ▾",this::choose);heading.addView(picker,new LinearLayout.LayoutParams(0,dp(48),1));
@@ -67,18 +65,16 @@ final class WebSourcePanel {
     private void remember(){
         ui.removeCallbacks(scroll);
         if(!loaded||selected==null||updated<=0||!FeedCache.usable(epoch))return;
-        ArrayList<WebVideoMetadata.Item> copy=new ArrayList<>();for(VideoListItem row:rows)copy.add((WebVideoMetadata.Item)row);
-        View child=list.getChildAt(0);
-        try{FeedCache.saveWeb(host,selected.key(),new WebSnapshot(copy,adapter.firstItem(list),child==null?0:child.getTop(),updated).encode(),epoch);}catch(Exception ignored){}
+        View child=list.getChildAt(0);catalog.save(selected.key(),rows,adapter.firstItem(list),child==null?0:child.getTop(),updated,epoch);
     }
     private void restore(){
         label();if(!active||closed||selected==null)return;
         final long token=++generation;epoch=FeedCache.epoch();final long expected=epoch;final String key=selected.key();restoring=true;label();status.setText("Đang đọc cache…");
-        FeedCache.readWeb(host,key,expected,bytes->ui.post(()->{
+        catalog.read(key,expected,snap->ui.post(()->{
             if(!current(token,expected,key))return;restoring=false;
-            try{WebSnapshot snap=WebSnapshot.decode(bytes,System.currentTimeMillis());if(snap!=null){
+            if(snap!=null){
                 rows.clear();rows.addAll(snap.rows);loaded=true;updated=snap.updated;adapter.rowsChanged();adapter.restore(list,snap.first,snap.top);status.setText(rows.size()+" video · đã lưu");label();return;
-            }}catch(Exception ignored){}
+            }
             load();
         }));
     }
@@ -86,14 +82,14 @@ final class WebSourcePanel {
     private void load(){
         if(!active||closed||selected==null)return;
         if(epoch!=FeedCache.epoch())reset();
-        if(job!=null)job.close();closeDetail();restoring=false;final long token=++generation,expected=epoch;final WebSource.Config config=selected;final WebSource request=new WebSource();job=request;label();status.setText("Đang tải…");
-        new Thread(()->{try(WebSource ignored=request){
-            List<WebVideoMetadata.Item> result=request.browse(config);
+        if(job!=null)job.close();closeDetail();restoring=false;final long token=++generation,expected=epoch;final WebSource.Config config=selected;final WebCatalogAccess.Request request=catalog.open();job=request;label();status.setText("Đang tải…");
+        new Thread(()->{try(WebCatalogAccess.Request ignored=request){
+            List<? extends VideoListItem> result=request.browse(config);
             ui.post(()->{if(!current(token,expected,config.key()))return;job=null;loaded=true;
                 rows.clear();rows.addAll(result);updated=System.currentTimeMillis();status.setText(rows.size()+" video"+(rows.isEmpty()?" · thử RSS hoặc CSS selector":""));adapter.reset();adapter.rowsChanged();list.setSelection(0);pull.finish();label();remember();});
         }catch(Exception e){ui.post(()->{if(!current(token,expected,config.key()))return;job=null;loaded=!rows.isEmpty();status.setText("Không tải được · giữ danh sách cũ");pull.finish();label();});}},"web-source").start();
     }
-    private void persist(){try{JSONArray a=new JSONArray();for(WebSource.Config c:sources)a.put(c.json());prefs.edit().putString("sources",a.toString()).putString("selected",selected==null?"":selected.id).apply();}catch(Exception ignored){}}
+    private void persist(){catalog.persist(sources,selected);}
     private void select(WebSource.Config config){remember();selected=config;persist();reset();label();if(active)restore();}
     void choose(){
         if(sources.isEmpty()){edit(null);return;}
@@ -105,7 +101,7 @@ final class WebSourcePanel {
         String[] names=new String[sources.size()];for(int i=0;i<names.length;i++)names[i]=sources.get(i).name;
         new AlertDialog.Builder(host).setTitle("Quản lý nguồn").setItems(names,(d,i)->{WebSource.Config c=sources.get(i);new AlertDialog.Builder(host).setTitle(c.name).setItems(new String[]{"Sửa nguồn","Xóa nguồn"},(dd,k)->{if(k==0)edit(c);else new AlertDialog.Builder(host).setMessage("Xóa nguồn và cache danh sách của nguồn này?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(x,y)->remove(c)).show();}).show();}).setNegativeButton("Đóng",null).show();
     }
-    private void remove(WebSource.Config c){boolean was=selected==c;if(was){reset();selected=null;}sources.remove(c);FeedCache.removeWeb(host,c.key());if(was&&!sources.isEmpty())selected=sources.get(0);persist();if(was){reset();label();if(active)restore();}}
+    private void remove(WebSource.Config c){boolean was=selected==c;if(was){reset();selected=null;}sources.remove(c);catalog.remove(c.key());if(was&&!sources.isEmpty())selected=sources.get(0);persist();if(was){reset();label();if(active)restore();}}
     private EditText field(LinearLayout box,String hint,String value){EditText e=new EditText(host);e.setTextSize(14);e.setSingleLine(true);e.setHint(hint);e.setText(value);box.addView(e);return e;}
     private void edit(WebSource.Config old){
         if(old==null&&sources.size()>=WebSource.MAX_SOURCES){Toast.makeText(host,"Tối đa "+WebSource.MAX_SOURCES+" nguồn",Toast.LENGTH_SHORT).show();return;}
@@ -118,7 +114,7 @@ final class WebSourcePanel {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
             WebSource.Config c=new WebSource.Config(old==null?UUID.randomUUID().toString():old.id,name.getText().toString(),url.getText().toString().trim(),new WebVideoMetadata.Selectors(item.getText().toString(),title.getText().toString(),link.getText().toString(),image.getText().toString()));
             if(old==null)sources.add(c);else{int at=sources.indexOf(old);if(at<0)return;sources.set(at,c);}
-            select(c);if(old!=null&&!old.key().equals(c.key()))FeedCache.removeWeb(host,old.key());dialog.dismiss();
+            select(c);if(old!=null&&!old.key().equals(c.key()))catalog.remove(old.key());dialog.dismiss();
         }catch(Exception e){url.setError("Kiểm tra tên, HTTPS và CSS selector");}});
     }
     private void copy(String value){ClipboardManager clipboard=(ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);if(clipboard!=null)clipboard.setPrimaryClip(ClipData.newPlainText("Link video",value));Toast.makeText(host,"Đã sao chép",Toast.LENGTH_SHORT).show();}
@@ -126,6 +122,6 @@ final class WebSourcePanel {
         if(MediaOpenCoordinator.platform(item.page)){open.accept(VideoOpenRequest.open(item.page));return;}
         closeDetail();detailDialog=WebStreamDialog.show(host,item,Collections.emptyList(),open);
     }
-    private void closeDetail(){WebSource r=detailJob;detailJob=null;if(r!=null)r.close();AlertDialog d=detailDialog;detailDialog=null;if(d!=null)d.dismiss();}
+    private void closeDetail(){AlertDialog d=detailDialog;detailDialog=null;if(d!=null)d.dismiss();}
     void close(){if(closed)return;remember();active=false;closed=true;cancel();adapter.close();AppEvents.forget(events);}
 }

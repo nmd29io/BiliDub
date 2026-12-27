@@ -69,9 +69,9 @@ Bilibili and X share discovery, video lists, author UI, social controls, comment
 Player UI customization: [schema v1](player-ui.md). PlayerUiConfig validates bounded profile data and dispatches registered native actions; PlayerOverlay reparents only controls and keeps MPV, seek rail and session ownership intact.
 
 ### P4 review checkpoint — narration and subtitle services
-Base: `review/v0.13.7-dynamic-ui` at `e09ffc7`. This checkpoint contains
-only P4 extraction; the earlier local P0–P3 commits are unavailable and
-must be reconstructed/integrated separately before a combined build.
+Base: `review/v0.13.7-dynamic-ui` at `e09ffc7`. The earlier local P0–P3 commit objects were lost; their logical boundaries
+have now been reconstructed above this P4 checkpoint. See MODULAR-REFACTOR.md.
+The combined Android build and runtime verification remain pending.
 
 - `SubtitlePipeline` owns subtitle prefetch and ASR job lifetime; it shares
   the existing service media lock, checks exact media/worker/account identity

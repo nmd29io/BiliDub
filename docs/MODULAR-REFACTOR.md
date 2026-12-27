@@ -18,3 +18,17 @@ generic surface handle. PlaybackSession implements the port and remains sole
 MPV owner. MainActivity injects ServicePlayerSessionAccess; overlay no longer
 depends on concrete service/session/quality classes. Transcript projection
 retains lazy row lookup and opaque backend row identity for music classification.
+## P3 catalogue, metadata and history
+CatalogMode/CatalogPort normalize queries, cursor, folders and comments;
+PlatformCatalog maps to existing endpoints. Keep scope, cache v1 format and
+legacy mode names. X related remains unsupported, not replaced by author feed.
+PlayerMediaView exposes read-only live metadata; service still validates exact
+NativeMedia identity. StoreHistoryAccess keeps serialized history queue, scopes
+and Bilibili-only sync; WebCatalogAccess owns source settings, cancellable
+browsing and snapshot serialization. Web detail/selection remains specialized.
+VideoId and SeriesInfo remain legacy models; no new endpoint or runtime.
+## Evidence
+P0–P3 reconstruction plus P4: audit 196 top-level Java files, static regression,
+SQLite migration, JVM contract and scheduler/policy tests, syntax parse 279 Java
+files. No Android full compile/signing or runtime claim; no CI dispatch.
+P5 is not included. GitHub review checkpoint branch is excluded from push CI.

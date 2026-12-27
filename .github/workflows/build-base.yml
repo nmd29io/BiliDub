@@ -44,6 +44,8 @@ jobs:
             "$src"/CoverPath.java tests/CoverPathTest.java \
             "$src"/VideoLayout.java tests/VideoLayoutTest.java \
             "$src"/SocialRepository.java tests/SocialRepositoryTest.java
+          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{PlayerUiState,PlayerSessionPort,CatalogMode,CatalogPort,VideoListItem,TitleRef}.java tests/ModularBoundaryTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.ModularBoundaryTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.StartupDeadlineTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PlaybackControllerTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SpeechTextRulesTest
@@ -149,7 +151,7 @@ jobs:
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar:$RUNNER_TEMP/bilidub-tests"
-          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliFeed,BiliLibrary,VideoListItem,TitleRef,XGraphql,XTimeline,XSession,XSource,XActions,XTransactionId,PlatformSnapshot}.java tests/{XSessionTimelineTest,XActionsTest,TitleLanguageTest,BiliLibraryTest,PlatformSnapshotTest}.java
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{BiliFeed,BiliLibrary,VideoListItem,TitleRef,XGraphql,XTimeline,XSession,XSource,XActions,XTransactionId,PlatformSnapshot,CatalogMode,CatalogPort}.java tests/{XSessionTimelineTest,XActionsTest,TitleLanguageTest,BiliLibraryTest,PlatformSnapshotTest}.java
           for name in XSessionTimelineTest XActionsTest TitleLanguageTest BiliLibraryTest PlatformSnapshotTest; do
             java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
           done

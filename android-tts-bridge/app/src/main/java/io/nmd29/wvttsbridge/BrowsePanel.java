@@ -106,8 +106,8 @@ final class BrowsePanel {
         scrollingHeader.allow(page!=SETTINGS);settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+bottomInset+dp(56));
         if(page==FOLLOWING){
             Consumer<VideoListItem> play=row->open.accept(VideoOpenRequest.open(row.url()));
-            if(xPlatform){if(xFollowing==null)xFollowing=new PlatformVideoPanel(a,XTimeline.Mode.FOLLOWING,play);}
-            else if(following==null)following=new PlatformVideoPanel(a,BiliFeed.Mode.FOLLOWING,play);
+            if(xPlatform){if(xFollowing==null)xFollowing=new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,play);}
+            else if(following==null)following=new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.FOLLOWING,play);
             PlatformVideoPanel current=xPlatform?xFollowing:following;
             current.inset(bottomInset+dp(56));if(current.view.getParent()!=content){content.removeAllViews();content.addView(current.view,new FrameLayout.LayoutParams(-1,-1));}
             current.active(true);return;

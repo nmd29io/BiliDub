@@ -12,11 +12,12 @@ final class CommunityPanel {
     final LinearLayout view;
     private final Activity a;
     private final boolean isX;
+    private final CatalogPort.Access catalog;
     private final String id;
     private final StreamList list;
     private final TextView status;
     private final Button more,refresh,sort;
-    private final ArrayList<BiliCommunity.Comment> rows=new ArrayList<>();
+    private final ArrayList<CatalogPort.Comment> rows=new ArrayList<>();
     private final Set<String> seen=new HashSet<>();
     private final Adapter adapter=new Adapter();
     private AutoCloseable job;
@@ -28,10 +29,9 @@ final class CommunityPanel {
     private final Map<String,String> translated=new HashMap<>();private final Set<String> originals=new HashSet<>(),attempted=new HashSet<>();
     private String translationProfile="",pendingComment="";private volatile int translationGeneration;private volatile Softsub commentSource;
     private final Runnable translationTick=this::translateVisible;
-    CommunityPanel(Activity a,NativeMedia media){
-        this.a=a;this.isX=media.isX;
-        String[] identity=isX?XSource.identity(media.videoId.url()):null;
-        id=isX?(identity==null?"":identity[0]):media.aid;
+    CommunityPanel(Activity a,PlayerMediaView media){
+        this.a=a;this.isX=media.isX();this.catalog=PlatformCatalog.access(a,isX?CatalogMode.Platform.X:CatalogMode.Platform.BILIBILI);
+        id=media.postId();
         view=new LinearLayout(a);view.setOrientation(LinearLayout.VERTICAL);view.setBackgroundColor(UiStyle.bg(a));
         LinearLayout bar=new LinearLayout(a);bar.setGravity(Gravity.CENTER_VERTICAL);
         status=new TextView(a);status.setTextSize(12);status.setPadding(dp(8),0,dp(4),0);bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
@@ -50,7 +50,7 @@ final class CommunityPanel {
     private int dp(int n){return UiStyle.dp(a,n);}
     private Button button(String name,Runnable action){Button b=UiStyle.action(a);b.setPadding(dp(8),0,dp(8),0);b.setAllCaps(false);b.setText(name);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->action.run());return b;}
     private void sortLabel(){sort.setText(newest?"Mới nhất":"Nổi bật");}
-    private String accountScope(){return isX?"x:"+XSessionStore.scope(a):BiliAccountStore.feedScope(a);}
+    private String accountScope(){return (isX?"x:":"")+catalog.scope();}
     private static void closeJob(AutoCloseable source){if(source!=null)try{source.close();}catch(Exception ignored){}}
     private void cancel(){generation++;closeJob(job);job=null;loading=false;}
     View contentList(){return list;}
@@ -65,21 +65,21 @@ final class CommunityPanel {
         if(closed||loading||!hasMore||!active)return;
         if(!scope.equals(accountScope())){show();return;}
         if(id==null||!id.matches("[1-9][0-9]{0,19}")){status.setText("Chưa có dữ liệu");refresh.setEnabled(false);return;}
-        if(isX&&!XSessionStore.present(a)){status.setText("Đăng nhập X trong Cài đặt hoặc Khám phá để xem bình luận.");loaded=true;return;}
+        if(isX&&!catalog.signedIn()){status.setText("Đăng nhập X trong Cài đặt hoặc Khám phá để xem bình luận.");loaded=true;return;}
         final int token=++generation,next=reset?1:page+1;final String offset=reset?"":cursor;final boolean latest=newest;
         loading=true;refresh.setEnabled(false);sort.setEnabled(false);more.setEnabled(false);status.setText("Đang tải…");
-        final PlatformCatalog source;
-        try{source=new PlatformCatalog(a,isX);}
+        final CatalogPort source;
+        try{source=catalog.open();}
         catch(Exception e){finish();status.setText("X · không đọc được phiên · đăng nhập lại");return;}
         job=source;
         new Thread(()->{
             try{
-                PlatformCatalog.Comments response=source.comments(id,next,offset,latest);
-                final List<BiliCommunity.Comment> result=response.rows;final boolean morePages=response.more;final String nextCursor=response.cursor;
+                CatalogPort.Comments response=source.comments(id,next,offset,latest);
+                final List<CatalogPort.Comment> result=response.rows;final boolean morePages=response.more;final String nextCursor=response.cursor;
                 a.runOnUiThread(()->{
                     if(!accept(token))return;
                     if(reset){rows.clear();seen.clear();}
-                    for(BiliCommunity.Comment r:result)if(rows.size()<400&&seen.add(r.id))rows.add(r);
+                    for(CatalogPort.Comment r:result)if(rows.size()<400&&seen.add(r.id))rows.add(r);
                     page=next;cursor=nextCursor;hasMore=morePages&&rows.size()<400;loaded=true;retryReset=false;finish();
                     renderCount();
                     more.setText("Tải thêm");more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);adapter.notifyDataSetChanged();
@@ -115,12 +115,12 @@ final class CommunityPanel {
         if(closed||!active||!autoTranslate||!view.isShown()||translating||!scope.equals(accountScope()))return;
         if(!translationAllowed.getAsBoolean()){ui.postDelayed(translationTick,750);return;}
         String profile=TitleRepository.profile(a);if(!profile.equals(translationProfile)){translationProfile=profile;translated.clear();attempted.clear();originals.clear();adapter.notifyDataSetChanged();}
-        BiliCommunity.Comment target=null;
+        CatalogPort.Comment target=null;
         for(int i=Math.max(0,list.first());i<=list.last()&&i<rows.size();i++){
-            BiliCommunity.Comment r=(BiliCommunity.Comment)rows.get(i);if(!attempted.contains(r.id)&&!translated.containsKey(r.id)&&TitleRepository.needsTranslation(r.message,isX)&&r.message.length()<=1800){target=r;break;}
+            CatalogPort.Comment r=(CatalogPort.Comment)rows.get(i);if(!attempted.contains(r.id)&&!translated.containsKey(r.id)&&TitleRepository.needsTranslation(r.message,isX)&&r.message.length()<=1800){target=r;break;}
         }
         if(target==null)return;
-        final BiliCommunity.Comment row=target;final int token=translationGeneration;final long epoch=FeedCache.epoch();final String scoped=scope,profileKey=profile;
+        final CatalogPort.Comment row=target;final int token=translationGeneration;final long epoch=FeedCache.epoch();final String scoped=scope,profileKey=profile;
         attempted.add(row.id);pendingComment=row.id;translating=true;
         new Thread(()->{String result=null;Softsub source=null;
             try{Settings config=Settings.load(a.getFilesDir());if(!config.translate||!TitleRepository.supported(config,row.message,isX))return;
@@ -146,7 +146,7 @@ final class CommunityPanel {
                     if(n==2)t.setAlpha(.72f);
                     if(n==3){t.setMinHeight(dp(44));t.setGravity(Gravity.CENTER_VERTICAL);}
                     if(n<2)TextActions.bind(a,t);t.setPadding(0,n==0?0:dp(4),0,0);row.addView(t);}}else row=(LinearLayout)old;
-                BiliCommunity.Comment r=(BiliCommunity.Comment)rows.get(i);
+                CatalogPort.Comment r=(CatalogPort.Comment)rows.get(i);
                 ((TextView)row.getChildAt(0)).setText(r.user);
                 String translatedText=autoTranslate?translated.get(r.id):null;boolean original=originals.contains(r.id);
                 ((TextView)row.getChildAt(1)).setText(translatedText!=null&&!original?translatedText:r.message);

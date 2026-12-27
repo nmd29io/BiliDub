@@ -25,9 +25,9 @@ public final class MainActivity extends Activity {
     }
     private void receiveShare(Intent intent){
         if(intent==null)return;
-        NativeMedia media=playerSessions.currentMedia();
+        PlayerMediaView media=playerSessions.currentMedia();
         String session=intent.getStringExtra("session");
-        if(session!=null&&media!=null&&session.equals(media.id)){
+        if(session!=null&&media!=null&&session.equals(media.id())){
             if(player!=null&&player.matches(session))player.reveal(intent);
             else openPlayer(intent);
             return;
