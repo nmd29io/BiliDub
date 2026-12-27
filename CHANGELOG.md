@@ -2,6 +2,9 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.13.6
+- Restore MPV transport, verified separate runtime installer, direct DASH/audio paths and MPV surface handling from the successful 0.13.4 review. Keep the Media3 Session projection and all shared UI from 0.13.5.
+
 ## v0.13.5
 - Consolidate Bilibili and X discovery, video lists, author profiles, comments, social actions and player sheets into shared components and platform adapters.
 - Add account-scoped confirmed social state, Bilibili favorite-folder selection, three-state player sheets and ASR callback fencing.

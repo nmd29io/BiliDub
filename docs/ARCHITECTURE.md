@@ -7,7 +7,7 @@ Module overview, historical details consolidated; current source is authoritativ
 ```text
 Explore / history / share / paste / browser intent
   -> MainActivity -> MediaOpenCoordinator -> BiliSource / StreamCache or XSource
-  -> PlaybackService -> PlaybackSession -> ExoPlayer or narration clock
+  -> PlaybackService -> PlaybackSession -> MPV or narration clock
                      -> deferred subtitles / optional ASR -> Playback -> translation -> TTS
   -> PlayerOverlay (observer, same session across presentation changes)
 ```
@@ -16,8 +16,8 @@ Explore / history / share / paste / browser intent
 | --- | --- | --- |
 | Navigation and gestures | MainActivity, BrowsePanel, NativeTabs, SwipePager, CollapsingHeaderLayout, PullRefreshLayout, GesturePolicy | One retained browse root; presentational tabs, header, refresh and scroll. |
 | Media opening | VideoId, VideoOpenRequest, MediaOpenCoordinator, BiliSource, XSource, StreamCache | Canonical video/part/episode, short-link resolution, account/quality-scoped stream descriptors, explicit resume/restart, stale-open cancellation. |
-| Native playback | PlaybackService, PlaybackSession, PlaybackController, VideoSurfaceState, VideoOutputHealth, PlaybackStatePublisher | Service-owned session, serialized ExoPlayer worker, generation-bound surface, seek/quality/rate/audio focus and MediaSession. |
-| Player UI | PlayerOverlay, PlayerContentTabs, PlayerSheet, PlatformVideoPanel, CommunityPanel, AuthorPanel, SocialControls, SeriesInfo, SeriesTitles, SeekFeedback, TranscriptWordPopup, WordSelection | Single overlay, mini/portrait-full/landscape-full/PiP, shared sheets, lazy comments and channel uploads, transcript selection and seek feedback; no independent ExoPlayer ownership. |
+| Native playback | PlaybackService, PlaybackSession, PlaybackController, VideoSurfaceState, VideoOutputHealth, PlaybackStatePublisher | Service-owned session, serialized MPV worker, generation-bound surface, seek/quality/rate/audio focus and MediaSession. |
+| Player UI | PlayerOverlay, PlayerContentTabs, PlayerSheet, PlatformVideoPanel, CommunityPanel, AuthorPanel, SocialControls, SeriesInfo, SeriesTitles, SeekFeedback, TranscriptWordPopup, WordSelection | Single overlay, mini/portrait-full/landscape-full/PiP, shared sheets, lazy comments and channel uploads, transcript selection and seek feedback; no independent MPV ownership. |
 | Account and sources | BiliAccountStore, BiliLogin, BiliCookie, BiliPlaySession, BiliWbi, BiliSubtitle, BiliCommunity, TrackInfo | Keystore-protected credentials, native session/signing, catalogue/track validation. |
 | Narration | Playback, AdaptiveDubScheduler, SpeechSync, AudioOutput, Softsub, CueContext, AndroidTtsFiles, PiperRuntime | Cue buffering, translation, WAV synthesis/playback, measured-duration scheduling, independent user rate. |
 | Settings and text | HomePanel, Settings, TranslationOptions, TtsChoices, SpeechTextRules, TextRuleConfig, SpeechTextOptions | Translation profile, voice/volume, immutable raw text, display replacement and speech-only omissions. |
@@ -25,11 +25,11 @@ Explore / history / share / paste / browser intent
 | Runtime/models | RuntimeModule, RuntimeManagerActivity, RuntimeAccess, MpvRuntime, PiperNativeDownload, PiperModels, PiperCatalog, AsrModelsActivity | Verified independent native runtime/model packages, gated mutations, preview and cancellation. |
 | Diagnostics | BridgeLog, CrashLog, PlaybackDiagnostics, SessionTrace | Local logs, bounded counters and opt-in diagnostics; redact credentials and signed URLs. |
 
-- PlaybackService owns the session and Media3 worker; MainActivity/PlayerOverlay observe it. Surface generations prevent stale attach/detach; navigation never seeks or reopens media. PiP, MediaSession and audio-only handoff retain the session; explicit close ends it. Process-death playback restoration is not implemented.
+- PlaybackService owns the session and MPV worker; MainActivity/PlayerOverlay observe it. Surface generations prevent stale attach/detach; navigation never seeks or reopens media. PiP, MediaSession and audio-only handoff retain the session; explicit close ends it. Process-death playback restoration is not implemented.
 - VIDEO uses validated media; AUDIO requires separate DASH audio; TTS uses a monotonic narration clock. Transport changes preserve position, verify and roll back on failure.
 
 ## Sources and subtitles
-- BiliSource resolves canonical BV/aid/CID/part/episode and authorized playurl; select actual qualities. Separate audio/video merge in Media3. No automatic CDN probing.
+- BiliSource resolves canonical BV/aid/CID/part/episode and authorized playurl; select actual qualities. Separate DASH audio/video are loaded by MPV. Media3 Session projects system controls without an ExoPlayer transport. No automatic CDN probing.
 - BiliSubtitle starts independently when identity is known; cache first, WBI then DM if unresolved. Validate, sort and clamp cues. Legacy player API is diagnostic only. ASR only on confirmed absence, not login/network/download errors; verify current code for fallback policy.
 - Visible feed CC probes: two concurrent metadata requests; account/part scope, 512 KiB status cache, positive 24 h/negative 20 min; preload up to two validated tracks. Subtitle fetch: three CDN candidates, 22 s overall, HTTPS redirects bounded. Never forward credentials to CDN or log signed URLs.
 - XSource/XTimeline/XSessionStore handle X; WebSourcePanel/WebStreamResolver handle public web sources. See [ASR/X](ASR-X.md). Explicit account mutations require verified state and readback; no automatic POST retry.

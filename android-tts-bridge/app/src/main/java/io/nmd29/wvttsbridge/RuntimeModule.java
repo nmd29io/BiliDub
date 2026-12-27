@@ -5,6 +5,16 @@ import java.io.*;
 
 /** Strategy: runtime-specific storage, integrity and acquisition. No UI responsibilities. */
 enum RuntimeModule {
+    MPV("MPV","0.2.1 · ARM64","18,31 MiB"){
+        boolean installed(Context c){return MpvRuntime.available(c);}
+        boolean bundled(Context c){return MpvRuntime.bundled(c);}
+        File directory(Context c){return MpvRuntime.directory(c);}
+        long bytes(Context c){return MpvRuntimePack.bytes(directory(c));}
+        void verify(Context c)throws Exception{MpvRuntimePack.verify(directory(c));}
+        void download(Context c,PiperCatalog.Job j,PiperCatalog.Progress p)throws Exception{MpvRuntimeDownload.download(directory(c),c.getCacheDir(),j,p);MpvRuntime.changed();}
+        void install(Context c,InputStream in,PiperCatalog.Job j)throws Exception{MpvRuntimePack.install(in,directory(c),false,j::check);MpvRuntime.changed();}
+        void remove(Context c)throws Exception{MpvRuntimePack.delete(directory(c));MpvRuntime.changed();}
+    },
     PIPER("Âm vị Piper","eSpeak · dữ liệu phát âm","5,86 MiB"){
         boolean installed(Context c){return PiperNativePack.available(c);}
         boolean bundled(Context c){return false;}

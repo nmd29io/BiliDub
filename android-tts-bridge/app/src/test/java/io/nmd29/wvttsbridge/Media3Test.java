@@ -2,15 +2,10 @@ package io.nmd29.wvttsbridge;
 
 import android.app.Application;
 import android.media.session.PlaybackState;
-import android.os.Handler;
-import android.os.HandlerThread;
 import androidx.media3.common.Player;
-import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -41,22 +36,5 @@ public class Media3Test {
             assertEquals(Arrays.asList("PLAY","PAUSE","seek=20000","STOP"),events);
             player.clearItem();assertEquals(0,player.getMediaItemCount());
         }finally{session.release();player.release();}
-    }
-    @Test public void transportUsesItsWorkerLooper() throws Exception{
-        HandlerThread thread=new HandlerThread("transport-test");thread.start();
-        Application app=RuntimeEnvironment.getApplication();
-        FutureTask<Boolean> task=new FutureTask<>(()->{
-            ExoPlayer p=Media3Sources.create(app,()->"auto-safe");
-            try{
-                p.setPlaybackSpeed(1.25f);p.setVolume(.4f);
-                assertEquals(.4f,p.getVolume(),.001f);
-                assertEquals(1.25f,p.getPlaybackParameters().speed,.001f);
-                return p.getApplicationLooper()==thread.getLooper();
-            }finally{p.release();}
-        });
-        try{
-            new Handler(thread.getLooper()).post(task);
-            assertTrue(task.get(20,TimeUnit.SECONDS));
-        }finally{thread.quitSafely();}
     }
 }

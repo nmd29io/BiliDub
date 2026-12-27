@@ -263,7 +263,7 @@ jobs:
             echo "::notice::Release $tag already exists; increase version to publish a new build."
             exit 0
           fi
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BiliDub $VERSION" --notes "Signed Android Base. Media3 included. Sherpa and voice models remain separate." "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-source.zip" dist/SHA256SUMS.txt
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BiliDub $VERSION" --notes "Signed Android Base. MPV, Sherpa and voice models remain separate." "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-source.zip" dist/SHA256SUMS.txt
 
 
 

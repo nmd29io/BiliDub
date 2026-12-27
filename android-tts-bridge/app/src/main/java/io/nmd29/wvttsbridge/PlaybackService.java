@@ -255,7 +255,7 @@ public final class PlaybackService extends Service {
                 nativeMedia=null;playback.source(new JSONObject().put("state","close").put("id",id));throw e;
             }
         }
-        BridgeLog.add("Media3 · nguồn "+(validated.audio.isEmpty()?"MP4":"DASH video + audio"));
+        BridgeLog.add("MPV · nguồn "+(validated.audio.isEmpty()?"MP4":"DASH video + audio"));
         mainHandler.post(()->refreshNotification(launch));
         if(pendingTrack)startSubtitleJob(nativeMedia,body,prefetch);
         else if(cues.length()==0&&!validated.hasSubtitles&&!validated.isWeb)startAsr(nativeMedia);
@@ -289,7 +289,7 @@ public final class PlaybackService extends Service {
                             playback.attachDeferred(expected.id,language,cues,resolved.getJSONObject("metadata"));
                         }
                         expected.hasSubtitles=true;
-                        BridgeLog.add("Phụ đề · đã gắn "+cues.length()+" cue vào Media3 đang phát");
+                        BridgeLog.add("Phụ đề · đã gắn "+cues.length()+" cue vào MPV đang phát");
                     }else {BridgeLog.add("Phụ đề · không có track khả dụng");startAsr(expected);}
                     if(asrJob==null)expected.subtitlePending=false;
                 }

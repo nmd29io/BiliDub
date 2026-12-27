@@ -15,7 +15,7 @@ import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Thin Java SurfaceView front end; the ExoPlayer clock is the only video clock. */
+/** Thin Java SurfaceView front end; the mpv clock is the only video clock. */
 final class PlayerOverlay {
     private final MainActivity host;
     private PlaybackSession session;
@@ -138,7 +138,7 @@ final class PlayerOverlay {
     private TextView gestureHint,speedHint,fullscreenTitle;
     private ProgressBar thinProgress;private boolean holdLocked,fullscreenPanel;
     private boolean controlsVisible=true;
-    // Only the Media3 worker reads/writes these session.speed() values.
+    // Only the MPV worker reads/writes these session.speed() values.
     private final SeekFeedback seekFeedback=new SeekFeedback();
     private boolean seekHintActive;
     private TranscriptWordPopup transcriptSelection;
@@ -410,7 +410,7 @@ final class PlayerOverlay {
         ScaleGestureDetector scale=new ScaleGestureDetector(host,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
             public boolean onScale(ScaleGestureDetector d){
                 if(mini||!session.ready())return false;zoom=Math.max(0,Math.min(1.5f,zoom+(float)(Math.log(d.getScaleFactor())/Math.log(2))));
-                float scale=(float)Math.pow(2,zoom);videoArea.surface.setScaleX(scale);videoArea.surface.setScaleY(scale);showGesture("Zoom "+Math.round(100*Math.pow(2,zoom))+"%",0);return true;
+                session.zoom(zoom);showGesture("Zoom "+Math.round(100*Math.pow(2,zoom))+"%",0);return true;
             }
         });
         scale.setQuickScaleEnabled(false);
@@ -673,7 +673,7 @@ final class PlayerOverlay {
         session.enableBackgroundAudio();
         manualAudio=true;host.dismissUiDialogs();suspendAutoPip();
         if(inSystemPip()){
-            // Finish only the pinned Activity, not the media service or its Media3/TTS.
+            // Finish only the pinned Activity, not the media service or its MPV/TTS.
             audioExit=true;session.retainAudioAfterPip();host.finish();
         }else host.moveTaskToBack(true);
     }
@@ -1465,7 +1465,7 @@ final class PlayerOverlay {
         if(social!=null)social.active(visible&&contentPage==0);if(authorPanel!=null)authorPanel.active(browseResumed&&!mini&&!pipChromeHidden()&&sheetMode==SheetMode.CHANNEL);
         relatedPanel.active(visible&&contentPage==0);if(commentsPanel!=null)commentsPanel.active(visible&&contentPage==1);
     }
-    /** Same Media3 buffer in inline player and mini; fullscreen/PiP retain native sizing. */
+    /** Same MPV buffer in inline player and mini; fullscreen/PiP retain native sizing. */
     private void updateSurfaceBuffer(){
         if(videoArea==null)return;
         if(inSystemPip()||immersive()){

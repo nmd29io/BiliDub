@@ -13,6 +13,17 @@ VERSION_CODE="$(awk '$1=="versionCode"{print $2; exit}' "$APP/build.gradle")"
 VERSION_NAME="$(awk '$1=="versionName"{gsub(/\047/,"",$2);print $2;exit}' "$APP/build.gradle")"
 [[ "$VERSION_CODE" =~ ^[0-9]+$ && "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 bash "$ROOT/tools/phones/build.sh" "$BUILD"
+unzip -p "$DEPS/mpv.aar" classes.jar > "$BUILD/mpv.jar"
+python3 - "$BUILD" <<'PY'
+import zipfile,sys
+from pathlib import Path
+b=Path(sys.argv[1])
+# Same wrapper classes; omit the unrelated AndroidX UI helpers from the AAR.
+with zipfile.ZipFile(b/'mpv.jar') as original,zipfile.ZipFile(b/'mpv-slim.jar','w') as out:
+ for n in original.namelist():
+  if n.endswith('.class') and n.startswith('is/xyz/mpv/') and not n.split('/')[-1].startswith(('BaseMPVView','KeyMapping')):
+   out.writestr(n,original.read(n))
+PY
 python3 "$ROOT/tools/prepare-sherpa.py" "$DEPS/sherpa.aar" "$BUILD/sherpa.jar"
 # Use the Java 8 root classes of jsoup, not its JDK 11 multi-release HTTP backend.
 python3 - "$DEPS/jsoup.jar" "$BUILD/jsoup-android.jar" <<'PYJS'
@@ -24,11 +35,11 @@ PYJS
 runtime="$APP/build/runtime"
 rm -rf "$runtime"
 mkdir -p "$runtime/libs" "$runtime/assets" "$runtime/jni/arm64-v8a"
-cp "$BUILD"/{jsoup-android,sherpa}.jar "$runtime/libs/"
+cp "$BUILD"/{jsoup-android,mpv-slim,sherpa}.jar "$DEPS"/{okhttp,okio}.jar "$runtime/libs/"
 cp "$BUILD/libbilidub_g2p.so" "$runtime/jni/arm64-v8a/"
 cp "$BUILD/espeak/COPYING" "$runtime/assets/espeak-ng-COPYING.txt"
-# Fail fast on the migration branch before running R8. No test framework ships with the app.
-if [[ "${GITHUB_REF:-}" == refs/heads/review/v0.13.3-media3 ]]; then
+unzip -p "$DEPS/mpv.aar" assets/cacert.pem > "$runtime/assets/cacert.pem"
+if [[ "${GITHUB_REF:-}" == refs/heads/main || "${GITHUB_REF:-}" == refs/heads/review/v0.13.4-mpv ]]; then
   gradle -p "$ROOT/android-tts-bridge" --build-cache :app:testDebugUnitTest --tests '*.Media3Test'
 fi
 gradle -p "$ROOT/android-tts-bridge" --build-cache :app:assembleRelease :app:releaseTestClasspath

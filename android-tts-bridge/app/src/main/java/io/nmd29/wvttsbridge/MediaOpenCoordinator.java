@@ -23,7 +23,7 @@ final class MediaOpenCoordinator implements AutoCloseable {
 
     MediaOpenCoordinator(Activity host,Listener listener){this.host=host;this.listener=listener;trace=TtsChoices.prefs(host).getBoolean(SessionTrace.PREF,false)?new SessionTrace(true,SystemClock::elapsedRealtime,android.os.Process::getElapsedCpuTime,BridgeLog::add):SessionTrace.OFF;}
     static void open(Activity from,String raw,double startAt){
-        Class<?> target=MainActivity.class;
+        Class<?> target=MpvRuntime.usable(from)?MainActivity.class:RuntimeManagerActivity.class;
         Intent intent=new Intent(from,target).putExtra("raw",raw);
         if(startAt>=0)intent.putExtra("resumeAt",startAt);
         from.startActivity(intent);
