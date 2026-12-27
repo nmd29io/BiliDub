@@ -100,6 +100,7 @@ final class HomePanel {
         });
         refresh();
     }
+    void addShelf(View shelf){menu.addView(shelf,1);}
     private void chooseTheme(){
         new PlayerDialogs.Builder(a).setTitle("Giao diện").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
             d.dismiss();if(i==UiStyle.theme(a))return;

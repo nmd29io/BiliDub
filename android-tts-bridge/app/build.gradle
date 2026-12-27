@@ -6,12 +6,25 @@ android {
         applicationId 'io.nmd29.bilidub'
         minSdk 26
         targetSdk 34
-        versionCode 140
-        versionName '0.13.0'
+        versionCode 141
+        versionName '0.13.1'
         ndk { abiFilters 'arm64-v8a' }
     }
-    // MPV native runtime is imported once and kept across base APK upgrades.
-    packaging { jniLibs { useLegacyPackaging = true; excludes += ["**/*.so"] } }
+    sourceSets.main {
+        assets.srcDir 'build/runtime/assets'
+        jniLibs.srcDir 'build/runtime/jni'
+    }
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+        resources { merges += ['META-INF/services/**'] }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../../tools/compact.pro'
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -19,15 +32,20 @@ android {
 }
 
 dependencies {
-    implementation 'com.squareup.okhttp3:okhttp:3.14.9'
-    implementation 'org.jsoup:jsoup:1.21.2'
-    implementation('io.github.abdallahmehiz:mpv-android-lib-android:0.2.1') {
-        exclude group: 'androidx.appcompat', module: 'appcompat'
-    }
+    implementation 'com.google.android.material:material:1.13.0'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.3.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    implementation 'org.jetbrains.kotlinx:atomicfu-jvm:0.27.0'
+    implementation fileTree(dir: 'build/runtime/libs', include: ['*.jar'])
 }
 
-
-
-// Generate this Java-only jar with tools/prepare-sherpa.py from the pinned AAR.
-dependencies { implementation files('libs/sherpa.jar') }
-
+// The integration tests use the same javac output and dependency graph as the APK.
+tasks.register('releaseTestClasspath') {
+    dependsOn 'compileReleaseJavaWithJavac'
+    doLast {
+        def compiler = tasks.named('compileReleaseJavaWithJavac').get()
+        file('build/test-classpath.txt').text = compiler.destinationDirectory.get().asFile.absolutePath +
+            File.pathSeparator + compiler.classpath.asPath
+    }
+}

@@ -4,6 +4,15 @@ work="$1"
 tools="$(cd "$(dirname "$0")" && pwd)"
 src="$work/espeak"
 rev=4870adfa25b1a32b4361592f1be8a40337c58d6c
+cache="${PHONE_CACHE:-$work/compiled}"
+mkdir -p "$cache"
+if [[ -f "$cache/libbilidub_g2p.so" && -f "$cache/host.so" && -f "$cache/COPYING" ]]; then
+    mkdir -p "$work/host-phones" "$src"
+    cp "$cache/libbilidub_g2p.so" "$work/"
+    cp "$cache/host.so" "$work/host-phones/libbilidub_g2p.so"
+    cp "$cache/COPYING" "$src/"
+    echo 'Reuse cached eSpeak JNI libraries'
+else
 git init -q "$src"
 git -C "$src" fetch -q --depth 1 https://github.com/espeak-ng/espeak-ng.git "$rev"
 git -C "$src" checkout --quiet --detach FETCH_HEAD
@@ -35,6 +44,9 @@ readelf -Ws "$work/libbilidub_g2p.so" | grep Java_io_nmd29_wvttsbridge_PiperPhon
 # Exercise JNI with the same Vietnamese and English data that the Android app installs.
 cmake -S "$src" -B "$work/host-phones" "${args[@]}"
 cmake --build "$work/host-phones" --target bilidub_g2p -j 3
+cp "$work/libbilidub_g2p.so" "$src/COPYING" "$cache/"
+cp "$work/host-phones/libbilidub_g2p.so" "$cache/host.so"
+fi
 java_src="$tools/../../android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge"
 python3 "$tools/check-data.py" "$work" "$java_src/PiperNativeDownload.java"
 javac -d "$work/host-phones" "$java_src/PiperPhones.java" "$java_src/ViSpeech.java" "$tools/../../tests/PiperPhonesTest.java"

@@ -400,7 +400,7 @@ assert 'int vh=inlineVideoHeight(w,h)' in overlay
 assert 'xRelated.active(visible&&contentPage==0)' in overlay and 'commentsPanel.active(visible&&contentPage==1)' in overlay
 assert 'animateMini(previous,tabTop)' in overlay and 'transcript.animate().translationY(0)' in overlay
 assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view}' in xp
-assert 'xFeed.handlesSwipe(direction,x,y)' in browse
+assert 'BottomNavigationView' in browse and 'new SwipePager(' not in browse and 'setOnItemSelectedListener' in browse
 assert 'new PullRefreshLayout(host,list' in x_panel
 assert 'videos[page].active(false);page=index' in xp and 'if(resumed&&!searching)videos[page].active(true)' in xp
 x_source=(java/'XSource.java').read_text()
@@ -521,7 +521,7 @@ print('PASS visible-card subtitle probing, bounded raw prefetch, account/part hi
 # 0.13: only the committed Bilibili following page may open its feed.
 assert 'FOLLOWING=1,HISTORY=2,SETTINGS=3' in browse and 'browsePageV2' in browse
 assert 'FeedPanel.following(' in browse and 'if(!followingOnly)edit.putString' in feed
-assert 'FeedPanel.following(' not in browse.split('private View pagePreview(')[1].split('private void dragPage(')[0]
+assert 'FeedPanel.following(' in browse.split('private void attach()')[1] and 'dragPage(' not in browse
 assert 'surface.getHolder().setFixedSize' in overlay and 'surface.getHolder().setSizeFromLayout()' in overlay
 assert 'pinch.onTouchEvent(e)' in overlay and 'videoRoot.getHeight(),shell.getHeight(),dp(6)' in overlay
 print('PASS navigation migration, following isolation and inline buffer wiring')

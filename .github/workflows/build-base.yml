@@ -1,7 +1,7 @@
 name: BiliDub Base
 on:
   push:
-    branches: [main, review/v0.12.41, review/v0.12.56-x-asr]
+    branches: [main, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
     tags: ['v*']
     paths-ignore: ['**/*.md']
   workflow_dispatch:
@@ -82,7 +82,7 @@ jobs:
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-34 build-tools;34.0.0'
+          packages: 'platforms;android-34 platforms;android-36 build-tools;34.0.0 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
       - name: Resolve project version
         id: version
@@ -93,6 +93,22 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
           echo "name=$version" >> "$GITHUB_OUTPUT"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Identify native toolchain
+        run: |
+          echo "PHONE_CACHE=$RUNNER_TEMP/phones" >> "$GITHUB_ENV"
+          echo "PHONE_NDK=$(basename "$ANDROID_NDK_HOME")" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/phones
+          key: phones-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.PHONE_NDK }}-${{ hashFiles('tools/phones/**') }}
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/bilidub-deps
+          key: runtime-v1-${{ hashFiles('tools/fetch-build-deps.sh') }}
       - name: Fetch pinned dependencies
         run: |
           echo "DEPS=$RUNNER_TEMP/bilidub-deps" >> "$GITHUB_ENV"
@@ -149,7 +165,7 @@ jobs:
             java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "io.nmd29.wvttsbridge.$name"
           done
       # XSourceTest depends on the full application graph; build-compact-base.sh compiles and runs it against the actual app classes, alongside XSessionTimelineTest and TitleLanguageTest, before creating the APK.
-      - name: Build compact unsigned Base
+      - name: Build Gradle release and test application classes
         shell: bash
         run: |
           set -euo pipefail

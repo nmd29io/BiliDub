@@ -7,6 +7,10 @@ import android.content.res.ColorStateList;
 import android.view.View;
 import android.widget.*;
 final class UiStyle {
+    static Context material(Context c){
+        Context wrapped=new androidx.appcompat.view.ContextThemeWrapper(c,R.style.BiliMaterial);
+        return com.google.android.material.color.DynamicColors.wrapContextIfAvailable(wrapped);
+    }
     static final String[] THEMES={"Theo hệ thống","Sáng","Tối","AMOLED"};
     static int theme(Context c){return Math.max(0,Math.min(3,TtsChoices.prefs(c).getInt("uiTheme",0)));}
     static Context themed(Context base){

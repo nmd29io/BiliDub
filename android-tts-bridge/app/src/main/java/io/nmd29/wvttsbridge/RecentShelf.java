@@ -1,0 +1,85 @@
+package io.nmd29.wvttsbridge;
+
+import android.app.Activity;
+import android.content.Context;
+import android.view.*;
+import android.widget.*;
+import androidx.recyclerview.widget.*;
+import com.google.android.material.button.MaterialButton;
+import java.util.*;
+import java.util.function.*;
+
+/** Account-scoped local previews, loaded only on a committed Personal page. */
+final class RecentShelf {
+    final LinearLayout view;
+    private final RecyclerView strip;
+    private final Activity host;
+    private final Consumer<VideoOpenRequest> open;
+    private final Rows rows=new Rows();
+    private int revision;
+    private int dp(int n){return UiStyle.dp(host,n);}
+    RecentShelf(Activity a,Consumer<VideoOpenRequest> open,IntConsumer library){
+        host=a;this.open=open;
+        Context c=UiStyle.material(a);
+        view=new LinearLayout(c);view.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout actions=new LinearLayout(c);
+        String[] labels={"Đã xem","Đã thích","Đã lưu"};
+        for(int i=0;i<labels.length;i++){
+            int tab=i;
+            MaterialButton b=new MaterialButton(c,null,com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            b.setText(labels[i]);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setInsetTop(dp(3));b.setInsetBottom(dp(3));
+            b.setPadding(dp(3),0,dp(3),0);b.setOnClickListener(v->library.accept(tab));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)lp.leftMargin=dp(6);
+            actions.addView(b,lp);
+        }
+        view.addView(actions);
+        strip=new RecyclerView(c);strip.setLayoutManager(new LinearLayoutManager(c,RecyclerView.HORIZONTAL,false));
+        strip.setAdapter(rows);strip.setItemAnimator(null);strip.setNestedScrollingEnabled(false);
+        strip.setVisibility(View.GONE);view.addView(strip,new LinearLayout.LayoutParams(-1,-2));
+    }
+    void hide(){revision++;strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
+    void show(){
+        hide();int token=revision;Context app=host.getApplicationContext();
+        new Thread(()->{
+            try{
+                String scope=HistoryRepository.scope(app);
+                List<WatchEntry> list=HistoryViewModel.platform(HistoryRepository.entries(app,scope),false);
+                List<WatchEntry> top=new ArrayList<>(list.subList(0,Math.min(10,list.size())));
+                host.runOnUiThread(()->{
+                    if(token!=revision||host.isDestroyed()||top.isEmpty()||!scope.equals(HistoryRepository.scope(app)))return;
+                    rows.submitList(top);strip.setVisibility(View.VISIBLE);
+                });
+            }catch(RuntimeException e){BridgeLog.add("Lịch sử gần đây · "+e.getClass().getSimpleName());}
+        },"recent-shelf").start();
+    }
+    private final class Tile extends RecyclerView.ViewHolder{
+        final ImageView image;
+        final TextView title;
+        final ProgressBar progress;
+        Tile(LinearLayout card){
+            super(card);card.setOrientation(LinearLayout.VERTICAL);
+            card.setLayoutParams(new RecyclerView.LayoutParams(dp(168),-2));
+            card.setPadding(0,dp(8),dp(10),dp(6));
+            image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
+            card.addView(image,new LinearLayout.LayoutParams(-1,dp(89)));
+            progress=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
+            card.addView(progress,new LinearLayout.LayoutParams(-1,dp(5)));
+            title=new TextView(host);title.setTextSize(14);title.setLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            card.addView(title);
+        }
+    }
+    private final class Rows extends androidx.recyclerview.widget.ListAdapter<WatchEntry,Tile>{
+        Rows(){super(new DiffUtil.ItemCallback<WatchEntry>(){
+            public boolean areItemsTheSame(WatchEntry a,WatchEntry b){return a.url.equals(b.url);}
+            public boolean areContentsTheSame(WatchEntry a,WatchEntry b){return a.position==b.position&&a.duration==b.duration&&a.title.equals(b.title)&&a.cover.equals(b.cover);}
+        });}
+        public Tile onCreateViewHolder(ViewGroup parent,int type){return new Tile(new LinearLayout(host));}
+        public void onBindViewHolder(Tile tile,int index){
+            WatchEntry e=getItem(index);tile.title.setText(e.title);TextActions.bind(host,tile.title);
+            View.OnClickListener play=v->open.accept(VideoOpenRequest.resume(e.url,e.position));
+            tile.itemView.setOnClickListener(play);tile.title.setOnClickListener(play);
+            tile.progress.setProgress(e.duration>0?(int)(100*e.position/e.duration):0);
+            CoverLoader.bind(tile.image,e.cover,FeedCache.epoch());
+        }
+    }
+}

@@ -1,5 +1,3 @@
--dontobfuscate
--dontoptimize
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keep class io.nmd29.wvttsbridge.** { *; }
 -keep class is.xyz.mpv.MPV { *; }
@@ -18,3 +16,5 @@
 
 
 -dontwarn org.jspecify.annotations.**
+
+-keep class is.xyz.mpv.** { *; }
