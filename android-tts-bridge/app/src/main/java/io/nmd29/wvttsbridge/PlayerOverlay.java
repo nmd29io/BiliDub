@@ -1089,7 +1089,7 @@ final class PlayerOverlay {
             ()->{if(sheetMode!=SheetMode.NONE)closeSheet();},this::selectContentPage);
         transcript.addView(contentTabs,new FrameLayout.LayoutParams(-1,-1));
         contentTabs.fullscreenHandle(this::closeFullscreenPanel,fullscreenPanelTouch());
-        sheet=new PlayerSheet(host,this::closeSheet);contentTabs.body.addView(sheet,new FrameLayout.LayoutParams(-1,-1));
+        sheet=new PlayerSheet(host,this::closeSheet);shell.addView(sheet,new FrameLayout.LayoutParams(-1,-1));
         if(relatedPanel!=null)relatedPanel.show();if(channelFollow!=null&& !mini&& !pipChromeHidden())channelFollow.show();
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){lastRevision=-2;updateTranscript();}public void afterTextChanged(android.text.Editable e){}});
         browse.view.setVisibility(View.INVISIBLE);miniBar.setVisibility(View.GONE);transcript.setVisibility(View.GONE);
@@ -1514,6 +1514,7 @@ final class PlayerOverlay {
         int w=shell.getWidth(),h=shell.getHeight();if(w<=0||h<=0)return;
         if(pipChromeHidden()){
             hidePipChrome();
+            if(sheetMode!=SheetMode.NONE)closeSheet();
             if(!inSystemPip())return; // keep original bounds through transition
             updateSurfaceBuffer();
             shell.setBackgroundColor(Color.BLACK);FrameLayout.LayoutParams vp=(FrameLayout.LayoutParams)videoRoot.getLayoutParams();if(vp.width!=-1||vp.height!=-1||vp.gravity!=-1||vp.leftMargin!=0||vp.rightMargin!=0||vp.bottomMargin!=0||vp.topMargin!=0)videoRoot.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));bringFrontIfNeeded(videoRoot);return;
@@ -1572,6 +1573,7 @@ final class PlayerOverlay {
                 if(shell.indexOfChild(transcript)<shell.indexOfChild(videoRoot))bringFrontIfNeeded(transcript);
             }else bringFrontIfNeeded(videoRoot);
             if(inline)layoutInlineRail(vp.height);
+            if(sheetMode!=SheetMode.NONE){sheet.setLowerTop(inline?vp.height:Math.max(0,h/2));bringFrontIfNeeded(sheet);}
         }
         updateCaptionPosition();
     }
@@ -1596,7 +1598,7 @@ final class PlayerOverlay {
         if(playerInitialized)session.setPlaying(false);
         host.runVoicePreview(this::previewMessage);
     }
-    void onBackPressed(){if(transcriptSelection!=null){transcriptSelection.dismiss();return;}if(!playerInitialized){if(!mini)setMini(true);else if(!browse.back())returnHome();return;}if(!mini&&sheetMode!=SheetMode.NONE){closeSheet();return;}if(immersive()&&fullscreenPanel){closeFullscreenPanel();return;}if(immersive()){rotateScreen();return;}if(!mini){setMini(true);return;}if(browse!=null&&browse.back())return;returnHome();}
+    void onBackPressed(){if(transcriptSelection!=null){transcriptSelection.dismiss();return;}if(!playerInitialized){if(!mini)setMini(true);else if(!browse.back())returnHome();return;}if(!mini&&sheetMode!=SheetMode.NONE){if(sheet.isExpanded())sheet.collapse();else closeSheet();return;}if(immersive()&&fullscreenPanel){closeFullscreenPanel();return;}if(immersive()){rotateScreen();return;}if(!mini){setMini(true);return;}if(browse!=null&&browse.back())return;returnHome();}
     private void returnHome(){if(!closing&&!closed)host.closePlayer(this);}
     void previewFromSettings(){previewVoice();}
     private static String safe(String s){
