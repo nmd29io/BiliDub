@@ -52,7 +52,7 @@ final class PlatformVideoPanel {
         this.host=host;this.biliMode=biliMode;related=media!=null;limit=related?300:500;
         String[] id=related?XSource.identity(media.videoId.url()):null;
         excludedStatus=id==null?"":id[0];
-        mode=initialMode=initial;query=related?media.xHandle:"";
+        mode=initialMode=initial;query="";
         view=new LinearLayout(host);view.setOrientation(1);view.setBackgroundColor(UiStyle.bg(host));
         if(heading==null){heading=new LinearLayout(host);heading.setGravity(Gravity.CENTER_VERTICAL);view.addView(heading);}
         list=new ListView(host);list.setDividerHeight(dp(1));list.setNestedScrollingEnabled(true);
@@ -166,7 +166,7 @@ final class PlatformVideoPanel {
     private boolean current(AutoCloseable source,String session){return !closed&&active&&job==source&&scope.equals(session)&&session.equals(accountScope())&&FeedCache.usable(cacheEpoch);}
     private void load(boolean reset){
         if(closed||!active||!reset&&(job!=null||cursor.isEmpty()))return;
-        if(related){loaded=true;message("X · chưa có nguồn video liên quan được hỗ trợ");finish();refresh.setVisibility(View.GONE);return;}
+        if(related){loaded=true;message("X · chưa có nguồn video liên quan được hỗ trợ");finish();refresh.setVisibility(View.GONE);layout.setVisibility(View.GONE);return;}
         if(prepareScope()){reset=true;adapter.active(true);}
         if(reset){stopRestore();cancel();}refresh.setVisibility(View.VISIBLE);layout.setVisibility(XTimeline.accounts(mode)?View.GONE:View.VISIBLE);
         if((mode==XTimeline.Mode.VIDEO_SEARCH||mode==XTimeline.Mode.PEOPLE_SEARCH)&&query.isEmpty()){
@@ -212,7 +212,7 @@ final class PlatformVideoPanel {
                         if(seen.add(row.key()))rows.add(row);
                     }
                     cursor=rows.size()>=limit||next.equals(after)?"":after;
-                    message(rows.size()+(related?" video khác của @"+q:XTimeline.accounts(requestMode)?" tài khoản":biliMode==BiliLibrary.Mode.LIKES?" video thích gần đây":" video")+
+                    message(rows.size()+(related?" video liên quan":XTimeline.accounts(requestMode)?" tài khoản":biliMode==BiliLibrary.Mode.LIKES?" video thích gần đây":" video")+
                         (items.isEmpty()?" · trang này không có kết quả phù hợp":""));
                     adapter.rowsChanged();if(firstPage)list.setSelection(0);finish();if(firstPage)rememberAt(0,0);else remember();
                 });
