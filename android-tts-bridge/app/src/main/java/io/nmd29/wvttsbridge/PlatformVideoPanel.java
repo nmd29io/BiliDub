@@ -166,6 +166,7 @@ final class PlatformVideoPanel {
     private boolean current(AutoCloseable source,String session){return !closed&&active&&job==source&&scope.equals(session)&&session.equals(accountScope())&&FeedCache.usable(cacheEpoch);}
     private void load(boolean reset){
         if(closed||!active||!reset&&(job!=null||cursor.isEmpty()))return;
+        if(related){loaded=true;message("X · chưa có nguồn video liên quan được hỗ trợ");finish();refresh.setVisibility(View.GONE);return;}
         if(prepareScope()){reset=true;adapter.active(true);}
         if(reset){stopRestore();cancel();}refresh.setVisibility(View.VISIBLE);layout.setVisibility(XTimeline.accounts(mode)?View.GONE:View.VISIBLE);
         if((mode==XTimeline.Mode.VIDEO_SEARCH||mode==XTimeline.Mode.PEOPLE_SEARCH)&&query.isEmpty()){
