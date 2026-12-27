@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>BiliDub UI Studio</title><link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header class="toolbar">
+  <div class="brand"><div class="brandmark">B</div><div><strong>BiliDub <span>UI Studio</span></strong><small>Native player · Schema v1</small></div></div>
+  <div id="historyTools" class="toolgroup"><button id="undo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="redo" title="Làm lại (Ctrl+Shift+Z)">↷</button></div>
+  <div class="toolbar-actions"><span id="validBadge" class="status"><i></i> JSON hợp lệ</span><button id="reset">Mặc định</button><button id="import">Nhập JSON</button><button id="export">Xuất JSON</button><button id="android" class="primary">↗ Android</button></div>
+</header>
+<div class="workbench">
+<aside class="palette panel">
+  <div class="panel-title"><h2>Thành phần</h2><span id="paletteCount" class="muted"></span></div>
+  <input id="search" type="search" placeholder="Tìm thành phần..." aria-label="Tìm thành phần">
+  <div id="paletteList" class="palette-list"></div>
+  <div class="palette-note">Kéo vào vùng bố cục hoặc chọn một thành phần để thêm bằng nút.</div>
+</aside>
+<main class="canvas">
+  <div class="canvas-top"><div><div class="eyebrow">PREVIEW PLAYER</div><h1>Bố cục trình phát</h1></div><div class="segmented" id="viewMode"><button data-view="design" class="active">Thiết kế</button><button data-view="preview">Chạy thử</button></div></div>
+  <div class="profile-tabs" id="profiles"></div>
+  <div class="viewport"><div class="device-stage" id="stage"></div></div>
+  <div class="canvas-bottom"><span id="modeHint"></span><span>MPV · giả lập offline</span></div>
+  <div class="layout-panel" id="layoutPanel"><div class="panel-title"><h2>Bố cục</h2><button id="copyProfile" class="quiet">Sao chép profile</button></div><div id="layoutRows"></div></div>
+  <div class="sim-panel"><div class="panel-title"><h2>State mô phỏng</h2><button id="resetSim" class="quiet">Reset</button></div><div id="simStates"></div><div id="log" class="log" aria-live="polite">Chưa chạy action nào.</div></div>
+</main>
+<aside class="inspector panel"><div class="panel-title"><h2>Inspector</h2></div>
+  <div class="inspector-tabs" id="inspectorTabs"><button data-tab="component" class="active">Nút</button><button data-tab="gesture">Gesture</button><button data-tab="motion">Motion</button><button data-tab="json">JSON</button></div>
+  <div id="inspectorContent"></div>
+</aside>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dialog"><div id="dialogContent"></div></dialog><input type="file" id="fileInput" accept=".json,application/json" hidden>
+<script type="module" src="studio.js"></script>
+</body></html>
