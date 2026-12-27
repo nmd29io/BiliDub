@@ -1111,10 +1111,10 @@ final class PlayerOverlay {
             channelPanel=new CommunityPanel(host,false,media.ownerMid,raw->openOther(VideoOpenRequest.open(raw)));
             channelProfile=new LinearLayout(host);channelProfile.setOrientation(LinearLayout.VERTICAL);
             AuthorHeader header=new AuthorHeader(host);header.name.setText(media.author.isEmpty()?"Chủ kênh":media.author);header.bio.setVisibility(View.GONE);header.counts.setVisibility(View.GONE);
-            profileFollow=channelFollow;profileFollowButton=new Button(host);profileFollowButton.setAllCaps(false);profileFollowButton.setTextSize(13);profileFollowButton.setText("Theo dõi");profileFollowButton.setOnClickListener(v->{if(profileFollow!=null)profileFollow.button.performClick();});header.actions.addView(profileFollowButton,new LinearLayout.LayoutParams(-1,-1));
+            profileFollow=channelFollow;profileFollowButton=new Button(host);profileFollowButton.setAllCaps(false);profileFollowButton.setTextSize(13);profileFollowButton.setText("Theo dõi");if(profileFollow!=null)profileFollow.bindMirror(profileFollowButton);else profileFollowButton.setEnabled(false);header.actions.addView(profileFollowButton,new LinearLayout.LayoutParams(-1,-1));
             channelProfile.addView(header);channelProfile.addView(channelPanel.view,new LinearLayout.LayoutParams(-1,0,1));
         }
-        if(profileFollow!=null){profileFollow.show();profileFollowButton.setText(profileFollow.button.getText());}
+        if(profileFollow!=null)profileFollow.show();
         transcriptShown=true;sheetMode=SheetMode.CHANNEL;contentTabs.cancel();contentTabs.sheetOpen(true);sheet.setHeadingAction(null);
         sheet.show("",channelProfile);channelPanel.show();layoutMode();
     }
