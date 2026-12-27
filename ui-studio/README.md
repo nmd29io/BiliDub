@@ -1,40 +1,28 @@
-# BiliDub UI Studio
+# BiliDub UI Studio — Engine v2
 
-Standalone visual editor for the actual **BiliDub Player UI schema v1** (Android 0.13.7 base). No Android dependency, build plugin, WebView, network backend, or extra APK resource.
+Offline visual editor for Java Native BiliDub. The v2 envelope contains the app registry and the existing player v1 configuration. MPV, Piper, Sherpa, media session, native handlers, preferences and model storage remain independent of the editor.
 
-## Open the editor
-- Download and open [BiliDub-UI-Studio.html](dist/BiliDub-UI-Studio.html) in a browser. The single-file distribution works offline.
-- Or from a clone: `cd ui-studio && python3 -m http.server 8080`, then open `http://localhost:8080`.
-- Source requires a modern browser supporting ES modules, HTML drag-and-drop, and dialog. Touch drag uses vendored SortableJS 1.15.6. Keyboard/touch-button alternative: select an item from the palette, choose the slot and use **Thêm vào bố cục**, **Trước**, **Sau**, **Xóa**.
+## Open and use
+- Download and open [BiliDub-UI-Studio.html](dist/BiliDub-UI-Studio.html) in a modern browser, or run `cd ui-studio && python3 -m http.server 8080`.
+- **Player**: four profiles (portrait, fullscreen, mini, floating), registered controls, click/hold action chains, visibility predicates, gestures and animation. Drag/drop or use the accessible reorder buttons. Chạy thử uses local simulated state and action logs.
+- **Toàn ứng dụng**: choose a native region, drag registered children or reorder with arrow buttons, edit bounded native tokens, view a schematic phone preview and simulate registered UI events. The 49 regions cover shell, home, settings, player tabs/sheet/details/transcript, cards, Explore, library, history, accounts, web, comments, author, runtime, Piper and ASR. Shared tokens may affect several regions.
+- **Nhập JSON / Xuất JSON**: import v2 or legacy v1, export v2. Undo/redo, reset and autosave span both editor areas. Legacy v1 import preserves v2 app settings. Export standalone v1 in Android dialog for older builds.
 
-## Editing
-- Pick Portrait, Fullscreen, Mini or Floating. Drag from the registry palette onto a row, or reorder within/between allowed rows. Protected native controls cannot be removed or invalidly rebound.
-- Inspector → Nút: choose click and long-press action chains, and visibility state. Bindings apply globally across profiles. Action registry, chain order and limits come from the Android engine.
-- Gesture: four tap/double-tap chains, native hold/swipe/pinch toggles.
-- Motion: control fade (0–500 ms), auto-hide (0–15000 ms), button size (40–56dp).
-- Chạy thử: local simulated player state, taps/gesture events and event log. No video or network requests. PiP system actions and other Android dialogs are described in the log, not performed.
-- JSON: import by paste or file, validate then apply; export exact v1 JSON, copy or download. Undo/redo, reset, and local autosave are editor-only, not embedded in JSON.
+## Android
+1. Install a build which includes Engine v2 (one native upgrade is necessary).
+2. Open Cá nhân → Cài đặt → **UI Studio · JSON**, or player gear → **UI Studio · Toàn ứng dụng**.
+3. Copy current JSON as backup. In Studio choose **Android** → copy JSON. Paste the whole envelope and apply.
+4. Native schema validates both sections, commits atomically, and keeps the previous valid config for recovery. If applying native views throws, preferences and views are rolled back. Reset or restore previous config in the same dialog.
 
-## Preview on Android
-1. Open a video in an installed BiliDub build with schema v1.
-2. Gear → **Giao diện động · JSON**.
-3. Copy the current Android config as backup (select/copy text).
-4. In Studio choose **Android** → copy JSON. Paste the entire JSON in Android and tap **Áp dụng**.
-5. Verify all four player modes, required settings/play/close, captions, gestures, video/audio and PiP. Reset with **Mặc định → Áp dụng** if needed.
+Supported configuration changes do not need another APK build. This is manual transfer, not live Android mirroring or remote debugging. Preview uses registered controls with sample data, not a pixel-identical renderer. Actual native views may depend on state, screen size, platform, permissions, and whether a model/video/series is available. Separate activities read the current configuration when opened. The editor does not execute native API calls, login, model install, video playback or external links.
 
-This uses the existing native importer and its validation/persistence; no APK rebuild for supported config edits. It is manual transfer, not live Android mirroring or a remote control bridge. JSON contains only schema data, not cookies, URLs, API keys or scripts.
-
-## Architecture
-- `contract.js`: generated registries/default config from `PlayerUiConfig.java`.
-- `model.js`: bounded parser, validation and immutable layout/config edits.
-- `simulator.js`: pure local state projection and ordered action dispatch.
-- `studio.js`: browser adapter, drag/drop, inspector, rendering and file handling.
-- `tools/build-standalone.mjs`: produces static offline HTML. No network or Android dependencies. SortableJS is vendored and used only in touch-capable web browsers.
-- `tools/sync-contract.mjs --check`: validates registries and canonical defaults against source. Any new native behavior/limits also require reviewing model validation, preview and tests.
-- `tests/`: Node policy tests + optional Playwright browser smoke (open source; dev/test only).
-
-## Open-source reuse
-[SortableJS 1.15.6](https://github.com/SortableJS/Sortable/tree/1.15.6) (MIT) supplies touch clone/reordering; exact upstream distribution and [license](vendor/sortablejs/LICENSE) are included. Desktop native drag-and-drop and the Java registry remain the primary engine-compatible model. Playwright is used only for browser tests.
+## Contract and boundaries
+- `contract.js` / `app-contract.js`: generated from `PlayerUiConfig.java` / `AppUiConfig.java`.
+- `model.js` / `app-model.js`: validation, immutable edits and version migration.
+- `simulator.js`: player action/state projection. `studio.js` and `app-studio.js`: isolated web adapters.
+- Native v2 order is an exact permutation of registered IDs, not arbitrary free positioning, inserting views, removing recovery, or redefining non-player actions. Conditional children remain conditional. System PiP, system permissions, login and destructive confirmation dialogs are managed by Android, not by the Studio.
+- No arbitrary scripts, URLs, intents, reflection, cookie or API secret payloads. UI-only preferences are separate from user and playback data.
+- SortableJS 1.15.6 (MIT; [license](vendor/sortablejs/LICENSE)) is vendored for drag and touch. Playwright is dev/test-only. No Gradle dependency or asset imports from this folder.
 
 ## Verify and build
 ```sh
@@ -42,12 +30,8 @@ cd ui-studio
 npm test
 npm run check:contract
 npm run build
-# optional real-browser smoke on a Chromium-capable machine:
 npm install --no-save --no-package-lock playwright@1.62.1
 npx playwright install chromium
 npm run test:browser
 ```
-The bundled HTML is generated, not hand-maintained. Rebuild after source edits.
-
-## Current limits
-V1 only configures registered player controls. App shell, feed, account, settings, transcript contents, sheet layout, seek/surface, PiP system layout, gesture thresholds, arbitrary component styling and animation timelines are **not** configurable by this engine. See [engine audit](ENGINE-AUDIT.md) and [v2 roadmap](ENGINE-V2-PLAN.md) for actual integration seams. Do not export imaginary nodes or claim Android support for them.
+Generate app registry after a native schema change: `node tools/sync-app-contract.mjs`. The standalone HTML is generated reproducibly. APK and editor HTML are separate CI artifacts.

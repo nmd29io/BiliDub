@@ -7,15 +7,20 @@
 @media(max-width:1100px){.workbench{grid-template-columns:188px minmax(320px,1fr) 285px}.canvas{padding:16px}.toolbar{padding:0 14px;gap:8px}.brand{min-width:190px}.status{display:none}.palette-item{padding:8px 6px}}@media(max-width:830px){.toolbar{position:static;height:auto;min-height:65px;flex-wrap:wrap;padding:10px}.toolbar-actions{margin:0;flex-wrap:wrap;gap:5px}.toolbar-actions button{font-size:12px;padding:7px}.brand{flex:1}.workbench{grid-template-columns:1fr;min-height:auto}.canvas{grid-row:1}.panel{border:0;border-top:1px solid var(--border)}.palette-list{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}.inspector{grid-row:3}.viewport{min-height:350px}.canvas-top h1{font-size:19px}.profile-tabs button{padding:7px 9px}.layout-row{grid-template-columns:60px 1fr}}
 
 .touch-ghost{opacity:.45!important;background:#7777f53d!important;outline:2px dashed #a9a7ff}.sortable-fallback{opacity:.85!important;pointer-events:none!important}
+
+.workbench[hidden]{display:none!important}
+#studioAreas{white-space:nowrap;flex-shrink:0}#appSurfaces{display:flex;flex-direction:column;gap:3px;overflow:auto;max-height:75vh}#appSurfaces button{text-align:left;min-height:36px;background:transparent;border-color:transparent}#appSurfaces button.active{background:#263b3e;border-color:#5fc8b5;color:#a5f3df}.app-group{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8f9cae;margin:16px 0 4px}.app-viewport{min-height:490px;padding:20px;align-items:center;justify-content:center}.native-phone{background:#151b24;color:#edf2f7;width:min(100%,330px);min-height:450px;border:5px solid #3e4856;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 50px #0007;text-align:left}.native-status{font-size:11px;padding:9px 22px;background:#131923}.native-header{display:flex;align-items:center;font-size:20px;font-weight:650;padding:0 var(--app-pad);border-bottom:1px solid #ffffff12}.native-body{display:flex;flex-direction:column;gap:var(--app-gap);padding:var(--app-pad);border-radius:var(--app-radius)}.native-body.horizontal{flex-direction:row;flex-wrap:wrap;justify-content:space-between}.native-item{text-align:left;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:42px;padding:8px 12px;border:1px solid #ffffff12;border-radius:var(--app-radius);background:#26313e;color:#eef5f7;flex:1;gap:5px}.native-item:hover{border-color:#62c7b8}.native-item small{opacity:.7}.native-cover{min-height:110px;background:linear-gradient(145deg,#344d60,#263045)}.native-video{aspect-ratio:16/9;background:#090c11;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#acbccc}.native-video span{font-size:30px}.native-video small{font-size:11px}.native-fill{flex:1;display:grid;place-items:center;min-height:52px;color:#8799ad}.native-system{text-align:center;color:#8693a3;padding:3px 0 9px}.app-order-row{display:flex;gap:8px;align-items:center;border:1px solid #ffffff16;padding:6px 8px;border-radius:8px;margin:5px 0;background:#172029}.app-drag{cursor:grab;touch-action:none;color:#91a2b2;padding:6px}.app-node-name{flex:1}.app-order-row button{min-width:32px;min-height:32px}.app-token{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #ffffff12;font-size:13px}.app-token input[type=number]{width:74px;padding:6px}.app-token input[type=checkbox]{width:18px;height:18px}#appTokens{padding:0 12px}#appFeedback{min-height:36px}
+@media(max-width:800px){#appSurfaces{max-height:230px}#studioAreas{order:5}.app-viewport{min-height:430px}.native-phone{min-height:410px}}
 </style>
 </head>
 <body>
 <header class="toolbar">
-  <div class="brand"><div class="brandmark">B</div><div><strong>BiliDub <span>UI Studio</span></strong><small>Native player · Schema v1</small></div></div>
+  <div class="brand"><div class="brandmark">B</div><div><strong>BiliDub <span>UI Studio</span></strong><small>Java Native · Engine v2</small></div></div>
+  <div id="studioAreas" class="segmented"><button data-area="player" class="active">Player</button><button data-area="app">Toàn ứng dụng</button></div>
   <div id="historyTools" class="toolgroup"><button id="undo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="redo" title="Làm lại (Ctrl+Shift+Z)">↷</button></div>
   <div class="toolbar-actions"><span id="validBadge" class="status"><i></i> JSON hợp lệ</span><button id="reset">Mặc định</button><button id="import">Nhập JSON</button><button id="export">Xuất JSON</button><button id="android" class="primary">↗ Android</button></div>
 </header>
-<div class="workbench">
+<div class="workbench" id="playerStudio">
 <aside class="palette panel">
   <div class="panel-title"><h2>Thành phần</h2><span id="paletteCount" class="muted"></span></div>
   <input id="search" type="search" placeholder="Tìm thành phần..." aria-label="Tìm thành phần">
@@ -35,6 +40,11 @@
   <div id="inspectorContent"></div>
 </aside>
 </div>
+<section class="workbench app-workbench" id="appStudio" hidden>
+<aside class="palette panel"><div class="panel-title"><h2>Vùng native</h2></div><input id="appSearch" type="search" placeholder="Tìm màn hình hoặc vùng…" aria-label="Tìm vùng native"><div id="appSurfaces"></div></aside>
+<main class="canvas"><div class="canvas-top"><div><div class="eyebrow" id="appId"></div><h1 id="appTitle"></h1></div><button id="appPreview">Chạy thử</button></div><div class="viewport app-viewport"><div id="appPhone" class="native-phone"></div></div><div id="appFeedback" class="canvas-bottom" role="status"></div><div class="layout-panel"><div class="panel-title"><h2>Thứ tự thành phần</h2><button id="appResetSurface" class="quiet">Mặc định vùng</button></div><div id="appOrder"></div></div></main>
+<aside class="inspector panel"><div class="panel-title"><h2>Thuộc tính native</h2></div><label class="switch"><input type="checkbox" id="appAllTokens"> Tất cả thuộc tính</label><div id="appTokens"></div><p class="palette-note">ID và action native được giữ nguyên. Các thuộc tính dùng chung có thể ảnh hưởng nhiều màn hình. Action, state và gesture của player nằm ở tab Player.</p></aside>
+</section>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dialog"><div id="dialogContent"></div></dialog><input type="file" id="fileInput" accept=".json,application/json" hidden>
 <script>
@@ -364,6 +374,559 @@ function simulate(chain,input){
   return n;
 }
 
+// Generated from AppUiConfig.java — do not edit by hand.
+const appContract = {
+  "defaults": {
+    "version": 2,
+    "surfaces": {
+      "shell.header": [
+        "title",
+        "search",
+        "settings",
+        "link"
+      ],
+      "shell.navigation": [
+        "explore",
+        "following",
+        "personal"
+      ],
+      "home.dashboard": [
+        "profile",
+        "settings",
+        "library",
+        "tools"
+      ],
+      "home.tools": [
+        "voice",
+        "translation",
+        "asr"
+      ],
+      "home.settings": [
+        "accounts",
+        "player",
+        "translation",
+        "voice",
+        "asr",
+        "captions",
+        "storage",
+        "appearance",
+        "studio",
+        "diagnostics",
+        "about"
+      ],
+      "player.tabs": [
+        "info",
+        "comments",
+        "transcript",
+        "series"
+      ],
+      "player.sheet": [
+        "handle",
+        "heading"
+      ],
+      "explore.biliTabs": [
+        "recommend",
+        "popular"
+      ],
+      "explore.xTabs": [
+        "forYou",
+        "following"
+      ],
+      "explore.options": [
+        "translate",
+        "account"
+      ],
+      "explore.search": [
+        "back",
+        "query",
+        "search"
+      ],
+      "library.tabs": [
+        "history",
+        "likes",
+        "saved"
+      ],
+      "history.toolbar": [
+        "search",
+        "layout",
+        "menu"
+      ],
+      "history.tabs": [
+        "account",
+        "device"
+      ],
+      "account.bilibili": [
+        "title",
+        "status",
+        "qr",
+        "login",
+        "cookie",
+        "verify",
+        "logout",
+        "back"
+      ],
+      "video.card": [
+        "cover",
+        "text"
+      ],
+      "video.details": [
+        "title",
+        "metadata",
+        "translation"
+      ],
+      "web.header": [
+        "source",
+        "add",
+        "manage"
+      ],
+      "web.controls": [
+        "status",
+        "refresh",
+        "layout"
+      ],
+      "catalog.footer": [
+        "refresh",
+        "more"
+      ],
+      "author.tabs": [
+        "video",
+        "following",
+        "followers"
+      ],
+      "comments.toolbar": [
+        "status",
+        "sort",
+        "refresh"
+      ],
+      "comments.body": [
+        "toolbar",
+        "translate",
+        "list"
+      ],
+      "player.info": [
+        "title",
+        "owner",
+        "translation",
+        "metadata",
+        "social"
+      ],
+      "player.transcriptHeader": [
+        "search",
+        "follow",
+        "textRules"
+      ],
+      "player.transcriptLayers": [
+        "original",
+        "translated",
+        "pinyin"
+      ],
+      "player.transcriptBody": [
+        "header",
+        "layers",
+        "notice",
+        "list"
+      ],
+      "player.series": [
+        "sort",
+        "episodes"
+      ],
+      "settings.bilibili": [
+        "account",
+        "quality"
+      ],
+      "settings.x": [
+        "account",
+        "quality"
+      ],
+      "settings.player": [
+        "mode",
+        "decoder",
+        "mini"
+      ],
+      "settings.background": [
+        "autoPip",
+        "backgroundAudio"
+      ],
+      "settings.volume": [
+        "video",
+        "tts",
+        "duck"
+      ],
+      "settings.translation": [
+        "translator",
+        "style",
+        "test"
+      ],
+      "settings.voice": [
+        "engine",
+        "voice",
+        "androidTts",
+        "textRules",
+        "preview"
+      ],
+      "settings.sync": [
+        "merge",
+        "adaptive"
+      ],
+      "settings.captions": [
+        "enabled",
+        "size"
+      ],
+      "settings.storage": [
+        "history",
+        "runtime",
+        "cache",
+        "ram"
+      ],
+      "settings.diagnostics": [
+        "log",
+        "deep"
+      ],
+      "runtime.modules": [
+        "mpv",
+        "piper",
+        "sherpa"
+      ],
+      "runtime.actions": [
+        "primary",
+        "options"
+      ],
+      "piper.header": [
+        "title",
+        "close"
+      ],
+      "piper.sources": [
+        "hub",
+        "nghi"
+      ],
+      "piper.import": [
+        "model",
+        "config",
+        "import",
+        "lexicon"
+      ],
+      "piper.modelRow": [
+        "label",
+        "options"
+      ],
+      "piper.sampleRow": [
+        "label",
+        "listen",
+        "delete"
+      ],
+      "asr.header": [
+        "title",
+        "close"
+      ],
+      "asr.configuration": [
+        "mode",
+        "language",
+        "summary",
+        "runtime",
+        "vad",
+        "vadModel",
+        "vadInfo",
+        "message"
+      ],
+      "asr.modelRow": [
+        "info",
+        "choose",
+        "operation"
+      ]
+    },
+    "tokens": {
+      "headerHeightDp": 56,
+      "headerCollapse": true,
+      "headerSnapMs": 150,
+      "navLabels": true,
+      "homePaddingDp": 16,
+      "homeCategoryRadiusDp": 16,
+      "homeCategoryMinDp": 66,
+      "homeRowMinDp": 52,
+      "transitionMs": -1,
+      "tabHeightDp": 48,
+      "tabSwipe": true,
+      "sheetRadiusDp": 24,
+      "sheetTitleSp": 18,
+      "sheetHandleDp": 36,
+      "sheetOpenMs": 220,
+      "sheetCloseMs": 180,
+      "sheetSnapMs": 220,
+      "sheetSwipeDp": 56,
+      "sheetBodyDrag": true,
+      "cardCornerDp": 18,
+      "thumbCornerDp": 12,
+      "cardGapDp": 8,
+      "cardBottomGapDp": 10,
+      "cardTextScalePct": 100,
+      "cardMetadata": true,
+      "cardSubtitleBadge": true,
+      "feedPaddingDp": 12,
+      "accountPaddingDp": 20,
+      "accountButtonDp": 48,
+      "transcriptTextSp": 16,
+      "transcriptTimeSp": 12,
+      "transcriptRowPaddingDp": 12,
+      "managerPaddingDp": 16,
+      "managerButtonDp": 48
+    }
+  },
+  "spec": {
+    "headerHeightDp": [
+      56,
+      56,
+      72
+    ],
+    "headerCollapse": [
+      true
+    ],
+    "headerSnapMs": [
+      150,
+      0,
+      500
+    ],
+    "navLabels": [
+      true
+    ],
+    "homePaddingDp": [
+      16,
+      8,
+      28
+    ],
+    "homeCategoryRadiusDp": [
+      16,
+      8,
+      32
+    ],
+    "homeCategoryMinDp": [
+      66,
+      56,
+      90
+    ],
+    "homeRowMinDp": [
+      52,
+      48,
+      84
+    ],
+    "transitionMs": [
+      -1,
+      -1,
+      500
+    ],
+    "tabHeightDp": [
+      48,
+      40,
+      64
+    ],
+    "tabSwipe": [
+      true
+    ],
+    "sheetRadiusDp": [
+      24,
+      0,
+      36
+    ],
+    "sheetTitleSp": [
+      18,
+      14,
+      24
+    ],
+    "sheetHandleDp": [
+      36,
+      24,
+      64
+    ],
+    "sheetOpenMs": [
+      220,
+      0,
+      500
+    ],
+    "sheetCloseMs": [
+      180,
+      0,
+      500
+    ],
+    "sheetSnapMs": [
+      220,
+      0,
+      500
+    ],
+    "sheetSwipeDp": [
+      56,
+      40,
+      100
+    ],
+    "sheetBodyDrag": [
+      true
+    ],
+    "cardCornerDp": [
+      18,
+      0,
+      32
+    ],
+    "thumbCornerDp": [
+      12,
+      0,
+      24
+    ],
+    "cardGapDp": [
+      8,
+      0,
+      24
+    ],
+    "cardBottomGapDp": [
+      10,
+      0,
+      24
+    ],
+    "cardTextScalePct": [
+      100,
+      80,
+      125
+    ],
+    "cardMetadata": [
+      true
+    ],
+    "cardSubtitleBadge": [
+      true
+    ],
+    "feedPaddingDp": [
+      12,
+      0,
+      24
+    ],
+    "accountPaddingDp": [
+      20,
+      12,
+      32
+    ],
+    "accountButtonDp": [
+      48,
+      48,
+      64
+    ],
+    "transcriptTextSp": [
+      16,
+      14,
+      24
+    ],
+    "transcriptTimeSp": [
+      12,
+      10,
+      16
+    ],
+    "transcriptRowPaddingDp": [
+      12,
+      8,
+      20
+    ],
+    "managerPaddingDp": [
+      16,
+      8,
+      28
+    ],
+    "managerButtonDp": [
+      48,
+      48,
+      64
+    ]
+  }
+};
+
+
+
+const appDefaults=()=>clone(appContract.defaults);
+const studioDefaults=()=>({...appDefaults(),player:defaults()});
+function exact(o,keys,name){
+ if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).length!==keys.length||keys.some(k=>!Object.hasOwn(o,k)))throw Error(name+': thiếu hoặc thừa trường');
+}
+function validateApp(a){
+ exact(a,['version','surfaces','tokens'],'App UI');
+ if(a.version!==2)throw Error('App UI: phiên bản không hỗ trợ');
+ exact(a.surfaces,Object.keys(appContract.defaults.surfaces),'surfaces');
+ for(const [key,known] of Object.entries(appContract.defaults.surfaces)){
+  const order=a.surfaces[key];
+  if(!Array.isArray(order)||order.length!==known.length||new Set(order).size!==known.length||order.some(id=>!known.includes(id)))throw Error(key+': cần giữ đủ ID native, không trùng');
+ }
+ exact(a.tokens,Object.keys(appContract.spec),'tokens');
+ for(const [key,spec] of Object.entries(appContract.spec)){const v=a.tokens[key];if(typeof spec[0]==='boolean'?typeof v!=='boolean':!Number.isInteger(v)||v<spec[1]||v>spec[2])throw Error(key+': giá trị ngoài giới hạn');}
+ return a;
+}
+function validateStudio(s){
+ exact(s,['version','surfaces','tokens','player'],'Studio');
+ const {player,...app}=s;validateApp(app);validate(player);return s;
+}
+function parseStudio(raw,current=studioDefaults()){
+ if(typeof raw!=='string'||raw.length>56000)throw Error('JSON quá lớn');
+ const s=JSON.parse(raw);return s.version===1?validateStudio({...current,player:parse(raw)}):clone(validateStudio(s));
+}
+function serializeStudio(s){return JSON.stringify(validateStudio(s),null,2)}
+function reorderApp(a,surface,order){const next=clone(a);next.surfaces[surface]=[...order];return validateApp(next)}
+function tokenApp(a,key,value){const next=clone(a);next.tokens[key]=value;return validateApp(next)}
+
+
+
+function createAppStudio({getApp,commitApp}){
+ const node=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
+ const button=(txt,fn,cls='')=>{const n=node('button',cls,txt);n.type='button';n.onclick=fn;return n};
+ const pick=id=>document.getElementById(id);
+ const groups={shell:'Điều hướng',home:'Trang cá nhân',explore:'Khám phá',video:'Thẻ video',player:'Chi tiết trình phát',comments:'Bình luận',library:'Thư viện',history:'Lịch sử',account:'Tài khoản',web:'Nguồn web',catalog:'Danh sách video',author:'Tác giả',settings:'Cài đặt',runtime:'Runtime',piper:'Piper',asr:'Nhận dạng âm thanh'};
+ const names={header:'Thanh tiêu đề',navigation:'Điều hướng dưới',dashboard:'Trang cá nhân',tools:'Công cụ',settings:'Danh mục',tabs:'Thanh tab',sheet:'Bottom sheet',biliTabs:'Tab Bilibili',xTabs:'Tab X',options:'Tùy chọn',search:'Tìm kiếm',toolbar:'Thanh công cụ',bilibili:'Bilibili',card:'Thẻ video',details:'Nội dung thẻ',controls:'Điều khiển',footer:'Cuối danh sách',body:'Nội dung',info:'Thông tin video',transcriptHeader:'Công cụ bản chép lời',transcriptLayers:'Lớp bản chép lời',transcriptBody:'Nội dung bản chép lời',series:'Danh sách tập',x:'X',player:'Trình phát',background:'Phát nền',volume:'Âm lượng',translation:'Dịch thuật',voice:'Giọng đọc',sync:'Đồng bộ',captions:'Phụ đề',storage:'Dữ liệu & bộ nhớ',diagnostics:'Chẩn đoán',modules:'Các runtime',actions:'Thao tác runtime',sources:'Nguồn model',import:'Nhập model',modelRow:'Dòng model',sampleRow:'Dòng mẫu giọng',configuration:'Cấu hình ASR'};
+ const ids={title:'Tiêu đề',search:'Tìm kiếm',settings:'Cài đặt',link:'Mở liên kết',explore:'Khám phá',following:'Đang theo dõi',personal:'Cá nhân',profile:'Hồ sơ',library:'Thư viện',tools:'Công cụ',voice:'Giọng đọc',translation:'Dịch thuật',asr:'ASR',accounts:'Tài khoản',player:'Trình phát',captions:'Phụ đề',storage:'Dữ liệu và bộ nhớ',appearance:'Giao diện',studio:'UI Studio · JSON',diagnostics:'Chẩn đoán',about:'Thông tin ứng dụng',info:'Thông tin',comments:'Bình luận',transcript:'Bản chép lời',series:'Series',handle:'Tay kéo',heading:'Tiêu đề sheet',recommend:'Đề xuất',popular:'Phổ biến',forYou:'Dành cho bạn',translate:'Dịch',account:'Tài khoản',back:'Quay lại',query:'Ô tìm kiếm',history:'Lịch sử',likes:'Đã thích',saved:'Đã lưu',layout:'Bố cục',menu:'Menu',device:'Thiết bị',status:'Trạng thái',qr:'Mã QR',login:'Đăng nhập',cookie:'Cookie',verify:'Xác minh',logout:'Đăng xuất',cover:'Ảnh bìa',text:'Nội dung',metadata:'Lượt xem · thời lượng',source:'Nguồn',add:'Thêm',manage:'Quản lý',refresh:'Làm mới',more:'Xem thêm',video:'Video',followers:'Người theo dõi',sort:'Sắp xếp',list:'Danh sách',owner:'Tác giả',social:'Tương tác',follow:'Theo dõi vị trí',textRules:'Xử lý văn bản',original:'Bản gốc',translated:'Bản dịch',pinyin:'Pinyin',layers:'Các lớp',notice:'Thông báo',episodes:'Các tập',quality:'Chất lượng',mode:'Chế độ',decoder:'Giải mã',mini:'Miniplayer',autoPip:'PiP tự động',backgroundAudio:'Phát nền',tts:'TTS',duck:'Giảm âm video',translator:'Bộ dịch',style:'Phong cách',test:'Thử dịch',engine:'Engine TTS',androidTts:'TTS Android',preview:'Nghe thử',merge:'Gộp câu',adaptive:'Đồng bộ thích ứng',enabled:'Hiện phụ đề',size:'Kích thước',runtime:'Runtime',cache:'Cache',ram:'Model trong RAM',log:'Nhật ký',deep:'Chẩn đoán sâu',mpv:'MPV',piper:'Piper',sherpa:'Sherpa-ONNX',primary:'Thao tác chính',options:'Tùy chọn',close:'Đóng',hub:'PiperHub',nghi:'Nguồn giọng',model:'Model ONNX',config:'Cấu hình',import:'Nhập',lexicon:'Từ điển',label:'Tên model',listen:'Nghe',delete:'Xóa',language:'Ngôn ngữ',summary:'Tóm tắt',vad:'VAD',vadModel:'Model VAD',vadInfo:'Thông tin VAD',message:'Thông báo',choose:'Chọn',operation:'Tải / Xóa',toolbar:'Thanh công cụ'};
+ const tokenNames={headerHeightDp:'Chiều cao header',headerCollapse:'Header thu gọn',headerSnapMs:'Thời gian snap header',navLabels:'Hiện nhãn điều hướng',homePaddingDp:'Lề trang cá nhân',homeCategoryRadiusDp:'Bo góc danh mục',homeCategoryMinDp:'Chiều cao danh mục',homeRowMinDp:'Chiều cao hàng',transitionMs:'Chuyển màn hình (−1: mặc định)',tabHeightDp:'Chiều cao tab',tabSwipe:'Vuốt đổi tab',sheetRadiusDp:'Bo góc sheet',sheetTitleSp:'Cỡ tiêu đề sheet',sheetHandleDp:'Chiều cao tay kéo',sheetOpenMs:'Mở sheet',sheetCloseMs:'Đóng sheet',sheetSnapMs:'Snap sheet',sheetSwipeDp:'Ngưỡng vuốt sheet',sheetBodyDrag:'Kéo từ nội dung sheet',cardCornerDp:'Bo góc thẻ',thumbCornerDp:'Bo góc ảnh',cardGapDp:'Khoảng cách trong thẻ',cardBottomGapDp:'Khoảng cách giữa thẻ',cardTextScalePct:'Cỡ chữ thẻ',cardMetadata:'Hiện metadata',cardSubtitleBadge:'Hiện nhãn phụ đề',feedPaddingDp:'Lề danh sách',accountPaddingDp:'Lề tài khoản',accountButtonDp:'Chiều cao nút tài khoản',transcriptTextSp:'Cỡ chữ transcript',transcriptTimeSp:'Cỡ thời gian',transcriptRowPaddingDp:'Lề transcript',managerPaddingDp:'Lề quản lý model',managerButtonDp:'Chiều cao nút quản lý'};
+ let selected='shell.navigation',allTokens=false,sorter=null,preview=false;
+ const label=k=>names[k]||k;
+ const title=s=>groups[s.split('.')[0]]+' · '+label(s.split('.')[1]);
+ const horiz=s=>/\.(header|navigation|tabs|biliTabs|xTabs|options|search|toolbar|controls|footer|transcriptHeader|transcriptLayers|modelRow|sampleRow|actions|sources)$/.test(s);
+ const tokenKeys=s=>Object.keys(appContract.spec).filter(k=>{
+  const p=s.split('.')[0];return allTokens||k==='transitionMs'||(p==='shell'&&/^(header|nav)/.test(k))||(['home','settings'].includes(p)&&k.startsWith('home'))||(/tabs$/i.test(s)&&k.startsWith('tab'))||(s==='player.sheet'&&k.startsWith('sheet'))||(['video','explore','web','catalog','history','author','library'].includes(p)&&/^(card|thumb|feed)/.test(k))||(p==='account'&&k.startsWith('account'))||(p==='player'&&s.includes('transcript')&&k.startsWith('transcript'))||(['runtime','piper','asr'].includes(p)&&k.startsWith('manager'));
+ });
+ function render(){
+  if(sorter){sorter.destroy();sorter=null}
+  const a=getApp(),t=a.tokens,p=selected.split('.')[0],order=a.surfaces[selected];
+  const list=pick('appSurfaces'),query=pick('appSearch').value.toLowerCase();list.replaceChildren();
+  for(const [group,name] of Object.entries(groups)){
+   const matches=Object.keys(a.surfaces).filter(s=>s.startsWith(group+'.')&&(title(s)+' '+s).toLowerCase().includes(query));
+   if(!matches.length)continue;list.append(node('h3','app-group',name));
+   for(const s of matches){const b=button(label(s.split('.')[1]),()=>{selected=s;render()},s===selected?'active':'');b.dataset.surface=s;list.append(b)}
+  }
+  pick('appTitle').textContent=title(selected);pick('appId').textContent=selected;
+  const phone=pick('appPhone');phone.replaceChildren();phone.style.setProperty('--app-pad',(p==='account'?t.accountPaddingDp:['piper','asr','runtime'].includes(p)?t.managerPaddingDp:['home','settings'].includes(p)?t.homePaddingDp:t.feedPaddingDp)+'px');phone.style.setProperty('--app-radius',(selected==='player.sheet'?t.sheetRadiusDp:p==='video'?t.cardCornerDp:t.homeCategoryRadiusDp)+'px');phone.style.setProperty('--app-gap',t.cardGapDp+'px');
+  const status=node('div','native-status','9:41  •••                          ▰');phone.append(status);
+  const header=node('div','native-header',p==='shell'?'BiliDub':groups[p]);header.style.minHeight=t.headerHeightDp+'px';header.style.transitionDuration=t.headerSnapMs+'ms';phone.append(header);
+  if(p==='player'){const vid=node('div','native-video');vid.append(node('span','','▶'),node('small','','MPV · video mô phỏng'));phone.append(vid)}
+  const body=node('div','native-body '+(horiz(selected)?'horizontal':''));
+  for(const id of order){
+   if(p==='video'&&id==='metadata'&&!t.cardMetadata)continue;
+   const item=button(ids[id]||id,()=>{if(preview)pick('appFeedback').textContent='Sự kiện native: '+selected+' / '+id+' (mô phỏng).'},'native-item');item.dataset.node=id;
+   if(selected==='shell.navigation'&&!t.navLabels){item.setAttribute('aria-label',ids[id]||id);item.textContent=({explore:'⌂',following:'♡',personal:'●'})[id]||'•'}
+   if(/tabs$/i.test(selected))item.style.minHeight=t.tabHeightDp+'px';
+   else if(['asr','runtime','piper'].includes(p))item.style.minHeight=t.managerButtonDp+'px';
+   else if(p==='account')item.style.minHeight=t.accountButtonDp+'px';
+   else if(p==='home'||p==='settings')item.style.minHeight=(selected==='home.settings'?t.homeCategoryMinDp:t.homeRowMinDp)+'px';
+   if(p==='video'){item.style.fontSize=(14*t.cardTextScalePct/100)+'px';if(id==='cover'){item.classList.add('native-cover');item.style.borderRadius=t.thumbCornerDp+'px';item.append(node('small','',t.cardSubtitleBadge?'▶  12:40  ·  CC':'▶  12:40'))}}
+   if(selected.includes('transcript')){item.style.fontSize=t.transcriptTextSp+'px';item.style.padding=t.transcriptRowPaddingDp+'px';if(id==='list'){const tm=node('small','','00:12');tm.style.fontSize=t.transcriptTimeSp+'px';item.append(tm,node('div','','Xin chào, hôm nay chúng ta…'))}}
+   if(selected==='player.sheet'&&id==='handle')item.style.minHeight=t.sheetHandleDp+'px';
+   if(selected==='player.sheet'&&id==='heading')item.style.fontSize=t.sheetTitleSp+'px';
+   body.append(item);
+  }
+  if(selected==='shell.navigation')phone.append(node('div','native-fill','Khám phá'),body);else phone.append(body,node('div','native-fill',''));
+  phone.append(node('div','native-system','━'));
+  let startX=0;body.onpointerdown=e=>{startX=e.clientX};body.onpointerup=e=>{if(preview&&/tabs$/i.test(selected)&&Math.abs(e.clientX-startX)>40)pick('appFeedback').textContent=t.tabSwipe?'Vuốt đổi tab · mô phỏng':'Vuốt đổi tab đã tắt'};
+  const orderList=pick('appOrder');orderList.replaceChildren();
+  order.forEach((id,i)=>{const r=node('div','app-order-row');r.dataset.id=id;const handle=node('span','app-drag','⠿');handle.title='Kéo để sắp xếp';r.append(handle,node('span','app-node-name',ids[id]||id));const move=d=>{const next=[...order];[next[i],next[i+d]]=[next[i+d],next[i]];commitApp(reorderApp(a,selected,next),'Đã đổi thứ tự')};const up=button('↑',()=>move(-1)),down=button('↓',()=>move(1));up.disabled=i===0;down.disabled=i===order.length-1;up.title='Lên';down.title='Xuống';r.append(up,down);orderList.append(r)});
+  if(window.Sortable)sorter=Sortable.create(orderList,{handle:'.app-drag',animation:150,onEnd:()=>{const next=[...orderList.children].map(n=>n.dataset.id);commitApp(reorderApp(a,selected,next),'Đã đổi thứ tự')}});
+  const container=pick('appTokens');container.replaceChildren();
+  for(const key of tokenKeys(selected)){const spec=appContract.spec[key],row=node('label','app-token'),caption=node('span','',tokenNames[key]||key),input=node('input');input.dataset.token=key;row.append(caption,input);if(typeof spec[0]==='boolean'){input.type='checkbox';input.checked=t[key];input.onchange=()=>commitApp(tokenApp(a,key,input.checked),'Đã cập nhật thuộc tính')}else{input.type='number';input.min=spec[1];input.max=spec[2];input.step=1;input.value=t[key];input.onchange=()=>{if(!input.checkValidity()||input.value===''){input.value=t[key];return}commitApp(tokenApp(a,key,Number(input.value)),'Đã cập nhật thuộc tính')}}container.append(row)}
+  pick('appResetSurface').onclick=()=>commitApp(reorderApp(a,selected,appDefaults().surfaces[selected]),'Đã khôi phục thứ tự vùng');
+  pick('appPreview').textContent=preview?'Dừng chạy thử':'Chạy thử';pick('appFeedback').textContent=preview?'Chọn một nút để mô phỏng sự kiện native.':'Preview bố cục theo registry Java; không gọi API hoặc phát video.';
+ }
+ pick('appSearch').oninput=render;pick('appAllTokens').onchange=e=>{allTokens=e.target.checked;render()};pick('appPreview').onclick=()=>{preview=!preview;render()};
+ return {render};
+}
+
+
+
 
 
 
@@ -375,17 +938,22 @@ const stateLabels={ready:'Sẵn sàng',playing:'Đang phát',video:'Video',capti
 const whenLabels={always:'Luôn hiện',ready:'Sẵn sàng',playing:'Đang phát',paused:'Tạm dừng',video:'Chế độ video',captions:'Đang hiện phụ đề'};
 const stateDefault=defaultState;
 let config=defaults(),past=[],future=[],mode='portrait',selected='captions',tab='component',view='design',state=stateDefault(),logs=[],controls=true,position=82,closed=false,hideTimer,tapTimer,toastTimer,dragId=null;
-const KEY='bilidub-studio-v1';
+const KEY='bilidub-studio-v2';
+let appConfig=appDefaults(),area='player',appStudio;
+const envelope=()=>({...appConfig,player:config});
+function restore(next){const {player,...app}=next;config=player;appConfig=app}
 const touchDrag=!!(navigator.maxTouchPoints&&window.Sortable);let sortableInstances=[];
-try{const s=localStorage.getItem(KEY);if(s)config=parse(s)}catch{}
+try{const saved=localStorage.getItem(KEY)||localStorage.getItem('bilidub-studio-v1');if(saved)restore(parseStudio(saved))}catch{}
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function btn(text,fn,cls='',title){const n=el('button',cls,text);n.type='button';if(title)n.title=title;n.addEventListener('click',fn);return n}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3400)}
-function persist(){try{localStorage.setItem(KEY,serialize(config))}catch{}}
-function commit(next,msg){if(JSON.stringify(next)===JSON.stringify(config))return true;past.push(config);if(past.length>60)past.shift();config=next;future=[];persist();render();scheduleHide();if(msg)toast(msg);return true}
+function persist(){try{localStorage.setItem(KEY,serializeStudio(envelope()))}catch{}}
+function commitEnvelope(next,msg){validateStudio(next);if(JSON.stringify(next)===JSON.stringify(envelope()))return true;past.push(envelope());if(past.length>60)past.shift();restore(next);future=[];persist();render();scheduleHide();if(msg)toast(msg);return true}
+function commit(next,msg){return commitEnvelope({...appConfig,player:next},msg)}
+function commitApp(next,msg){return commitEnvelope({...next,player:config},msg)}
 function guarded(fn,msg){try{return commit(fn(),msg)}catch(e){toast(e.message);render();return false}}
 function mutate(fn,msg){return guarded(()=>edit(config,fn),msg)}
-function history(dir){const from=dir<0?past:future,to=dir<0?future:past;if(!from.length)return;to.push(config);config=from.pop();persist();render();scheduleHide()}
+function history(dir){const from=dir<0?past:future,to=dir<0?future:past;if(!from.length)return;to.push(envelope());restore(from.pop());persist();render();scheduleHide()}
 function select(id){selected=id;tab='component';render()}
 function addOrMove(id,slot,index=Infinity){selected=id;tab='component';guarded(()=>move(config,mode,id,slot,index),'Đã cập nhật '+labels[id][1])}
 function setMode(m){clearTimeout(tapTimer);mode=m;if(!allowed(mode).includes(selected))selected=config.profiles[mode].bottom[0];controls=true;closed=false;render();scheduleHide()}
@@ -436,7 +1004,7 @@ function motionInspector(n){const s=section('Animation & kích thước');for(co
 function jsonInspector(n){const text=el('textarea','json-text');text.value=serialize(config);text.spellcheck=false;text.setAttribute('aria-label','JSON player config');n.append(text);const buttons=el('div','small-row');buttons.append(btn('Áp dụng JSON',()=>guarded(()=>parse(text.value),'JSON đã áp dụng'),'primary'),btn('Sao chép',()=>copy(text.value)));n.append(buttons,el('p','field-note','Chỉ áp dụng JSON khớp schema v1. Cấu hình cũ được giữ nếu không hợp lệ.'))}
 function renderInspector(){const n=$('inspectorContent');n.replaceChildren();document.querySelectorAll('#inspectorTabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));({component:componentInspector,gesture:gestureInspector,motion:motionInspector,json:jsonInspector})[tab](n)}
 function renderSim(){const n=$('simStates');n.replaceChildren();for(const [key,val] of Object.entries(state))n.append(checkbox(stateLabels[key],val,x=>{state[key]=x;renderDevice();renderInspector();setupTouchSortables();scheduleHide()}));$('log').textContent=logs.join('\n')||'Chưa chạy action nào.';$('log').style.whiteSpace='pre-wrap'}
-function render(){renderPalette();renderProfiles();renderDevice();renderLayout();renderInspector();renderSim();setupTouchSortables();$('undo').disabled=!past.length;$('redo').disabled=!future.length;document.querySelectorAll('#viewMode button').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
+function render(){if(area==='app'){appStudio?.render();$('undo').disabled=!past.length;$('redo').disabled=!future.length;return}renderPalette();renderProfiles();renderDevice();renderLayout();renderInspector();renderSim();setupTouchSortables();$('undo').disabled=!past.length;$('redo').disabled=!future.length;document.querySelectorAll('#viewMode button').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
 function record(message){logs.unshift(message);logs=logs.slice(0,12)}
 function toggleControls(){controls=!controls;const chrome=document.querySelector('.chrome');if(chrome)chrome.classList.toggle('hidden',!controls);scheduleHide()}
 function scheduleHide(){clearTimeout(hideTimer);if(view==='preview'&&state.playing&&controls&&config.hideMs>0&&main(mode))hideTimer=setTimeout(()=>{controls=false;document.querySelector('.chrome')?.classList.add('hidden')},config.hideMs)}
@@ -453,17 +1021,19 @@ function bindVideo(n){let start=null,lastTap=0,hold=null,held=false,pointers=new
 function dialog(title,body){const n=$('dialogContent');n.replaceChildren();const h=el('div','modal-title');h.append(el('h2','',title),btn('×',()=>$('dialog').close()));n.append(h,body);$('dialog').showModal()}
 function copy(text){if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>toast('Đã sao chép JSON')).catch(()=>manualCopy(text))}else manualCopy(text)}
 function manualCopy(text){if($('dialog').open){const target=$('dialogContent').querySelector('textarea');if(target){target.focus();target.select();toast('Chọn và sao chép JSON thủ công');return}}const body=el('div');body.append(el('p','','Chọn toàn bộ và sao chép JSON.'));const t=el('textarea','json-text');t.value=text;body.append(t);dialog('Sao chép JSON',body);t.focus();t.select()}
-function importDialog(raw=''){const body=el('div');body.append(el('p','','Dán cấu hình xuất từ BiliDub hoặc mở tệp JSON.'));const t=el('textarea','json-text');t.value=raw;t.spellcheck=false;t.placeholder='{"version":1,...}';body.append(t);const err=el('div','error'),actions=el('div','modal-actions');actions.append(btn('Mở tệp',()=>$('fileInput').click()),btn('Áp dụng',()=>{try{commit(parse(t.value),'Đã nhập JSON');$('dialog').close()}catch(e){err.textContent=e.message}},'primary'));body.append(err,actions);dialog('Nhập cấu hình',body)}
-function download(){try{const blob=new Blob([serialize(config)],{type:'application/json'}),url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='bilidub-player-ui-v1.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Đã xuất cấu hình v1')}catch(e){toast(e.message)}}
+function importDialog(raw=''){const body=el('div');body.append(el('p','','Dán cấu hình xuất từ BiliDub hoặc mở tệp JSON.'));const t=el('textarea','json-text');t.value=raw;t.spellcheck=false;t.placeholder='{"version":2,...}';body.append(t);const err=el('div','error'),actions=el('div','modal-actions');actions.append(btn('Mở tệp',()=>$('fileInput').click()),btn('Áp dụng',()=>{try{commitEnvelope(parseStudio(t.value,envelope()),'Đã nhập JSON');$('dialog').close()}catch(e){err.textContent=e.message}},'primary'));body.append(err,actions);dialog('Nhập cấu hình',body)}
+function download(legacy=false){try{const blob=new Blob([legacy?serialize(config):serializeStudio(envelope())],{type:'application/json'}),url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download=legacy?'bilidub-player-ui-v1.json':'bilidub-ui-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Đã xuất cấu hình '+(legacy?'v1':'v2'))}catch(e){toast(e.message)}}
 $('search').oninput=()=>{renderPalette();setupTouchSortables()};$('undo').onclick=()=>history(-1);$('redo').onclick=()=>history(1);
-$('reset').onclick=()=>{if(confirm('Khôi phục mặc định? Có thể hoàn tác.'))commit(defaults(),'Đã khôi phục')};
+$('reset').onclick=()=>{if(confirm('Khôi phục mặc định? Có thể hoàn tác.'))commitEnvelope(studioDefaults(),'Đã khôi phục')};
 $('copyProfile').onclick=()=>guarded(()=>copyProfile(config,mode,mode==='portrait'?'fullscreen':'portrait'),'Đã sao chép sang profile còn lại');
 $('resetSim').onclick=()=>{clearTimeout(tapTimer);state=stateDefault();position=82;controls=true;closed=false;logs=[];render();scheduleHide()};
 $('inspectorTabs').onclick=e=>{const target=e.target.closest('[data-tab]');if(target){tab=target.dataset.tab;renderInspector()}};
 $('viewMode').onclick=e=>{const target=e.target.closest('[data-view]');if(target){clearTimeout(tapTimer);view=target.dataset.view;controls=true;render();scheduleHide()}};
-$('import').onclick=()=>importDialog();$('fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>96000)throw Error('Tệp quá lớn');const raw=await f.text();const t=$('dialogContent').querySelector('textarea');if($('dialog').open&&t)t.value=raw;else importDialog(raw)}catch(err){toast(err.message)}finally{e.target.value=''}};
-$('export').onclick=download;
-$('android').onclick=()=>{const body=el('div');body.append(el('p','','Áp dụng trực tiếp bằng importer native có sẵn trên BiliDub 0.13.7 trở lên nếu hỗ trợ schema v1. Không cài APK hoặc mở cổng mạng.'));const list=el('ol');for(const msg of ['Sao chép toàn bộ JSON bên dưới.','Mở video trên BiliDub Android → bánh răng → Giao diện động · JSON.','Dán thay toàn bộ nội dung → Áp dụng.','Nếu cần khôi phục, chọn Mặc định → Áp dụng.'])list.append(el('li','',msg));body.append(list);const t=el('textarea','json-text');t.value=serialize(config);t.readOnly=true;t.style.height='170px';body.append(t);const actions=el('div','modal-actions');actions.append(btn('Xuất tệp',download),btn('Sao chép JSON',()=>copy(t.value),'primary'));body.append(actions);dialog('Preview trên Android',body)};
+$('import').onclick=()=>importDialog();$('fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>224000)throw Error('Tệp quá lớn');const raw=await f.text();const t=$('dialogContent').querySelector('textarea');if($('dialog').open&&t)t.value=raw;else importDialog(raw)}catch(err){toast(err.message)}finally{e.target.value=''}};
+$('export').onclick=()=>download();
+$('android').onclick=()=>{const body=el('div');body.append(el('p','','Engine v2: áp dụng trực tiếp trong bản Android có UI Studio · JSON. Đây là preview web mô phỏng; Android mới hiển thị native thực tế.'));const list=el('ol');for(const msg of ['Sao chép toàn bộ JSON v2 bên dưới.','BiliDub → Cá nhân → Cài đặt → UI Studio · JSON (hoặc bánh răng player → UI Studio · Toàn ứng dụng).','Dán toàn bộ JSON → Áp dụng.','Có thể chọn Khôi phục trước đó nếu cần.','Bản Engine v1 cũ: xuất riêng Player v1 → bánh răng → Giao diện động · JSON.'])list.append(el('li','',msg));body.append(list);const t=el('textarea','json-text');t.value=serializeStudio(envelope());t.readOnly=true;t.style.height='170px';body.append(t);const actions=el('div','modal-actions');actions.append(btn('Xuất Player v1',()=>download(true)),btn('Xuất tệp v2',()=>download()),btn('Sao chép JSON',()=>copy(t.value),'primary'));body.append(actions);dialog('Preview trên Android',body)};
+appStudio=createAppStudio({getApp:()=>appConfig,commitApp});
+$('studioAreas').onclick=e=>{const target=e.target.closest('[data-area]');if(!target)return;area=target.dataset.area;document.querySelectorAll('#studioAreas button').forEach(b=>b.classList.toggle('active',b===target));$('playerStudio').hidden=area!=='player';$('appStudio').hidden=area!=='app';render()};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea,select')){e.preventDefault();history(e.shiftKey?1:-1)}});
 render();
 

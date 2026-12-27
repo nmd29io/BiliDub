@@ -7,11 +7,12 @@
 </head>
 <body>
 <header class="toolbar">
-  <div class="brand"><div class="brandmark">B</div><div><strong>BiliDub <span>UI Studio</span></strong><small>Native player · Schema v1</small></div></div>
+  <div class="brand"><div class="brandmark">B</div><div><strong>BiliDub <span>UI Studio</span></strong><small>Java Native · Engine v2</small></div></div>
+  <div id="studioAreas" class="segmented"><button data-area="player" class="active">Player</button><button data-area="app">Toàn ứng dụng</button></div>
   <div id="historyTools" class="toolgroup"><button id="undo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="redo" title="Làm lại (Ctrl+Shift+Z)">↷</button></div>
   <div class="toolbar-actions"><span id="validBadge" class="status"><i></i> JSON hợp lệ</span><button id="reset">Mặc định</button><button id="import">Nhập JSON</button><button id="export">Xuất JSON</button><button id="android" class="primary">↗ Android</button></div>
 </header>
-<div class="workbench">
+<div class="workbench" id="playerStudio">
 <aside class="palette panel">
   <div class="panel-title"><h2>Thành phần</h2><span id="paletteCount" class="muted"></span></div>
   <input id="search" type="search" placeholder="Tìm thành phần..." aria-label="Tìm thành phần">
@@ -31,6 +32,11 @@
   <div id="inspectorContent"></div>
 </aside>
 </div>
+<section class="workbench app-workbench" id="appStudio" hidden>
+<aside class="palette panel"><div class="panel-title"><h2>Vùng native</h2></div><input id="appSearch" type="search" placeholder="Tìm màn hình hoặc vùng…" aria-label="Tìm vùng native"><div id="appSurfaces"></div></aside>
+<main class="canvas"><div class="canvas-top"><div><div class="eyebrow" id="appId"></div><h1 id="appTitle"></h1></div><button id="appPreview">Chạy thử</button></div><div class="viewport app-viewport"><div id="appPhone" class="native-phone"></div></div><div id="appFeedback" class="canvas-bottom" role="status"></div><div class="layout-panel"><div class="panel-title"><h2>Thứ tự thành phần</h2><button id="appResetSurface" class="quiet">Mặc định vùng</button></div><div id="appOrder"></div></div></main>
+<aside class="inspector panel"><div class="panel-title"><h2>Thuộc tính native</h2></div><label class="switch"><input type="checkbox" id="appAllTokens"> Tất cả thuộc tính</label><div id="appTokens"></div><p class="palette-note">ID và action native được giữ nguyên. Các thuộc tính dùng chung có thể ảnh hưởng nhiều màn hình. Action, state và gesture của player nằm ở tab Player.</p></aside>
+</section>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dialog"><div id="dialogContent"></div></dialog><input type="file" id="fileInput" accept=".json,application/json" hidden>
 <script src="vendor/sortablejs/Sortable.min.js"></script>

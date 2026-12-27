@@ -31,6 +31,25 @@ try{
  await page.locator('#dialog').getByRole('button',{name:'×'}).click();
  await page.locator('#android').click();assert.match(await page.locator('#dialog').textContent(),/Giao diện động/);
  await page.locator('#dialog').getByRole('button',{name:'×'}).click();
+ await page.locator('#studioAreas [data-area="app"]').click();
+ assert.ok(await page.locator('#appPhone').isVisible());
+ assert.equal(await page.locator('#appSurfaces [data-surface]').count(),49);
+ await page.locator('#appSurfaces [data-surface="shell.navigation"]').click();
+ const original=await page.locator('#appOrder > div').evaluateAll(nodes=>nodes.map(n=>n.dataset.id));
+ await page.locator('#appOrder > div').first().locator('button').last().click();
+ assert.deepEqual(await page.locator('#appOrder > div').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)),[original[1],original[0],original[2]]);
+ await page.locator('#appTokens [data-token="navLabels"]').uncheck();
+ assert.equal(await page.locator('#appPhone [data-node="explore"]').textContent(),'⌂');
+ await page.locator('#undo').click();assert.equal(await page.locator('#appTokens [data-token="navLabels"]').isChecked(),true);
+ await page.locator('#redo').click();
+ await page.locator('#android').click();
+ const envelope=JSON.parse(await page.locator('#dialog textarea').inputValue());
+ assert.equal(envelope.version,2);assert.equal(envelope.tokens.navLabels,false);assert.equal(envelope.player.profiles.portrait.bottom.includes('back10'),true);
+ await page.locator('#dialog').getByRole('button',{name:'×'}).click();
+ await page.locator('#import').click();await page.locator('#dialog textarea').fill(json);await page.locator('#dialog').getByRole('button',{name:'Áp dụng'}).click();
+ assert.equal(await page.locator('#appTokens [data-token="navLabels"]').isChecked(),false);
+ await page.setViewportSize({width:390,height:844});assert.ok(await page.locator('#appPhone').isVisible());
+ await page.locator('#studioAreas [data-area="player"]').click();
  await page.setViewportSize({width:390,height:844});assert.ok(await page.locator('.device').isVisible());assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS browser editor smoke');
 }finally{await browser?.close();server.close()}

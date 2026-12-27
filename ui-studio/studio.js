@@ -1,3 +1,5 @@
+import {appDefaults,studioDefaults,parseStudio,serializeStudio,validateStudio} from './app-model.js';
+import {createAppStudio} from './app-studio.js';
 import {contract as C} from './contract.js';
 import {defaults,parse,serialize,edit,move,locate,binding,visible,supported,allowed,slots,caps,main,MODES,copyProfile} from './model.js';
 import {defaultState,simulate} from './simulator.js';
@@ -9,17 +11,22 @@ const stateLabels={ready:'Sẵn sàng',playing:'Đang phát',video:'Video',capti
 const whenLabels={always:'Luôn hiện',ready:'Sẵn sàng',playing:'Đang phát',paused:'Tạm dừng',video:'Chế độ video',captions:'Đang hiện phụ đề'};
 const stateDefault=defaultState;
 let config=defaults(),past=[],future=[],mode='portrait',selected='captions',tab='component',view='design',state=stateDefault(),logs=[],controls=true,position=82,closed=false,hideTimer,tapTimer,toastTimer,dragId=null;
-const KEY='bilidub-studio-v1';
+const KEY='bilidub-studio-v2';
+let appConfig=appDefaults(),area='player',appStudio;
+const envelope=()=>({...appConfig,player:config});
+function restore(next){const {player,...app}=next;config=player;appConfig=app}
 const touchDrag=!!(navigator.maxTouchPoints&&window.Sortable);let sortableInstances=[];
-try{const s=localStorage.getItem(KEY);if(s)config=parse(s)}catch{}
+try{const saved=localStorage.getItem(KEY)||localStorage.getItem('bilidub-studio-v1');if(saved)restore(parseStudio(saved))}catch{}
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function btn(text,fn,cls='',title){const n=el('button',cls,text);n.type='button';if(title)n.title=title;n.addEventListener('click',fn);return n}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3400)}
-function persist(){try{localStorage.setItem(KEY,serialize(config))}catch{}}
-function commit(next,msg){if(JSON.stringify(next)===JSON.stringify(config))return true;past.push(config);if(past.length>60)past.shift();config=next;future=[];persist();render();scheduleHide();if(msg)toast(msg);return true}
+function persist(){try{localStorage.setItem(KEY,serializeStudio(envelope()))}catch{}}
+function commitEnvelope(next,msg){validateStudio(next);if(JSON.stringify(next)===JSON.stringify(envelope()))return true;past.push(envelope());if(past.length>60)past.shift();restore(next);future=[];persist();render();scheduleHide();if(msg)toast(msg);return true}
+function commit(next,msg){return commitEnvelope({...appConfig,player:next},msg)}
+function commitApp(next,msg){return commitEnvelope({...next,player:config},msg)}
 function guarded(fn,msg){try{return commit(fn(),msg)}catch(e){toast(e.message);render();return false}}
 function mutate(fn,msg){return guarded(()=>edit(config,fn),msg)}
-function history(dir){const from=dir<0?past:future,to=dir<0?future:past;if(!from.length)return;to.push(config);config=from.pop();persist();render();scheduleHide()}
+function history(dir){const from=dir<0?past:future,to=dir<0?future:past;if(!from.length)return;to.push(envelope());restore(from.pop());persist();render();scheduleHide()}
 function select(id){selected=id;tab='component';render()}
 function addOrMove(id,slot,index=Infinity){selected=id;tab='component';guarded(()=>move(config,mode,id,slot,index),'Đã cập nhật '+labels[id][1])}
 function setMode(m){clearTimeout(tapTimer);mode=m;if(!allowed(mode).includes(selected))selected=config.profiles[mode].bottom[0];controls=true;closed=false;render();scheduleHide()}
@@ -70,7 +77,7 @@ function motionInspector(n){const s=section('Animation & kích thước');for(co
 function jsonInspector(n){const text=el('textarea','json-text');text.value=serialize(config);text.spellcheck=false;text.setAttribute('aria-label','JSON player config');n.append(text);const buttons=el('div','small-row');buttons.append(btn('Áp dụng JSON',()=>guarded(()=>parse(text.value),'JSON đã áp dụng'),'primary'),btn('Sao chép',()=>copy(text.value)));n.append(buttons,el('p','field-note','Chỉ áp dụng JSON khớp schema v1. Cấu hình cũ được giữ nếu không hợp lệ.'))}
 function renderInspector(){const n=$('inspectorContent');n.replaceChildren();document.querySelectorAll('#inspectorTabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));({component:componentInspector,gesture:gestureInspector,motion:motionInspector,json:jsonInspector})[tab](n)}
 function renderSim(){const n=$('simStates');n.replaceChildren();for(const [key,val] of Object.entries(state))n.append(checkbox(stateLabels[key],val,x=>{state[key]=x;renderDevice();renderInspector();setupTouchSortables();scheduleHide()}));$('log').textContent=logs.join('\n')||'Chưa chạy action nào.';$('log').style.whiteSpace='pre-wrap'}
-function render(){renderPalette();renderProfiles();renderDevice();renderLayout();renderInspector();renderSim();setupTouchSortables();$('undo').disabled=!past.length;$('redo').disabled=!future.length;document.querySelectorAll('#viewMode button').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
+function render(){if(area==='app'){appStudio?.render();$('undo').disabled=!past.length;$('redo').disabled=!future.length;return}renderPalette();renderProfiles();renderDevice();renderLayout();renderInspector();renderSim();setupTouchSortables();$('undo').disabled=!past.length;$('redo').disabled=!future.length;document.querySelectorAll('#viewMode button').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
 function record(message){logs.unshift(message);logs=logs.slice(0,12)}
 function toggleControls(){controls=!controls;const chrome=document.querySelector('.chrome');if(chrome)chrome.classList.toggle('hidden',!controls);scheduleHide()}
 function scheduleHide(){clearTimeout(hideTimer);if(view==='preview'&&state.playing&&controls&&config.hideMs>0&&main(mode))hideTimer=setTimeout(()=>{controls=false;document.querySelector('.chrome')?.classList.add('hidden')},config.hideMs)}
@@ -87,16 +94,18 @@ function bindVideo(n){let start=null,lastTap=0,hold=null,held=false,pointers=new
 function dialog(title,body){const n=$('dialogContent');n.replaceChildren();const h=el('div','modal-title');h.append(el('h2','',title),btn('×',()=>$('dialog').close()));n.append(h,body);$('dialog').showModal()}
 function copy(text){if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>toast('Đã sao chép JSON')).catch(()=>manualCopy(text))}else manualCopy(text)}
 function manualCopy(text){if($('dialog').open){const target=$('dialogContent').querySelector('textarea');if(target){target.focus();target.select();toast('Chọn và sao chép JSON thủ công');return}}const body=el('div');body.append(el('p','','Chọn toàn bộ và sao chép JSON.'));const t=el('textarea','json-text');t.value=text;body.append(t);dialog('Sao chép JSON',body);t.focus();t.select()}
-function importDialog(raw=''){const body=el('div');body.append(el('p','','Dán cấu hình xuất từ BiliDub hoặc mở tệp JSON.'));const t=el('textarea','json-text');t.value=raw;t.spellcheck=false;t.placeholder='{"version":1,...}';body.append(t);const err=el('div','error'),actions=el('div','modal-actions');actions.append(btn('Mở tệp',()=>$('fileInput').click()),btn('Áp dụng',()=>{try{commit(parse(t.value),'Đã nhập JSON');$('dialog').close()}catch(e){err.textContent=e.message}},'primary'));body.append(err,actions);dialog('Nhập cấu hình',body)}
-function download(){try{const blob=new Blob([serialize(config)],{type:'application/json'}),url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='bilidub-player-ui-v1.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Đã xuất cấu hình v1')}catch(e){toast(e.message)}}
+function importDialog(raw=''){const body=el('div');body.append(el('p','','Dán cấu hình xuất từ BiliDub hoặc mở tệp JSON.'));const t=el('textarea','json-text');t.value=raw;t.spellcheck=false;t.placeholder='{"version":2,...}';body.append(t);const err=el('div','error'),actions=el('div','modal-actions');actions.append(btn('Mở tệp',()=>$('fileInput').click()),btn('Áp dụng',()=>{try{commitEnvelope(parseStudio(t.value,envelope()),'Đã nhập JSON');$('dialog').close()}catch(e){err.textContent=e.message}},'primary'));body.append(err,actions);dialog('Nhập cấu hình',body)}
+function download(legacy=false){try{const blob=new Blob([legacy?serialize(config):serializeStudio(envelope())],{type:'application/json'}),url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download=legacy?'bilidub-player-ui-v1.json':'bilidub-ui-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Đã xuất cấu hình '+(legacy?'v1':'v2'))}catch(e){toast(e.message)}}
 $('search').oninput=()=>{renderPalette();setupTouchSortables()};$('undo').onclick=()=>history(-1);$('redo').onclick=()=>history(1);
-$('reset').onclick=()=>{if(confirm('Khôi phục mặc định? Có thể hoàn tác.'))commit(defaults(),'Đã khôi phục')};
+$('reset').onclick=()=>{if(confirm('Khôi phục mặc định? Có thể hoàn tác.'))commitEnvelope(studioDefaults(),'Đã khôi phục')};
 $('copyProfile').onclick=()=>guarded(()=>copyProfile(config,mode,mode==='portrait'?'fullscreen':'portrait'),'Đã sao chép sang profile còn lại');
 $('resetSim').onclick=()=>{clearTimeout(tapTimer);state=stateDefault();position=82;controls=true;closed=false;logs=[];render();scheduleHide()};
 $('inspectorTabs').onclick=e=>{const target=e.target.closest('[data-tab]');if(target){tab=target.dataset.tab;renderInspector()}};
 $('viewMode').onclick=e=>{const target=e.target.closest('[data-view]');if(target){clearTimeout(tapTimer);view=target.dataset.view;controls=true;render();scheduleHide()}};
-$('import').onclick=()=>importDialog();$('fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>96000)throw Error('Tệp quá lớn');const raw=await f.text();const t=$('dialogContent').querySelector('textarea');if($('dialog').open&&t)t.value=raw;else importDialog(raw)}catch(err){toast(err.message)}finally{e.target.value=''}};
-$('export').onclick=download;
-$('android').onclick=()=>{const body=el('div');body.append(el('p','','Áp dụng trực tiếp bằng importer native có sẵn trên BiliDub 0.13.7 trở lên nếu hỗ trợ schema v1. Không cài APK hoặc mở cổng mạng.'));const list=el('ol');for(const msg of ['Sao chép toàn bộ JSON bên dưới.','Mở video trên BiliDub Android → bánh răng → Giao diện động · JSON.','Dán thay toàn bộ nội dung → Áp dụng.','Nếu cần khôi phục, chọn Mặc định → Áp dụng.'])list.append(el('li','',msg));body.append(list);const t=el('textarea','json-text');t.value=serialize(config);t.readOnly=true;t.style.height='170px';body.append(t);const actions=el('div','modal-actions');actions.append(btn('Xuất tệp',download),btn('Sao chép JSON',()=>copy(t.value),'primary'));body.append(actions);dialog('Preview trên Android',body)};
+$('import').onclick=()=>importDialog();$('fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>224000)throw Error('Tệp quá lớn');const raw=await f.text();const t=$('dialogContent').querySelector('textarea');if($('dialog').open&&t)t.value=raw;else importDialog(raw)}catch(err){toast(err.message)}finally{e.target.value=''}};
+$('export').onclick=()=>download();
+$('android').onclick=()=>{const body=el('div');body.append(el('p','','Engine v2: áp dụng trực tiếp trong bản Android có UI Studio · JSON. Đây là preview web mô phỏng; Android mới hiển thị native thực tế.'));const list=el('ol');for(const msg of ['Sao chép toàn bộ JSON v2 bên dưới.','BiliDub → Cá nhân → Cài đặt → UI Studio · JSON (hoặc bánh răng player → UI Studio · Toàn ứng dụng).','Dán toàn bộ JSON → Áp dụng.','Có thể chọn Khôi phục trước đó nếu cần.','Bản Engine v1 cũ: xuất riêng Player v1 → bánh răng → Giao diện động · JSON.'])list.append(el('li','',msg));body.append(list);const t=el('textarea','json-text');t.value=serializeStudio(envelope());t.readOnly=true;t.style.height='170px';body.append(t);const actions=el('div','modal-actions');actions.append(btn('Xuất Player v1',()=>download(true)),btn('Xuất tệp v2',()=>download()),btn('Sao chép JSON',()=>copy(t.value),'primary'));body.append(actions);dialog('Preview trên Android',body)};
+appStudio=createAppStudio({getApp:()=>appConfig,commitApp});
+$('studioAreas').onclick=e=>{const target=e.target.closest('[data-area]');if(!target)return;area=target.dataset.area;document.querySelectorAll('#studioAreas button').forEach(b=>b.classList.toggle('active',b===target));$('playerStudio').hidden=area!=='player';$('appStudio').hidden=area!=='app';render()};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea,select')){e.preventDefault();history(e.shiftKey?1:-1)}});
 render();

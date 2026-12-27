@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {appContract} from '../app-contract.js';
+import {appDefaults,studioDefaults,validateStudio,parseStudio,serializeStudio,reorderApp,tokenApp} from '../app-model.js';
+import {defaults} from '../model.js';
+test('v2 defaults and roundtrip preserve all native surfaces and player',()=>{const s=studioDefaults();assert.deepEqual(parseStudio(serializeStudio(s)),s);assert.equal(Object.keys(s.surfaces).length,Object.keys(appContract.defaults.surfaces).length)});
+test('every surface accepts an exact permutation and rejects a missing ID',()=>{const a=appDefaults();for(const [surface,ids] of Object.entries(a.surfaces)){assert.deepEqual(reorderApp(a,surface,[...ids].reverse()).surfaces[surface],[...ids].reverse());assert.throws(()=>reorderApp(a,surface,ids.slice(1)));assert.throws(()=>reorderApp(a,surface,ids.map(()=>ids[0])))}});
+test('every token obeys native bounds and types',()=>{const a=appDefaults();for(const [key,spec] of Object.entries(appContract.spec)){if(typeof spec[0]==='boolean'){assert.equal(tokenApp(a,key,!spec[0]).tokens[key],!spec[0]);assert.throws(()=>tokenApp(a,key,1))}else{assert.equal(tokenApp(a,key,spec[2]).tokens[key],spec[2]);assert.throws(()=>tokenApp(a,key,spec[2]+1))}}});
+test('legacy player import preserves v2 app changes',()=>{const s=studioDefaults();s.tokens.headerHeightDp=72;s.surfaces['shell.navigation'].reverse();const player=defaults();player.fadeMs=300;const result=parseStudio(JSON.stringify(player),s);assert.deepEqual(result,{...s,player})});
+test('reject partial, unknown and invalid embedded player data',()=>{assert.throws(()=>parseStudio('{"version":2}'));let s=studioDefaults();s.surfaces.unknown=[];assert.throws(()=>validateStudio(s));s=studioDefaults();s.player.version=2;assert.throws(()=>validateStudio(s));assert.throws(()=>parseStudio(' '.repeat(56001)))});

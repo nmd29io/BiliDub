@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const root=new URL('../',import.meta.url);
 const read=name=>readFileSync(new URL(name,root),'utf8');
-const script=['contract.js','model.js','simulator.js','studio.js'].map(name=>read(name).replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'')+(name==='contract.js'?'\nconst C=contract;':'')).join('\n');
+const script=['contract.js','model.js','simulator.js','app-contract.js','app-model.js','app-studio.js','studio.js'].map(name=>read(name).replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'')+(name==='contract.js'?'\nconst C=contract;':'')).join('\n');
 const vendorNotice='/*\n'+read('vendor/sortablejs/LICENSE')+'\n*/\n';
 const vendorCode=read('vendor/sortablejs/Sortable.min.js');
 const html=read('index.html').replace('<link rel="stylesheet" href="studio.css">',()=>'<style>'+read('studio.css')+'</style>').replace('<script src="vendor/sortablejs/Sortable.min.js"></script>',()=>'<script>\n'+vendorNotice+vendorCode.replace(/<\/script/gi,'<\\/script')+'\n</script>').replace('<script type="module" src="studio.js"></script>',()=>'<script>\n'+script.replace(/<\/script/gi,'<\\/script')+'\n</script>');
