@@ -82,7 +82,7 @@ final class PlayerOverlay {
     private FrameLayout transcript;private PlayerContentTabs contentTabs;private boolean seriesActive;private SeriesTitles seriesTitles;private PlayerSheet sheet;private enum SheetMode{NONE,CHANNEL}private SheetMode sheetMode=SheetMode.NONE;
     private RelatedPanel relatedPanel;
     private PlatformVideoPanel xRelated;
-    private CommunityPanel commentsPanel,channelPanel;private LinearLayout channelProfile;private FollowControl profileFollow;
+    private CommunityPanel commentsPanel,channelPanel;private LinearLayout channelProfile;private FollowControl profileFollow;private android.widget.Button profileFollowButton;
     private FollowControl channelFollow;private XInteractionControls xSocial;private XAccountPanel xProfile;
     private int contentPage;
 
@@ -1111,10 +1111,10 @@ final class PlayerOverlay {
             channelPanel=new CommunityPanel(host,false,media.ownerMid,raw->openOther(VideoOpenRequest.open(raw)));
             channelProfile=new LinearLayout(host);channelProfile.setOrientation(LinearLayout.VERTICAL);
             AuthorHeader header=new AuthorHeader(host);header.name.setText(media.author.isEmpty()?"Chủ kênh":media.author);header.bio.setVisibility(View.GONE);header.counts.setVisibility(View.GONE);
-            profileFollow=new FollowControl(host,media.ownerMid);header.actions.addView(profileFollow.button,new LinearLayout.LayoutParams(-1,-1));
+            profileFollow=channelFollow;profileFollowButton=new Button(host);profileFollowButton.setAllCaps(false);profileFollowButton.setTextSize(13);profileFollowButton.setText("Theo dõi");profileFollowButton.setOnClickListener(v->{if(profileFollow!=null)profileFollow.button.performClick();});header.actions.addView(profileFollowButton,new LinearLayout.LayoutParams(-1,-1));
             channelProfile.addView(header);channelProfile.addView(channelPanel.view,new LinearLayout.LayoutParams(-1,0,1));
         }
-        profileFollow.show();
+        if(profileFollow!=null){profileFollow.show();profileFollowButton.setText(profileFollow.button.getText());}
         transcriptShown=true;sheetMode=SheetMode.CHANNEL;contentTabs.cancel();contentTabs.sheetOpen(true);sheet.setHeadingAction(null);
         sheet.show("",channelProfile);channelPanel.show();layoutMode();
     }
@@ -1649,7 +1649,7 @@ final class PlayerOverlay {
         if(closed)return;suspendAutoPip();closing=true;closed=true;cancelMiniMotion();
         if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(playerPrefsListener);
         pinyin.cancel();if(xRelated!=null)xRelated.close();if(relatedPanel!=null)relatedPanel.close();if(playerTitle!=null)playerTitle.close();if(seriesTitles!=null)seriesTitles.close();
-        if(xSocial!=null)xSocial.close();if(xProfile!=null)xProfile.close();if(channelFollow!=null)channelFollow.close();if(profileFollow!=null)profileFollow.close();if(commentsPanel!=null)commentsPanel.close();if(channelPanel!=null)channelPanel.close();
+        if(xSocial!=null)xSocial.close();if(xProfile!=null)xProfile.close();if(channelFollow!=null)channelFollow.close();if(commentsPanel!=null)commentsPanel.close();if(channelPanel!=null)channelPanel.close();
         host.stopVoicePreview();ui.removeCallbacksAndMessages(null);
         if(opening!=null){opening.close();opening=null;}PlaybackService.disconnect(session,observer,retain);
     }
