@@ -35,7 +35,7 @@ PYJS
 runtime="$APP/build/runtime"
 rm -rf "$runtime"
 mkdir -p "$runtime/libs" "$runtime/assets" "$runtime/jni/arm64-v8a"
-cp "$BUILD"/{jsoup-android,mpv-slim,sherpa}.jar "$DEPS"/{okhttp,okio,coroutines-android}.jar "$runtime/libs/"
+cp "$BUILD"/{jsoup-android,mpv-slim,sherpa}.jar "$DEPS"/{okhttp,okio}.jar "$runtime/libs/"
 cp "$BUILD/libbilidub_g2p.so" "$runtime/jni/arm64-v8a/"
 cp "$BUILD/espeak/COPYING" "$runtime/assets/espeak-ng-COPYING.txt"
 unzip -p "$DEPS/mpv.aar" assets/cacert.pem > "$runtime/assets/cacert.pem"
