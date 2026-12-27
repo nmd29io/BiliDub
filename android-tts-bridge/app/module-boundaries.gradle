@@ -19,7 +19,7 @@ tasks.register('verifyModuleBoundaries') {
                 violations.add("Invalid module path: ${relative}")
             }
             def expected = prefix + (parts.size() == 2 ? '.' + parts[0] : '')
-            def code = f.text.replaceAll(/(?s)\/\*.*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/, ' ')
+            def code = f.text.replaceAll(/(?s)\/\*.*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'/, ' ')
             def declared = code =~ /(?m)^\s*package\s+([\w.]+)\s*;/
             if (!declared.find() || declared.group(1) != expected) {
                 violations.add("Incorrect package: ${relative} (expected ${expected})")
