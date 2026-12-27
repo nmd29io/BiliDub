@@ -67,3 +67,23 @@ Application ID io.nmd29.bilidub; namespace io.nmd29.wvttsbridge; minSdk 26. Grad
 Bilibili and X share discovery, video lists, author UI, social controls, comments and player sheets. PlatformCatalog and SocialProvider normalize endpoint results and account context; SocialRepository coalesces reads/writes and caches confirmed state per account/entity. X related-video requests have no verified endpoint; do not substitute author uploads.
 
 Player UI customization: [schema v1](player-ui.md). PlayerUiConfig validates bounded profile data and dispatches registered native actions; PlayerOverlay reparents only controls and keeps MPV, seek rail and session ownership intact.
+
+### P4 review checkpoint — narration and subtitle services
+Base: `review/v0.13.7-dynamic-ui` at `e09ffc7`. This checkpoint contains
+only P4 extraction; the earlier local P0–P3 commits are unavailable and
+must be reconstructed/integrated separately before a combined build.
+
+- `SubtitlePipeline` owns subtitle prefetch and ASR job lifetime; it shares
+  the existing service media lock, checks exact media/worker/account identity
+  and attaches cues to the same Playback instance.
+- `CueTranslation` owns the translator replacement, API-key lookup and
+  legacy/stable translation-cache keys. A render captures one translator
+  snapshot; completed translation remains associated with its cue context.
+- `NarrationRenderer` implements the existing Playback.Renderer contract and
+  applies speech rules only after emitting the untranslated-to-speech raw
+  translation. The scheduler, cue timing, MPV and audio output are unchanged.
+- `SpeechSynthesis` owns Android TTS generation, utterance IDs, engine
+  readiness, WAV cache and process-owned Piper integration. Service still
+  sequences startup and shutdown; backend close does not evict Piper.
+- Local JVM policy, SQLite, static and Java syntax checks passed.
+  Full Android type checking, signed CI build and device tests are pending.

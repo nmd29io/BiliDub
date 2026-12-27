@@ -366,14 +366,14 @@ print("PASS persistent shared settings, quick controls, CC toggle, live updates 
 bili=(java/'BiliSource.java').read_text()
 opening=(java/'MediaOpenCoordinator.java').read_text()
 prefetch=(java/'SubtitlePrefetch.java').read_text()
-svc=(java/'PlaybackService.java').read_text()
+svc=(java/'SubtitlePipeline.java').read_text()
 assert bili.index('early.accept(subtitleIdentity("/bangumi/') < bili.index('JSONObject result=playData(fetch,"player/web/playurl')
 assert bili.index('early.accept(subtitleIdentity("/video/') < bili.index('JSONObject result=playData(fetch,"player/wbi/playurl')
 assert 'session().wbiKey()' in bili and 'prefetch::start' in opening
 assert 'prefetch.start(data,"")' in opening and 'trace,prefetch)' in opening
 assert 'if(!adopted&&prefetch!=null)prefetch.close()' in opening
 assert 'new Thread(task,"bili-subtitles-prefetch").start()' in prefetch and 'task.cancel(true)' in prefetch
-assert 'JSONObject resolved=job.await()' in svc and 'nativeMedia!=expected||subtitleJob!=job' in svc
+assert 'JSONObject resolved=job.await()' in svc and 'nativeMedia.get()!=expected||subtitleJob!=job' in svc
 assert 'job.sameAccount()' in svc and 'expected.cid.equals(track.cid)' in svc
 print("PASS parallel CID-first subtitle handoff, single owner, cache path and cancellation guards")
 
@@ -552,3 +552,23 @@ assert 'BottomSheetDialog' in browse and 'UiStyle.transition(content)' in browse
 assert 'ChipGroup' in overlay and 'layers.setSingleSelection(false)' in overlay
 assert 'NativeMotion.enabled()' in (java/'UiStyle.java').read_text()
 print('PASS recycled streams, separate profile/settings, motion guard and independent transcript chips')
+
+# P4: extraction keeps one owner for each pipeline, use existing locks and immutable translation context.
+service=(java/'PlaybackService.java').read_text()
+subtitle=(java/'SubtitlePipeline.java').read_text()
+translation=(java/'CueTranslation.java').read_text()
+narration=(java/'NarrationRenderer.java').read_text()
+synthesis=(java/'SpeechSynthesis.java').read_text()
+assert 'new SubtitlePipeline(this,nativeLock,()->running,()->nativeMedia,playback,translation)' in service
+assert 'private AsrJob asrJob' not in service and 'private SubtitlePrefetch subtitleJob' not in service
+assert 'nativeMedia.get()!=expected||subtitleJob!=job' in subtitle and 'expected.cid.equals(track.cid)' in subtitle
+assert 'running.getAsBoolean()&&nativeMedia.get()==media&&asrJob==null' in subtitle
+assert 'nativeMedia.get()!=media||subtitleJob!=null||media.subtitlePending' in subtitle
+assert 'new NarrationRenderer(translation,speech,()->speechRules)' in service
+assert 'translated.accept(text);' in narration and narration.index('translated.accept(text);')<narration.index('rules.apply(text)')<narration.index('synthesis.synthesize(language,text,ctx,config)')
+assert 'ctx.keys' in translation and 'disk.cues(scope,ctx.keys,output)' in translation and 'disk.translations(legacy,ctx.index,output)' in translation
+assert 'gen!=engineGeneration' in synthesis and 'p.id.equals(id)' in synthesis and 't!=engine' in synthesis
+assert 'sherpa-piper-v1' in synthesis and 'AndroidTtsFiles.cacheKey' in synthesis
+assert 'speech.beginClose()' in service and 'speech.close()' in service
+assert 'new TextToSpeech(' not in service and 'new Softsub(' not in service and 'new AsrJob(' not in service
+print('PASS P4 subtitle, translation and synthesis ownership, identity, cache and shutdown wiring')
