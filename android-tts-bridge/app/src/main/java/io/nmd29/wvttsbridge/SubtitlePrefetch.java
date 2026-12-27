@@ -25,12 +25,12 @@ final class SubtitlePrefetch implements AutoCloseable {
             long started=SystemClock.elapsedRealtime();
             try{
                 if(!sameAccount())throw new IOException("Tài khoản đã thay đổi");
-                BridgeLog.add("Phụ đề · bắt đầu tải song song");
+                BridgeLog.add("Phụ đề · kiểm tra nguồn song song");
                 JSONObject track=source.resolveSubtitles(identity,BridgeLog::add,key);
                 if(!sameAccount())throw new IOException("Tài khoản đã thay đổi");
-                BridgeLog.add("Phụ đề · hoàn tất sau "+(SystemClock.elapsedRealtime()-started)+" ms");
+                BridgeLog.add("Phụ đề · kiểm tra nguồn hoàn tất sau "+(SystemClock.elapsedRealtime()-started)+" ms");
                 return track;
-            }finally{source.close();trace.inc(SessionTrace.Count.SUB_END);}
+            }catch(Exception e){BridgeLog.add("Phụ đề · kiểm tra nguồn bị gián đoạn hoặc lỗi · "+e.getClass().getSimpleName());throw e;}finally{source.close();trace.inc(SessionTrace.Count.SUB_END);}
         });
         new Thread(task,"bili-subtitles-prefetch").start();
     }
