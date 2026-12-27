@@ -16,6 +16,8 @@ final class MediaSourceResolver {
     private final BiliSource source;
     private volatile XSource xResolver;
     private volatile SubtitlePrefetch prefetch;
+    private String resolvedScope;
+    private boolean resolvedX;
     MediaSourceResolver(Context app,String raw,SessionTrace trace)throws Exception{
         this.app=app;this.raw=raw;this.trace=trace;
         PreferenceStore prefs=new AndroidPreferenceStore(app);
@@ -27,13 +29,13 @@ final class MediaSourceResolver {
     JSONObject resolve(BooleanSupplier canceled,long started)throws Exception{
         String scope=BiliAccountStore.feedScope(app);long generation=StreamCache.epoch();
         String qualityScope=scope+":qn="+StreamQuality.requestQn(preference);
-        boolean x=VideoLink.isX(raw);
+        boolean x=VideoLink.isX(raw);resolvedX=x;resolvedScope=scope;
         if(!x&&!web){prefetch=new SubtitlePrefetch(app,scope,trace);}
         if(canceled.getAsBoolean())return null;
         JSONObject data=x||web?null:StreamCache.get(qualityScope,raw,System.currentTimeMillis());
         if(web){data=prepared.payload();}
         else if(x){
-            String xScope=XSessionStore.scope(app);
+            String xScope=XSessionStore.scope(app);resolvedScope=xScope;
             XSession xSession=XSessionStore.read(app);
             try(XSource xs=new XSource(xSession)){xResolver=xs;if(canceled.getAsBoolean())return null;data=xs.resolve(raw,xLowQuality);}finally{xResolver=null;}
             if(!xScope.equals(XSessionStore.scope(app)))throw new java.io.IOException("X · tài khoản đã thay đổi");
@@ -45,6 +47,12 @@ final class MediaSourceResolver {
         if(!x&&!web&&!scope.equals(BiliAccountStore.feedScope(app)))throw new java.io.IOException("Tài khoản đã thay đổi");
         if(canceled.getAsBoolean())return null;
         return data;
+    }
+    // Recheck after waiting for service/history; a resolver may have finished under an old account.
+    void checkAccount()throws java.io.IOException{
+        if(web)return;
+        if(resolvedScope==null||!resolvedScope.equals(resolvedX?XSessionStore.scope(app):BiliAccountStore.feedScope(app)))
+            throw new java.io.IOException("Tài khoản đã thay đổi");
     }
     SubtitlePrefetch prefetch(){return prefetch;}
     void closeNetwork(){if(source!=null)source.close();XSource x=xResolver;if(x!=null)x.close();}

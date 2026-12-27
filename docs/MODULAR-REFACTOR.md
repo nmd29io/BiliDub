@@ -98,3 +98,17 @@ GitHub review checkpoint branch is excluded from push CI.
 - Verification: module audit, static regression, SQLite history restore and
   cache migration, independent JVM policy tests, Java syntax parse. No APK
   compile, signing or runtime verification. Build remains a separate gate.
+
+## P8 integration candidate
+- Base main: 0.13.6 (8476675); keep the original 0.13.7 review version/code 147.
+- Revalidate the resolved platform account after service readiness and the prior
+  history flush, immediately before accepting the new media. Update the dynamic
+  voice-mute state when volume preferences change on another surface.
+- CI now runs the source/module audit, static and SQLite regressions before
+  the expensive Android build. Add full-application tests for open/resume/
+  restart, history view model and resume identity to the compact build.
+- Local checks: independent JVM policies, static, history restore, SQLite
+  migration, source parse and shell syntax. Android compile/signing and
+  runtime remain separate gates.
+- Dedicated review/v0.13.7-modular-final gets the consolidated build; existing
+  review/p4-recovery remains excluded from push CI. No main merge or tag.

@@ -1,7 +1,7 @@
 name: BiliDub Base
 on:
   push:
-    branches: [main, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
+    branches: [main, review/v0.13.7-modular-final, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
     tags: ['v*']
     paths-ignore: ['**/*.md']
   workflow_dispatch:
@@ -71,6 +71,11 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VideoLayoutTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SocialRepositoryTest
           python3 tests/history-restore-test.py
+      - name: Verify module boundaries and storage regressions before Android build
+        run: |
+          python3 tools/audit-modules.py
+          python3 tests/single-activity-test.py
+          python3 tests/cache-sqlite-test.py
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:

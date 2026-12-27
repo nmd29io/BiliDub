@@ -41,6 +41,7 @@ final class MediaOpenCoordinator implements MediaOpenAccess.Job {
                     HistoryRecorder.afterPending(history::countDown);
                     if(!history.await(3,java.util.concurrent.TimeUnit.SECONDS)){if(canceled)return;throw new java.io.IOException("Chưa đóng được lịch sử phiên trước");}
                     if(canceled)return;
+                    source.checkAccount();
                     String accepted=PlaybackService.acceptShared(data,()->canceled,trace,source.prefetch());
                     adopted=true;
                     NativeMedia current=PlaybackService.currentMedia();

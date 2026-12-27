@@ -596,3 +596,9 @@ assert 'CoverLoader.bindCachedBili(image,e.cover)' in overlay and 'v.setImageBit
 assert 'WebStreamDialog.showEpisode(host,media,e,host::openLink)' in overlay
 assert 'PlayerSessionPort.AUDIO_ONLY' in picture and 'PlayerSessionPort.AUDIO_ONLY' in service
 print('PASS P7 live history identity, cached previews and stable PiP action protocol')
+
+# P8: account is revalidated after waiting for history/service and dynamic state follows settings.
+assert opening.index('HistoryRecorder.afterPending') < opening.index('source.checkAccount()') < opening.index('PlaybackService.acceptShared')
+assert 'resolvedX?XSessionStore.scope(app):BiliAccountStore.feedScope(app)' in resolution
+assert 'if(PreferenceStore.VOICE_VOLUME.matches(key))refreshDynamicState();' in overlay
+print('PASS P8 final account fence and live voice state')

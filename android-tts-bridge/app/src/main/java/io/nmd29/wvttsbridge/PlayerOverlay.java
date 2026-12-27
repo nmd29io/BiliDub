@@ -891,6 +891,7 @@ final class PlayerOverlay {
             showCaptions=prefs.get(PreferenceStore.CAPTIONS);subIcon.crossed(!showCaptions);refreshDynamicState();
             caption.setVisibility(showCaptions&&!mini&&!pipChromeHidden()&&caption.length()>0?View.VISIBLE:View.GONE);
         }
+        if(PreferenceStore.VOICE_VOLUME.matches(key))refreshDynamicState();
         if(PreferenceStore.CAPTION_SIZE.matches(key)){caption.setTextSize(prefs.get(PreferenceStore.CAPTION_SIZE));updateCaptionPosition();}
         if(PreferenceStore.CAPTION_OFFSET.matches(key))updateCaptionPosition();
         if(PreferenceStore.FLOATING_MINI.matches(key)&&mini&&!pipChromeHidden()){
