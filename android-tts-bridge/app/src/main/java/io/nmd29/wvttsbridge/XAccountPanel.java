@@ -18,10 +18,7 @@ final class XAccountPanel implements AutoCloseable {
     private XTimeline.Mode mode=XTimeline.Mode.PROFILE;
     XAccountPanel(Activity host,String handle,Consumer<String> open){
         this.host=host;this.open=open;view=new LinearLayout(host);view.setOrientation(1);
-        LinearLayout head=new LinearLayout(host);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(10),dp(4),dp(10),0);view.addView(head);avatar=new ImageView(host);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);head.addView(avatar,new LinearLayout.LayoutParams(dp(44),dp(44)));name=new TextView(host);name.setTextSize(18);name.setPadding(dp(10),0,0,0);head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
-        bio=new TextView(host);bio.setPadding(dp(10),0,dp(10),0);bio.setMaxLines(2);view.addView(bio);
-        counts=new TextView(host);counts.setPadding(dp(10),0,dp(10),0);view.addView(counts);
-        actions=new LinearLayout(host);head.addView(actions,new LinearLayout.LayoutParams(dp(112),dp(44)));
+        AuthorHeader header=new AuthorHeader(host);view.addView(header);avatar=header.avatar;name=header.name;bio=header.bio;counts=header.counts;actions=header.actions;
         tabs=new LinearLayout(host);view.addView(tabs);
         list=new PlatformVideoPanel(host,XTimeline.Mode.PROFILE,r->{if(!r.url().isEmpty())open.accept(r.url());else if(!r.handle().isEmpty())selectProfile(r.handle());});
         view.addView(list.view,new LinearLayout.LayoutParams(-1,0,1));
