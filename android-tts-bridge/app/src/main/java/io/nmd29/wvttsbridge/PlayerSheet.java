@@ -16,16 +16,16 @@ final class PlayerSheet extends LinearLayout {
     void setSelectionActive(boolean value){selecting=value;}
     PlayerSheet(Context c,Runnable dismiss){
         super(c);this.dismiss=dismiss;setOrientation(VERTICAL);
-        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(UiStyle.bg(c));float r=dp(12);bg.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});setBackground(bg);setClipToOutline(false);
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(UiStyle.bg(c));float r=dp(24);bg.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});setBackground(bg);setClipToOutline(false);
         setClickable(true);setFocusable(true);
         LinearLayout header=new LinearLayout(c);header.setOrientation(VERTICAL);header.setGravity(Gravity.CENTER_HORIZONTAL);
         View handle=new View(c);handle.setBackground(UiStyle.rounded(c,0xff78838b,3));
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(36),dp(4));hp.topMargin=dp(9);hp.bottomMargin=dp(5);header.addView(handle,hp);
-        title=new TextView(c);title.setTextSize(16);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setMaxLines(2);title.setPadding(dp(12),dp(5),dp(12),dp(8));LinearLayout headingRow=new LinearLayout(c);headingRow.setGravity(Gravity.CENTER_VERTICAL);
+        title=new TextView(c);title.setTextSize(18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setMaxLines(2);title.setPadding(dp(12),dp(5),dp(12),dp(8));LinearLayout headingRow=new LinearLayout(c);headingRow.setGravity(Gravity.CENTER_VERTICAL);
         headingRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         action=new PlayerIconButton(c,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");
         action.setTextColor(UiStyle.accent(c));action.setBackgroundColor(android.graphics.Color.TRANSPARENT);action.setVisibility(GONE);
-        headingRow.addView(action,new LinearLayout.LayoutParams(dp(48),dp(44)));header.addView(headingRow,new LinearLayout.LayoutParams(-1,-2));
+        headingRow.addView(action,new LinearLayout.LayoutParams(dp(48),dp(48)));header.addView(headingRow,new LinearLayout.LayoutParams(-1,-2));
         header.setContentDescription("Kéo xuống hoặc chạm để đóng");header.setOnClickListener(v->dismiss.run());
         header.setOnTouchListener(new OnTouchListener(){float down;public boolean onTouch(View v,MotionEvent e){
             switch(e.getActionMasked()){

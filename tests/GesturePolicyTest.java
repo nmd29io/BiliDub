@@ -68,13 +68,24 @@ final class GesturePolicyTest {
         check(GesturePolicy.tabOffset(0,200,200)==0);
         check(GesturePolicy.tabOffset(300,120,200)==220);
         check(GesturePolicy.tabOffset(600,64,200)==464);
+        check(FloatingMiniPolicy.scaledWidth(180,1,360,680,false)==180);
+        check(FloatingMiniPolicy.scaledWidth(180,.1f,360,680,false)==135);
+        check(FloatingMiniPolicy.scaledWidth(180,3,320,680,false)==320);
+        check(FloatingMiniPolicy.scaledWidth(180,2,320,270,true)==270);
         check(FloatingMiniPolicy.flingRight(20,120,400,1350));
         check(!FloatingMiniPolicy.flingRight(250,120,400,-1400));
-        check(FloatingMiniPolicy.dismissDown(4,40,0,1200,1));
-        check(FloatingMiniPolicy.dismissDown(2,110,0,0,1));
-        check(!FloatingMiniPolicy.dismissDown(90,45,1200,900,1));
-        check(!FloatingMiniPolicy.dismissDown(2,10,0,1300,1));
-        check(!FloatingMiniPolicy.dismissDown(2,100,0,-950,1));
+        // Any downward travel/speed within the screen must move the mini, not close it.
+        check(!FloatingMiniPolicy.dismissDown(4,40,340,120,800,6));
+        check(!FloatingMiniPolicy.dismissDown(2,500,600,120,800,6)); // normal bottom dock
+        check(!FloatingMiniPolicy.dismissDown(2,579,679,120,800,6)); // 1px before edge
+        check(FloatingMiniPolicy.dismissDown(2,580,680,120,800,6)); // exact bottom edge
+        check(FloatingMiniPolicy.dismissDown(2,110,710,120,800,6)); // past edge from dock
+        check(!FloatingMiniPolicy.dismissDown(90,45,700,120,800,6)); // horizontal swipe
+        check(!FloatingMiniPolicy.dismissDown(2,-10,710,120,800,6)); // upward
+        check(!FloatingMiniPolicy.dismissDown(2,4,710,120,800,6)); // tap/slop
+        check(!FloatingMiniPolicy.dismissDown(0,300,600,180,800,6)); // portrait video
+        check(FloatingMiniPolicy.dismissDown(0,320,620,180,800,6));
+        check(!FloatingMiniPolicy.dismissDown(0,20,20,0,800,6)); // not laid out
         check(GesturePolicy.draggedHeight(600,-175,220,600)==425);
         check(GesturePolicy.draggedHeight(600,-700,220,600)==220);
         check(GesturePolicy.draggedHeight(220,800,220,600)==600);

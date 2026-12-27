@@ -9,6 +9,8 @@ import java.util.*;
 import java.io.File;
 
 public final class PiperModelsActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(UiStyle.themed(base));}
+
     private static final int MODEL=70,CONFIG=71,LEXICONS=72;
     private Uri modelUri,configUri;
     private LinearLayout body;private Button modelButton,configButton,importButton,lexiconButton;
@@ -20,7 +22,7 @@ public final class PiperModelsActivity extends Activity {
     private android.media.MediaPlayer samplePlayer;private AlertDialog sampleDialog;private String sampleInfo;
     private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
     @Override protected void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);UiStyle.window(this);
 
         if(state!=null){modelUri=state.getParcelable("model");configUri=state.getParcelable("config");}
         render();
@@ -35,10 +37,10 @@ public final class PiperModelsActivity extends Activity {
     }
     private void openPiper(){try{Intent i=getPackageManager().getLaunchIntentForPackage("dev.ihorshevchuk.piper");if(i!=null){startActivity(i);return;}}catch(Exception ignored){}TtsChoices.installPiper(this);}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private Button button(String title,Runnable fn){Button b=new Button(this);b.setAllCaps(false);b.setText(title);b.setOnClickListener(v->fn.run());return b;}
+    private Button button(String title,Runnable fn){Button b=new Button(this);b.setAllCaps(false);UiStyle.button(b,true);b.setMinHeight(dp(48));b.setText(title);b.setOnClickListener(v->fn.run());return b;}
     private TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);return t;}
     private void render(){
-        ScrollView scroll=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(16),dp(16),dp(16));scroll.addView(body);setContentView(scroll);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(16),dp(16),dp(16));scroll.addView(body);setContentView(scroll);
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView h=text("Model Piper",24);h.setTypeface(null,android.graphics.Typeface.BOLD);header.addView(h,new LinearLayout.LayoutParams(0,-2,1));header.addView(button("Đóng",this::finish));body.addView(header);
         body.addView(text("Model offline · ONNX + JSON gốc",14));

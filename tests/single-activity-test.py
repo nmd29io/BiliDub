@@ -517,3 +517,11 @@ assert 'prefetched.size()<2' in checks and 'feedIdentity(item,true)' in bili
 assert 'SubtitleStatus.read(accountContext,scope,info.bvid,info.aid,info.cid,info.part)' in bili
 assert 'URL_TTL=2*60*1000L' in status and 'put("time",r.time)' in status and 'put("url"' not in status
 print('PASS visible-card subtitle probing, bounded raw prefetch, account/part hints and no persisted URLs')
+
+# 0.13: only the committed Bilibili following page may open its feed.
+assert 'FOLLOWING=1,HISTORY=2,SETTINGS=3' in browse and 'browsePageV2' in browse
+assert 'FeedPanel.following(' in browse and 'if(!followingOnly)edit.putString' in feed
+assert 'FeedPanel.following(' not in browse.split('private View pagePreview(')[1].split('private void dragPage(')[0]
+assert 'surface.getHolder().setFixedSize' in overlay and 'surface.getHolder().setSizeFromLayout()' in overlay
+assert 'pinch.onTouchEvent(e)' in overlay and 'videoRoot.getHeight(),shell.getHeight(),dp(6)' in overlay
+print('PASS navigation migration, following isolation and inline buffer wiring')

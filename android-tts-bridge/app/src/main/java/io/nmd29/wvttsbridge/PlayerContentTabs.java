@@ -39,7 +39,7 @@ final class PlayerContentTabs extends LinearLayout {
             label.setSingleLine(true);label.setContentDescription("Chép lời".equals(names[i])?"Bản chép lời":label.getText());label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setOnClickListener(v->{beforeSelect.run();select(index);});
             buttons.addView(label,new LayoutParams(0,-1,1));
         }
-        indicator=new View(c);indicator.setBackgroundColor(UiStyle.accent(c));rail.addView(indicator,new FrameLayout.LayoutParams(1,dp(2),Gravity.BOTTOM|Gravity.LEFT));
+        indicator=new View(c);indicator.setBackground(UiStyle.rounded(c,UiStyle.accent(c),3));rail.addView(indicator,new FrameLayout.LayoutParams(1,dp(3),Gravity.BOTTOM|Gravity.LEFT));
         body=new FrameLayout(c);addView(body,new LayoutParams(-1,0,1));
         pager=new SwipePager(c,new SwipePager.Host(){
             public boolean canStart(int direction,float x,float y){int next=active+direction;if(next<0||next>=pages.length)return false;begin(next);return true;}

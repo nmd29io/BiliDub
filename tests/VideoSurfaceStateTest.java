@@ -19,7 +19,22 @@ final class VideoSurfaceStateTest {
         check(!state.destroyed(next)&&!state.resize(next,100,100));
         long recreated=state.created(b);
         check(recreated>next&&state.snapshot().width==0);
-        System.out.println("PASS Surface generation, stale callback and immutable geometry");
+        // Inline player and mini use one fixed buffer, irrespective of view geometry.
+        VideoSurfaceState.Size buffer=VideoSurfaceState.inlineBuffer(1080,1800,false);
+        check(buffer.width==1080&&buffer.height==607);
+        check(state.resize(recreated,buffer.width,buffer.height));
+        VideoSurfaceState.Size mini=VideoSurfaceState.fit(480,270,buffer.width,buffer.height);
+        check(mini.width==480&&mini.height==269);
+        check(!state.resize(recreated,buffer.width,buffer.height));
+        check(state.snapshot().generation==recreated&&state.snapshot().surface==b);
+        VideoSurfaceState.Size portrait=VideoSurfaceState.inlineBuffer(1080,1600,true);
+        check(portrait.width==900&&portrait.height==1600);
+        VideoSurfaceState.Size compact=VideoSurfaceState.fit(1080,607,portrait.width,portrait.height);
+        check(compact.width==341&&compact.height==607);
+        VideoSurfaceState.Size portraitMini=VideoSurfaceState.fit(270,480,portrait.width,portrait.height);
+        check(portraitMini.width==270&&portraitMini.height==480);
+        check(VideoSurfaceState.fit(0,300,16,9).width==0);
+        System.out.println("PASS Surface generation, stale callbacks, stable buffer and aspect-fit geometry");
     }
 }
 

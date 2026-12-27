@@ -10,7 +10,7 @@ final class HomePanel {
     final Activity a; final ScrollView view; final LinearLayout body;
     final TextView translationFeedback,ttsFeedback;
     final TextView translator,engine,voice,account,xAccount;
-    private final TextView asrSummary,translationSummary,voiceSummary;
+    private final TextView profile,asrSummary,translationSummary,voiceSummary;
     private final LinearLayout menu,systemTts;
     private LinearLayout target,activePage;
     private int menuScroll;
@@ -27,11 +27,14 @@ final class HomePanel {
     private static final String[] QUALITY_LABELS={"Tự động","8K","Dolby Vision","HDR","4K","1080p60","1080p+","1080p","720p60","720p","480p","360p","240p"};
     HomePanel(Activity a,Runnable preview,Runnable translateTest){
         this.a=a;prefs=TtsChoices.prefs(a);
-        android.util.TypedValue v=new android.util.TypedValue();
-        a.getTheme().resolveAttribute(android.R.attr.colorAccent,v,true);accent=v.data;
+        accent=UiStyle.accent(a);
         view=new ScrollView(a);view.setFillViewport(true);
         body=new LinearLayout(a);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(18),dp(16),dp(18));view.addView(body);
         menu=column();body.addView(menu);target=menu;
+        profile=new TextView(a);profile.setTextSize(17);profile.setTypeface(null,Typeface.BOLD);
+        profile.setTextColor(accent);profile.setPadding(dp(16),dp(18),dp(16),dp(18));
+        profile.setBackground(UiStyle.ripple(a,UiStyle.surface(a),20));menu.addView(profile);
+        profile.setOnClickListener(x->a.startActivity(new android.content.Intent(a,BiliAccountActivity.class)));
         group("Tài khoản và nền tảng","Bilibili · X");
         section("Bilibili");
         account=row("Tài khoản Bilibili",()->a.startActivity(new android.content.Intent(a,BiliAccountActivity.class)));
@@ -79,21 +82,38 @@ final class HomePanel {
 
         group("Dữ liệu và bộ nhớ","Lịch sử, runtime, model, cache");
         row("Lịch sử xem",()->HistoryOptions.show(a)).setText("Quản lý");
-        row("Quản lý runtime và model",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class))).setText("MPV · Piper · Sherpa");
+        row("Quản lý runtime và model",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class))).setText("MPV · Sherpa · eSpeak");
         row("Quản lý bộ nhớ",()->CacheOptions.show(a)).setText("Quản lý");
         row("Model trong RAM",()->ModelMemory.show(a)).setText("Nạp / giải phóng");
 
+        TextView appearance=category("Giao diện",UiStyle.THEMES[UiStyle.theme(a)],()->chooseTheme());
+        appearance.setTag("theme");
         group("Chẩn đoán","Nhật ký, kiểm tra lỗi");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
         deepDiagnostics=toggle("Chẩn đoán sâu · từ video tiếp theo",SessionTrace.PREF,false);
+        category("Thông tin ứng dụng","BiliDub · phiên bản và giấy phép",()->{
+            String version="";
+            try{version=a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}catch(Exception ignored){}
+            new PlayerDialogs.Builder(a).setTitle("BiliDub "+version).setMessage("MPV · Sherpa-ONNX · eSpeak NG · PiperHub")
+                .setPositiveButton("Mã nguồn và giấy phép",(d,i)->{try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/nmd29io/BiliDub")));}catch(android.content.ActivityNotFoundException missing){Toast.makeText(a,"Không tìm thấy trình duyệt",Toast.LENGTH_SHORT).show();}})
+                .setNegativeButton("Đóng",null).show();
+        });
         refresh();
+    }
+    private void chooseTheme(){
+        new PlayerDialogs.Builder(a).setTitle("Giao diện").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
+            d.dismiss();if(i==UiStyle.theme(a))return;
+            prefs.edit().putInt("uiTheme",i).apply();
+            TextView summary=menu.findViewWithTag("theme");summary.setText(UiStyle.THEMES[i]);
+            Toast.makeText(a,"Áp dụng khi mở lại ứng dụng",Toast.LENGTH_SHORT).show();
+        }).setNegativeButton("Hủy",null).show();
     }
     private LinearLayout column(){LinearLayout box=new LinearLayout(a);box.setOrientation(LinearLayout.VERTICAL);return box;}
     private TextView category(String label,String description,Runnable action){
-        LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(66));row.setPadding(0,dp(8),0,dp(8));
+        LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(66));row.setPadding(dp(12),dp(10),dp(12),dp(10));
         LinearLayout info=column();TextView name=new TextView(a);name.setText(label);name.setTextSize(17);info.addView(name);
-        TextView summary=new TextView(a);summary.setText(description);summary.setTextSize(13);summary.setMaxLines(2);info.addView(summary);
-        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));chevron(row);clickable(row,action);menu.addView(row);divider(menu);return summary;
+        TextView summary=new TextView(a);summary.setText(description);summary.setTextSize(13);summary.setAlpha(.78f);summary.setPadding(0,dp(3),0,0);summary.setMaxLines(2);info.addView(summary);
+        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));chevron(row);clickable(row,action);row.setBackground(UiStyle.ripple(a,UiStyle.surface(a),16));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);menu.addView(row,lp);return summary;
     }
     private TextView group(String name,String description){
         LinearLayout page=column();page.setVisibility(View.GONE);body.addView(page);
@@ -195,7 +215,7 @@ final class HomePanel {
     private void message(TextView target,String text){target.setText(text);target.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);}
     void translationMessage(String text){message(translationFeedback,text);}
     void message(String text){message(ttsFeedback,text);}
-    void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));xAccount.setText(XAccountOptions.label(a));xQuality.setText(prefs.getBoolean("xLowQuality",false)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
+    void refresh(){deepDiagnostics.setChecked(prefs.getBoolean(SessionTrace.PREF,false));autoPip.setChecked(prefs.getBoolean(BackgroundPolicy.AUTO_PIP,true));backgroundAudio.setChecked(prefs.getBoolean(BackgroundPolicy.AUDIO,true));account.setText(BiliAccountStore.label(a));profile.setText("Bilibili   ·   "+account.getText());xAccount.setText(XAccountOptions.label(a));xQuality.setText(prefs.getBoolean("xLowQuality",false)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+("stv".equals(cfg.provider)&&cfg.translate&&cfg.stvDoh?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
         engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
         systemTts.setVisibility(PiperModels.ENGINE.equals(prefs.getString("ttsEngine",""))?View.GONE:View.VISIBLE);
         translationSummary.setText(translator.getText());voiceSummary.setText(engine.getText()+" · "+voice.getText());

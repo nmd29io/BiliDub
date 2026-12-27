@@ -2,6 +2,10 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.13.0
+- Four destinations, dedicated Bilibili following feed, updated cards, search, transcript, account and model screens. Add system/light/dark/AMOLED choices and Android 12+ accent colors.
+- Pinch the floating player to resize. Drag down to move and release against the bottom to close. Keep the inline video buffer across mini transitions.
+
 ## v0.12.71
 - Convert installed, downloaded and imported Piper voices once for Sherpa. Validate synthesis before atomic replacement. Reuse converted weights and tokens across restarts.
 - Remove the old JNI adapter and retire only the two legacy Piper libraries. Preserve eSpeak, PiperHub source hashes, selected voices and speaker IDs.

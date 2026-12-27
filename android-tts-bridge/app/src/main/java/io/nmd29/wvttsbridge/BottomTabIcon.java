@@ -27,13 +27,14 @@ final class BottomTabIcon extends Drawable {
             Path p=new Path();p.moveTo(3,3);p.lineTo(3,9);p.lineTo(9,9);c.drawPath(p,paint);
             c.drawLine(12,7,12,12,paint);c.drawLine(12,12,16,14,paint);
         }else{
-            Path gear=new Path();
-            for(int i=0;i<32;i++){
-                double angle=i*Math.PI/16-Math.PI/2;float r=(i%4==0||i%4==3)?10:7.7f;
-                float x=12+(float)Math.cos(angle)*r,y=12+(float)Math.sin(angle)*r;
-                if(i==0)gear.moveTo(x,y);else gear.lineTo(x,y);
+            if(tab==BrowsePanel.FOLLOWING){
+                c.drawRoundRect(2,6,22,21,3,3,paint);
+                c.drawLine(6,2,18,2,paint);
+                Path triangle=new Path();triangle.moveTo(10,10);triangle.lineTo(15,13.5f);triangle.lineTo(10,17);triangle.close();c.drawPath(triangle,paint);
+            }else{
+                c.drawCircle(12,7,4,paint);
+                c.drawArc(3,14,21,28,180,180,false,paint);
             }
-            gear.close();c.drawPath(gear,paint);c.drawCircle(12,12,3.2f,paint);
         }
         c.restore();
     }

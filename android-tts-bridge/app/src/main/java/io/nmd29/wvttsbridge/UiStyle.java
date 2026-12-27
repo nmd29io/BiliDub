@@ -7,13 +7,36 @@ import android.content.res.ColorStateList;
 import android.view.View;
 import android.widget.*;
 final class UiStyle {
+    static final String[] THEMES={"Theo hệ thống","Sáng","Tối","AMOLED"};
+    static int theme(Context c){return Math.max(0,Math.min(3,TtsChoices.prefs(c).getInt("uiTheme",0)));}
+    static Context themed(Context base){
+        int mode=theme(base);if(mode==0)return base;
+        Configuration cfg=new Configuration();
+        cfg.uiMode=(cfg.uiMode&~Configuration.UI_MODE_NIGHT_MASK)|
+            (mode==1?Configuration.UI_MODE_NIGHT_NO:Configuration.UI_MODE_NIGHT_YES);
+        return base.createConfigurationContext(cfg);
+    }
+    static void window(android.app.Activity a){
+        int color=bg(a);
+        a.getWindow().setStatusBarColor(color);a.getWindow().setNavigationBarColor(color);
+        View decor=a.getWindow().getDecorView();
+        int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(dark(a)?decor.getSystemUiVisibility()&~flags:decor.getSystemUiVisibility()|flags);
+        a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
+    }
+    static void field(EditText field){
+        Context c=field.getContext();field.setTextSize(15);field.setMinHeight(dp(c,48));
+        field.setBackground(rounded(c,surface(c),24));field.setPadding(dp(c,16),dp(c,6),dp(c,14),dp(c,6));
+    }
     static boolean dark(Context c){return (c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
-    static int bg(Context c){return dark(c)?0xff14171b:0xfff8fafb;}
-    static int surface(Context c){return dark(c)?0xff20262b:0xffeaf0f1;}
-    static int accent(Context c){return dark(c)?0xff82d7ca:0xff146d63;}
+    static int bg(Context c){return dark(c)?(theme(c)==3?0xff000000:0xff111417):0xfff8fafb;}
+    static int surface(Context c){return dark(c)?0xff23292e:0xffe8eff1;}
+    static int accent(Context c){
+        if(android.os.Build.VERSION.SDK_INT>=31)return c.getColor(dark(c)?android.R.color.system_accent1_200:android.R.color.system_accent1_700);
+        return dark(c)?0xff82d7ca:0xff146d63;}
     static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
     static GradientDrawable rounded(Context c,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}
-    static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),8));v.setClipToOutline(true);}
+    static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}
     static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(ColorStateList.valueOf(dark(c)?0x3382d7ca:0x26146d63),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
     static void button(Button b,boolean selected){Context c=b.getContext();b.setBackground(ripple(c,selected?surface(c):0x00000000,12));b.setTextColor(selected?accent(c):(dark(c)?0xffe4e9ea:0xff354044));}
 }

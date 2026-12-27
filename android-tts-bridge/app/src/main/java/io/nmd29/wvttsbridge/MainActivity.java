@@ -6,6 +6,8 @@ import android.os.Bundle;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(UiStyle.themed(base));}
+
     static final String ACTION_RETURN_HOME="io.nmd29.bilidub.RETURN_HOME";
     private HomePanel home;
     private BrowsePanel browse;
@@ -82,7 +84,7 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);receiveShare(intent);}
 
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);UiStyle.window(this);
         voicePreview=new TtsPreview(this);
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
         browse=new BrowsePanel(this,home,this::openLink);root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);

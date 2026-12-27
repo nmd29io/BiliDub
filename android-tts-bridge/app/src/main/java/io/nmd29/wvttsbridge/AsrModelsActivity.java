@@ -9,16 +9,18 @@ import java.util.*;
 import java.io.*;
 
 public final class AsrModelsActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(UiStyle.themed(base));}
+
     private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private final PiperCatalog.JobSlot slot=new PiperCatalog.JobSlot();
     private AlertDialog loading;
     private TextView message;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private TextView text(String s,int size){TextView t=new TextView(this);t.setTextSize(size);t.setText(s);return t;}
-    private Button button(String s,Runnable r){Button b=new Button(this);b.setAllCaps(false);b.setText(s);b.setOnClickListener(v->r.run());return b;}
-    @Override protected void onCreate(Bundle b){super.onCreate(b);render("");}
+    private Button button(String s,Runnable r){Button b=new Button(this);b.setAllCaps(false);UiStyle.button(b,true);b.setMinHeight(dp(48));b.setText(s);b.setOnClickListener(v->r.run());return b;}
+    @Override protected void onCreate(Bundle b){super.onCreate(b);UiStyle.window(this);render("");}
     private void render(String note){
-        ScrollView scroll=new ScrollView(this);LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(16),dp(18),dp(16),dp(16));scroll.addView(body);setContentView(scroll);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(16),dp(18),dp(16),dp(16));scroll.addView(body);setContentView(scroll);
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=text("Nhận dạng âm thanh",24);title.setTypeface(null,android.graphics.Typeface.BOLD);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));head.addView(button("Đóng",this::finish));body.addView(head);
         body.addView(text("Tự nhận dạng khi video không có phụ đề · cấu hình áp dụng từ video tiếp theo",14));

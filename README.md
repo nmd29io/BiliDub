@@ -4,12 +4,16 @@ Native Android player for Bilibili and supported public X/Twitter videos with Vi
 
 **Latest release:** [Download signed Base APK](https://github.com/nmd29io/BiliDub/releases/latest) · Android 8.0+ · ARM64
 
+## Navigation
+
+Khám phá · Theo dõi (Bilibili) · Thư viện · Cá nhân. Open Cá nhân → Giao diện for system, light, dark or AMOLED mode. Reopen the app to apply. Explore defaults to two columns when no layout is saved.
+
 ## Features
 
 - Native MPV video playback, Explore, search, related videos, series and watch history.
 - Portrait/landscape fullscreen (hold the fullscreen button to choose), mini-player, picture-in-picture and background audio.
 - Video information and read-only comments tabs, uploader video list, and account follow/unfollow.
-- Long press titles, comments, captions or transcript words for copy and dictionary lookup. Install a dictionary supporting Android PROCESS_TEXT. Its app controls overlay behavior. Swipe the transcript to pause automatic following and tap Follow to resume. Drag up on portrait video info to collapse and down at the top to expand. Fling floating mini sideways to dock or swipe down to close.
+- Long press titles, comments, captions or transcript words for copy and dictionary lookup. Install a dictionary supporting Android PROCESS_TEXT. Its app controls overlay behavior. Swipe the transcript to pause automatic following and tap Follow to resume. Drag up on portrait video info to collapse and down at the top to expand. Fling floating mini sideways to dock or pinch to resize. Drag down until the video reaches the bottom of the app and release to close.
 - In the transcript, toggle original, translation and Pinyin independently. Pinyin uses offline system ICU on Android 10+ and stays off the video. Tap an ASR error in the transcript to retry. Open a channel to see available follower counts and toggle translated upload titles.
 - Validated Bilibili soft subtitles (Chinese/Vietnamese, including available AI tracks), searchable transcript and word selection. Optional audio recognition when native subtitles are absent: Sherpa-ONNX offline or a manually selected OpenAI-compatible ASR API, processed in bounded windows ahead of playback.
 - Translation: editable built-in Index Translate (35B/9B), Sáng Tác Việt or a separate custom OpenAI-compatible endpoint. API profiles can fetch model IDs via GET /models or accept a manual ID.
@@ -62,7 +66,7 @@ Trong Khám phá, chạm tên nền tảng → Web · RSS / HTML → Thêm. Nh�
 Chạm tên hoặc ảnh tác giả trong player để xem hồ sơ, video, đang theo dõi và người theo dõi. Tài khoản X đã đăng nhập có nút Thích, Lưu, Theo dõi; trạng thái được xác nhận lại từ máy chủ. Khi chưa xác nhận được, chạm kiểm tra lại. Nút Tài khoản trong Khám phá mở danh sách tài khoản và quản lý phiên. API web X có thể đổi; không tự gửi lại thao tác hoặc chuyển cookie sang CDN.
 
 ### VAD offline (0.12.63)
-Trong Cài đặt → Nhận dạng âm thanh / ASR, tải Silero VAD (629 KiB) và giữ bật tùy chọn VAD. Dùng runtime Sherpa hiện có, một luồng CPU; áp dụng từ video tiếp theo, cả ASR offline lẫn API nếu runtime đã cài. Bỏ cửa sổ không phát hiện tiếng nói, giữ mốc thời gian và khoảng nghỉ trong lời thoại. Khi thiếu model/runtime hoặc VAD lỗi, dùng ASR như cũ. Không lọc âm thanh MPV, không tách nhạc hoặc bảo đảm phân biệt hát/nói.
+Trong Cá nhân → Nhận dạng âm thanh / ASR, tải Silero VAD (629 KiB) và giữ bật tùy chọn VAD. Dùng runtime Sherpa hiện có, một luồng CPU; áp dụng từ video tiếp theo, cả ASR offline lẫn API nếu runtime đã cài. Bỏ cửa sổ không phát hiện tiếng nói, giữ mốc thời gian và khoảng nghỉ trong lời thoại. Khi thiếu model/runtime hoặc VAD lỗi, dùng ASR như cũ. Không lọc âm thanh MPV, không tách nhạc hoặc bảo đảm phân biệt hát/nói.
 
 ### Piper migration (0.12.71)
 Keep installed voice files and pronunciation data. If only Piper 1.1 was installed, also install Sherpa in the shared runtime manager. Conversion runs once per compatible voice when idle or on first use. Allow free space equal to one model plus 8 MiB. A successful speech probe replaces the installed ONNX atomically. Import sources outside the app are untouched. If native verification was interrupted, use voice preview to retry. Standard VITS pairs with one ID per phoneme are supported. Choose an English model for English narration. A Vietnamese voice cannot reliably pronounce arbitrary English words. For short mixed passages, use text replacements for names.

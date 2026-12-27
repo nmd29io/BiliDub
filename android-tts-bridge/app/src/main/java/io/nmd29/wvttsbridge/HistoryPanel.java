@@ -47,7 +47,7 @@ final class HistoryPanel implements AutoCloseable {
         host=a;this.x=x;this.open=open;view=new LinearLayout(a);view.setOrientation(1);
         int pad=(int)(12*a.getResources().getDisplayMetrics().density);view.setPadding(pad,0,pad,pad);
         LinearLayout bar=new LinearLayout(a);
-        search=new EditText(a);search.setSingleLine(true);search.setHint("Tìm video đã xem");
+        search=new EditText(a);UiStyle.field(search);search.setSingleLine(true);search.setHint("Tìm video đã xem");
         bar.addView(search,new LinearLayout.LayoutParams(0,-2,1));
         Button menu=new Button(a);menu.setText("⋮");menu.setTextSize(23);menu.setContentDescription("Tùy chọn lịch sử");
         NativeTabs.style(menu,false);menu.setOnClickListener(this::options);

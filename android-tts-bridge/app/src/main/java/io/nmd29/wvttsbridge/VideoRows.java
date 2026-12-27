@@ -38,7 +38,7 @@ abstract class VideoRows extends BaseAdapter {
     abstract void cover(int i,ImageView image);
     boolean hasCoverSlot(int i){return true;}
     int subtitleState(int i){return -1;}
-    static VideoLayout preference(Activity a,String key){return VideoLayout.parse(a.getSharedPreferences("video_layouts",0).getString(key,"LIST"));}
+    static VideoLayout preference(Activity a,String key){return VideoLayout.parse(a.getSharedPreferences("video_layouts",0).getString(key,EXPLORE.equals(key)?"GRID":"LIST"));}
     static void save(Activity a,String key,VideoLayout value){a.getSharedPreferences("video_layouts",0).edit().putString(key,value.name()).apply();}
     static PlayerIconButton chooser(Activity a,String label,java.util.function.Supplier<VideoLayout> selected,java.util.function.Consumer<VideoLayout> apply){
         PlayerIconButton b=new PlayerIconButton(a,PlayerIconButton.LAYOUT,"Bố cục "+label);b.setTextColor(UiStyle.accent(a));b.setBackgroundColor(android.graphics.Color.TRANSPARENT);
@@ -118,11 +118,11 @@ abstract class VideoRows extends BaseAdapter {
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
             setPadding(0,dp(history?6:8),0,dp(history?6:8));
             if(mode==VideoLayout.GRID){
-                setBackground(UiStyle.ripple(host,UiStyle.surface(host),12));
+                setBackground(UiStyle.ripple(host,UiStyle.surface(host),16));
                 setPadding(dp(5),dp(5),dp(5),dp(8));
             }
             image=horizontal?new ImageView(host):new AspectCover(host);
-            image.setScaleType(ImageView.ScaleType.CENTER_CROP);if(!history||!horizontal)UiStyle.thumb(image);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
             coverFrame=new FrameLayout(host);
             coverFrame.addView(image,new FrameLayout.LayoutParams(-1,horizontal?-1:-2));
             subtitleBadge=new TextView(host);subtitleBadge.setTextSize(10);subtitleBadge.setTypeface(null,android.graphics.Typeface.BOLD);subtitleBadge.setGravity(Gravity.CENTER);
@@ -135,8 +135,8 @@ abstract class VideoRows extends BaseAdapter {
             addView(coverFrame,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
             LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(horizontal?dp(10):0,horizontal?0:dp(6),0,0);
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
-            title=new TextView(host);title.setTextSize(mode==VideoLayout.GRID?14:titleSize);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:mode==VideoLayout.GRID?3:2);if(mode==VideoLayout.GRID)title.setLines(3);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
-            detail=new TextView(host);detail.setTextSize(12);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(2);if(mode==VideoLayout.GRID)detail.setLines(2);detail.setEllipsize(TextUtils.TruncateAt.END);if(!history)detail.setAlpha(.75f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+            title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(2),1f);title.setTextSize(mode==VideoLayout.GRID?14:titleSize);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:mode==VideoLayout.GRID?3:2);if(mode==VideoLayout.GRID)title.setLines(3);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
+            detail=new TextView(host);detail.setPadding(0,dp(4),0,0);detail.setTextSize(12);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(2);if(mode==VideoLayout.GRID)detail.setLines(2);detail.setEllipsize(TextUtils.TruncateAt.END);if(!history)detail.setAlpha(.75f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
             toggle=new TextView(host);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(0,dp(5),dp(6),dp(5));meta.addView(toggle);
         }
         void subtitle(int state){
