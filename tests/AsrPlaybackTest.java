@@ -1,6 +1,8 @@
 package io.nmd29.wvttsbridge.subtitle_asr;
 
 import io.nmd29.wvttsbridge.narration.Playback;
+import io.nmd29.wvttsbridge.narration.AdaptivePlaybackTest;
+import io.nmd29.wvttsbridge.narration.SpeechSyncTest;
 
 import org.json.*;
 import java.util.concurrent.atomic.AtomicLong;

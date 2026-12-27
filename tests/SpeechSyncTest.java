@@ -1,9 +1,9 @@
 package io.nmd29.wvttsbridge.narration;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-final class SpeechSyncTest {
+public final class SpeechSyncTest {
     static void check(boolean ok,String msg){if(!ok)throw new AssertionError(msg);}
-    static byte[] wav(int ms){
+    public static byte[] wav(int ms){
         int n=ms*16;ByteBuffer b=ByteBuffer.allocate(44+n).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(0x46464952).putInt(36+n).putInt(0x45564157).putInt(0x20746d66).putInt(16);
         b.putShort((short)1).putShort((short)1).putInt(8000).putInt(16000).putShort((short)2).putShort((short)16).putInt(0x61746164).putInt(n);return b.array();
