@@ -13,7 +13,7 @@ groups={
  'subtitle_asr':'SubtitlePipeline BiliSubtitle TrackInfo SubtitleCache SubtitleFeedChecks SubtitlePrefetch SubtitleStatus AsrAudio AsrConfig AsrHttpDataSource AsrJob AsrModels AsrModelsActivity AsrRangeReader AsrRecognizer AsrRuntime AsrSegmentCache AsrVad AsrWindow VadWindow',
  'narration':'CueTranslation NarrationRenderer SpeechSynthesis Playback AdaptiveDubScheduler SpeechSync AudioOutput AndroidTtsFiles CueContext MusicCue SpeechTextRules TextRuleConfig SpeechRuleSettings SpeechTextOptions Softsub ApiModels ApiSecret Settings TranslationOptions TranslationTest TtsChoices TtsPreview ViSpeech VoiceCommit CueMergePolicy',
  'runtime':'RuntimeAccess RuntimeManagerActivity RuntimeModule ModelMemory ResidentModel MpvRuntime MpvRuntimeDownload MpvRuntimePack PiperCatalog PiperConfig PiperLexicons PiperModelDocuments PiperModels PiperModelsActivity PiperNativeDownload PiperNativePack PiperOnnx PiperPhones PiperRetention PiperRuntime SherpaLoader SherpaPiperFiles',
- 'settings':'PreferenceStore AndroidPreferenceStore',
+ 'settings':'PreferenceStore AndroidPreferenceStore AppUiConfig UiStudioStore',
  'shared':'MediaClock',
  'infrastructure':'BridgeLog CrashLog SessionTrace SingleFlight NetworkCleanup StvDns HomePanel',
 }
@@ -48,7 +48,7 @@ for n in ('HomePanel','PlayerOverlay','PlaybackSession','PlaybackService','Speec
     if 'SharedPreferences' in strip(files[n]):raise SystemExit('Preference implementation leak: '+n)
 if refs['PlaybackService']&{'SpeechTextOptions','TtsChoices'}:raise SystemExit('Speech settings UI dependency')
 if refs['CacheOptions']&{'DiskCache','FeedCache','AsrSegmentCache','SubtitleCache','BridgeLog'}:raise SystemExit('Cache UI implementation leak')
-for n in ('PreferenceStore','SpeechRuleSettings'):
+for n in ('PreferenceStore','SpeechRuleSettings','AppUiConfig','UiStudioStore'):
     if re.search(r'\bandroid(?:x)?\.',strip(files[n])):raise SystemExit('Android settings leak: '+n)
 print('PASS preferences and storage boundaries')
 
@@ -84,3 +84,4 @@ for p in java.rglob('*.java'):
     if p!=expected or not re.search(r'^package '+re.escape(package)+r';',p.read_text(),re.M):
         raise SystemExit('Incorrect module package: '+str(p))
 print('PASS physical package ownership')
+
