@@ -15,6 +15,7 @@ public final class MainActivity extends Activity {
     private PlayerOverlay player;
     private boolean started;
     private final PlayerSessionAccess<android.view.Surface> playerSessions=new ServicePlayerSessionAccess();
+    private MediaOpenAccess mediaOpen;
     private boolean resumed;
     private final java.util.ArrayList<android.app.Dialog> uiDialogs=new java.util.ArrayList<>();
     boolean canShowUiDialog(){return resumed&&!isFinishing()&&!isInPictureInPictureMode()&&(player==null||player.allowsDialogs());}
@@ -50,12 +51,14 @@ public final class MainActivity extends Activity {
         if(text!=null)openLink(intent.hasExtra("resumeAt")?VideoOpenRequest.resume(text.toString(),intent.getDoubleExtra("resumeAt",0)):VideoOpenRequest.open(text.toString()));
     }
     void openLink(VideoOpenRequest request){
-        try{MediaOpenCoordinator.validate(request.raw);}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
-        if(player!=null&&player.matches(request)){player.reveal(request);return;}
-        if(!MediaOpenCoordinator.platform(request.raw)&&WebStreamResolver.prepared(request.raw)==null){WebStreamDialog.show(this,WebStreamResolver.clean(request.raw),this::openLink);return;}
+        final VideoOpenPolicy.Destination destination;
+        try{destination=VideoOpenPolicy.decide(request.raw,()->player!=null&&player.matches(request),mediaOpen);}
+        catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
+        if(destination==VideoOpenPolicy.Destination.CURRENT){player.reveal(request);return;}
+        if(destination==VideoOpenPolicy.Destination.WEB_SELECTION){WebStreamDialog.show(this,mediaOpen.webPage(request.raw),this::openLink);return;}
         Intent target=new Intent().putExtra("raw",request.raw);
         if(request.action!=VideoOpenRequest.Action.OPEN)target.putExtra("resumeAt",request.at);
-        if(!MpvRuntime.usable(this)){
+        if(destination==VideoOpenPolicy.Destination.RUNTIME_SETUP){
             startActivity(target.setClass(this,RuntimeManagerActivity.class));return;
         }
         openPlayer(target);
@@ -64,7 +67,7 @@ public final class MainActivity extends Activity {
         stopVoicePreview();
         if(player!=null)closePlayer(player);
         browse.active(false);browse.view.setVisibility(android.view.View.INVISIBLE);
-        player=new PlayerOverlay(this,home,browse,playerSessions);
+        player=new PlayerOverlay(this,home,browse,playerSessions,mediaOpen);
         player.open(intent,started,resumed);
     }
     void mountPlayer(android.view.View view){
@@ -87,6 +90,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         setTheme(R.style.BiliMaterial);super.onCreate(state);
         com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this);UiStyle.window(this);
+        mediaOpen=new AndroidMediaOpenAccess(this);
         voicePreview=new TtsPreview(this);
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
         browse=new BrowsePanel(this,home,this::openLink);root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
@@ -102,7 +106,7 @@ public final class MainActivity extends Activity {
     private void preview(){if(player!=null){player.previewFromSettings();return;}runVoicePreview((message,done)->{home.message(message);if(done)BridgeLog.add(message);});}
     @Override public void onBackPressed(){if(player!=null)player.onBackPressed();else if(!browse.back())super.onBackPressed();}
     private void lifecycleTrace(String event){
-        if(TtsChoices.prefs(this).getBoolean(SessionTrace.PREF,false))BridgeLog.add("Perf · Activity #"+Integer.toHexString(System.identityHashCode(this))+" · "+event+" pip="+isInPictureInPictureMode());
+        if(new AndroidPreferenceStore(this).get(PreferenceStore.DEEP_DIAGNOSTICS))BridgeLog.add("Perf · Activity #"+Integer.toHexString(System.identityHashCode(this))+" · "+event+" pip="+isInPictureInPictureMode());
     }
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){if(player!=null&&player.wordTouch(e))return true;
         if(player!=null){

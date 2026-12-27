@@ -70,7 +70,7 @@ final class PlayerOverlay {
     private void refreshQualityMenu(){if(session.failed())requestQuality(session.qualityPreference());else session.refreshQualityMenu();}
     private void saveHistory(){if(session!=null)session.saveHistory();}
 
-    PlayerOverlay(MainActivity host, HomePanel home, BrowsePanel browse,PlayerSessionAccess<Surface> playerSessions){this.playerSessions=playerSessions;this.host=host;this.home=home;this.browse=browse;}
+    PlayerOverlay(MainActivity host, HomePanel home, BrowsePanel browse,PlayerSessionAccess<Surface> playerSessions,MediaOpenAccess mediaOpen){this.mediaOpen=mediaOpen;this.playerSessions=playerSessions;this.host=host;this.home=home;this.browse=browse;}
     private final Handler ui=new Handler(Looper.getMainLooper());
 
     private float zoom;
@@ -129,7 +129,8 @@ final class PlayerOverlay {
     private void hideIfPlaying(){if(!mini&&videoPlaying&&!dragging&&!session.failed())showControls(false);}
     private TextView caption,status,time;
     private ProgressBar openingSpinner;
-    private MediaOpenCoordinator opening;
+    private final MediaOpenAccess mediaOpen;
+    private MediaOpenAccess.Job opening;
     private boolean playerInitialized;
     private TextView openingStatus,openingMode;
     private PlayerIconButton openingBack,openingClose;
@@ -165,11 +166,11 @@ final class PlayerOverlay {
         raw=intent.getStringExtra("raw");
         if(raw!=null){
             showOpening();
-            opening=new MediaOpenCoordinator(host,new MediaOpenCoordinator.Listener(){
+            opening=mediaOpen.create(new MediaOpenAccess.Listener(){
                 public void available(String id){completeOpening();}
                 public void failed(Exception error){openingError(error);}
             });
-            openStarted=opening.started;opening.start(raw,automaticResume?-1:resumeAt);
+            openStarted=opening.started();opening.start(raw,automaticResume?-1:resumeAt);
         }else if(!initializePlayer(intent.getStringExtra("session")))returnHome();
     }
     boolean matches(String incoming){return incoming!=null&&incoming.equals(id);}
@@ -217,14 +218,14 @@ final class PlayerOverlay {
         openingStatus.setPadding(dp(10),dp(8),dp(46),dp(8));
         openingStatus.setOnClickListener(v->{
             if(mini)setMini(false);
-            else if(openingFailed){if(XSource.identity(raw)!=null)host.openLink(automaticResume?VideoOpenRequest.open(raw):VideoOpenRequest.resume(raw,resumeAt));else openingQualityMenu();}
+            else if(openingFailed){if(mediaOpen.isX(raw))host.openLink(automaticResume?VideoOpenRequest.open(raw):VideoOpenRequest.resume(raw,resumeAt));else openingQualityMenu();}
         });
         openingClose.setTextColor(mini?openingStatus.getCurrentTextColor():Color.WHITE);
         videoRoot.setLayoutParams(video);openingStatus.setLayoutParams(info);openingClose.setLayoutParams(close);
     }
     private void openingError(Exception error){
         if(closed||closing||host.isFinishing())return;
-        openingFailed=true;layoutOpening();openingSpinner.setVisibility(View.GONE);openingStatus.setText("Không mở được video · "+safe(error.getMessage())+(XSource.identity(raw)!=null?" · Chạm để thử lại":" · Chạm để chọn lại chất lượng"));
+        openingFailed=true;layoutOpening();openingSpinner.setVisibility(View.GONE);openingStatus.setText("Không mở được video · "+safe(error.getMessage())+(mediaOpen.isX(raw)?" · Chạm để thử lại":" · Chạm để chọn lại chất lượng"));
         BridgeLog.add(openingStatus.getText().toString());
 
     }
@@ -948,7 +949,7 @@ final class PlayerOverlay {
         showControls(true);retryShown="";Toast.makeText(host,"Đang tạo lại dịch và giọng đọc · giữ nguyên vị trí",Toast.LENGTH_SHORT).show();
     }
     private void openOther(VideoOpenRequest request){
-        try{MediaOpenCoordinator.validate(request.raw);}catch(Exception e){Toast.makeText(host,e.getMessage(),Toast.LENGTH_LONG).show();return;}
+        try{mediaOpen.validate(request.raw);}catch(Exception e){Toast.makeText(host,e.getMessage(),Toast.LENGTH_LONG).show();return;}
         if(request.same(media.videoId(),media.aid())){if(request.seekCurrent())seekAbsolute(request.at);if(sheetMode!=SheetMode.NONE)closeSheet();setMini(false);return;}
         saveHistory();
         host.openLink(request);

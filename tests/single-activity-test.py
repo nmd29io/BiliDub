@@ -129,7 +129,7 @@ assert '/x/frontend/finger/spi' in source and 'BiliCookie.withDevice' in source
 assert 'setQueryParameter("fnval","4048")' in play and 'setQueryParameter("web_location","1315873")' in play
 assert 'return playExact(fetch,path,pgc,qn,false)' in source and 'Math.min(requested,granted)' in source
 assert 'source.refreshMedia(media,pref)' in session and 'if(session.failed())retryWithQuality(quality)' in overlay
-assert 'qualityScope=scope+":qn="+StreamQuality.requestQn(preference)' in (java/'MediaOpenCoordinator.java').read_text()
+assert 'qualityScope=scope+":qn="+StreamQuality.requestQn(preference)' in (java/'MediaSourceResolver.java').read_text()
 assert 'Math.min(requested,!signedIn&&!pgc?32:vip?127:80)' in play
 assert 'startsWith("avc")' in source and 'prefer(x,old)' in source and 'audioTrack.optLong("bandwidth")' in source
 assert 'backupUrl' not in source and 'backup_url' not in source and 'videoUrls' not in streams and 'audioUrls' not in streams
@@ -366,13 +366,14 @@ print("PASS persistent shared settings, quick controls, CC toggle, live updates 
 # Subtitle discovery starts independently before playurl, with one transferred job.
 bili=(java/'BiliSource.java').read_text()
 opening=(java/'MediaOpenCoordinator.java').read_text()
+resolution=(java/'MediaSourceResolver.java').read_text()
 prefetch=(java/'SubtitlePrefetch.java').read_text()
 svc=(java/'SubtitlePipeline.java').read_text()
 assert bili.index('early.accept(subtitleIdentity("/bangumi/') < bili.index('JSONObject result=playData(fetch,"player/web/playurl')
 assert bili.index('early.accept(subtitleIdentity("/video/') < bili.index('JSONObject result=playData(fetch,"player/wbi/playurl')
-assert 'session().wbiKey()' in bili and 'prefetch::start' in opening
-assert 'prefetch.start(data,"")' in opening and 'trace,prefetch)' in opening
-assert 'if(!adopted&&prefetch!=null)prefetch.close()' in opening
+assert 'session().wbiKey()' in bili and 'prefetch::start' in resolution
+assert 'prefetch.start(data,"")' in resolution and 'trace,source.prefetch())' in opening
+assert 'if(!adopted)source.closePrefetch()' in opening and 'if(sub!=null)sub.close()' in resolution
 assert 'new Thread(task,"bili-subtitles-prefetch").start()' in prefetch and 'task.cancel(true)' in prefetch
 assert 'JSONObject resolved=job.await()' in svc and 'nativeMedia.get()!=expected||subtitleJob!=job' in svc
 assert 'job.sameAccount()' in svc and 'expected.cid.equals(track.cid)' in svc
@@ -420,7 +421,7 @@ print('PASS X async cleanup, persistent swipe tabs, refresh and portrait animati
 x_options=(java/'XAccountOptions.java').read_text()
 assert 'XAccountOptions.show(a,this::refresh)' in general and 'XAccountOptions.show(host,this::resume)' in xp
 assert 'XSessionStore.clear(host)' in x_options and 'XLoginActivity.class' in x_options
-assert 'getBoolean("xLowQuality",false)' in opening and 'xs.resolve(raw,xLowQuality)' in opening
+assert 'prefs.get(PreferenceStore.X_LOW_QUALITY)' in resolution and 'xs.resolve(raw,xLowQuality)' in resolution
 assert 'XMetadata.selectMp4(info.optJSONArray("variants"),low)' in (java/'XGraphql.java').read_text()
 assert 'Playback.cleanAsrText(engine.recognize(window.audio(samples)))' in (java/'AsrJob.java').read_text()
 assert 'String text=cleanAsrText(raw);int n=lines.length;' in (java/'Playback.java').read_text()
@@ -574,3 +575,13 @@ assert 'sherpa-piper-v1' in synthesis and 'AndroidTtsFiles.cacheKey' in synthesi
 assert 'speech.beginClose()' in service and 'speech.close()' in service
 assert 'new TextToSpeech(' not in service and 'new Softsub(' not in service and 'new AsrJob(' not in service
 print('PASS P4 subtitle, translation and synthesis ownership, identity, cache and shutdown wiring')
+
+# P6: main-thread navigation does not own source resolution or foreground service startup.
+assert 'VideoOpenPolicy.decide(request.raw' in main and 'mediaOpen.webPage(request.raw)' in main
+assert 'mediaOpen.create(new MediaOpenAccess.Listener()' in overlay and 'opening.transfer();opening.close()' in overlay
+assert 'app.startForegroundService(new Intent(app,PlaybackService.class))' in opening
+assert 'main.execute(()->{if(!canceled)listener.available(session);})' in opening
+assert 'if(!transferred){if(source!=null)source.closePrefetch()' in opening
+assert 'if(!xScope.equals(XSessionStore.scope(app)))' in resolution and 'scope.equals(BiliAccountStore.feedScope(app))' in resolution
+assert opening.index('HistoryRecorder.afterPending') < opening.index('PlaybackService.acceptShared') < opening.index('HistoryRepository.resumePosition')
+print('PASS P6 opening policy, account/cache guards, cancellation, history ordering and session handoff')

@@ -50,3 +50,26 @@ GitHub review checkpoint branch is excluded from push CI.
   packages stay unchanged. No new Gradle dependency.
 - Verification: static regression, module audit, SQLite migration, JVM preference
   schema and speech rule tests, Java syntax parse. No APK build/Android runtime test.
+
+## P6 video opening use case and dependency direction
+- VideoOpenPolicy is JVM-testable and evaluates validation, current video, web
+  stream selection and runtime availability in that order. MainActivity performs
+  presentation only; OPEN/RESUME/RESTART meanings and retained session handling
+  are unchanged.
+- MediaOpenAccess is the presentation port for one cancellable opening job.
+  AndroidMediaOpenAccess composes the job with application Context and main
+  Handler; PlayerOverlay no longer knows the coordinator or X resolver.
+- MediaSourceResolver owns existing network/source selection, scoped stream cache,
+  Bilibili subtitle prefetch, X account check and web prepared payload.
+  MediaOpenCoordinator owns service readiness, runtime/use leases, previous history
+  flush, session acceptance and transfer/cancellation. Existing deadlines,
+  cache epoch, subtitle ownership and history ordering remain unchanged.
+- VideoLink shares existing URL validation across entry points; no new URL
+  protocol or fallback. RuntimeManagerActivity queries the existing session
+  adapter to gate mutations.
+- Scope limits: concrete service/history and source/prefetch integration remains
+  inside the application layer; WebStreamDialog and web episode selection remain
+  specialized. No new framework, Gradle module, runtime or data migration.
+- Verification: module audit, static regression, SQLite migration, JVM route,
+  runtime gate, playback/background/history and preference tests, Java syntax
+  parse. No Android full compile, signing or device/runtime test.

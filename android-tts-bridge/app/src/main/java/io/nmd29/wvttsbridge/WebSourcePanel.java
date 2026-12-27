@@ -119,7 +119,7 @@ final class WebSourcePanel {
     }
     private void copy(String value){ClipboardManager clipboard=(ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);if(clipboard!=null)clipboard.setPrimaryClip(ClipData.newPlainText("Link video",value));Toast.makeText(host,"Đã sao chép",Toast.LENGTH_SHORT).show();}
     private void inspect(WebVideoMetadata.Item item){
-        if(MediaOpenCoordinator.platform(item.page)){open.accept(VideoOpenRequest.open(item.page));return;}
+        if(VideoLink.platform(item.page)){open.accept(VideoOpenRequest.open(item.page));return;}
         closeDetail();detailDialog=WebStreamDialog.show(host,item,Collections.emptyList(),open);
     }
     private void closeDetail(){AlertDialog d=detailDialog;detailDialog=null;if(d!=null)d.dismiss();}

@@ -14,6 +14,7 @@ public final class RuntimeManagerActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(UiStyle.themed(base));}
 
     private final EnumMap<RuntimeModule,Card> cards=new EnumMap<>(RuntimeModule.class);
+    private final PlayerSessionAccess<android.view.Surface> sessions=new ServicePlayerSessionAccess();
     private PiperCatalog.Job task;
     private Button cancel,continueButton,asr,models;
     private ProgressBar progress;
@@ -78,7 +79,7 @@ public final class RuntimeManagerActivity extends Activity {
     }
     private boolean safeMutation(){
         if(task!=null)return false;
-        if(PlaybackService.currentMedia()!=null||RuntimeAccess.busy()){status.setText("Đóng video hoặc đợi tác vụ hiện tại trước khi thay đổi runtime.");status.setVisibility(View.VISIBLE);Toast.makeText(this,status.getText(),Toast.LENGTH_SHORT).show();return false;}return true;
+        if(sessions.currentMedia()!=null||RuntimeAccess.busy()){status.setText("Đóng video hoặc đợi tác vụ hiện tại trước khi thay đổi runtime.");status.setVisibility(View.VISIBLE);Toast.makeText(this,status.getText(),Toast.LENGTH_SHORT).show();return false;}return true;
     }
     private void options(Card c){
         ArrayList<String> choices=new ArrayList<>();choices.add("Nhập gói ZIP");if(c.module.directory(this).exists())choices.add("Xóa runtime");
@@ -96,7 +97,7 @@ public final class RuntimeManagerActivity extends Activity {
     }
     interface Work {void run(PiperCatalog.Job j)throws Exception;}
     private void run(Card c,String message,Work work,String success,boolean verification,boolean resumeVideo){
-        if(task!=null)return;boolean mutation=!verification;if(mutation&&!RuntimeAccess.beginMutation(PlaybackService.currentMedia()!=null)){status.setText("Runtime đang được sử dụng");status.setVisibility(View.VISIBLE);return;}PiperCatalog.Job j=new PiperCatalog.Job();task=j;status.setText(c.module.title+" · "+message);status.setVisibility(View.VISIBLE);refresh();progress.setIndeterminate(true);
+        if(task!=null)return;boolean mutation=!verification;if(mutation&&!RuntimeAccess.beginMutation(sessions.currentMedia()!=null)){status.setText("Runtime đang được sử dụng");status.setVisibility(View.VISIBLE);return;}PiperCatalog.Job j=new PiperCatalog.Job();task=j;status.setText(c.module.title+" · "+message);status.setVisibility(View.VISIBLE);refresh();progress.setIndeterminate(true);
         new Thread(()->{
             String result;boolean ok=false;
             try{j.check();work.run(j);ok=true;result=success;}catch(Exception|LinkageError e){result=j.canceled?"Đã hủy":"Lỗi: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage().replaceAll("https?://\\S+","[URL]"));}
@@ -112,7 +113,7 @@ public final class RuntimeManagerActivity extends Activity {
         },"runtime-"+c.module.name().toLowerCase(Locale.ROOT)).start();
     }
     private void continueVideo(){
-        String raw=getIntent().getStringExtra("raw");if(raw!=null&&task==null&&MpvRuntime.usable(this)){MediaOpenCoordinator.open(this,raw,getIntent().getDoubleExtra("resumeAt",-1));finish();}
+        String raw=getIntent().getStringExtra("raw");if(raw!=null&&task==null&&MpvRuntime.usable(this)){Intent next=new Intent(this,MainActivity.class).putExtra("raw",raw);double at=getIntent().getDoubleExtra("resumeAt",-1);if(at>=0)next.putExtra("resumeAt",at);startActivity(next);overridePendingTransition(0,0);finish();}
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);int index=code-20;

@@ -90,3 +90,6 @@ The combined Android build and runtime verification remain pending.
 
 ### P5 settings/storage boundary
 Player and narration use typed PreferenceStore keys with AndroidPreferenceStore over the existing bridge XML. SpeechRuleSettings owns legacy text-rule migration. CacheOptions delegates selective disk operations to StorageAccess; persistent translation configuration, account and runtime stores retain their current formats. See MODULAR-REFACTOR.md for phase scope.
+
+### P6 opening use case
+MainActivity routes through VideoOpenPolicy and MediaOpenAccess. AndroidMediaOpenAccess creates a cancellable application-scoped MediaOpenCoordinator; MediaSourceResolver owns source and cache resolution, while the coordinator owns service/history readiness and session handoff. PlayerOverlay observes the opening job and connects through PlayerSessionAccess; it does not own API resolution.
