@@ -18,7 +18,7 @@ final class HistoryRepository {
     }
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("watchHistory",0);}
     static boolean enabled(Context c){return prefs(c).getBoolean("enabled",true);}
-    static boolean syncEnabled(Context c){return prefs(c).getBoolean("syncBili",false);}
+    static boolean syncEnabled(Context c){return BiliAccountStore.exists(c);}
     static void setSync(Context c,boolean value){prefs(c).edit().putBoolean("syncBili",value).apply();}
     static synchronized void setEnabled(Context c,boolean enabled){if(enabled)suppressedSession="";prefs(c).edit().putBoolean("enabled",enabled).apply();}
     static String scope(Context c){
@@ -27,10 +27,7 @@ final class HistoryRepository {
         return BiliAccountStore.feedScope(c);
     }
     /** X account history is local to BiliDub, never reported to X. Old device rows retain their original scope. */
-    static String xScope(Context c){
-        try{XSession session=XSessionStore.read(c);if(session!=null)return "xuid:"+session.userId;}catch(Exception ignored){}
-        return LOCAL;
-    }
+    static String xScope(Context c){return LOCAL;}
     static String mediaScope(Context c,boolean isX){return isX?xScope(c):scope(c);}
     private static void changed(Context c){prefs(c).edit().putLong("revision",prefs(c).getLong("revision",0)+1).apply();}
     private static SQLiteDatabase db(Context c){
