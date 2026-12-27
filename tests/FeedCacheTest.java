@@ -1,4 +1,7 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.history_storage;
+
+import io.nmd29.wvttsbridge.catalog.BiliFeed;
+import io.nmd29.wvttsbridge.runtime.PiperModels;
 
 import java.io.File;
 import java.nio.file.Files;

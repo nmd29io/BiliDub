@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.narration;
+
+import io.nmd29.wvttsbridge.catalog.BiliSource;
 import org.json.*;
 import java.util.concurrent.atomic.*;
 class MusicCueTest {

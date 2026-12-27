@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
 
 public final class SocialRepositoryTest {
     private static void check(boolean b){if(!b)throw new AssertionError();}

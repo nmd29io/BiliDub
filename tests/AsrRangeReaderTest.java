@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.subtitle_asr;
 import java.io.*;
 import java.util.*;
 final class AsrRangeReaderTest {

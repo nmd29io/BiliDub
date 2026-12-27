@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
 import java.util.*;
 import java.io.*;
 import okhttp3.*;

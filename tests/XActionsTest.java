@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
 import org.json.*;
 import okhttp3.*;
 import java.io.IOException;

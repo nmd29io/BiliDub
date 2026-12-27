@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.playback;
+
+import io.nmd29.wvttsbridge.catalog.BiliSource;
 import java.net.URI;
 import java.util.concurrent.*;
 import org.json.*;

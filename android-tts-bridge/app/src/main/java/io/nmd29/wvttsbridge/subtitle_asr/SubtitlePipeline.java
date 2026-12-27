@@ -1,0 +1,120 @@
+package io.nmd29.wvttsbridge.subtitle_asr;
+
+import io.nmd29.wvttsbridge.catalog.BiliAccountStore;
+import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
+import io.nmd29.wvttsbridge.narration.CueTranslation;
+import io.nmd29.wvttsbridge.playback.NativeMedia;
+import io.nmd29.wvttsbridge.narration.Playback;
+import io.nmd29.wvttsbridge.narration.Settings;
+
+import android.content.Context;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.IOException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+/** Owns the subtitle/ASR jobs. All mutations share the media handoff lock with the service. */
+public final class SubtitlePipeline {
+    private final Context app;
+    private final Object nativeLock;
+    private final BooleanSupplier running;
+    private final Supplier<NativeMedia> nativeMedia;
+    private final Playback playback;
+    private final CueTranslation translation;
+    private SubtitlePrefetch subtitleJob;
+    private AsrJob asrJob;
+    public SubtitlePipeline(Context context,Object nativeLock,BooleanSupplier running,Supplier<NativeMedia> nativeMedia,Playback playback,CueTranslation translation){
+        app=context.getApplicationContext();this.nativeLock=nativeLock;this.running=running;this.nativeMedia=nativeMedia;this.playback=playback;this.translation=translation;
+    }
+    // All ownership checks and writes are scoped to the exact native session.
+    public void cancelSubtitleJob(){
+        AsrJob asr=asrJob;asrJob=null;if(asr!=null)asr.close();
+        SubtitlePrefetch job=subtitleJob;subtitleJob=null;if(job!=null)job.close();
+    }
+    public void startSubtitleJob(NativeMedia expected,JSONObject initial,SubtitlePrefetch prefetch){
+        final SubtitlePrefetch job=prefetch!=null?prefetch:new SubtitlePrefetch(app,BiliAccountStore.feedScope(app),expected.trace);subtitleJob=job;
+        job.start(initial,""); // stream-cache/legacy path; start is idempotent
+        new Thread(()->{
+            try{
+                JSONObject resolved=job.await();
+                synchronized(nativeLock){
+                    if(!running.getAsBoolean()||nativeMedia.get()!=expected||subtitleJob!=job)return;
+                    if(!job.sameAccount())throw new IOException("Tài khoản đã thay đổi");
+                    if(!expected.route.equals(resolved.getString("route")))throw new IOException("Phụ đề không khớp route");
+                    TrackInfo track=new TrackInfo(resolved.getJSONObject("metadata"),expected.route);
+                    if(!expected.cid.equals(track.cid)||!expected.aid.equals(track.aid)||!expected.bvid.equals(track.bvid)||
+                        Math.abs(expected.duration-track.duration)>.01)throw new IOException("Phụ đề không khớp CID");
+                    JSONArray cues=resolved.getJSONArray("cues");String language=resolved.getString("source");
+                    if(cues.length()>0&&!"none".equals(language)){
+                        Settings config=Settings.load(app.getFilesDir());config.language(language);
+                        synchronized(playback){
+                            translation.configure(config,false);
+                            playback.attachDeferred(expected.id,language,cues,resolved.getJSONObject("metadata"));
+                        }
+                        expected.hasSubtitles=true;
+                        BridgeLog.add("Phụ đề · đã gắn "+cues.length()+" cue vào MPV đang phát");
+                    }else {BridgeLog.add("Phụ đề · không có track khả dụng");startAsr(expected);}
+                    if(asrJob==null)expected.subtitlePending=false;
+                }
+            }catch(Exception e){
+                synchronized(nativeLock){
+                    if(nativeMedia.get()==expected&&subtitleJob==job){
+                        expected.subtitleError="Lỗi tải phụ đề · video vẫn phát";
+                        expected.subtitlePending=false;
+                        BridgeLog.add("Phụ đề · "+BiliSubtitle.error(e));
+                        if(running.getAsBoolean()&&job.sameAccount()&&e instanceof BiliSubtitle.Status&&!expected.hasSubtitles)
+                            startAsr(expected);
+                    }
+                }
+            }finally{
+                synchronized(nativeLock){if(subtitleJob==job)subtitleJob=null;}
+                job.close();
+            }
+        },"bili-subtitles").start();
+    }
+    // Called under nativeLock. ASR is a fallback, never replaces a validated subtitle track.
+    public void retryAsr(NativeMedia media){
+        if(media.isWeb&&!"file".equals(media.webFormat))return;
+        new Thread(()->{
+            synchronized(nativeLock){
+                if(!running.getAsBoolean()||nativeMedia.get()!=media||subtitleJob!=null||media.subtitlePending)return;
+                AsrJob old=asrJob;
+                if(old==null){
+                    if(!media.hasSubtitles&&media.asrRetryable)startAsr(media);
+                }else if(old.failed()){
+                    old.close();
+                    if(!media.hasSubtitles){asrJob=null;startAsr(media);}
+                    else{
+                        // Retain the language/cache identity of cues already attached.
+                        media.asrRetryable=false;media.asrStage="Đang chuẩn bị ASR…";media.subtitlePending=true;media.subtitleError="";
+                        asrJob=old.restart();asrJob.start();
+                    }
+                }
+            }
+        },"asr-retry").start();
+    }
+    public void startAsr(NativeMedia expected){
+        AsrConfig cfg=AsrConfig.read(app);
+        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles){if(expected.asrRetryable){expected.asrRetryable=false;expected.subtitleError="ASR · đang tắt hoặc ngôn ngữ không hợp lệ";}if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
+        expected.asrRetryable=true;
+        if("offline".equals(cfg.mode)&&!AsrRuntime.installed(app)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";BridgeLog.add("ASR · chưa cài runtime");return;}
+        try{
+            if("offline".equals(cfg.mode)){
+                boolean installed=false;for(AsrModels.Pack p:AsrModels.list(app))if(p.id.equals(cfg.model)&&AsrConfig.compatible(p,cfg.language)&&AsrModels.installed(AsrModels.root(app),p))installed=true;
+                if(!installed){expected.subtitleError="Chưa chọn model ASR phù hợp · video vẫn phát";BridgeLog.add("ASR · chưa cài/chọn model phù hợp");return;}
+            }else if(!"api".equals(cfg.mode)||cfg.url.isEmpty()){expected.subtitleError="ASR · thiếu URL API";return;}
+            Settings config=Settings.load(app.getFilesDir());config.language(cfg.language);
+            if(config.translate&&!config.translates(cfg.language)&&!"vi".equals(cfg.language))BridgeLog.add("ASR · ngôn ngữ này cần bộ dịch API đa ngôn ngữ");
+            synchronized(playback){
+                if(!playback.beginAsr(expected.id,cfg.language,"offline".equals(cfg.mode)?cfg.model:AsrConfig.endpoint(cfg.url)+":"+cfg.apiModel))return;
+                translation.configure(config,false);
+            }
+            expected.asrRetryable=false;expected.subtitleError="";expected.asrStage="Đang chuẩn bị ASR…";expected.subtitlePending=true;asrJob=new AsrJob(app,expected,playback,cfg);asrJob.start();
+        }catch(Exception e){expected.subtitlePending=false;expected.subtitleError="ASR · cấu hình không hợp lệ";BridgeLog.add(expected.subtitleError);}
+    }
+    public void webTimelineReady(NativeMedia media){
+        // Only progressive files use the existing MediaExtractor fallback.
+        if("file".equals(media.webFormat))new Thread(()->{synchronized(nativeLock){if(running.getAsBoolean()&&nativeMedia.get()==media&&asrJob==null)startAsr(media);}},"web-asr-ready").start();
+    }
+}

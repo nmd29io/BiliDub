@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.narration;
 final class ViSpeechTest {
     static void check(String raw,String expected){
         String actual=ViSpeech.normalize(raw);

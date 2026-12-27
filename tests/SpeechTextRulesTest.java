@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.narration;
 public final class SpeechTextRulesTest {
     static void eq(String got,String want){if(!got.equals(want))throw new AssertionError("Expected ["+want+"] got ["+got+"]");}
     public static void main(String[] args){

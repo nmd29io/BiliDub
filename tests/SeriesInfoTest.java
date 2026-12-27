@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
 import org.json.*;
 public final class SeriesInfoTest {
     static void check(boolean b){if(!b)throw new AssertionError();}

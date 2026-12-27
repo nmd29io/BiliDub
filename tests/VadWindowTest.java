@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.subtitle_asr;
 
 final class VadWindowTest {
     static void check(boolean pass,String name){if(!pass)throw new AssertionError(name);}

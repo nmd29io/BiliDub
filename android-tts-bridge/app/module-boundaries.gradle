@@ -1,0 +1,41 @@
+// Enforced before every Java compilation; no Python or extra Android dependencies.
+def sourceRoot = file('src/main/java/io/nmd29/wvttsbridge')
+def boundaryFile = file('module-dependencies.txt')
+def modules = ['shell', 'player_ui', 'playback', 'catalog', 'history_storage',
+               'subtitle_asr', 'narration', 'runtime', 'settings', 'shared', 'infrastructure'] as Set
+def abiEntries = ['PiperPhones.java', 'SherpaLoader.java'] as Set
+def prefix = 'io.nmd29.wvttsbridge'
+tasks.register('verifyModuleBoundaries') {
+    inputs.files(fileTree(sourceRoot) { include '**/*.java' })
+    inputs.file(boundaryFile)
+    doLast {
+        def allowed = boundaryFile.readLines().findAll { it && !it.startsWith('#') } as Set
+        def violations = []
+        fileTree(sourceRoot) { include '**/*.java' }.files.each { f ->
+            def relative = sourceRoot.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+            def parts = relative.tokenize('/')
+            if (!((parts.size() == 2 && modules.contains(parts[0])) ||
+                  (parts.size() == 1 && abiEntries.contains(relative)))) {
+                violations.add("Invalid module path: ${relative}")
+            }
+            def expected = prefix + (parts.size() == 2 ? '.' + parts[0] : '')
+            def code = f.text.replaceAll(/(?s)\/\*.*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'/, ' ')
+            def declared = code =~ /(?m)^\s*package\s+([\w.]+)\s*;/
+            if (!declared.find() || declared.group(1) != expected) {
+                violations.add("Incorrect package: ${relative} (expected ${expected})")
+            }
+            if ((code =~ /(?m)^\s*import\s+(?:static\s+)?io\.nmd29\.wvttsbridge(?:\.[a-z_]+)?\.\*/).find()) {
+                violations.add("Wildcard project import: ${relative}")
+            }
+            (code =~ /\bio\.nmd29\.wvttsbridge\.(?:[a-z_]+\.)?[A-Z][A-Za-z0-9_]*/).each { ref ->
+                if (ref != prefix + '.R' && !allowed.contains(relative + ' -> ' + ref)) {
+                    violations.add("New dependency: ${relative} -> ${ref}")
+                }
+            }
+        }
+        if (violations) throw new GradleException('Module boundary violations:\n' + violations.unique().sort().join('\n'))
+    }
+}
+tasks.withType(JavaCompile).configureEach {
+    dependsOn tasks.named('verifyModuleBoundaries')
+}

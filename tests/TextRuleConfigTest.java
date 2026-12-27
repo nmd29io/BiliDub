@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.narration;
 final class TextRuleConfigTest {
     public static void main(String[] args){
         TextRuleConfig.Migration m=TextRuleConfig.migrate(true,"ah, ừ ừ",true,"bỏ =>\nbinh tuyến => wave lính","AH; thôi");

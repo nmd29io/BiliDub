@@ -1,4 +1,7 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.playback;
+
+import io.nmd29.wvttsbridge.catalog.BiliSource;
+import io.nmd29.wvttsbridge.subtitle_asr.TrackInfo;
 import org.json.*;
 import okhttp3.HttpUrl;
 class BangumiTest {

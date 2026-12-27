@@ -1,4 +1,7 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.playback;
+
+import io.nmd29.wvttsbridge.catalog.BiliSource;
+import io.nmd29.wvttsbridge.player_ui.GesturePolicy;
 import java.util.*;
 import org.json.*;
 class StreamQualityTest {

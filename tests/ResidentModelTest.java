@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.runtime;
 final class ResidentModelTest {
     static int loads,closes;
     static class Fake implements AutoCloseable {

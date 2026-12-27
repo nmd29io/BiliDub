@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.infrastructure;
+
+import io.nmd29.wvttsbridge.narration.Settings;
 import java.net.*;
 import java.nio.file.*;
 import java.util.*;

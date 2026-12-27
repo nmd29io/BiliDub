@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.playback;
 final class VideoSurfaceStateTest {
     static void check(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){

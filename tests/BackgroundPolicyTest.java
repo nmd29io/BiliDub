@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.playback;
 public final class BackgroundPolicyTest {
     private static void check(boolean x){if(!x)throw new AssertionError();}
     public static void main(String[] args){

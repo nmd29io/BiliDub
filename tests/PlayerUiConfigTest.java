@@ -1,0 +1,37 @@
+package io.nmd29.wvttsbridge.player_ui;
+import org.json.*;
+import java.util.*;
+
+final class PlayerUiConfigTest {
+    static void check(boolean ok,String msg){if(!ok)throw new AssertionError(msg);}
+    static JSONObject fresh()throws Exception{return new JSONObject(PlayerUiConfig.DEFAULT);}
+    static void reject(JSONObject o)throws Exception{
+        try{PlayerUiConfig.parse(o.toString());}catch(IllegalArgumentException|JSONException expected){return;}
+        throw new AssertionError("accepted invalid config: "+o);
+    }
+    public static void main(String[] args)throws Exception{
+        PlayerUiConfig d=PlayerUiConfig.defaults();
+        check(d.profiles.size()==4&&d.profiles.get("portrait").bottom.equals(Arrays.asList("play","time","space","quality","fullscreen")),"default transport");
+        check(d.binding("minimize").hold.equals(Arrays.asList("pip"))&&d.gestures.get("doubleCenter").equals(Arrays.asList("play")),"default gesture");
+        JSONObject valid=fresh();valid.getJSONObject("profiles").getJSONObject("portrait").put("bottom",new JSONArray("[\"play\",\"time\",\"volume\",\"ttsMute\",\"fullscreen\"]"));
+        valid.getJSONObject("buttons").put("volume",new JSONObject().put("click",new JSONArray("[\"captions\",\"volume\"]")).put("when","ready"));
+        PlayerUiConfig c=PlayerUiConfig.parse(valid.toString());
+        List<String> calls=new ArrayList<>();PlayerUiConfig.dispatch(c.binding("volume").click,id->{calls.add(id);return true;});
+        check(calls.equals(Arrays.asList("captions","volume")),"chain order");
+        calls.clear();PlayerUiConfig.dispatch(c.binding("volume").click,id->{calls.add(id);return false;});
+        check(calls.equals(Arrays.asList("captions")),"chain abort");
+        check(!PlayerUiConfig.visible("ready",false,true,true,true)&&PlayerUiConfig.visible("paused",true,false,true,false),"state binding");
+        check(PlayerUiConfig.parse(c.json).profiles.get("portrait").bottom.equals(c.profiles.get("portrait").bottom),"roundtrip");
+        JSONObject bad=fresh();bad.put("script","evil");reject(bad);
+        bad=fresh();bad.put("version",2);reject(bad);
+        bad=fresh();bad.put("fadeMs",99999);reject(bad);
+        bad=fresh();bad.getJSONObject("profiles").getJSONObject("portrait").put("left",new JSONArray("[\"play\"]"));reject(bad);
+        bad=fresh();bad.getJSONObject("profiles").getJSONObject("mini").put("bottom",new JSONArray("[\"play\"]"));reject(bad);
+        bad=fresh();bad.getJSONObject("buttons").put("settings",new JSONObject().put("click",new JSONArray("[\"close\"]")));reject(bad);
+        bad=fresh();bad.getJSONObject("buttons").put("captions",new JSONObject().put("click",new JSONArray("[\"launchUrl\"]")));reject(bad);
+        bad=fresh();bad.getJSONObject("buttons").put("captions",new JSONObject().put("click",new JSONArray("[\"close\",\"play\"]")));reject(bad);
+        bad=fresh();bad.getJSONObject("gesture").put("tap",new JSONArray());reject(bad);
+        bad=fresh();bad.getJSONObject("profiles").getJSONObject("portrait").put("left",new JSONArray("[\"time\"]"));reject(bad);
+        System.out.println("PASS dynamic UI default, profile validation, action allowlist, state predicates, recovery and roundtrip");
+    }
+}

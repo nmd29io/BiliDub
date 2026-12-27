@@ -3,7 +3,13 @@ from pathlib import Path
 import os, re, shutil, subprocess, sys, xml.etree.ElementTree as ET, zipfile
 root=Path(__file__).resolve().parent.parent
 app=root/'android-tts-bridge/app'
-java=app/'src/main/java/io/nmd29/wvttsbridge'
+class SourceIndex:
+    def __init__(self, root): self.root=root
+    def __truediv__(self, name):
+        matches=list(self.root.rglob(str(name)))
+        assert len(matches)<=1, name
+        return matches[0] if matches else self.root/name
+java=SourceIndex(app/'src/main/java/io/nmd29/wvttsbridge')
 main=(java/'MainActivity.java').read_text()
 overlay=(java/'PlayerOverlay.java').read_text()
 session=(java/'PlaybackSession.java').read_text()
@@ -11,7 +17,11 @@ manifest=ET.parse(app/'src/main/AndroidManifest.xml')
 ns='{http://schemas.android.com/apk/res/android}'
 activities={a.get(ns+'name'):a for a in manifest.findall('./application/activity')}
 assert not any(x.endswith('NativeVideoActivity') for x in activities)
-a=activities['io.nmd29.wvttsbridge.MainActivity']
+a=activities['io.nmd29.wvttsbridge.shell.MainActivity']
+alias=manifest.find('./application/activity-alias')
+assert alias.get(ns+'name')=='io.nmd29.wvttsbridge.MainActivity'
+assert alias.get(ns+'targetActivity')==a.get(ns+'name') and alias.get(ns+'exported')=='true'
+assert a.get(ns+'exported')=='false'
 assert a.get(ns+'launchMode')=='singleTask' and a.get(ns+'supportsPictureInPicture')=='true'
 assert {'screenSize','smallestScreenSize','screenLayout','orientation'} <= set(a.get(ns+'configChanges').split('|'))
 assert main.count('new BrowsePanel(')==1 and 'new BrowsePanel(' not in overlay
@@ -61,7 +71,7 @@ print('PASS single player host, independent browse/overlay, serialized MPV owner
 service=(java/'PlaybackService.java').read_text()
 assert 'new PlaybackSession(' in service and 'new PlaybackSession(' not in overlay
 assert 'session.observe(listener)' in service and 'session.unobserve(listener)' in service
-assert 'PlaybackService.retainedId()' in main and 'player.onDestroy(!isFinishing()||player.retainOnAudioExit())' in main
+assert 'playerSessions.retainedId()' in main and 'player.onDestroy(!isFinishing()||player.retainOnAudioExit())' in main
 assert 'session.observes(observer)' in overlay
 assert any(s.get(ns+'name').endswith('.PlaybackService') and s.get(ns+'exported')=='false' for s in manifest.findall('./application/service'))
 print('PASS service ownership, observer handoff, retained-session wiring')
@@ -105,7 +115,7 @@ assert 'emit(l->l.holdSpeed(true))' in session and 'emit(l->l.holdSpeed(false))'
 assert '2× · Nhấn giữ' not in session
 print('PASS compact speed badge independent of ordinary gesture hints')
 
-assert 'titleRow' not in overlay and 'detailTitle.setText(media.displayTitle)' in overlay
+assert 'titleRow' not in overlay and 'detailTitle.setText(media.displayTitle())' in overlay
 assert 'panel.addView(seek' in overlay and 'tr.topMargin=vh;' in overlay
 assert 'progressGroup.getParent()' not in overlay and 'controls.getParent()' not in overlay
 assert 'if(controlsVisible)bottom=Math.max(bottom,panel.getHeight()+dp(5))' in overlay
@@ -129,7 +139,7 @@ assert '/x/frontend/finger/spi' in source and 'BiliCookie.withDevice' in source
 assert 'setQueryParameter("fnval","4048")' in play and 'setQueryParameter("web_location","1315873")' in play
 assert 'return playExact(fetch,path,pgc,qn,false)' in source and 'Math.min(requested,granted)' in source
 assert 'source.refreshMedia(media,pref)' in session and 'if(session.failed())retryWithQuality(quality)' in overlay
-assert 'qualityScope=scope+":qn="+StreamQuality.requestQn(preference)' in (java/'MediaOpenCoordinator.java').read_text()
+assert 'qualityScope=scope+":qn="+StreamQuality.requestQn(preference)' in (java/'MediaSourceResolver.java').read_text()
 assert 'Math.min(requested,!signedIn&&!pgc?32:vip?127:80)' in play
 assert 'startsWith("avc")' in source and 'prefer(x,old)' in source and 'audioTrack.optLong("bandwidth")' in source
 assert 'backupUrl' not in source and 'backup_url' not in source and 'videoUrls' not in streams and 'audioUrls' not in streams
@@ -150,7 +160,7 @@ print('PASS native default buffering and actual response quality menu')
 feed=(java/'PlatformVideoPanel.java').read_text();browse=(java/'BrowsePanel.java').read_text()
 assert 'addTab("Tìm kiếm"' not in feed and 'PlayerIconButton.SEARCH' in browse
 sheet=(java/'PlayerSheet.java').read_text();related=(java/'PlatformVideoPanel.java').read_text()
-assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'linesList=new ListView(host)' in overlay and 'media.series.current' in overlay
+assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'linesList=new ListView(host)' in overlay and 'media.series().current' in overlay
 assert 'new StreamList(host,adapter,header,footer,null)' in related and 'relatedPanel=new PlatformVideoPanel(host,media,about,relatedHeading' in overlay
 assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
 projection=(java/'SessionPlayer.java').read_text()
@@ -198,7 +208,7 @@ assert 'session.retainAudioAfterPip();host.finish();' in overlay
 assert 'stopOnHidden(pipWasVisible,power==null||power.isInteractive(),audioExit)' in overlay
 assert 'session.retainedAudioAfterPip()' in service and 'audioOnlyDetached=false' in session
 assert 'm.id.equals(intent.getStringExtra("session"))' in service
-assert 'PictureControls.AUDIO_ONLY.equals(action)' in session and 'observer.audioOnlyRequested()' in session
+assert 'PlayerSessionPort.AUDIO_ONLY.equals(action)' in session and 'observer.audioOnlyRequested()' in session
 assert 'refreshPipActions();return;' in overlay and 'if(!target.hasGeometry())' in session
 assert (root/'android-tts-bridge/app/src/main/res/drawable/ic_pip_audio.xml').exists()
 print('PASS native headphone action, retained audio-only session and geometry-first reattachment')
@@ -265,7 +275,8 @@ historyRepo=(java/'HistoryRepository.java').read_text()
 assert 'panel.addView(seek,new LinearLayout.LayoutParams(-1,dp(36)))' in overlay
 assert 'progressRow.addView(play,' in overlay and 'root.addView(play,' not in overlay
 doubleTap=overlay.split('public boolean onDoubleTap(MotionEvent e)')[1].split('public boolean onDoubleTapEvent')[0]
-assert 'relativeSeek(side)' in doubleTap and 'togglePlayback()' in doubleTap and 'session.ready()' in doubleTap
+assert 'dispatchUi(binding)' in doubleTap and 'doubleCenter' in doubleTap and 'session.ready()' in doubleTap
+assert 'relativeSeek(action.equals("back10")?-10:10)' in overlay and 'togglePlayback();break;' in overlay
 assert 'showAtLocation(anchor.getRootView(),Gravity.TOP|Gravity.LEFT,x,y)' in popup and 'showAsDropDown(' not in popup
 assert 'frame.width()-dp(16)' in popup and 'anchor.removeOnAttachStateChangeListener' in popup and 'window.setOutsideTouchable(false)' in popup
 assert 'duration.setText(e.seconds>0?stamp(e.seconds):"")' in overlay
@@ -279,7 +290,7 @@ print('PASS review 108 full-width seek, center double tap, constrained popup, se
 assert 'portraitFullscreen||host.getResources()' in overlay
 assert 'void enterFullscreen(boolean portrait)' in overlay and 'void exitFullscreen()' in overlay
 assert '"Bình luận"' in tabs and 'commentsPanel.active(visible&&contentPage==1)' in overlay
-assert 'SheetMode.CHANNEL' in overlay and 'media.ownerMid' in overlay
+assert 'SheetMode.CHANNEL' in overlay and 'media.authorId()' in overlay
 assert 'commentsPanel.close()' in overlay and 'authorPanel.close()' in overlay and 'social.close()' in overlay
 assert 'staleFollowing(updated)' in feed and 'FeedCache.markFollowingChanged' in source
 print('PASS portrait fullscreen, lazy community tabs and scoped follow refresh')
@@ -352,27 +363,29 @@ for label in ('Chế độ phát ·','Tốc độ ·','Chất lượng video ·'
     assert label in quick,label
 for label in ('Giải mã video','Gộp câu TTS','Kiểu trình thu nhỏ','Kích thước và vị trí','Giảm tốc video khi TTS chậm','Giảm âm video khi TTS đọc'):
     assert label in general and label not in quick,label
-for key in ('videoHwdec','cueMergeMode','cueMergeGap','cueMergeSpan','captionSize','captionOffset','floatingMini','adaptiveSlow','duckVideo','nativeCaptions'):
-    assert '"'+key+'"' in general,key
+prefs_contract=(java/'PreferenceStore.java').read_text()
+for name,key in (('DECODER','videoHwdec'),('MERGE_MODE','cueMergeMode'),('MERGE_GAP','cueMergeGap'),('MERGE_SPAN','cueMergeSpan'),('CAPTION_SIZE','captionSize'),('CAPTION_OFFSET','captionOffset'),('FLOATING_MINI','floatingMini'),('ADAPTIVE_SLOW','adaptiveSlow'),('DUCK_VIDEO','duckVideo'),('CAPTIONS','nativeCaptions')):
+    assert 'PreferenceStore.'+name in general and name+'=key("'+key+'",' in prefs_contract,key
 assert 'setMini(true);browse.select(BrowsePanel.SETTINGS);home.refresh();' in overlay
-assert 'this::toggleCaptions' in overlay and 'putBoolean("nativeCaptions",!showCaptions)' in overlay
-assert 'preferences.registerOnSharedPreferenceChangeListener(playerPrefsListener)' in overlay and 'preferences.unregisterOnSharedPreferenceChangeListener(playerPrefsListener)' in overlay
-assert 'if("videoHwdec".equals(key))submit(this::applyVideoDecoder)' in session
+assert 'this::toggleCaptions' in overlay and 'put(PreferenceStore.CAPTIONS,!showCaptions)' in overlay
+assert 'preferences.subscribe(playerPrefsListener)' in overlay and 'preferences.unsubscribe(playerPrefsListener)' in overlay
+assert 'if(PreferenceStore.DECODER.matches(key))submit(this::applyVideoDecoder)' in session
 assert '))applyDefaultMerge();' in session and 'playback.setMergePolicy(defaultMerge())' in session
 print("PASS persistent shared settings, quick controls, CC toggle, live updates and session-safe navigation")
 
 # Subtitle discovery starts independently before playurl, with one transferred job.
 bili=(java/'BiliSource.java').read_text()
 opening=(java/'MediaOpenCoordinator.java').read_text()
+resolution=(java/'MediaSourceResolver.java').read_text()
 prefetch=(java/'SubtitlePrefetch.java').read_text()
-svc=(java/'PlaybackService.java').read_text()
+svc=(java/'SubtitlePipeline.java').read_text()
 assert bili.index('early.accept(subtitleIdentity("/bangumi/') < bili.index('JSONObject result=playData(fetch,"player/web/playurl')
 assert bili.index('early.accept(subtitleIdentity("/video/') < bili.index('JSONObject result=playData(fetch,"player/wbi/playurl')
-assert 'session().wbiKey()' in bili and 'prefetch::start' in opening
-assert 'prefetch.start(data,"")' in opening and 'trace,prefetch)' in opening
-assert 'if(!adopted&&prefetch!=null)prefetch.close()' in opening
+assert 'session().wbiKey()' in bili and 'prefetch::start' in resolution
+assert 'prefetch.start(data,"")' in resolution and 'trace,source.prefetch())' in opening
+assert 'if(!adopted)source.closePrefetch()' in opening and 'if(sub!=null)sub.close()' in resolution
 assert 'new Thread(task,"bili-subtitles-prefetch").start()' in prefetch and 'task.cancel(true)' in prefetch
-assert 'JSONObject resolved=job.await()' in svc and 'nativeMedia!=expected||subtitleJob!=job' in svc
+assert 'JSONObject resolved=job.await()' in svc and 'nativeMedia.get()!=expected||subtitleJob!=job' in svc
 assert 'job.sameAccount()' in svc and 'expected.cid.equals(track.cid)' in svc
 print("PASS parallel CID-first subtitle handoff, single owner, cache path and cancellation guards")
 
@@ -380,11 +393,11 @@ print("PASS parallel CID-first subtitle handoff, single owner, cache path and ca
 xp=(java/'ExplorePanel.java').read_text()
 x_rows=(java/'PlatformVideoRows.java').read_text()
 x_panel=(java/'PlatformVideoPanel.java').read_text()
-assert 'new PlatformVideoPanel(a,XTimeline.Mode.FOR_YOU,select)' in xp and 'new PlatformVideoPanel(a,XTimeline.Mode.FOLLOWING,select)' in xp and 'new PlatformVideoPanel(host,media,about,relatedHeading,' in overlay
+assert 'new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOR_YOU,select)' in xp and 'new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,select)' in xp and 'new PlatformVideoPanel(host,media,about,relatedHeading,' in overlay
 assert 'new PlatformVideoRows(host,rows,related?VideoRows.RELATED:' in x_panel
 assert 'new XSource(' not in xp and '.browse(' not in xp
 catalog=(java/'PlatformCatalog.java').read_text()
-assert 'new XSource(' not in x_panel and 'source.videos(' in x_panel and catalog.count('new XSource(')==1 and 'x.browse(mode,query,cursor)' in catalog
+assert 'new XSource(' not in x_panel and 'source.videos(' in x_panel and catalog.count('new XSource(')==1 and 'x.browse(XTimeline.Mode.valueOf(q.mode.name()),q.subject,q.cursor)' in catalog
 assert 'job==source&&scope.equals(session)&&session.equals(accountScope())' in x_panel
 assert 'previous=job;job=null;closeSource(previous)' in x_panel
 assert 'boolean prepareScope(){' in x_panel and 'rows.clear();seen.clear();cursor="";loaded=false' in x_panel
@@ -393,7 +406,7 @@ assert 'if(active&&scope.equals(accountScope())' in x_panel
 assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
 assert 'CoverLoader.bind(target,url,FeedCache.epoch())' in x_rows and 'TitleRepository.Job' in x_rows
 assert 'if(!web&&XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
-assert 'return media.portraitVideo&&portraitFullscreen' in overlay
+assert 'return media.portraitVideo()&&portraitFullscreen' in overlay
 assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),portraitVideoFullscreen())' in overlay
 assert '(immersive()&&!portraitVideoFullscreen())' in overlay
 print('PASS X cover recycling and portrait-only minimize wiring')
@@ -418,7 +431,7 @@ print('PASS X async cleanup, persistent swipe tabs, refresh and portrait animati
 x_options=(java/'XAccountOptions.java').read_text()
 assert 'XAccountOptions.show(a,this::refresh)' in general and 'XAccountOptions.show(host,this::resume)' in xp
 assert 'XSessionStore.clear(host)' in x_options and 'XLoginActivity.class' in x_options
-assert 'getBoolean("xLowQuality",false)' in opening and 'xs.resolve(raw,xLowQuality)' in opening
+assert 'prefs.get(PreferenceStore.X_LOW_QUALITY)' in resolution and 'xs.resolve(raw,xLowQuality)' in resolution
 assert 'XMetadata.selectMp4(info.optJSONArray("variants"),low)' in (java/'XGraphql.java').read_text()
 assert 'Playback.cleanAsrText(engine.recognize(window.audio(samples)))' in (java/'AsrJob.java').read_text()
 assert 'String text=cleanAsrText(raw);int n=lines.length;' in (java/'Playback.java').read_text()
@@ -430,7 +443,7 @@ for name in ('Tài khoản và nền tảng','Trình phát','Dịch thuật','Gi
 assert len(re.findall(r'\bgroup\("',general))==7
 assert 'category("Nhận dạng âm thanh (ASR)"' in general
 assert 'row("Buffer thích ứng"' not in general and 'row("Model Piper"' not in general
-assert 'PiperModels.ENGINE.equals(prefs.getString("ttsEngine",""))?View.GONE:View.VISIBLE' in general
+assert 'PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE' in general
 assert 'if(page==SETTINGS&&settings.back())return true;' in (java/'BrowsePanel.java').read_text()
 assert 'menu.setVisibility(View.GONE)' in general and 'menu.setVisibility(View.VISIBLE)' in general
 assert 'asrSummary.setText(AsrConfig.read(a).summary(a))' in general
@@ -442,14 +455,14 @@ print("PASS compact settings navigation and ASR model compatibility gate")
 # Shared account video library, device history separated by platform, read-only upstream calls.
 library=(java/'LibraryPanel.java').read_text()
 assert 'new String[]{"Đã xem","Đã thích","Đã lưu"}' in library
-assert 'new PlatformVideoPanel(host,XTimeline.Mode.LIKES,play)' in library and 'new PlatformVideoPanel(host,BiliLibrary.Mode.LIKES,play)' in library
-assert 'new PlatformVideoPanel(host,XTimeline.Mode.BOOKMARKS,play)' in library and 'new PlatformVideoPanel(host,BiliLibrary.Mode.SAVED,play)' in library
+assert 'new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.LIKES,play)' in library and 'new PlatformVideoPanel(host,CatalogMode.Platform.BILIBILI,CatalogMode.LIKES,play)' in library
+assert 'new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.BOOKMARKS,play)' in library and 'new PlatformVideoPanel(host,CatalogMode.Platform.BILIBILI,CatalogMode.SAVED,play)' in library
 assert 'if(target==HISTORY&&library()!=null)library().prepareScope()' in browse
 assert 'if(!searching)return false;hideKeyboard()' in xp and 'new String[]{"Dành cho bạn","Đang theo dõi"}' in xp
-assert 'HistoryViewModel.platform(HistoryRepository.entries(' in history and 'if(x||pulling||closed' in history
+assert 'HistoryViewModel.platform(HistoryRepository.entries(' in (java/'StoreHistoryAccess.java').read_text() and 'if(pulling||closed||!history.canSync())' in history
 assert 'HistoryRepository.mediaScope(this,nativeMedia.isX)' in service
-assert 'static String xScope(Context c){return LOCAL;}' in historyRepo and 'clearPlatform(Context c,String scope,boolean x)' in historyRepo
-assert 'if(media.isX||!HistoryRepository.syncEnabled' in sync
+assert 'static String xScope(Context c){return LOCAL;}' in historyRepo and 'clearPlatform(Context c,String scope,boolean x,Supplier<? extends HistoryMedia> active)' in historyRepo
+assert 'if(media.isX()||!HistoryRepository.syncEnabled' in sync
 assert 'mode==XTimeline.Mode.LIKES?session.userId' in x_source
 print('PASS account library, platform history separation, one X search screen and read-only session scope')
 
@@ -461,18 +474,19 @@ assert 'if(firstPage){rows.clear();seen.clear();}' in x_panel and 'if(reset){sto
 assert 'FeedCache.usable(cacheEpoch)' in x_panel and 'scope.equals(accountScope())' in x_panel
 assert 'getSharedPreferences("platform_nav",0)' in xp and 'getSharedPreferences("platform_nav",0)' in library
 assert 'AsrSegmentCache.read(' in (java/'AsrJob.java').read_text() and 'AsrSegmentCache.save(' in (java/'AsrJob.java').read_text()
-assert 'StorageInventory.snapshot(a)' in cache and 'compactTranslation()' in cache
+storage=(java/'StorageAccess.java').read_text()
+assert 'storage.snapshot()' in cache and 'StorageInventory.snapshot(app)' in storage and 'compactTranslation()' in cache
 assert 'StorageInventory.clean(this)' in (java/'BiliApplication.java').read_text()
 print("PASS persistent platform navigation, snapshot guards, ASR cache and storage inventory wiring")
 # v0.12.60: disposable audio is physically in Android cache, with legacy migration and separate accounting.
 disk=(java/"DiskCache.java").read_text()
 assert 'new File(c.getCacheDir(),AudioCacheMigration.DIRECTORY)' in disk
 assert 'new File(c.getFilesDir(),AudioCacheMigration.DIRECTORY)' in disk
-assert 'migrateAudio()' in cache and 'StorageInventory.snapshot(a)' in cache
+assert 'storage.migrateAudio()' in cache and 'disk.migrateAudio();return StorageInventory.snapshot(app)' in storage
 # v0.12.61: separate web-source configuration, bounded cache and no playback engine changes.
 web=(java/'WebSourcePanel.java').read_text();web_source=(java/'WebSource.java').read_text();web_cache=(java/'WebSnapshot.java').read_text()
 assert 'new WebSourcePanel(a,open)' in browse and 'putBoolean("browseWeb",webPlatform)' in browse
-assert 'new PlatformVideoRows(' in web and 'FeedCache.readWeb(' in web and 'FeedCache.saveWeb(' in web
+assert 'new PlatformVideoRows(' in web and 'catalog.read(' in web and 'catalog.save(' in web and 'FeedCache.readWeb(' in (java/'WebCatalogAccess.java').read_text() and 'FeedCache.saveWeb(' in (java/'WebCatalogAccess.java').read_text()
 assert 'generation==token' in web and 'FeedCache.usable(e)' in web and 'request.browse(config)' in web
 assert 'followRedirects(false)' in web_source and 'publicAddress(ip)' in web_source
 assert 'WebVideoMetadata.mediaLink(r.page)' in web_cache and '.put(r.media)' not in web_cache
@@ -486,8 +500,8 @@ x_controls=(java/'SocialControls.java').read_text()
 social_provider=(java/'SocialProvider.java').read_text()
 x_account=(java/'AuthorPanel.java').read_text()
 x_social=(java/'XSocialRefresh.java').read_text()
-assert 'new AuthorPanel(host,media.isX?SocialProvider.x(host):SocialProvider.bili(host)' in overlay and 'new SocialControls(host,provider,post,authorId,null)' in overlay
-assert 'XTimeline.Mode.FOLLOWED_USERS' in x_account and 'XTimeline.Mode.FOLLOWERS' in x_account
+assert 'new AuthorPanel(host,media.isX()?SocialProvider.x(host):SocialProvider.bili(host)' in overlay and 'new SocialControls(host,provider,post,authorId,null)' in overlay
+assert 'CatalogMode.FOLLOWED_USERS' in x_account and 'CatalogMode.FOLLOWERS' in x_account
 assert 'changeTweetState(action,id,on)' in social_provider and 'changeFollowProfile(id,before.id,on)' in social_provider
 assert 'original.value(kind)' in x_source and 'result.value(kind)' in x_source and 'XActions.accepted' in x_source
 assert 'session==null' in x_source and 'expected.equals(provider.scope())' in x_controls
@@ -527,15 +541,15 @@ print('PASS visible-card subtitle probing, bounded raw prefetch, account/part hi
 
 # 0.13: only the committed Bilibili following page may open its feed.
 assert 'FOLLOWING=1,HISTORY=2,SETTINGS=3' in browse and 'browsePageV2' in browse
-assert 'new PlatformVideoPanel(a,BiliFeed.Mode.FOLLOWING,play)' in browse and 'new PlatformVideoPanel(a,XTimeline.Mode.FOLLOWING,play)' in browse
-assert 'new PlatformVideoPanel(a,BiliFeed.Mode.FOLLOWING,play)' in browse.split('private void attach()')[1] and 'dragPage(' not in browse
+assert 'new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.FOLLOWING,play)' in browse and 'new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,play)' in browse
+assert 'new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.FOLLOWING,play)' in browse.split('private void attach()')[1] and 'dragPage(' not in browse
 assert 'surface.getHolder().setFixedSize' in overlay and 'surface.getHolder().setSizeFromLayout()' in overlay
 assert 'pinch.onTouchEvent(e)' in overlay and 'videoRoot.getHeight(),shell.getHeight(),dp(6)' in overlay
 print('PASS navigation migration, following isolation and inline buffer wiring')
 
 shelf=(java/'RecentShelf.java').read_text()
-assert 'HistoryRecorder.afterPending(' in shelf and 'token!=revision' in shelf
-assert 'HistoryViewModel.platform(' in shelf and 'shownScope.equals(HistoryRepository.mediaScope(host,x))' in shelf
+assert 'access.read(null,' in shelf and 'HistoryRecorder.afterPending(' in (java/'StoreHistoryAccess.java').read_text() and 'token!=revision' in shelf
+assert 'HistoryViewModel.platform(' in (java/'StoreHistoryAccess.java').read_text() and 'shownScope.equals(history.scope(false))' in shelf
 assert 'new PlayerContentTabs' in xp and 'new PullRefreshLayout' in feed and 'pull.finish()' in feed
 assert 'minifyEnabled true' in gradle and 'shrinkResources true' in gradle
 print('PASS scoped recent history, Material tabs, AndroidX refresh and release shrinking')
@@ -551,3 +565,50 @@ assert 'BottomSheetDialog' in browse and 'UiStyle.transition(content)' in browse
 assert 'ChipGroup' in overlay and 'layers.setSingleSelection(false)' in overlay
 assert 'NativeMotion.enabled()' in (java/'UiStyle.java').read_text()
 print('PASS recycled streams, separate profile/settings, motion guard and independent transcript chips')
+
+# P4: extraction keeps one owner for each pipeline, use existing locks and immutable translation context.
+service=(java/'PlaybackService.java').read_text()
+subtitle=(java/'SubtitlePipeline.java').read_text()
+translation=(java/'CueTranslation.java').read_text()
+narration=(java/'NarrationRenderer.java').read_text()
+synthesis=(java/'SpeechSynthesis.java').read_text()
+assert 'new SubtitlePipeline(this,nativeLock,()->running,()->nativeMedia,playback,translation)' in service
+assert 'private AsrJob asrJob' not in service and 'private SubtitlePrefetch subtitleJob' not in service
+assert 'nativeMedia.get()!=expected||subtitleJob!=job' in subtitle and 'expected.cid.equals(track.cid)' in subtitle
+assert 'running.getAsBoolean()&&nativeMedia.get()==media&&asrJob==null' in subtitle
+assert 'nativeMedia.get()!=media||subtitleJob!=null||media.subtitlePending' in subtitle
+assert 'new NarrationRenderer(translation,speech,()->speechRules)' in service
+assert 'translated.accept(text);' in narration and narration.index('translated.accept(text);')<narration.index('rules.apply(text)')<narration.index('synthesis.synthesize(language,text,ctx,config)')
+assert 'ctx.keys' in translation and 'disk.cues(scope,ctx.keys,output)' in translation and 'disk.translations(legacy,ctx.index,output)' in translation
+assert 'gen!=engineGeneration' in synthesis and 'p.id.equals(id)' in synthesis and 't!=engine' in synthesis
+assert 'sherpa-piper-v1' in synthesis and 'AndroidTtsFiles.cacheKey' in synthesis
+assert 'speech.beginClose()' in service and 'speech.close()' in service
+assert 'new TextToSpeech(' not in service and 'new Softsub(' not in service and 'new AsrJob(' not in service
+print('PASS P4 subtitle, translation and synthesis ownership, identity, cache and shutdown wiring')
+
+# P6: main-thread navigation does not own source resolution or foreground service startup.
+assert 'VideoOpenPolicy.decide(request.raw' in main and 'mediaOpen.webPage(request.raw)' in main
+assert 'mediaOpen.create(new MediaOpenAccess.Listener()' in overlay and 'opening.transfer();opening.close()' in overlay
+assert 'app.startForegroundService(new Intent(app,PlaybackService.class))' in opening
+assert 'main.execute(()->{if(!canceled)listener.available(session);})' in opening
+assert 'if(!transferred){if(source!=null)source.closePrefetch()' in opening
+assert 'if(!xScope.equals(XSessionStore.scope(app)))' in resolution and 'scope.equals(BiliAccountStore.feedScope(app))' in resolution
+assert opening.index('HistoryRecorder.afterPending') < opening.index('PlaybackService.acceptShared') < opening.index('HistoryRepository.resumePosition')
+print('PASS P6 opening policy, account/cache guards, cancellation, history ordering and session handoff')
+
+# P7: current-session identity remains evaluated under repository locks/at enqueue.
+assert 'HistoryMedia media,double position,BooleanSupplier current' in historyRepo and '!current.getAsBoolean()' in historyRepo
+assert 'HistoryMedia current=active.get()' in historyRepo and 'HistoryScopePolicy.suppressDelete' in historyRepo and 'HistoryScopePolicy.suppressClear' in historyRepo
+assert 'new HistoryRecorder(m,()->PlaybackService.currentMedia()==m)' in session and '!current.getAsBoolean()' in recorder
+assert 'HistoryRepository.opened(app,current,position,()->PlaybackService.currentMedia()==current)' in opening
+assert 'PlaybackService::currentMedia' in (java/'StoreHistoryAccess.java').read_text()
+assert 'CoverLoader.bindCachedBili(image,e.cover)' in overlay and 'v.setImageBitmap(FeedCovers.get(BiliFeed.cover(raw)))' in covers
+assert 'WebStreamDialog.showEpisode(host,media,e,host::openLink)' in overlay
+assert 'PlayerSessionPort.AUDIO_ONLY' in picture and 'PlayerSessionPort.AUDIO_ONLY' in service
+print('PASS P7 live history identity, cached previews and stable PiP action protocol')
+
+# P8: account is revalidated after waiting for history/service and dynamic state follows settings.
+assert opening.index('HistoryRecorder.afterPending') < opening.index('source.checkAccount()') < opening.index('PlaybackService.acceptShared')
+assert 'resolvedX?XSessionStore.scope(app):BiliAccountStore.feedScope(app)' in resolution
+assert 'if(PreferenceStore.VOICE_VOLUME.matches(key))refreshDynamicState();' in overlay
+print('PASS P8 final account fence and live voice state')

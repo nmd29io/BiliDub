@@ -65,3 +65,38 @@ Application ID io.nmd29.bilidub; namespace io.nmd29.wvttsbridge; minSdk 26. Grad
 [Full historical architecture](https://github.com/nmd29io/BiliDub/blob/8da30b9e01674ebf4b9ca8d8a34f09c1386ff45a/docs/ARCHITECTURE.md).
 
 Bilibili and X share discovery, video lists, author UI, social controls, comments and player sheets. PlatformCatalog and SocialProvider normalize endpoint results and account context; SocialRepository coalesces reads/writes and caches confirmed state per account/entity. X related-video requests have no verified endpoint; do not substitute author uploads.
+
+Player UI customization: [schema v1](player-ui.md). PlayerUiConfig validates bounded profile data and dispatches registered native actions; PlayerOverlay reparents only controls and keeps MPV, seek rail and session ownership intact.
+
+### P4 review checkpoint — narration and subtitle services
+Base: `review/v0.13.7-dynamic-ui` at `e09ffc7`. The earlier local P0–P3 commit objects were lost; their logical boundaries
+have now been reconstructed above this P4 checkpoint. See MODULAR-REFACTOR.md.
+The combined Android build and runtime verification remain pending.
+
+- `SubtitlePipeline` owns subtitle prefetch and ASR job lifetime; it shares
+  the existing service media lock, checks exact media/worker/account identity
+  and attaches cues to the same Playback instance.
+- `CueTranslation` owns the translator replacement, API-key lookup and
+  legacy/stable translation-cache keys. A render captures one translator
+  snapshot; completed translation remains associated with its cue context.
+- `NarrationRenderer` implements the existing Playback.Renderer contract and
+  applies speech rules only after emitting the untranslated-to-speech raw
+  translation. The scheduler, cue timing, MPV and audio output are unchanged.
+- `SpeechSynthesis` owns Android TTS generation, utterance IDs, engine
+  readiness, WAV cache and process-owned Piper integration. Service still
+  sequences startup and shutdown; backend close does not evict Piper.
+- Local JVM policy, SQLite, static and Java syntax checks passed.
+  Full Android type checking, signed CI build and device tests are pending.
+
+### P5 settings/storage boundary
+Player and narration use typed PreferenceStore keys with AndroidPreferenceStore over the existing bridge XML. SpeechRuleSettings owns legacy text-rule migration. CacheOptions delegates selective disk operations to StorageAccess; persistent translation configuration, account and runtime stores retain their current formats. See MODULAR-REFACTOR.md for phase scope.
+
+### P6 opening use case
+MainActivity routes through VideoOpenPolicy and MediaOpenAccess. AndroidMediaOpenAccess creates a cancellable application-scoped MediaOpenCoordinator; MediaSourceResolver owns source and cache resolution, while the coordinator owns service/history readiness and session handoff. PlayerOverlay observes the opening job and connects through PlayerSessionAccess; it does not own API resolution.
+
+### P7 cross-module boundaries
+HistoryMedia is the live history projection; repository/recorder/sync receive the
+current-session guard from their caller instead of querying playback. StoreHistoryAccess
+is the composition adapter for deletion. MediaClock is shared formatting;
+CoverLoader owns cached-only series previews; PiP audio-only keeps the existing
+action value in PlayerSessionPort. See MODULAR-REFACTOR.md for remaining integration seams.

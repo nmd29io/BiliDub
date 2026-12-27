@@ -1,4 +1,7 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.infrastructure;
+
+import io.nmd29.wvttsbridge.narration.Settings;
+import io.nmd29.wvttsbridge.narration.Softsub;
 import okhttp3.*;
 import org.json.*;
 import java.lang.reflect.Proxy;

@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.catalog;
 
 import java.util.*;
 import org.json.*;
@@ -25,7 +25,7 @@ final class PlatformSnapshotTest {
         boolean rejected=false;try{PlatformSnapshot.decode(tampered.toString().getBytes(StandardCharsets.UTF_8),true,now);}catch(Exception e){rejected=true;}
         check(rejected,"reject playback URL");
         List<VideoListItem> b=Collections.singletonList(new BiliFeed.Item("BV1234567890","Video","Author","","1:00"));
-        PlatformSnapshot library=new PlatformSnapshot(b,"2",0,0,now,Collections.singletonList(new BiliLibrary.Folder("123","Saved")),"123");
+        PlatformSnapshot library=new PlatformSnapshot(b,"2",0,0,now,Collections.singletonList(new CatalogPort.Folder("123","Saved")),"123");
         PlatformSnapshot copy=PlatformSnapshot.decode(library.encode(),false,now);
         check(copy.folder.equals("123")&&copy.folders.size()==1&&copy.rows.get(0).key().equals("BV1234567890"),"Bilibili library roundtrip");
         System.out.println("PASS persistent platform snapshots, account scope, cursor, scroll, TTL and URL safety");

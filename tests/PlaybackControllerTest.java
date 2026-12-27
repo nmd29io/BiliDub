@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.playback;
 final class PlaybackControllerTest {
     static void check(boolean b,String label){if(!b)throw new AssertionError(label);}
     public static void main(String[] args)throws Exception{

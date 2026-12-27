@@ -1,4 +1,6 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.narration;
+
+import io.nmd29.wvttsbridge.runtime.PiperOnnx;
 
 import java.io.*;
 import java.nio.file.*;

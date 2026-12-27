@@ -1,4 +1,4 @@
-package io.nmd29.wvttsbridge;
+package io.nmd29.wvttsbridge.player_ui;
 final class WordSelectionTest {
     static void check(boolean b){if(!b)throw new AssertionError();}
     static void eq(String a,String b){if(!a.equals(b))throw new AssertionError(a+" != "+b);}
