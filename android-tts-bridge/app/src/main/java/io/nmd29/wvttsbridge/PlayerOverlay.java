@@ -116,7 +116,6 @@ final class PlayerOverlay {
         lastActive=-2;if(follow)updateTranscript();
     }
     private boolean mini,transcriptShown=true,follow=true,portraitFullscreen,xPortraitCompact;
-    private Button xCompactButton;
     private boolean preferPortraitFullscreen;
     private PlayerIconButton minimize; private double resumeAt;
     private int lastActive=-2;
@@ -1039,11 +1038,7 @@ final class PlayerOverlay {
         else if(!media.isX)relatedPanel=new RelatedPanel(host,media.bvid,about,relatedHeading,raw->openOther(VideoOpenRequest.open(raw)));
         else{
             xRelated=new PlatformVideoPanel(host,media,about,relatedHeading,raw->openOther(VideoOpenRequest.open(raw)));commentsPanel=new CommunityPanel(host,media);
-            if(media.portraitVideo){
-                xCompactButton=new Button(host);xCompactButton.setAllCaps(false);xCompactButton.setTextSize(12);xCompactButton.setText("Thu gọn video ↑");
-                xCompactButton.setOnClickListener(v->setXPortraitCompact(!xPortraitCompact));relatedHeading.addView(xCompactButton,new LinearLayout.LayoutParams(-2,dp(42)));
 
-            }
         }
         boolean hasSeries=!media.series.episodes.isEmpty();
         if(hasSeries)makeSeries();
@@ -1108,7 +1103,7 @@ final class PlayerOverlay {
         if(xProfile!=null)xProfile.close();
         xProfile=new XAccountPanel(host,media.xHandle,raw->openOther(VideoOpenRequest.open(raw)));
         transcriptShown=true;sheetMode=SheetMode.CHANNEL;contentTabs.cancel();contentTabs.sheetOpen(true);sheet.setHeadingAction(null);
-        sheet.show("Tài khoản X",xProfile.view);xProfile.active(true);layoutMode();
+        sheet.show("",xProfile.view);xProfile.active(true);layoutMode();
     }
     private void openChannel(){
         if(mini||media.ownerMid.isEmpty())return;
@@ -1468,7 +1463,7 @@ final class PlayerOverlay {
     }
     private void setXPortraitCompact(boolean value){
         if(closed||mini||pipChromeHidden()||!media.portraitVideo||host.getResources().getConfiguration().orientation!=Configuration.ORIENTATION_PORTRAIT)return;
-        xPortraitCompact=value;if(xCompactButton!=null)xCompactButton.setText(value?"Mở rộng video ↓":"Thu gọn video ↑");
+        xPortraitCompact=value;
         android.graphics.RectF previous=miniBounds();float tabTop=transcript==null?Float.NaN:transcript.getY();
         cancelMiniMotion();layoutMode();animateMini(previous,tabTop);
     }
