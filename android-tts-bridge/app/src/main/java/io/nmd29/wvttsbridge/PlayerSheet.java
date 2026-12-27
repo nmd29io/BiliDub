@@ -59,10 +59,17 @@ final class PlayerSheet extends LinearLayout {
             });
         }
     }
-    void hide(){selecting=false;reset();setVisibility(GONE);}
+    void hide(){
+        selecting=false;motionGeneration++;animate().cancel();
+        if(getVisibility()!=VISIBLE||!NativeMotion.enabled()){setVisibility(GONE);setTranslationY(0);return;}
+        final int token=motionGeneration;
+        animate().translationY(getHeight()).setDuration(180).withEndAction(()->{
+            if(token==motionGeneration){setVisibility(GONE);setTranslationY(0);}
+        }).start();
+    }
     private void drag(float y){motionGeneration++;animate().cancel();setTranslationY(Math.max(0,Math.min(getHeight(),y)));}
     private void reset(){motionGeneration++;animate().cancel();setTranslationY(0);}
-    private void release(float y){if(y>dp(56)){reset();dismiss.run();}else animate().translationY(0).setDuration(140).start();}
+    private void release(float y){if(y>dp(56)){dismiss.run();}else animate().translationY(0).setDuration(140).start();}
     ListView newList(){ListView list=new ListView(getContext()){
         float x,y;boolean eligible,pulling;
         @Override public boolean dispatchTouchEvent(MotionEvent e){
