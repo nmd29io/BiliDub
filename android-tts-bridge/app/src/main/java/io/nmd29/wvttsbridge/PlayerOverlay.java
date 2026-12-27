@@ -82,7 +82,7 @@ final class PlayerOverlay {
     private FrameLayout transcript;private PlayerContentTabs contentTabs;private boolean seriesActive;private SeriesTitles seriesTitles;private PlayerSheet sheet;private enum SheetMode{NONE,CHANNEL}private SheetMode sheetMode=SheetMode.NONE;
     private RelatedPanel relatedPanel;
     private PlatformVideoPanel xRelated;
-    private CommunityPanel commentsPanel,channelPanel;
+    private CommunityPanel commentsPanel,channelPanel;private LinearLayout channelProfile;private FollowControl profileFollow;
     private FollowControl channelFollow;private XInteractionControls xSocial;private XAccountPanel xProfile;
     private int contentPage;
 
@@ -1107,9 +1107,16 @@ final class PlayerOverlay {
     }
     private void openChannel(){
         if(mini||media.ownerMid.isEmpty())return;
-        if(channelPanel==null)channelPanel=new CommunityPanel(host,false,media.ownerMid,raw->openOther(VideoOpenRequest.open(raw)));
+        if(channelPanel==null){
+            channelPanel=new CommunityPanel(host,false,media.ownerMid,raw->openOther(VideoOpenRequest.open(raw)));
+            channelProfile=new LinearLayout(host);channelProfile.setOrientation(LinearLayout.VERTICAL);
+            AuthorHeader header=new AuthorHeader(host);header.name.setText(media.author.isEmpty()?"Chủ kênh":media.author);header.bio.setVisibility(View.GONE);header.counts.setVisibility(View.GONE);
+            profileFollow=new FollowControl(host,media.ownerMid);header.actions.addView(profileFollow.button,new LinearLayout.LayoutParams(-1,-1));
+            channelProfile.addView(header);channelProfile.addView(channelPanel.view,new LinearLayout.LayoutParams(-1,0,1));
+        }
+        profileFollow.show();
         transcriptShown=true;sheetMode=SheetMode.CHANNEL;contentTabs.cancel();contentTabs.sheetOpen(true);sheet.setHeadingAction(null);
-        sheet.show(media.author.isEmpty()?"Chủ kênh":media.author,channelPanel.view);channelPanel.show();layoutMode();
+        sheet.show("",channelProfile);channelPanel.show();layoutMode();
     }
     private final class TranscriptAdapter extends BaseAdapter {
         java.util.List<PlaybackSession.TranscriptItem> items=java.util.Collections.emptyList();
@@ -1642,7 +1649,7 @@ final class PlayerOverlay {
         if(closed)return;suspendAutoPip();closing=true;closed=true;cancelMiniMotion();
         if(preferences!=null)preferences.unregisterOnSharedPreferenceChangeListener(playerPrefsListener);
         pinyin.cancel();if(xRelated!=null)xRelated.close();if(relatedPanel!=null)relatedPanel.close();if(playerTitle!=null)playerTitle.close();if(seriesTitles!=null)seriesTitles.close();
-        if(xSocial!=null)xSocial.close();if(xProfile!=null)xProfile.close();if(channelFollow!=null)channelFollow.close();if(commentsPanel!=null)commentsPanel.close();if(channelPanel!=null)channelPanel.close();
+        if(xSocial!=null)xSocial.close();if(xProfile!=null)xProfile.close();if(channelFollow!=null)channelFollow.close();if(profileFollow!=null)profileFollow.close();if(commentsPanel!=null)commentsPanel.close();if(channelPanel!=null)channelPanel.close();
         host.stopVoicePreview();ui.removeCallbacksAndMessages(null);
         if(opening!=null){opening.close();opening=null;}PlaybackService.disconnect(session,observer,retain);
     }
