@@ -16,3 +16,7 @@ Host CI downloads the pinned ORT build used by Sherpa (SHA256 checked), real Nan
 ## Remaining before app integration
 
 Implement/verify sea-g2p Vietnamese/English normalization and tokenization on Android, trim/fade/chunk behavior, match output against upstream for deterministic latent input, model manifest hashes/license notices and memory lifecycle, JNI exception/cancellation policy, audio cache keys and TTS scheduler integration. A new compatible signed/verified Sherpa runtime artifact would be required without redownloading Piper/ASR weights. Measure RTF, RAM and battery on Pixel 4a. Do not distribute replacement libraries before ABI regression tests and user approval. Turbo is deferred until Nano is proven.
+
+## Text frontend follow-up (experimental)
+
+Pin SEA-G2P 0.13.1 at `5d805f484a5c4ec1c91b72a3ebcb65f76f64777b` (Apache-2.0). Its C ABI and mmap dictionary normalize Vietnamese/English, dates, times, numbers and units without Python or another inference runtime. The native bridge uses standard UTF-8 bytes, versioned preset metadata derived from the official graphs' config, and a bounded phoneme-ID sequence. CI tests raw text through four real Nano graphs and cross-links the static Rust frontend into the same Sherpa JNI library, comparing the old exported JNI API. No app runtime selection, signed runtime delivery, or Turbo engine is claimed by this step.

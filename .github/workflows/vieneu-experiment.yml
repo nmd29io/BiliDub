@@ -34,6 +34,10 @@ jobs:
           curl --fail --location --retry 3 -o "$RUNNER_TEMP/nano/voices.json" https://raw.githubusercontent.com/pnnbao97/VieNeu-TTS/63aead5deb7b21c1301c6e4dcd6be1edf19a1bbb/src/vieneu/assets/voices_v3_nano.json
           python experiments/vieneu/prepare.py "$RUNNER_TEMP/nano"
           "$RUNNER_TEMP/nano-smoke" "$RUNNER_TEMP/nano"
+          bash experiments/vieneu/build-sea.sh "$RUNNER_TEMP/sea"
+          python experiments/vieneu/prepare-text.py "$RUNNER_TEMP/nano"
+          g++ -std=c++17 -O2 -I"$(dirname "$header")" -I"$RUNNER_TEMP/sea/include" experiments/vieneu/smoke-text.cc "$RUNNER_TEMP/sea/target/release/libsea_g2p_rs.a" -L"$(dirname "$lib")" -Wl,-rpath,"$(dirname "$lib")" -lonnxruntime -ldl -lpthread -lm -o "$RUNNER_TEMP/nano-text-smoke"
+          "$RUNNER_TEMP/nano-text-smoke" "$RUNNER_TEMP/nano" "$RUNNER_TEMP/sea/python/sea_g2p/sea_g2p.bin"
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -52,7 +56,10 @@ jobs:
           git -C "$RUNNER_TEMP/sherpa" remote add origin https://github.com/k2-fsa/sherpa-onnx.git
           git -C "$RUNNER_TEMP/sherpa" fetch --depth 1 origin 4d40f91e0ddedf4bc7937aee5a2ca5862785a745
           git -C "$RUNNER_TEMP/sherpa" checkout --detach FETCH_HEAD
-          bash experiments/vieneu/attach.sh "$RUNNER_TEMP/sherpa"
+          export ANDROID_NDK="$ANDROID_HOME/ndk/27.3.13750724"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android23-clang"
+          bash experiments/vieneu/build-sea.sh "$RUNNER_TEMP/sea" aarch64-linux-android
+          bash experiments/vieneu/attach.sh "$RUNNER_TEMP/sherpa" "$RUNNER_TEMP/sea"
           cd "$RUNNER_TEMP/sherpa"
           export ANDROID_NDK="$ANDROID_HOME/ndk/27.3.13750724"
           export BUILD_SHARED_LIBS=OFF SHERPA_ONNX_ENABLE_JNI=ON SHERPA_ONNX_ENABLE_BINARY=OFF SHERPA_ONNX_ENABLE_TTS=ON
@@ -61,4 +68,14 @@ jobs:
           test -n "$lib"
           "$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$lib" | grep 'Java_com_k2fsa_sherpa_onnx_BiliNanoExperiment'
           if "$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$lib" | grep 'libonnxruntime.so'; then exit 1; fi
-          echo 'PASS Nano JNI linked within Sherpa ARM64, no separate ONNX Runtime dependency'
+          "$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$lib" | grep 'Java_com_k2fsa_sherpa_onnx_BiliNanoText'
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/original.aar" https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar
+          echo "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087  $RUNNER_TEMP/original.aar" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/original.aar" jni/arm64-v8a/libsherpa-onnx-jni.so > "$RUNNER_TEMP/original.so"
+          nm="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          "$nm" -D "$RUNNER_TEMP/original.so" | awk '/ T Java_com_k2fsa_sherpa_onnx_/{print $3}' | sort -u > "$RUNNER_TEMP/original-symbols"
+          "$nm" -D "$lib" | awk '/ T Java_com_k2fsa_sherpa_onnx_/{print $3}' | sort -u > "$RUNNER_TEMP/new-symbols"
+          test -s "$RUNNER_TEMP/original-symbols"
+          comm -23 "$RUNNER_TEMP/original-symbols" "$RUNNER_TEMP/new-symbols" > "$RUNNER_TEMP/missing-symbols"
+          if test -s "$RUNNER_TEMP/missing-symbols"; then cat "$RUNNER_TEMP/missing-symbols"; exit 1; fi
+          echo 'PASS Nano JNI linked within Sherpa ARM64, no separate ONNX Runtime dependency, original JNI symbols retained'
