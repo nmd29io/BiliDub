@@ -24,7 +24,7 @@ PYJS
 runtime="$APP/build/runtime"
 rm -rf "$runtime"
 mkdir -p "$runtime/libs" "$runtime/assets" "$runtime/jni/arm64-v8a"
-cp "$BUILD"/{jsoup-android,sherpa}.jar "$DEPS"/{okhttp,okio}.jar "$runtime/libs/"
+cp "$BUILD"/{jsoup-android,sherpa}.jar "$runtime/libs/"
 cp "$BUILD/libbilidub_g2p.so" "$runtime/jni/arm64-v8a/"
 cp "$BUILD/espeak/COPYING" "$runtime/assets/espeak-ng-COPYING.txt"
 gradle -p "$ROOT/android-tts-bridge" --build-cache :app:assembleRelease :app:releaseTestClasspath

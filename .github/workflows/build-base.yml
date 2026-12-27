@@ -156,6 +156,9 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0" \
           OUTPUT="$PWD/dist/BiliDub-${{ steps.version.outputs.name }}-Base-unsigned.apk" \
           bash tools/build-compact-base.sh
+      - name: Exercise Media3 on simulated Android 13
+        if: github.ref == 'refs/heads/review/v0.13.3-media3'
+        run: gradle -p android-tts-bridge --build-cache :app:testDebugUnitTest --tests '*.Media3Test'
       - name: Verify Base packaging
         run: python3 tests/single-activity-test.py "dist/BiliDub-${{ steps.version.outputs.name }}-Base-unsigned.apk"
       - name: Sign with BiliDub release identity

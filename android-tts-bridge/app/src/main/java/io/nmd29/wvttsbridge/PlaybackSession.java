@@ -472,7 +472,8 @@ final class PlaybackSession implements AutoCloseable {
         loadStarted=SystemClock.elapsedRealtime();started=ready=false;
         trace.inc(SessionTrace.Count.VIDEO_LOAD);
         if(output==MediaMode.VIDEO&&!source.audio.isEmpty())trace.inc(SessionTrace.Count.AUDIO_ADD);
-        player.setMediaSource(Media3Sources.build(media,source,output),Math.max(0,Math.round(at*1000)));
+        long start=at>0&&at<media.duration-.1?Math.round(at*1000):0;
+        player.setMediaSource(Media3Sources.build(media,source,output),start);
         player.prepare();
     }
     static final class TranscriptItem {
@@ -530,8 +531,17 @@ final class PlaybackSession implements AutoCloseable {
             int state=m.getPlaybackState();
             if(!started){
                 if(state!=Player.STATE_READY&&state!=Player.STATE_ENDED)return;
-                if(outputMode()==MediaMode.VIDEO&&!m.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_VIDEO)
-                    ||(outputMode()==MediaMode.AUDIO||!(changingQuality?loadingQuality:selected).audio.isEmpty())&&!m.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_AUDIO)){
+                double duration=m.getDuration()/1000d;
+                if(!media.matches(duration)){
+                    if(changingQuality){qualityFailed();return;}
+                    fail("Media3 · thời lượng không khớp phụ đề");return;
+                }
+                if(media.isWeb){
+                    if(!playback.adoptWebDuration(id,duration)){fail("Media3 · thời lượng web không hợp lệ");return;}
+                    PlaybackService.webTimelineReady(media);
+                }
+                if((outputMode()==MediaMode.VIDEO&&!m.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_VIDEO))
+                    ||!m.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_AUDIO)){
                     if(changingQuality){qualityFailed();return;}
                     fail("Media3 · thiếu track hoặc thiết bị không hỗ trợ codec");return;
                 }

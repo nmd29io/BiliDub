@@ -29,11 +29,14 @@ final class SessionPlayer extends SimpleBasePlayer {
         item=null;status=Player.STATE_IDLE;at=0;playing=false;speed=1;invalidateState();
     }
     void metadata(NativeMedia m,byte[] art){
-        MediaMetadata.Builder meta=new MediaMetadata.Builder().setTitle(m.displayTitle).setArtist(m.author);
+        metadata(m.id,m.displayTitle,m.author,m.duration,art);
+    }
+    void metadata(String id,String title,String author,double duration,byte[] art){
+        MediaMetadata.Builder meta=new MediaMetadata.Builder().setTitle(title).setArtist(author);
         if(art!=null)meta.setArtworkData(art,MediaMetadata.PICTURE_TYPE_FRONT_COVER);
-        MediaItem value=new MediaItem.Builder().setMediaId(m.id).setMediaMetadata(meta.build()).build();
-        item=new MediaItemData.Builder(m.id).setMediaItem(value).setMediaMetadata(value.mediaMetadata)
-            .setDurationUs(m.duration>0?(long)(m.duration*1000000):C.TIME_UNSET).setIsSeekable(m.duration>0).build();
+        MediaItem value=new MediaItem.Builder().setMediaId(id).setMediaMetadata(meta.build()).build();
+        item=new MediaItemData.Builder(id).setMediaItem(value).setMediaMetadata(value.mediaMetadata)
+            .setDurationUs(duration>0?(long)(duration*1000000):C.TIME_UNSET).setIsSeekable(duration>0).build();
         invalidateState();
     }
     void update(int state,double seconds,double rate){

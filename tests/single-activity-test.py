@@ -78,6 +78,9 @@ assert 'Spinner videoCache=' not in (java/'CacheOptions.java').read_text()
 assert 'for(int qn:new int[]{80,64,32,16})' not in overlay
 assert 'qualities=StreamQuality.merge(qualities,fresh)' not in session and 'source.refreshMedia(media,StreamQuality.AUTO)' in session
 assert 'OkHttpDataSource.Factory' in sources and 'setDefaultRequestProperties' in sources
+assert 'media.matches(duration)' in session and 'playback.adoptWebDuration(id,duration)' in session
+assert 'PlaybackService.webTimelineReady(media)' in session and 'WebStreamResolver.sameOrigin(' in sources
+assert 'MimeTypes.APPLICATION_M3U8' in sources and 'MimeTypes.APPLICATION_MPD' in sources
 assert 'isHttps()' in sources and 'CookieJar' not in sources
 assert 'headers.put("Accept-Encoding","identity")' in sources and 'Range: bytes=' not in sources
 assert not (java/'VideoRangeRelay.java').exists() and not (java/'VideoRangeStore.java').exists() and 'transport(' not in session

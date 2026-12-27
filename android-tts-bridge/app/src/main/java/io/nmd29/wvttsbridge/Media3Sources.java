@@ -42,12 +42,24 @@ final class Media3Sources {
         Map<String,String> headers=new HashMap<>();
         headers.put("Accept-Encoding","identity");
         if(!media.isWeb)headers.put("Referer",media.isX?"https://x.com/":BiliPlaySession.REFERER);
-        OkHttpDataSource.Factory network=new OkHttpDataSource.Factory(HTTP);
+        OkHttpClient client=HTTP;
+        if(media.isWeb){
+            client=HTTP.newBuilder().followRedirects(false).addInterceptor(chain->{
+                if(!WebStreamResolver.sameOrigin(source.video,chain.request().url().toString()))
+                    throw new IOException("Cross-origin web media");
+                return chain.proceed(chain.request());
+            }).build();
+        }
+        OkHttpDataSource.Factory network=new OkHttpDataSource.Factory(client);
         network.setUserAgent(media.isWeb?WebStreamResolver.UA:BiliPlaySession.PLAYBACK_UA);
         network.setDefaultRequestProperties(headers);
         DefaultMediaSourceFactory factory=new DefaultMediaSourceFactory(network);
         if(mode==MediaMode.AUDIO)return track(factory,source.audio);
-        MediaSource video=track(factory,source.video);
+        MediaSource video;
+        if(media.isWeb&&("HLS".equals(media.webFormat)||"DASH".equals(media.webFormat))){
+            String type="HLS".equals(media.webFormat)?MimeTypes.APPLICATION_M3U8:MimeTypes.APPLICATION_MPD;
+            video=factory.createMediaSource(new MediaItem.Builder().setUri(source.video).setMimeType(type).build());
+        }else video=track(factory,source.video);
         return source.audio.isEmpty()?video:new MergingMediaSource(true,true,video,track(factory,source.audio));
     }
     private static MediaSource track(DefaultMediaSourceFactory factory,String url)throws IOException{
