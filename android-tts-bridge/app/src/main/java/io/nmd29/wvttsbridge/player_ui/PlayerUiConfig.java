@@ -4,9 +4,9 @@ import org.json.*;
 import java.util.*;
 
 /** Versioned, bounded data only. No reflection, code, URLs, or arbitrary callbacks. */
-final class PlayerUiConfig {
+public final class PlayerUiConfig {
     private static Set<String> set(String... values){return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(values)));}
-    static final String KEY="playerUiConfigV1";
+    public static final String KEY="playerUiConfigV1";
     static final String[] MODES={"portrait","fullscreen","mini","floating"};
     static final Set<String> MAIN=set("minimize","settings","captions","play","time","space","quality","fullscreen","back10","forward10","speed","volume","mode","pip","background","transcript","recovery","general","ttsMute","share","comments","related","series","author","subtitleApi","textRules");
     static final Set<String> MINI=set("play","close","expand","back10","forward10");
@@ -67,6 +67,8 @@ final class PlayerUiConfig {
         if(raw==null||raw.length()>24000)throw new IllegalArgumentException("Cấu hình quá lớn");
         return new PlayerUiConfig(new JSONObject(raw));
     }
+    public static String canonicalJson(String raw)throws JSONException{return parse(raw).json;}
+    public static String defaultJson(){return DEFAULT;}
     static PlayerUiConfig defaults(){try{return parse(DEFAULT);}catch(JSONException e){throw new AssertionError(e);}}
     Binding binding(String id){Binding b=buttons.get(id);return b!=null?b:new Binding(defaultClick(id),defaultHold(id),"always");}
     private static List<String> defaultClick(String id){return Arrays.asList(id);}

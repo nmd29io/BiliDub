@@ -1,0 +1,3 @@
+# Engine v2 checkpoint
+Native app registry and v1 player coexist in a single version-2 envelope. The app configuration uses a separate key, leaving the existing player v1 key and all other preferences intact. v1 import changes only player controls. Both sections validate before an atomic preference transaction; the previous good envelope is retained and view failures restore it.
+The registry uses stable IDs for real native views, exact permutations (required navigation/recovery never removed), typed bounded tokens, and no code, reflection, custom intents, or URLs. Adapters will land in later checkpoints; do not treat registry entries as implemented until their adapter and tests are present.
