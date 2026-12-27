@@ -238,7 +238,7 @@ assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
 assert 'Spinner audio;' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
 assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
 assert 'rules.setOnClickListener' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
-assert 'setHeadingAction(null)' in overlay and 'animate().translationY(0).setDuration(220)' in sheet
+assert 'setHeadingAction(null)' in overlay and 'animate().translationY(0).setDuration(openMs)' in sheet and 'openMs=UiStyle.uiNumber(c,"sheetOpenMs")' in sheet
 assert 'boolean follow=!s.canScrollVertically(1)' in choices and 'dialog.setOnDismissListener(d->ui.removeCallbacks(refresh))' in choices
 print('PASS review 105 cover fallback/recycle guards, cache UI, interactive gestures, sheet and log follow')
 
@@ -258,7 +258,7 @@ print('PASS review 106 independent layout preferences, shared previews, logical 
 tabs=(java/'PlayerContentTabs.java').read_text()
 recorder=(java/'HistoryRecorder.java').read_text();sync=(java/'HistorySync.java').read_text();historyApi=(java/'BiliHistoryApi.java').read_text()
 assert 'new TabLayout(' in tabs and 'dp(48)' in tabs and 'bar.setScrollPosition(' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
-assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(active+' in tabs
+assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(positionOf(active)+' in tabs and 'select(order[tab.getPosition()])' in tabs
 assert 'new View[]{info,comments,transcript}' in tabs and 'hasSeries?seriesBody:null' in overlay
 assert 'shell.addView(sheet' in overlay and 'contentTabs.barVisible(inline||fullscreenPanel)' in overlay
 assert 'seriesActive)CoverLoader.bind' in overlay and 'adapter.active(value)' in related
@@ -612,3 +612,12 @@ assert opening.index('HistoryRecorder.afterPending') < opening.index('source.che
 assert 'resolvedX?XSessionStore.scope(app):BiliAccountStore.feedScope(app)' in resolution
 assert 'if(PreferenceStore.VOICE_VOLUME.matches(key))refreshDynamicState();' in overlay
 print('PASS P8 final account fence and live voice state')
+
+# Engine v2 retains the native contract and protects logical IDs/rollback.
+app_ui=(java/'AppUiConfig.java').read_text();studio_store=(java/'UiStudioStore.java').read_text()
+assert 'sheetOpenMs' in app_ui and '"sheetOpenMs"' in sheet and 'sheetSnapMs' in sheet
+assert 'positionOf(active)' in tabs and 'order[tab.getPosition()]' in tabs and 'applyUiLayout()' in tabs
+assert 'UiStyle.orderViews' in general and 'UiStyle.orderViews' in browse and 'applyStudioLayout' in main
+assert 'AppUiConfig.KEY' in studio_store and 'reloadUiFromStudio' in overlay
+print('PASS Engine v2 registered native views, stable logical page IDs and transactional config path')
+
