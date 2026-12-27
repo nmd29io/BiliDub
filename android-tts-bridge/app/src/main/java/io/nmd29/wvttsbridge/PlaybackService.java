@@ -74,7 +74,7 @@ public final class PlaybackService extends Service {
         NativeMedia m=currentMedia();
         return service!=null&&m!=null&&service.ownedSession!=null&&service.ownedSession.belongsTo(m.id)?m.id:null;
     }
-    static PlaybackSession connect(NativeMedia media,PlaybackSession.Listener listener,double at,long opened){
+    static PlaybackSession connect(NativeMedia media,PlayerSessionPort.Listener listener,double at,long opened){
         PlaybackService service=activeService;
         if(service==null||media!=service.nativeMedia)return null;
         PlaybackSession session=service.ownedSession;
@@ -87,7 +87,7 @@ public final class PlaybackService extends Service {
         service.ownedSession=session;
         return session;
     }
-    static void disconnect(PlaybackSession session,PlaybackSession.Listener listener,boolean retain){
+    static void disconnect(PlaybackSession session,PlayerSessionPort.Listener listener,boolean retain){
         if(session==null||!session.observes(listener))return;
         PlaybackService service=activeService;
         if(retain&&service!=null&&service.ownedSession==session&&!session.failed()){

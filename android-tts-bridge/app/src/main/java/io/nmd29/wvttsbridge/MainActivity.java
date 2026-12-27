@@ -14,6 +14,7 @@ public final class MainActivity extends Activity {
     private android.widget.FrameLayout root;
     private PlayerOverlay player;
     private boolean started;
+    private final PlayerSessionAccess<android.view.Surface> playerSessions=new ServicePlayerSessionAccess();
     private boolean resumed;
     private final java.util.ArrayList<android.app.Dialog> uiDialogs=new java.util.ArrayList<>();
     boolean canShowUiDialog(){return resumed&&!isFinishing()&&!isInPictureInPictureMode()&&(player==null||player.allowsDialogs());}
@@ -24,7 +25,7 @@ public final class MainActivity extends Activity {
     }
     private void receiveShare(Intent intent){
         if(intent==null)return;
-        NativeMedia media=PlaybackService.currentMedia();
+        NativeMedia media=playerSessions.currentMedia();
         String session=intent.getStringExtra("session");
         if(session!=null&&media!=null&&session.equals(media.id)){
             if(player!=null&&player.matches(session))player.reveal(intent);
@@ -63,7 +64,7 @@ public final class MainActivity extends Activity {
         stopVoicePreview();
         if(player!=null)closePlayer(player);
         browse.active(false);browse.view.setVisibility(android.view.View.INVISIBLE);
-        player=new PlayerOverlay(this,home,browse);
+        player=new PlayerOverlay(this,home,browse,playerSessions);
         player.open(intent,started,resumed);
     }
     void mountPlayer(android.view.View view){
@@ -90,7 +91,7 @@ public final class MainActivity extends Activity {
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
         browse=new BrowsePanel(this,home,this::openLink);root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
         root.post(()->ModelMemory.startup(getApplicationContext()));
-        String retained=PlaybackService.retainedId();
+        String retained=playerSessions.retainedId();
         lifecycleTrace("create restored="+(state!=null)+" retained="+(retained!=null));
         if(retained!=null)openPlayer(new Intent().putExtra("session",retained));
         if(state==null)receiveShare(getIntent());

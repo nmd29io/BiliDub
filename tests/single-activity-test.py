@@ -61,7 +61,7 @@ print('PASS single player host, independent browse/overlay, serialized MPV owner
 service=(java/'PlaybackService.java').read_text()
 assert 'new PlaybackSession(' in service and 'new PlaybackSession(' not in overlay
 assert 'session.observe(listener)' in service and 'session.unobserve(listener)' in service
-assert 'PlaybackService.retainedId()' in main and 'player.onDestroy(!isFinishing()||player.retainOnAudioExit())' in main
+assert 'playerSessions.retainedId()' in main and 'player.onDestroy(!isFinishing()||player.retainOnAudioExit())' in main
 assert 'session.observes(observer)' in overlay
 assert any(s.get(ns+'name').endswith('.PlaybackService') and s.get(ns+'exported')=='false' for s in manifest.findall('./application/service'))
 print('PASS service ownership, observer handoff, retained-session wiring')

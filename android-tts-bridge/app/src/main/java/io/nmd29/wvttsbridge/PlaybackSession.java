@@ -15,31 +15,13 @@ import java.util.function.Consumer;
 
 /** Native playback owner. All MPV calls are serialized; UI observes immutable frames.
  *  Only application Context is retained, never Activity or View. */
-final class PlaybackSession implements AutoCloseable {
-    interface Listener {
-        void frame(Frame frame);
-        void loading(String quality,String message);
-        void ready(String quality,boolean recovered);
-        void failed(String reason);
-        void closeRequested();
-        void audioOnlyRequested();
-        void gesture(String text,int duration);
-        void holdSpeed(boolean active);
-        void qualityList();
-        void message(String text);
-    }
-    static final class Frame {
-        final double position; final boolean running,stopped,ended,buffering,seeking,ready; final String caption,retry,error; final int active; final long revision;
-        Frame(double p,boolean run,boolean stop,boolean end,boolean buf,boolean seek,String text,boolean ready,String retry,String error,int active,long revision){
-            position=p;running=run;stopped=stop;ended=end;buffering=buf;seeking=seek;caption=text;this.ready=ready;this.retry=retry;this.error=error;this.active=active;this.revision=revision;
-        }
-    }
+final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> {
     private final Context app;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private java.lang.ref.WeakReference<Listener> listener;
     boolean belongsTo(String key){return !closed&&!failed&&Objects.equals(id,key);}
     void observe(Listener next){listener=new java.lang.ref.WeakReference<>(next);audioOnlyDetached=false;}
-    boolean observes(Listener owner){return listener.get()==owner;}
+    public boolean observes(Listener owner){return listener.get()==owner;}
     void unobserve(Listener owner){
         if(!observes(owner))return;
         listener.clear();surfaceDestroyed();presentation(false,false,false,false);
@@ -76,7 +58,7 @@ final class PlaybackSession implements AutoCloseable {
 
         preferences.registerOnSharedPreferenceChangeListener(prefsListener);
     }
-    synchronized void start(){if(!closed&&!failed&&sampler==null)sampler=worker.scheduleWithFixedDelay(this::sample,0,250,TimeUnit.MILLISECONDS);}
+    public synchronized void start(){if(!closed&&!failed&&sampler==null)sampler=worker.scheduleWithFixedDelay(this::sample,0,250,TimeUnit.MILLISECONDS);}
     private synchronized void pauseSampling(){if(sampler!=null){sampler.cancel(false);sampler=null;}}
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener=(prefs,key)->{
         if(closing||closed)return;
@@ -85,31 +67,36 @@ final class PlaybackSession implements AutoCloseable {
         if("cueMergeMode".equals(key)||"cueMergeGap".equals(key)||"cueMergeSpan".equals(key))applyDefaultMerge();
         if("videoHwdec".equals(key))submit(this::applyVideoDecoder);
     };
-    void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed){presentation(visible,pip,requesting,dismissed,requesting);}
-    void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed,boolean transitioning){
+    public void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed){presentation(visible,pip,requesting,dismissed,requesting);}
+    public void presentation(boolean visible,boolean pip,boolean requesting,boolean dismissed,boolean transitioning){
         BackgroundPolicy.Presentation before=presentation;
         BackgroundPolicy.Presentation next=new BackgroundPolicy.Presentation(visible,pip,requesting,dismissed,transitioning);
         if(!next.sameOutputState(before))presentation=next;
         if(before.showsVideo()!=presentation.showsVideo())diagnostics.presentation(presentation.showsVideo());
         if(!mayPlay())pauseIfHidden();
     }
-    void enableBackgroundAudio(){
+    public void enableBackgroundAudio(){
         // Publish permission before the Activity starts its background transition.
         backgroundAllowed=true;
         if(!preferences.getBoolean(BackgroundPolicy.AUDIO,true))preferences.edit().putBoolean(BackgroundPolicy.AUDIO,true).apply();
     }
-    void retainAudioAfterPip(){enableBackgroundAudio();audioOnlyDetached=true;}
+    public void retainAudioAfterPip(){enableBackgroundAudio();audioOnlyDetached=true;}
     boolean retainedAudioAfterPip(){return audioOnlyDetached&&!closed&&!failed;}
     private boolean mayPlay(){return presentation.mayPlay(backgroundAllowed,closing||closed);}
-    boolean ready(){return ready;} boolean failed(){return failed;} boolean changingQuality(){return changingQuality;}boolean qualityRequest(){return qualityRequest;}
+    public boolean ready(){return ready;} public boolean failed(){return failed;} public boolean changingQuality(){return changingQuality;}public boolean qualityRequest(){return qualityRequest;}
     private void applyDefaultMerge(){if(playback!=null)playback.setMergePolicy(defaultMerge());}
     private CueMergePolicy defaultMerge(){return new CueMergePolicy(preferences.getInt("cueMergeMode",0),preferences.getInt("cueMergeGap",400),preferences.getInt("cueMergeSpan",6));}
-    double position(){return position;}double speed(){return userSpeed;}boolean intent(){return playbackController.intent();}
-    StreamQuality selected(){return selected;}List<StreamQuality> qualities(){return qualities;}int qualityPreference(){return qualityPreference;}
-    MediaMode mode(){return mode;}
-    String playbackLabel(){return mode==MediaMode.VIDEO?selected.label():mode.label;}
+    public double position(){return position;}public double speed(){return userSpeed;}public boolean intent(){return playbackController.intent();}
+    public Quality selectedQuality(){return new Quality(selected.qn,selected.codec,selected.label());}
+    public List<Quality> qualityChoices(){List<Quality> out=new ArrayList<>();for(StreamQuality q:qualities)out.add(new Quality(q.qn,q.codec,q.label()));return out;}
+    public void updateTitle(String title){PlaybackService.updateTitle(id,title);}
+    public boolean retryCurrent(){return PlaybackService.retryCurrent(id);}
+    public void retryAsr(){PlaybackService.retryAsr(media);}
+    StreamQuality selected(){return selected;}List<StreamQuality> qualities(){return qualities;}public int qualityPreference(){return qualityPreference;}
+    public MediaMode mode(){return mode;}
+    public String playbackLabel(){return mode==MediaMode.VIDEO?selected.label():mode.label;}
     private MediaMode outputMode(){return changingQuality?loadingMode:mode;}
-    void requestMode(MediaMode target){submit(()->switchMode(target));}
+    public void requestMode(MediaMode target){submit(()->switchMode(target));}
     private void switchMode(MediaMode target){
         if(target==mode)return;if(changingQuality||qualityRequest){emit(l->l.message("Đang đổi nguồn, thử lại sau"));return;}
         if(target==MediaMode.AUDIO&&selected.audio.isEmpty()){emit(l->l.message("Nguồn không có DASH audio riêng"));return;}
@@ -178,8 +165,8 @@ final class PlaybackSession implements AutoCloseable {
         else{videoProperty(mpv,"vid","auto");if(surfaces.snapshot().hasGeometry()){videoProperty(mpv,"vo","gpu");videoProperty(mpv,"force-window","yes");attach();}else{videoProperty(mpv,"vo","null");videoProperty(mpv,"force-window","no");}}
         outputTransition();
     }
-    void zoom(double value){submit(()->{if(mpv!=null)mpv.setPropertyDouble("video-zoom",value);});}
-    void speed(double value){submit(()->{if(ready){clearHold();if(mode==MediaMode.TTS){sampleNarration();userSpeed=speed=value;narrationClock.anchor(position,value,SystemClock.elapsedRealtime(),media.duration);}else if(mpv!=null&&mpv.setPropertyDouble("speed",value)>=0){userSpeed=value;speed=value;}}});}
+    public void zoom(double value){submit(()->{if(mpv!=null)mpv.setPropertyDouble("video-zoom",value);});}
+    public void speed(double value){submit(()->{if(ready){clearHold();if(mode==MediaMode.TTS){sampleNarration();userSpeed=speed=value;narrationClock.anchor(position,value,SystemClock.elapsedRealtime(),media.duration);}else if(mpv!=null&&mpv.setPropertyDouble("speed",value)>=0){userSpeed=value;speed=value;}}});}
     void volumeChanged(){submit(this::applyVideoVolume);}
     void mediaCommand(String action){
         if(closed)return;
@@ -210,11 +197,11 @@ final class PlaybackSession implements AutoCloseable {
     private int attachedWidth,attachedHeight;
     private boolean restoreVideoTrack;
     private String suspendedVideoTrack; // worker-owned exact DASH video track
-    long surfaceCreated(Surface value){
+    public long surfaceCreated(Surface value){
         long generation=surfaces.created(value);diagnostics.surface("created",generation);scheduleSurface();return generation;
     }
-    void surfaceDestroyed(){surfaceDestroyed(surfaces.snapshot().generation);}
-    void surfaceDestroyed(long generation){
+    public void surfaceDestroyed(){surfaceDestroyed(surfaces.snapshot().generation);}
+    public void surfaceDestroyed(long generation){
         if(!surfaces.destroyed(generation))return;
         diagnostics.surface("destroyed",generation);
         // Invalidate immediately; retire only this generation on the MPV worker.
@@ -226,7 +213,7 @@ final class PlaybackSession implements AutoCloseable {
         });}catch(RejectedExecutionException ignored){}
         scheduleSurface();
     }
-    void surfaceSize(long generation,int w,int h){if(surfaces.resize(generation,w,h))scheduleSurface();}
+    public void surfaceSize(long generation,int w,int h){if(surfaces.resize(generation,w,h))scheduleSurface();}
     private void scheduleSurface(){
         if(closed||!surfacePending.compareAndSet(false,true))return;
         submit(()->{surfacePending.set(false);attach();});
@@ -311,7 +298,7 @@ final class PlaybackSession implements AutoCloseable {
     private void applyVideoDecoder(){
         if(mpv!=null&&this.mode==MediaMode.VIDEO){videoProperty(mpv,"hwdec",videoDecoder());restoreVideoOutput("decoder");}
     }
-    void restoreVideo(){submit(()->restoreVideoOutput("manual"));}
+    public void restoreVideo(){submit(()->restoreVideoOutput("manual"));}
     private void restoreVideoOutput(String reason){
         Surface s=surfaces.snapshot().surface;
         if(mode!=MediaMode.VIDEO||mpv==null||s==null||!s.isValid()||!started||changingQuality){
@@ -356,7 +343,7 @@ final class PlaybackSession implements AutoCloseable {
     private final ExecutorService transcriptWorker=Executors.newSingleThreadExecutor(r->new Thread(r,"bilidub-transcript"));
     private volatile BiliSource qualityRefresh;
     private volatile Playback playback;
-    boolean canTranslateComments(){Playback p=playback;return p==null||p.canTranslateComments();}
+    public boolean canTranslateComments(){Playback p=playback;return p==null||p.canTranslateComments();}
     private ScheduledFuture<?> sampler;
     private boolean audioAdded,started,verified;
     private final PlaybackController playbackController=new PlaybackController();
@@ -428,7 +415,7 @@ final class PlaybackSession implements AutoCloseable {
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
     private boolean focused;
-    void togglePlayback(){
+    public void togglePlayback(){
         submit(()->{
             if(ready&&mode==MediaMode.TTS){setNarrationPlaying(!playbackController.intent());return;}
             if(ready&&mpv!=null){
@@ -444,14 +431,14 @@ final class PlaybackSession implements AutoCloseable {
         playbackController.setIntent(value&&mayPlay()&&requestFocus());
         narrationClock.anchor(position,speed,SystemClock.elapsedRealtime(),media.duration);sampleNarration();
     }
-    void setPlaying(boolean value){
+    public void setPlaying(boolean value){
         submit(()->{if(ready&&mode==MediaMode.TTS){setNarrationPlaying(value);return;}if(!value){playbackController.setIntent(false);restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);return;}if(mpv==null||!ready)return;
             boolean next=value&&mayPlay()&&requestFocus();
             if(next&&Boolean.TRUE.equals(mpv.getPropertyBoolean("eof-reached")))seekCommand(mpv,"0","absolute");
             playbackController.setIntent(next);mpv.setPropertyBoolean("pause",!next);
         });
     }
-    void relativeSeek(int seconds){
+    public void relativeSeek(int seconds){
         submit(()->{
             if(!ready)return;if(mode==MediaMode.TTS){seekNarration(GesturePolicy.seekTarget(position,seconds,media.duration));emit(l->l.gesture((seconds>0?"+":"")+seconds+" giây",850));return;}if(mpv==null)return;
             Double at=mpv.getPropertyDouble("time-pos");if(at==null)return;
@@ -460,7 +447,7 @@ final class PlaybackSession implements AutoCloseable {
                 emit(l->l.gesture((seconds>0?"+":"")+seconds+" giây",850));
         });
     }
-    void startHold(){
+    public void startHold(){
         submit(()->{
             if(ready&&mode==MediaMode.TTS&&!holdActive&&playbackController.intent()&&position<media.duration){sampleNarration();restoreSpeed=userSpeed;holdActive=true;speed=GesturePolicy.HOLD_SPEED;narrationClock.anchor(position,speed,SystemClock.elapsedRealtime(),media.duration);emit(l->l.holdSpeed(true));return;}
             if(!ready||mpv==null||holdActive||Boolean.TRUE.equals(mpv.getPropertyBoolean("pause"))
@@ -472,14 +459,14 @@ final class PlaybackSession implements AutoCloseable {
         });
     }
     private void clearHold(){if(holdActive){holdActive=false;emit(l->l.holdSpeed(false));}}
-    void endHold(){
+    public void endHold(){
         submit(()->{
             if(!holdActive)return;
             clearHold();
             if(mode==MediaMode.TTS){speed=restoreSpeed;narrationClock.anchor(position,speed,SystemClock.elapsedRealtime(),media.duration);}else if(mpv!=null){mpv.setPropertyDouble("speed",restoreSpeed);speed=restoreSpeed;}
         });
     }
-    void seekAbsolute(double t){submit(()->{if(ready&&mode==MediaMode.TTS)seekNarration(t);else if(ready&&mpv!=null)seekCommand(mpv,Double.toString(Math.max(0,Math.min(media.duration,t))),"absolute+exact");});}
+    public void seekAbsolute(double t){submit(()->{if(ready&&mode==MediaMode.TTS)seekNarration(t);else if(ready&&mpv!=null)seekCommand(mpv,Double.toString(Math.max(0,Math.min(media.duration,t))),"absolute+exact");});}
     private void pauseIfHidden(){submit(()->{if(!mayPlay())pauseHiddenWorker();});}
     private void pauseHiddenWorker(){playbackController.setIntent(false);restorePlay=false;if(mpv!=null)mpv.setPropertyBoolean("pause",true);abandonFocus();}
     private boolean requestFocus(){
@@ -491,7 +478,7 @@ final class PlaybackSession implements AutoCloseable {
         return focused;
     }
     private void abandonFocus(){if(audioManager!=null&&focusRequest!=null)audioManager.abandonAudioFocusRequest(focusRequest);focused=false;}
-    void refreshQualityMenu(){
+    public void refreshQualityMenu(){
         if(media.isWeb||media.isX||mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest)return;
         qualityRequest=true;emit(l->l.gesture("Đang làm mới chất lượng…",1800));
         try{qualityWorker.execute(()->{
@@ -502,7 +489,7 @@ final class PlaybackSession implements AutoCloseable {
             }catch(Exception e){qualityRequest=false;emit(l->l.message("Không làm mới được danh sách chất lượng"));}finally{qualityRefresh=null;}
         });}catch(RejectedExecutionException e){qualityRequest=false;}
     }
-    void requestQuality(int pref){submit(()->requestQualityWorker(pref));}
+    public void requestQuality(int pref){submit(()->requestQualityWorker(pref));}
     private void requestQualityWorker(int pref){
         if(media.isWeb||media.isX){emit(l->l.message("Dùng chất lượng nguồn có sẵn"));return;}
         if(mode!=MediaMode.VIDEO||!ready||changingQuality||qualityRequest){emit(l->l.message("Trình phát chưa sẵn sàng"));return;}
@@ -662,12 +649,11 @@ final class PlaybackSession implements AutoCloseable {
         return true;
     }
     private boolean accessDenied(){int h=lastMpvHttp;return h==401||h==403||h==404||h==410;}
-    static final class TranscriptItem {
-        final int index;final Playback.Row row;
-        TranscriptItem(int index,Playback.Row row){this.index=index;this.row=row;}
+    private TranscriptItem project(int index,Playback.Row row){
+        return new TranscriptItem(index,row==null?null:new TranscriptRow(row.start,row.original,row.text,row.failed,row.music,row.marks),row);
     }
-    boolean transcriptMusic(TranscriptItem item){return playback!=null&&playback.rowMusic(id,item.index,item.row);}
-    void transcript(String query,Consumer<List<TranscriptItem>> done){
+    public boolean transcriptMusic(TranscriptItem item){return playback!=null&&item.backendRow instanceof Playback.Row&&playback.rowMusic(id,item.index,(Playback.Row)item.backendRow);}
+    public void transcript(String query,Consumer<List<TranscriptItem>> done){
         if(closed||playback==null)return;
         try{transcriptWorker.execute(()->{
             Playback owner=playback;String sessionId=id;
@@ -677,7 +663,7 @@ final class PlaybackSession implements AutoCloseable {
                 // A revision need not mark and copy every cue just to show a few visible lines.
                 List<TranscriptItem> visible=new java.util.AbstractList<TranscriptItem>(){
                     public int size(){return count;}
-                    public TranscriptItem get(int i){return new TranscriptItem(i,owner.rowForSearch(sessionId,i));}
+                    public TranscriptItem get(int i){return project(i,owner.rowForSearch(sessionId,i));}
                 };
                 ui.post(()->{if(!closed&&owner==playback)done.accept(visible);});
                 return;
@@ -687,7 +673,7 @@ final class PlaybackSession implements AutoCloseable {
                 Playback.Row row=owner.rowForSearch(sessionId,i);if(row==null)continue;
                 if(row.original.toLowerCase(Locale.ROOT).contains(query)||
                    row.text!=null&&row.text.toLowerCase(Locale.ROOT).contains(query)||HistoryRepository.stamp(row.start).contains(query))
-                    rows.add(new TranscriptItem(i,row));
+                    rows.add(project(i,row));
             }
             ui.post(()->{if(!closed)done.accept(rows);});
         });}catch(RejectedExecutionException ignored){}
@@ -826,7 +812,7 @@ final class PlaybackSession implements AutoCloseable {
         HistoryRecorder.afterPending(()->PlaybackService.closeMedia(id));
         emit(l->l.failed(reason));
     }
-    void saveHistory(){if(everReady&&historyRecorder!=null)historyRecorder.enqueue(app,position,SystemClock.elapsedRealtime(),true);}
+    public void saveHistory(){if(everReady&&historyRecorder!=null)historyRecorder.enqueue(app,position,SystemClock.elapsedRealtime(),true);}
 
 }
 

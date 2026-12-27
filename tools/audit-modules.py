@@ -7,7 +7,7 @@ files={p.stem:p.read_text() for p in java.glob('*.java')}
 groups={
  'shell':'BiliApplication MainActivity AppEvents BrowsePanel BottomTabIcon NativeTabs SwipePager TabRail CollapsingHeaderLayout PullRefreshLayout NativeMotion UiStyle TextActions',
  'player_ui':'PlayerOverlay PlayerContentTabs PlayerSheet PlayerTitle PlayerDialogs PlayerIconButton PlayerUiConfig PlayerUiRenderer PlayerUiState PictureControls LoadingVideoFrame GesturePolicy SeekFeedback VideoLayout TranscriptWordPopup TranscriptPinyin WordSelection SubtitleApiDialog',
- 'playback':'PlaybackService PlaybackSession PlaybackController PlaybackTiming PlaybackStatePublisher PlaybackDiagnostics SessionPlayer NativeMedia VideoSurfaceState VideoOutputHealth BackgroundPolicy StreamQuality StartupDeadline MediaOpenCoordinator VideoOpenRequest ResumePolicy VideoId',
+ 'playback':'PlaybackService PlaybackSession PlayerSessionPort PlayerSessionAccess ServicePlayerSessionAccess PlaybackController PlaybackTiming PlaybackStatePublisher PlaybackDiagnostics SessionPlayer NativeMedia VideoSurfaceState VideoOutputHealth BackgroundPolicy StreamQuality StartupDeadline MediaOpenCoordinator VideoOpenRequest ResumePolicy VideoId',
  'catalog':'PlatformCatalog PlatformSnapshot PlatformVideoPanel PlatformVideoRows ExplorePanel AuthorHeader AuthorPanel CommunityPanel SocialControls SocialProvider SocialRepository SeriesInfo SeriesTitles VideoRows VideoListItem StreamList LibraryPanel RecentShelf BiliAccountActivity BiliAccountStore BiliCommunity BiliCookie BiliFeed BiliLibrary BiliLogin BiliPlaySession BiliSource BiliWbi LoginQr XAccountOptions XActions XGraphql XLoginActivity XMetadata XSession XSessionStore XSocialRefresh XSource XTimeline XTransactionId WebSnapshot WebSource WebSourcePanel WebStreamDialog WebStreamResolver WebVideoMetadata',
  'history_storage':'HistoryCheckpoint HistoryOptions HistoryPanel HistoryRecorder HistoryRepository HistorySync HistoryViewModel WatchEntry BiliHistoryApi AudioCacheMigration DiskCache FeedCache FeedCovers CoverLoader CoverPath LegacyVideoCache StorageInventory StreamCache TitleRef TitleRepository CacheOptions',
  'subtitle_asr':'SubtitlePipeline BiliSubtitle TrackInfo SubtitleCache SubtitleFeedChecks SubtitlePrefetch SubtitleStatus AsrAudio AsrConfig AsrHttpDataSource AsrJob AsrModels AsrModelsActivity AsrRangeReader AsrRecognizer AsrRuntime AsrSegmentCache AsrVad AsrWindow VadWindow',
@@ -30,3 +30,6 @@ if refs['PlayerUiRenderer']-{'PlayerUiConfig','PlayerUiState','UiStyle'}:raise S
 for n in ('PlayerUiState','PlayerUiConfig','AdaptiveDubScheduler','SocialRepository'):
     if re.search(r'\bandroid(?:x)?\.',strip(files[n])):raise SystemExit('Android leak: '+n)
 print('PASS module inventory and Dynamic UI renderer boundary')
+
+if refs["PlayerOverlay"]&{"PlaybackSession","PlaybackService","Playback","StreamQuality"}:raise SystemExit("Player implementation leak")
+print("PASS player session boundary")

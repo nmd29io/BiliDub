@@ -12,3 +12,9 @@ no new frameworks, Gradle modules or data migrations yet.
 PlayerUiRenderer moves existing registered control nodes and binds allowlisted
 actions; PlayerUiState carries capabilities and visibility. PlayerOverlay
 retains session lifecycle, gesture handling, editor and native surface.
+## P2 playback boundary
+PlayerSessionPort carries commands, frame/quality/transcript projections and a
+generic surface handle. PlaybackSession implements the port and remains sole
+MPV owner. MainActivity injects ServicePlayerSessionAccess; overlay no longer
+depends on concrete service/session/quality classes. Transcript projection
+retains lazy row lookup and opaque backend row identity for music classification.
