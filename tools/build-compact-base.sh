@@ -27,6 +27,10 @@ mkdir -p "$runtime/libs" "$runtime/assets" "$runtime/jni/arm64-v8a"
 cp "$BUILD"/{jsoup-android,sherpa}.jar "$runtime/libs/"
 cp "$BUILD/libbilidub_g2p.so" "$runtime/jni/arm64-v8a/"
 cp "$BUILD/espeak/COPYING" "$runtime/assets/espeak-ng-COPYING.txt"
+# Fail fast on the migration branch before running R8. No test framework ships with the app.
+if [[ "${GITHUB_REF:-}" == refs/heads/review/v0.13.3-media3 ]]; then
+  gradle -p "$ROOT/android-tts-bridge" --build-cache :app:testDebugUnitTest --tests '*.Media3Test'
+fi
 gradle -p "$ROOT/android-tts-bridge" --build-cache :app:assembleRelease :app:releaseTestClasspath
 # R8 can inline ServiceLoader lookups. Keep the original provider declarations
 # for runtime discovery and verify the registered classes before signing.
