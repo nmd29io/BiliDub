@@ -20,3 +20,7 @@ Implement/verify sea-g2p Vietnamese/English normalization and tokenization on An
 ## Text frontend follow-up (experimental)
 
 Pin SEA-G2P 0.13.1 at `5d805f484a5c4ec1c91b72a3ebcb65f76f64777b` (Apache-2.0). Its C ABI and mmap dictionary normalize Vietnamese/English, dates, times, numbers and units without Python or another inference runtime. The native bridge uses standard UTF-8 bytes, versioned preset metadata derived from the official graphs' config, and a bounded phoneme-ID sequence. CI tests raw text through four real Nano graphs and cross-links the static Rust frontend into the same Sherpa JNI library, comparing the old exported JNI API. No app runtime selection, signed runtime delivery, or Turbo engine is claimed by this step.
+
+## Turbo INT8 follow-up (independent host probe)
+
+`experiment/vieneu-turbo-sherpa` tests the official `onnx_int8` V3 Turbo export at HF revision `b5daee7` (Apache-2.0). The same pinned ORT version runs prefill, backbone and local acoustic KV and incremental MOSS decoder (25-frame windows; no full-audio codec fallback). The prepare script generates one preset prompt from the official tokenizer/head weights; C++ generates audio codes and PCM. This is not a production tokenizer, voice selector, streaming narration provider, Android runtime or deployment. The test resolves/logs the upstream codec revision; must pin hashes and source/license before distributing. V4 is proprietary/API only per the official README and is not an offline ONNX target.
