@@ -1,7 +1,7 @@
 name: BiliDub Base
 on:
   push:
-    branches: [main, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
+    branches: [main, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
     tags: ['v*']
     paths-ignore: ['**/*.md']
   workflow_dispatch:
@@ -261,7 +261,7 @@ jobs:
             echo "::notice::Release $tag already exists; increase version to publish a new build."
             exit 0
           fi
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BiliDub $VERSION" --notes "Signed Android Base. MPV, Sherpa and voice models remain separate." "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-source.zip" dist/SHA256SUMS.txt
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BiliDub $VERSION" --notes "Signed Android Base. Media3 included. Sherpa and voice models remain separate." "dist/BiliDub-$VERSION-Base.apk" "dist/BiliDub-$VERSION-source.zip" dist/SHA256SUMS.txt
 
 
 

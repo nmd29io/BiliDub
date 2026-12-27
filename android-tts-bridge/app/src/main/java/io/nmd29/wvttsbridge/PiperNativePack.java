@@ -8,13 +8,14 @@ import java.util.zip.*;
 
 /** Retain the original eSpeak directory. Legacy ZIP libraries are verified and discarded. */
 final class PiperNativePack {
+    static boolean supported(){return android.os.Process.is64Bit()&&java.util.Arrays.asList(android.os.Build.SUPPORTED_64_BIT_ABIS).contains("arm64-v8a");}
     static final String ID="piper-1.1-0295dce-arm64-r1",NAME="BiliDub-Piper-1.1-ARM64-runtime.zip";
     static final String MANIFEST="piper-runtime-0295dce.tsv";
     static final String LIB="lib/arm64-v8a/",DATA="assets/espeak-ng-data/";
     static File directory(Context c){return new File(c.getFilesDir(),ID);}
     static File data(Context c){return new File(directory(c),DATA);}
     static boolean available(Context c){
-        File d=directory(c);return MpvRuntime.supported()&&new File(d,"verified").isFile()&&new File(d,DATA+"phontab").isFile()&&new File(d,DATA+"vi_dict").isFile();
+        File d=directory(c);return supported()&&new File(d,"verified").isFile()&&new File(d,DATA+"phontab").isFile()&&new File(d,DATA+"vi_dict").isFile();
     }
     static void removeLegacy(Context c){
         File root=directory(c);

@@ -141,7 +141,7 @@ final class Playback {
     }
     synchronized String sourceStatus(){
         if(lines==null)return sourceStatus;
-        return sourceStatus+(nativeMode?(seq<0?"\nChờ MPV":estimated?"\nMPV mất trạng thái · dừng TTS":"\nĐồng bộ MPV"):(seq<0?"\nChờ trạng thái player":estimated?
+        return sourceStatus+(nativeMode?(seq<0?"\nChờ Media3":estimated?"\nMedia3 mất trạng thái · dừng TTS":"\nĐồng bộ Media3"):(seq<0?"\nChờ trạng thái player":estimated?
             playing?"\nTự đồng bộ · ước tính timeline":"\nMất heartbeat · timeline tạm dừng":"\nĐồng bộ với player"))
             +(pendingAction!=null?" · Chờ trình duyệt xác nhận":"")+(renderError.isEmpty()?"":"\n"+renderError);
     }
@@ -516,7 +516,7 @@ final class Playback {
         long now=clock.getAsLong(),untilStale=(nativeMode?1500:HEARTBEAT_STALE)-(now-lastSync);
         if(untilStale<=0&&!estimated){
             estimated=true;
-            if(nativeMode){advanceAudio(now);base=time(now);stamp=now;setPlaying(false);videoFactor=1;output.pause();log.accept("MPV · mất trạng thái native, dừng TTS");}
+            if(nativeMode){advanceAudio(now);base=time(now);stamp=now;setPlaying(false);videoFactor=1;output.pause();log.accept("Media3 · mất trạng thái native, dừng TTS");}
             else log.accept(playing?"Tự đồng bộ · mất heartbeat, tiếp tục timeline Android":"Mất heartbeat · giữ trạng thái Pause");
         }
         double t=time(now);

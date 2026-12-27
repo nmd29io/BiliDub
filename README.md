@@ -10,7 +10,7 @@ Tap the fixed bottom navigation to switch between Khám phá · Theo dõi (Bilib
 
 ## Features
 
-- Native MPV video playback, Explore, search, related videos, series and watch history.
+- Jetpack Media3 ExoPlayer video playback, Explore, search, related videos, series and watch history.
 - Portrait/landscape fullscreen (hold the fullscreen button to choose), mini-player, picture-in-picture and background audio.
 - Video information and read-only comments tabs, uploader video list, and account follow/unfollow.
 - Long press titles, comments, captions or transcript words for copy and dictionary lookup. Install a dictionary supporting Android PROCESS_TEXT. Its app controls overlay behavior. Swipe the transcript to pause automatic following and tap Follow to resume. Drag up on portrait video info to collapse and down at the top to expand. Fling floating mini sideways to dock or pinch to resize. Drag down until the video reaches the bottom of the app and release to close.
@@ -24,7 +24,7 @@ Tap the fixed bottom navigation to switch between Khám phá · Theo dõi (Bilib
 ## Get started
 
 1. Install the signed Base APK from [Releases](https://github.com/nmd29io/BiliDub/releases).
-2. In Settings → **Dữ liệu và bộ nhớ → Quản lý runtime và model**, download or import the ARM64 MPV runtime. It is required for video playback.
+2. ExoPlayer is included. No external video runtime is required. Older MPV files are left untouched.
 3. Open a video from Explore, paste a Bilibili/b23.tv link, or share a video to BiliDub. Regular videos, multipart videos and supported Bangumi episodes are accepted. Public X/Twitter video-post links use X guest or account-session GraphQL directly, then play a validated MP4. Tap the Explore title to switch to X. Sign in on the official X page for video-only For You/Following, keyword video/account search and @handle profile videos (subject to API availability). X session is encrypted locally, separate from Bilibili. No intermediary, posting, likes, comments or private-video support.
 4. If needed, sign in via **Tài khoản và nền tảng** (Bilibili or X). Access and quality depend on the account and video; the app does not bypass restrictions.
 5. Select **Dịch thuật → Bộ dịch**, then **Giọng đọc → Bộ máy TTS / Giọng đọc**. Use **Thử dịch** / **Thử TTS** to check them.
@@ -49,24 +49,25 @@ Optional browser handoff: install [BiliDub.user.js](BiliDub.user.js) in a usersc
 - [Build and signing](GITHUB-ACTIONS.md) — compact Base CI and release identity.
 - [Changelog](CHANGELOG.md) · [Release reports](docs/releases/).
 
-Base includes a small ARM64 eSpeak phonemizer. MPV, Sherpa inference and model weights stay separate. The current Gradle version is authoritative; the release workflow prepares pinned runtime inputs and runs Gradle assembleRelease with R8.
+Base includes a small ARM64 eSpeak phonemizer. Sherpa inference and model weights stay separate. The current Gradle version is authoritative; the release workflow prepares pinned runtime inputs and runs Gradle assembleRelease with R8.
 
 ## Upstream and notices
 
-- [MPV Android wrapper](https://github.com/abdallahmehiz/mpv-android), [mpv](https://github.com/mpv-player/mpv), [FFmpeg](https://ffmpeg.org/).
+- [Jetpack Media3](https://github.com/androidx/media) (Apache 2.0).
+- Previous releases only: [MPV Android wrapper](https://github.com/abdallahmehiz/mpv-android), [mpv](https://github.com/mpv-player/mpv), [FFmpeg](https://ffmpeg.org/).
 - [Piper native provenance and third-party notices](PIPER-NOTICES.md).
 - [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0; pinned upstream AAR and license in assets); downloaded models retain their own licenses.
 
 
 ### Nguồn web (0.12.62)
 
-Trong Khám phá, chạm tên nền tảng → Web · RSS / HTML → Thêm. Nhập tên nguồn và URL HTTPS công khai; tùy chọn CSS selector cho mục video, tiêu đề, liên kết và ảnh. Để trống selector mục để tự đọc RSS/Atom/Media RSS hoặc metadata HTML. Danh sách và vị trí cuộn được lưu trong cache Android. Chạm video Bilibili/X để phát như cũ; với website khác, chọn tập hoặc luồng media công khai → Phát MPV. Nếu chưa tìm thấy, chọn Phát hiện media qua WebView, chạm phát trên trang và chọn luồng được nhận diện. Chỉ hỗ trợ HTTPS công khai, MP4/WebM và HLS/DASH VOD không mã hóa trong phạm vi xác minh; không hỗ trợ đăng nhập, DRM, blob hay mọi website.
+Trong Khám phá, chạm tên nền tảng → Web · RSS / HTML → Thêm. Nhập tên nguồn và URL HTTPS công khai; tùy chọn CSS selector cho mục video, tiêu đề, liên kết và ảnh. Để trống selector mục để tự đọc RSS/Atom/Media RSS hoặc metadata HTML. Danh sách và vị trí cuộn được lưu trong cache Android. Chạm video Bilibili/X để phát như cũ; với website khác, chọn tập hoặc luồng media công khai → Phát Media3. Nếu chưa tìm thấy, chọn Phát hiện media qua WebView, chạm phát trên trang và chọn luồng được nhận diện. Chỉ hỗ trợ HTTPS công khai, MP4/WebM và HLS/DASH VOD không mã hóa trong phạm vi xác minh; không hỗ trợ đăng nhập, DRM, blob hay mọi website.
 
 ### X · Tương tác (0.12.63)
 Chạm tên hoặc ảnh tác giả trong player để xem hồ sơ, video, đang theo dõi và người theo dõi. Tài khoản X đã đăng nhập có nút Thích, Lưu, Theo dõi; trạng thái được xác nhận lại từ máy chủ. Khi chưa xác nhận được, chạm kiểm tra lại. Nút Tài khoản trong Khám phá mở danh sách tài khoản và quản lý phiên. API web X có thể đổi; không tự gửi lại thao tác hoặc chuyển cookie sang CDN.
 
 ### VAD offline (0.12.63)
-Trong Cá nhân → Nhận dạng âm thanh / ASR, tải Silero VAD (629 KiB) và giữ bật tùy chọn VAD. Dùng runtime Sherpa hiện có, một luồng CPU; áp dụng từ video tiếp theo, cả ASR offline lẫn API nếu runtime đã cài. Bỏ cửa sổ không phát hiện tiếng nói, giữ mốc thời gian và khoảng nghỉ trong lời thoại. Khi thiếu model/runtime hoặc VAD lỗi, dùng ASR như cũ. Không lọc âm thanh MPV, không tách nhạc hoặc bảo đảm phân biệt hát/nói.
+Trong Cá nhân → Nhận dạng âm thanh / ASR, tải Silero VAD (629 KiB) và giữ bật tùy chọn VAD. Dùng runtime Sherpa hiện có, một luồng CPU; áp dụng từ video tiếp theo, cả ASR offline lẫn API nếu runtime đã cài. Bỏ cửa sổ không phát hiện tiếng nói, giữ mốc thời gian và khoảng nghỉ trong lời thoại. Khi thiếu model/runtime hoặc VAD lỗi, dùng ASR như cũ. Không lọc âm thanh Media3, không tách nhạc hoặc bảo đảm phân biệt hát/nói.
 
 ### Piper migration (0.12.71)
 Keep installed voice files and pronunciation data. If only Piper 1.1 was installed, also install Sherpa in the shared runtime manager. Conversion runs once per compatible voice when idle or on first use. Allow free space equal to one model plus 8 MiB. A successful speech probe replaces the installed ONNX atomically. Import sources outside the app are untouched. If native verification was interrupted, use voice preview to retry. Standard VITS pairs with one ID per phoneme are supported. Choose an English model for English narration. A Vietnamese voice cannot reliably pronounce arbitrary English words. For short mixed passages, use text replacements for names.

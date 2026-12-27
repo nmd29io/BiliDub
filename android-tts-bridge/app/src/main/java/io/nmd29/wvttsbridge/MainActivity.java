@@ -54,9 +54,6 @@ public final class MainActivity extends Activity {
         if(!MediaOpenCoordinator.platform(request.raw)&&WebStreamResolver.prepared(request.raw)==null){WebStreamDialog.show(this,WebStreamResolver.clean(request.raw),this::openLink);return;}
         Intent target=new Intent().putExtra("raw",request.raw);
         if(request.action!=VideoOpenRequest.Action.OPEN)target.putExtra("resumeAt",request.at);
-        if(!MpvRuntime.usable(this)){
-            startActivity(target.setClass(this,RuntimeManagerActivity.class));return;
-        }
         openPlayer(target);
     }
     private void openPlayer(Intent intent){

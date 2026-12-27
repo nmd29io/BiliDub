@@ -1,8 +1,5 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keep class io.nmd29.wvttsbridge.** { *; }
--keep class is.xyz.mpv.MPV { *; }
--keep class is.xyz.mpv.MPV$* { *; }
--keep class is.xyz.mpv.MPVNode* { *; }
 -keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
 -keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
 -dontwarn org.jetbrains.annotations.**
@@ -17,6 +14,5 @@
 
 -dontwarn org.jspecify.annotations.**
 
--keep class is.xyz.mpv.** { *; }
 -keep interface kotlinx.coroutines.internal.MainDispatcherFactory { *; }
 -keep interface kotlinx.coroutines.CoroutineExceptionHandler { *; }

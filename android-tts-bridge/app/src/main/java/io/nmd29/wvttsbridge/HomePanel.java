@@ -22,7 +22,7 @@ final class HomePanel {
     private final int accent;
     private final MaterialSwitch autoPip,backgroundAudio,deepDiagnostics,adaptiveSlow,duckVideo,defaultCaptions;
     private final TextView defaultMode,defaultQuality,xQuality,decoder,miniStyle,mergeStyle,captionStyle;
-    private static final String[] DECODERS={"Tự động","MediaCodec copy","Phần mềm (CPU)"};
+    private static final String[] DECODERS={"Tự động","Ưu tiên phần cứng","Phần mềm (CPU)"};
     private static final String[] DECODER_VALUES={"auto-safe","mediacodec-copy","no"};
     private static final String[] MINI_STYLES={"Thanh ngang","Cửa sổ di động"};
     private static final String[] MERGE_STYLES={"Tự động","Nói chậm","Bình thường","Nói nhanh","Tùy chỉnh","Tắt"};
@@ -92,7 +92,7 @@ final class HomePanel {
 
         group("Dữ liệu và bộ nhớ","Lịch sử, runtime, model, cache");
         row("Lịch sử xem",()->HistoryOptions.show(a)).setText("Quản lý");
-        row("Quản lý runtime và model",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class))).setText("MPV · Sherpa · eSpeak");
+        row("Quản lý runtime và model",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class))).setText("Media3 · Sherpa · eSpeak");
         row("Quản lý bộ nhớ",()->CacheOptions.show(a)).setText("Quản lý");
         row("Model trong RAM",()->ModelMemory.show(a)).setText("Nạp / giải phóng");
 
@@ -104,7 +104,7 @@ final class HomePanel {
         category("Thông tin ứng dụng","BiliDub · phiên bản và giấy phép",()->{
             String version="";
             try{version=a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}catch(Exception ignored){}
-            new PlayerDialogs.Builder(a).setTitle("BiliDub "+version).setMessage("MPV · Sherpa-ONNX · eSpeak NG · PiperHub")
+            new PlayerDialogs.Builder(a).setTitle("BiliDub "+version).setMessage("Media3 · Sherpa-ONNX · eSpeak NG · PiperHub")
                 .setPositiveButton("Mã nguồn và giấy phép",(d,i)->{try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/nmd29io/BiliDub")));}catch(android.content.ActivityNotFoundException missing){Toast.makeText(a,"Không tìm thấy trình duyệt",Toast.LENGTH_SHORT).show();}})
                 .setNegativeButton("Đóng",null).show();
         });

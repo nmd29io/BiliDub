@@ -2,6 +2,10 @@
 
 Historical summaries only; earlier behavior may have been superseded. See [current architecture](docs/ARCHITECTURE.md) for active contracts, [GitHub Releases](https://github.com/nmd29io/BiliDub/releases) for published builds, and [original extended history](https://github.com/nmd29io/BiliDub/blob/9ba74df56748c0eb387ce4a1f438a9dc524d7dc9/README.md) for detailed pre-v0.12.39 notes.
 
+## v0.13.3
+- Replace MPV with bundled Jetpack Media3 ExoPlayer and MediaSession. Merge separate Bilibili audio/video, support progressive, HLS and DASH sources, and remove the video runtime install step.
+- Keep Sherpa, eSpeak, local models, history and older runtime files intact. Codec availability now depends on Android decoders.
+
 ## v0.13.2
 - Separate Personal and Settings, expose recent videos and voice tools, and open platform selection in a Material sheet.
 - Redesign video cards, history progress, comments and player tabs. Use independent transcript chips, Material switches and volume sliders.
