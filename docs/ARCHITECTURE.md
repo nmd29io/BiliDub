@@ -93,3 +93,10 @@ Player and narration use typed PreferenceStore keys with AndroidPreferenceStore 
 
 ### P6 opening use case
 MainActivity routes through VideoOpenPolicy and MediaOpenAccess. AndroidMediaOpenAccess creates a cancellable application-scoped MediaOpenCoordinator; MediaSourceResolver owns source and cache resolution, while the coordinator owns service/history readiness and session handoff. PlayerOverlay observes the opening job and connects through PlayerSessionAccess; it does not own API resolution.
+
+### P7 cross-module boundaries
+HistoryMedia is the live history projection; repository/recorder/sync receive the
+current-session guard from their caller instead of querying playback. StoreHistoryAccess
+is the composition adapter for deletion. MediaClock is shared formatting;
+CoverLoader owns cached-only series previews; PiP audio-only keeps the existing
+action value in PlayerSessionPort. See MODULAR-REFACTOR.md for remaining integration seams.

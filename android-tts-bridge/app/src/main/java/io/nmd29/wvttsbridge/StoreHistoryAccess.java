@@ -19,7 +19,7 @@ final class StoreHistoryAccess implements HistoryAccess {
     public void read(String requested,BiConsumer<String,List<WatchEntry>> result,Consumer<RuntimeException> failure){
         HistoryRecorder.afterPending(()->{try{String scope=requested==null?scope(false):requested;result.accept(scope,HistoryViewModel.platform(HistoryRepository.entries(app,scope),x));}catch(RuntimeException e){failure.accept(e);}});
     }
-    public void delete(String scope,WatchEntry item){HistoryRecorder.afterPending(()->HistoryRepository.delete(app,item,scope));}
-    public void clear(String scope){HistoryRecorder.afterPending(()->HistoryRepository.clearPlatform(app,scope,x));}
+    public void delete(String scope,WatchEntry item){HistoryRecorder.afterPending(()->HistoryRepository.delete(app,item,scope,PlaybackService::currentMedia));}
+    public void clear(String scope){HistoryRecorder.afterPending(()->HistoryRepository.clearPlatform(app,scope,x,PlaybackService::currentMedia));}
     public void pull(boolean manual,Consumer<String> result){if(canSync())HistorySync.pull(app,manual,result);else result.accept("Không đồng bộ được · Chưa đăng nhập Bilibili");}
 }

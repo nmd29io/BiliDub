@@ -51,7 +51,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         ui.post(()->{framePending.set(false);Listener l=listener.get();Frame frame=latestFrame;if(l!=null&&!closed&&!failed&&!changingQuality&&frame!=null){if(trace.enabled())diagnostics.uiDelay(SystemClock.elapsedRealtime()-queued);l.frame(frame);}});
     }
     void bind(NativeMedia m,Playback p,double at,long opened){
-        media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=at;openStarted=opened;historyRecorder=m.isWeb?null:new HistoryRecorder(m);
+        media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=at;openStarted=opened;historyRecorder=m.isWeb?null:new HistoryRecorder(m,()->PlaybackService.currentMedia()==m);
         preferences=new AndroidPreferenceStore(app);mode=m.isWeb?MediaMode.VIDEO:MediaMode.read(preferences.get(PreferenceStore.MEDIA_MODE));playback.setMergePolicy(defaultMerge());backgroundAllowed=preferences.get(PreferenceStore.BACKGROUND_AUDIO);
         audioManager=(AudioManager)app.getSystemService(Context.AUDIO_SERVICE);
         qualities=m.qualities;apiQuality=m.apiQuality;qualityPreference=preferences.get(PreferenceStore.VIDEO_QUALITY);selected=StreamQuality.select(qualities,StreamQuality.AUTO,apiQuality);
@@ -171,7 +171,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     void mediaCommand(String action){
         if(closed)return;
         if("STOP".equals(action))serviceStopped();
-        else if(PictureControls.AUDIO_ONLY.equals(action)){Listener observer=listener.get();if(observer!=null)observer.audioOnlyRequested();}
+        else if(PlayerSessionPort.AUDIO_ONLY.equals(action)){Listener observer=listener.get();if(observer!=null)observer.audioOnlyRequested();}
         else if("PLAY".equals(action))setPlaying(true);
         else if("PAUSE".equals(action))setPlaying(false);
         else if("BACK10".equals(action))relativeSeek(-10);
@@ -672,7 +672,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
             for(int i=0;i<count&&!closed&&!Thread.currentThread().isInterrupted();i++){
                 Playback.Row row=owner.rowForSearch(sessionId,i);if(row==null)continue;
                 if(row.original.toLowerCase(Locale.ROOT).contains(query)||
-                   row.text!=null&&row.text.toLowerCase(Locale.ROOT).contains(query)||HistoryRepository.stamp(row.start).contains(query))
+                   row.text!=null&&row.text.toLowerCase(Locale.ROOT).contains(query)||MediaClock.format((long)row.start).contains(query))
                     rows.add(project(i,row));
             }
             ui.post(()->{if(!closed)done.accept(rows);});

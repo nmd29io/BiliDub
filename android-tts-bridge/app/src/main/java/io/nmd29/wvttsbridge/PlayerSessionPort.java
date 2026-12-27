@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 /** Commands and presentation state. No transport implementation or Android surface dependency. */
 interface PlayerSessionPort<S> {
     int AUTO=-1;
+    String AUDIO_ONLY="AUDIO_ONLY";
     interface Listener {
         void frame(Frame frame);
         void loading(String quality,String message);

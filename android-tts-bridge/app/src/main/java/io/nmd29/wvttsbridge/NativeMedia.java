@@ -5,7 +5,7 @@ import java.util.Locale;
 import org.json.JSONObject;
 
 /** Authenticated, short-lived handoff of public Bilibili streams; never a blob URL. */
-final class NativeMedia implements PlayerMediaView {
+final class NativeMedia implements PlayerMediaView,HistoryMedia {
     final String id,route,title,video,audio,aid,cid,bvid,cover;
     volatile String historyScope="";
     SessionTrace trace=SessionTrace.OFF;
@@ -28,6 +28,8 @@ final class NativeMedia implements PlayerMediaView {
     volatile String subtitleError="";
     public String subtitleLabel(){return !subtitleError.isEmpty()?subtitleError:!asrStage.isEmpty()?asrStage:subtitlePending?"Đang tải phụ đề…":hasSubtitles?"":"Không có phụ đề";}
     volatile double duration;
+    public String historyScope(){return historyScope;}
+    public SessionTrace historyTrace(){return trace;}
     public String id(){return id;}
     public String route(){return route;}
     public String title(){return title;}

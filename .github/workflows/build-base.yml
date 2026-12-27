@@ -50,6 +50,8 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PreferenceStoreTest
           javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{VideoOpenPolicy,MediaOpenAccess,RuntimeAccess}.java tests/VideoOpenPolicyTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.VideoOpenPolicyTest
+          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src"/{HistoryScopePolicy,MediaClock}.java tests/HistoryScopePolicyTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.HistoryScopePolicyTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.StartupDeadlineTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.PlaybackControllerTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.SpeechTextRulesTest

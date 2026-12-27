@@ -48,7 +48,7 @@ final class MediaOpenCoordinator implements MediaOpenAccess.Job {
                         ?HistoryRepository.resumePosition(app,current):0;
                     session=accepted;
                     if(canceled){PlaybackService.closeMedia(session);return;}
-                    if(current!=null&&accepted.equals(current.id))HistoryRepository.opened(app,current,position);
+                    if(current!=null&&accepted.equals(current.id))HistoryRepository.opened(app,current,position,()->PlaybackService.currentMedia()==current);
                     trace.handoff();BridgeLog.add("Mở video · bàn giao phiên phát sau "+(SystemClock.elapsedRealtime()-started)+" ms");
                     main.execute(()->{if(!canceled)listener.available(session);});
                 }catch(Exception e){if(!canceled){trace.finish("open-error");BridgeLog.add("Mở video · không mở được phiên · "+e.getClass().getSimpleName());BridgeLog.flushNow();}main.execute(()->{if(!canceled){release();listener.failed(e);}});}

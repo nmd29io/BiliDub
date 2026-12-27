@@ -19,15 +19,15 @@ final class HistorySync {
             }
         }catch(Exception e){result.accept("Không đồng bộ được · "+e.getClass().getSimpleName());}},"history-pull").start();
     }
-    static void report(Context c,NativeMedia media,WatchEntry e){
-        Context app=c.getApplicationContext();if(media.isX||!HistoryRepository.syncEnabled(app)||!BiliAccountStore.exists(app)||e.position<1)return;
+    static void report(Context c,HistoryMedia media,WatchEntry e){
+        Context app=c.getApplicationContext();if(media.isX()||!HistoryRepository.syncEnabled(app)||!BiliAccountStore.exists(app)||e.position<1)return;
         String session=BiliAccountStore.feedScope(app);
         IO.execute(()->{
             for(int attempt=0;attempt<2;attempt++){
                 if(!eligible(app,media,e,session))return;
                 try(BiliHistoryApi api=new BiliHistoryApi(BiliAccountStore.read(app))){
                     if(!eligible(app,media,e,session))return;
-                    api.report(e,media.bvid);BridgeLog.add("Lịch sử Bilibili · đã gửi "+HistoryRepository.stamp(e.position));return;
+                    api.report(e,media.bvid());BridgeLog.add("Lịch sử Bilibili · đã gửi "+MediaClock.format((long)e.position));return;
                 }catch(BiliHistoryApi.Rejected err){
                     BridgeLog.add("Lịch sử Bilibili · "+err.status);return;
                 }catch(java.io.IOException err){
@@ -37,8 +37,8 @@ final class HistorySync {
             }
         });
     }
-    private static boolean eligible(Context c,NativeMedia media,WatchEntry e,String session){
+    private static boolean eligible(Context c,HistoryMedia media,WatchEntry e,String session){
         return HistoryRepository.enabled(c)&&HistoryRepository.syncEnabled(c)&&session.equals(BiliAccountStore.feedScope(c))
-            &&media.historyScope.equals(HistoryRepository.scope(c))&&HistoryRepository.isLatest(c,media.historyScope,e);
+            &&media.historyScope().equals(HistoryRepository.scope(c))&&HistoryRepository.isLatest(c,media.historyScope(),e);
     }
 }

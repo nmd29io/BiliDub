@@ -9,11 +9,12 @@ groups={
  'player_ui':'PlayerOverlay PlayerContentTabs PlayerSheet PlayerTitle PlayerDialogs PlayerIconButton PlayerUiConfig PlayerUiRenderer PlayerUiState PictureControls LoadingVideoFrame GesturePolicy SeekFeedback VideoLayout TranscriptWordPopup TranscriptPinyin WordSelection SubtitleApiDialog',
  'playback':'PlaybackService PlaybackSession PlayerMediaView PlayerSessionPort PlayerSessionAccess ServicePlayerSessionAccess PlaybackController PlaybackTiming PlaybackStatePublisher PlaybackDiagnostics SessionPlayer NativeMedia VideoSurfaceState VideoOutputHealth BackgroundPolicy StreamQuality StartupDeadline MediaOpenCoordinator MediaOpenAccess AndroidMediaOpenAccess VideoOpenPolicy VideoOpenRequest ResumePolicy VideoId',
  'catalog':'CatalogMode CatalogPort PlatformCatalog MediaSourceResolver VideoLink PlatformSnapshot PlatformVideoPanel PlatformVideoRows ExplorePanel AuthorHeader AuthorPanel CommunityPanel SocialControls SocialProvider SocialRepository SeriesInfo SeriesTitles VideoRows VideoListItem StreamList LibraryPanel RecentShelf BiliAccountActivity BiliAccountStore BiliCommunity BiliCookie BiliFeed BiliLibrary BiliLogin BiliPlaySession BiliSource BiliWbi LoginQr XAccountOptions XActions XGraphql XLoginActivity XMetadata XSession XSessionStore XSocialRefresh XSource XTimeline XTransactionId WebSnapshot WebSource WebCatalogAccess WebSourcePanel WebStreamDialog WebStreamResolver WebVideoMetadata',
- 'history_storage':'HistoryCheckpoint HistoryAccess StoreHistoryAccess HistoryOptions HistoryPanel HistoryRecorder HistoryRepository HistorySync HistoryViewModel WatchEntry BiliHistoryApi AudioCacheMigration DiskCache FeedCache FeedCovers CoverLoader CoverPath LegacyVideoCache StorageInventory StorageAccess StreamCache TitleRef TitleRepository CacheOptions',
+ 'history_storage':'HistoryCheckpoint HistoryMedia HistoryScopePolicy HistoryAccess StoreHistoryAccess HistoryOptions HistoryPanel HistoryRecorder HistoryRepository HistorySync HistoryViewModel WatchEntry BiliHistoryApi AudioCacheMigration DiskCache FeedCache FeedCovers CoverLoader CoverPath LegacyVideoCache StorageInventory StorageAccess StreamCache TitleRef TitleRepository CacheOptions',
  'subtitle_asr':'SubtitlePipeline BiliSubtitle TrackInfo SubtitleCache SubtitleFeedChecks SubtitlePrefetch SubtitleStatus AsrAudio AsrConfig AsrHttpDataSource AsrJob AsrModels AsrModelsActivity AsrRangeReader AsrRecognizer AsrRuntime AsrSegmentCache AsrVad AsrWindow VadWindow',
  'narration':'CueTranslation NarrationRenderer SpeechSynthesis Playback AdaptiveDubScheduler SpeechSync AudioOutput AndroidTtsFiles CueContext MusicCue SpeechTextRules TextRuleConfig SpeechRuleSettings SpeechTextOptions Softsub ApiModels ApiSecret Settings TranslationOptions TranslationTest TtsChoices TtsPreview ViSpeech VoiceCommit',
  'runtime':'RuntimeAccess RuntimeManagerActivity RuntimeModule ModelMemory ResidentModel MpvRuntime MpvRuntimeDownload MpvRuntimePack PiperCatalog PiperConfig PiperLexicons PiperModelDocuments PiperModels PiperModelsActivity PiperNativeDownload PiperNativePack PiperOnnx PiperPhones PiperRetention PiperRuntime SherpaLoader SherpaPiperFiles',
  'settings':'PreferenceStore AndroidPreferenceStore',
+ 'shared':'MediaClock',
  'infrastructure':'BridgeLog CrashLog SessionTrace SingleFlight NetworkCleanup StvDns HomePanel',
 }
 owners={}
@@ -59,3 +60,11 @@ for n in ('MediaOpenAccess','VideoOpenPolicy'):
 if refs['MediaOpenCoordinator']&{'MainActivity','PlayerOverlay','RuntimeManagerActivity','BiliSource','XSource','BiliAccountStore','XSessionStore','StreamCache'}:raise SystemExit('Open orchestration dependency leak')
 if refs['MediaSourceResolver']&{'MainActivity','PlayerOverlay','PlaybackService','PlaybackSession','HistoryRepository','RuntimeAccess'}:raise SystemExit('Source resolver dependency leak')
 print('PASS video opening policy, source resolution and session handoff boundaries')
+
+for n in ('HistoryRepository','HistoryRecorder','HistorySync','HistoryMedia'):
+    if refs[n]&{'NativeMedia','PlaybackService','PlaybackSession','PlayerOverlay','MainActivity'}:raise SystemExit('History implementation leak: '+n)
+if refs['PlayerOverlay']&{'BiliFeed','FeedCache','FeedCovers','WebStreamResolver','WebVideoMetadata'}:raise SystemExit('Player source/cache leak')
+for n in ('PlaybackService','PlaybackSession'):
+    if 'PictureControls' in refs[n]:raise SystemExit('Playback references PiP UI: '+n)
+if refs['HistoryViewModel']&{'HistoryRepository','BiliFeed'}:raise SystemExit('History view model storage leak')
+print('PASS history, media clock, cover and PiP dependency boundaries')

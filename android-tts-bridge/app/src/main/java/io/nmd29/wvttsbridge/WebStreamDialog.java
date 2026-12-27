@@ -20,6 +20,11 @@ final class WebStreamDialog {
     private boolean closed;private long generation;
     private WebStreamResolver.Page page;private WebVideoMetadata.Item item;
     private final ArrayList<WebStreamResolver.Episode> inherited=new ArrayList<>();
+    static void showEpisode(Activity host,PlayerMediaView media,SeriesInfo.Episode episode,Consumer<VideoOpenRequest> open){
+        ArrayList<WebStreamResolver.Episode> eps=new ArrayList<>();
+        for(SeriesInfo.Episode e:media.series().episodes)if(!WebStreamResolver.clean(e.page).isEmpty())eps.add(new WebStreamResolver.Episode(e.page,e.title));
+        if(!WebStreamResolver.clean(episode.page).isEmpty())show(host,new WebVideoMetadata.Item(episode.page,episode.title,media.cover(),media.description(),"","Web",""),eps,open);
+    }
     static AlertDialog show(Activity a,WebVideoMetadata.Item item,List<WebStreamResolver.Episode> episodes,Consumer<VideoOpenRequest> open){
         return new WebStreamDialog(a,item,episodes,open).dialog;
     }

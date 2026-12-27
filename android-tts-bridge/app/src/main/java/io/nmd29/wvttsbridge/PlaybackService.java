@@ -299,7 +299,7 @@ public final class PlaybackService extends Service {
     }
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent!=null&&"STOP".equals(intent.getAction())){mediaCommand("STOP");stopSelf();}
-        else if(intent!=null&&("BACK10".equals(intent.getAction())||"FORWARD10".equals(intent.getAction())||"PLAY".equals(intent.getAction())||"PAUSE".equals(intent.getAction())||PictureControls.AUDIO_ONLY.equals(intent.getAction()))){
+        else if(intent!=null&&("BACK10".equals(intent.getAction())||"FORWARD10".equals(intent.getAction())||"PLAY".equals(intent.getAction())||"PAUSE".equals(intent.getAction())||PlayerSessionPort.AUDIO_ONLY.equals(intent.getAction()))){
             NativeMedia m=nativeMedia;if(m!=null&&m.id.equals(intent.getStringExtra("session")))mediaCommand(intent.getAction());
         }else mainHandler.post(this::stopIfIdle);
         return START_NOT_STICKY;

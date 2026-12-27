@@ -73,3 +73,28 @@ GitHub review checkpoint branch is excluded from push CI.
 - Verification: module audit, static regression, SQLite migration, JVM route,
   runtime gate, playback/background/history and preference tests, Java syntax
   parse. No Android full compile, signing or device/runtime test.
+
+## P7 cross-module boundaries
+- HistoryMedia exposes only live history metadata (including duration, scope and
+  trace), not signed transport URLs. HistoryRepository, HistoryRecorder and
+  HistorySync no longer depend on NativeMedia or PlaybackService. The service
+  identity guard is injected by the use case/session; UI delete/clear obtains
+  the current session via the existing StoreHistoryAccess adapter, inside the
+  repository lock. The serialized queue and suppression timing are unchanged.
+- HistoryScopePolicy tests scope/video matching and X versus Bilibili local
+  history clear. The SQL schema, account/device partitions, tombstones and
+  Bilibili reporting remain unchanged.
+- MediaClock is a shared JVM formatter; HistoryViewModel no longer depends on
+  the storage implementation. PlayerOverlay uses CoverLoader for existing
+  cached-only thumbnails and WebStreamDialog for specialized web episode
+  selection, removing direct source/cache backend dependencies.
+- The PiP AUDIO_ONLY command is owned by PlayerSessionPort; the service and
+  session no longer refer to PictureControls UI. Intent action values and
+  exact session identity checks remain unchanged.
+- Audit now enforces these concrete dependencies. This is a logical modular
+  monolith, not a physical Gradle module split: catalogue and storage still
+  share legacy VideoId/WatchEntry, and Android composition adapters still wire
+  concrete implementations. No framework, schema/runtime changes or new APIs.
+- Verification: module audit, static regression, SQLite history restore and
+  cache migration, independent JVM policy tests, Java syntax parse. No APK
+  compile, signing or runtime verification. Build remains a separate gate.

@@ -198,7 +198,7 @@ assert 'session.retainAudioAfterPip();host.finish();' in overlay
 assert 'stopOnHidden(pipWasVisible,power==null||power.isInteractive(),audioExit)' in overlay
 assert 'session.retainedAudioAfterPip()' in service and 'audioOnlyDetached=false' in session
 assert 'm.id.equals(intent.getStringExtra("session"))' in service
-assert 'PictureControls.AUDIO_ONLY.equals(action)' in session and 'observer.audioOnlyRequested()' in session
+assert 'PlayerSessionPort.AUDIO_ONLY.equals(action)' in session and 'observer.audioOnlyRequested()' in session
 assert 'refreshPipActions();return;' in overlay and 'if(!target.hasGeometry())' in session
 assert (root/'android-tts-bridge/app/src/main/res/drawable/ic_pip_audio.xml').exists()
 print('PASS native headphone action, retained audio-only session and geometry-first reattachment')
@@ -451,8 +451,8 @@ assert 'if(target==HISTORY&&library()!=null)library().prepareScope()' in browse
 assert 'if(!searching)return false;hideKeyboard()' in xp and 'new String[]{"Dành cho bạn","Đang theo dõi"}' in xp
 assert 'HistoryViewModel.platform(HistoryRepository.entries(' in (java/'StoreHistoryAccess.java').read_text() and 'if(pulling||closed||!history.canSync())' in history
 assert 'HistoryRepository.mediaScope(this,nativeMedia.isX)' in service
-assert 'static String xScope(Context c){return LOCAL;}' in historyRepo and 'clearPlatform(Context c,String scope,boolean x)' in historyRepo
-assert 'if(media.isX||!HistoryRepository.syncEnabled' in sync
+assert 'static String xScope(Context c){return LOCAL;}' in historyRepo and 'clearPlatform(Context c,String scope,boolean x,Supplier<? extends HistoryMedia> active)' in historyRepo
+assert 'if(media.isX()||!HistoryRepository.syncEnabled' in sync
 assert 'mode==XTimeline.Mode.LIKES?session.userId' in x_source
 print('PASS account library, platform history separation, one X search screen and read-only session scope')
 
@@ -585,3 +585,14 @@ assert 'if(!transferred){if(source!=null)source.closePrefetch()' in opening
 assert 'if(!xScope.equals(XSessionStore.scope(app)))' in resolution and 'scope.equals(BiliAccountStore.feedScope(app))' in resolution
 assert opening.index('HistoryRecorder.afterPending') < opening.index('PlaybackService.acceptShared') < opening.index('HistoryRepository.resumePosition')
 print('PASS P6 opening policy, account/cache guards, cancellation, history ordering and session handoff')
+
+# P7: current-session identity remains evaluated under repository locks/at enqueue.
+assert 'HistoryMedia media,double position,BooleanSupplier current' in historyRepo and '!current.getAsBoolean()' in historyRepo
+assert 'HistoryMedia current=active.get()' in historyRepo and 'HistoryScopePolicy.suppressDelete' in historyRepo and 'HistoryScopePolicy.suppressClear' in historyRepo
+assert 'new HistoryRecorder(m,()->PlaybackService.currentMedia()==m)' in session and '!current.getAsBoolean()' in recorder
+assert 'HistoryRepository.opened(app,current,position,()->PlaybackService.currentMedia()==current)' in opening
+assert 'PlaybackService::currentMedia' in (java/'StoreHistoryAccess.java').read_text()
+assert 'CoverLoader.bindCachedBili(image,e.cover)' in overlay and 'v.setImageBitmap(FeedCovers.get(BiliFeed.cover(raw)))' in covers
+assert 'WebStreamDialog.showEpisode(host,media,e,host::openLink)' in overlay
+assert 'PlayerSessionPort.AUDIO_ONLY' in picture and 'PlayerSessionPort.AUDIO_ONLY' in service
+print('PASS P7 live history identity, cached previews and stable PiP action protocol')

@@ -27,6 +27,8 @@ final class CoverLoader {
         if("pbs.twimg.com".equalsIgnoreCase(u.host()))return u.newBuilder().setQueryParameter("name","small").build().toString();
         return u.newBuilder().encodedPath(CoverPath.thumbnail(u.encodedPath())).build().toString();
     }
+    static void bind(ImageView v,String raw){bind(v,raw,FeedCache.epoch());}
+    static void bindCachedBili(ImageView v,String raw){v.setTag(null);v.setImageBitmap(FeedCovers.get(BiliFeed.cover(raw)));}
     static void bind(ImageView v,String raw,long epoch){bind(v,raw,epoch,false);}
     static void bindWeb(ImageView v,String raw,long epoch){bind(v,raw,epoch,true);}
     private static void bind(ImageView v,String raw,long epoch,boolean web){

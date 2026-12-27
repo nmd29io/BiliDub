@@ -1116,7 +1116,7 @@ final class PlayerOverlay {
                 TextView owner=infoTab((media.author().isEmpty()?"Chủ kênh":media.author())+(media.isX()?" · @"+authorId:"")+" ›",this::openAuthor);
                 if(!media.authorAvatar().isEmpty()){
                     ImageView avatar=new ImageView(host);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);avatar.setContentDescription("Trang tác giả");avatar.setOnClickListener(v->openAuthor());
-                    ownerRow.addView(avatar,new LinearLayout.LayoutParams(dp(40),dp(40)));CoverLoader.bind(avatar,media.authorAvatar(),FeedCache.epoch());
+                    ownerRow.addView(avatar,new LinearLayout.LayoutParams(dp(40),dp(40)));CoverLoader.bind(avatar,media.authorAvatar());
                 }
                 TextActions.bind(host,owner);owner.setGravity(Gravity.CENTER_VERTICAL);owner.setMaxLines(2);
                 ownerRow.addView(owner,new LinearLayout.LayoutParams(0,dp(48),1));details.addView(ownerRow,1);
@@ -1295,8 +1295,7 @@ final class PlayerOverlay {
         seriesBody=new LinearLayout(host);seriesBody.setOrientation(1);seriesBody.setPadding(dp(8),0,dp(8),0);
         Button sort=new Button(host);sort.setAllCaps(false);sort.setTextSize(13);sort.setBackgroundColor(Color.TRANSPARENT);sort.setTextColor(UiStyle.accent(host));sort.setOnClickListener(v->{ascending=!ascending;refreshEpisodes();});seriesBody.addView(sort,new LinearLayout.LayoutParams(-1,dp(40)));seriesOrder=sort;
         episodeList=new ListView(host);episodeList.setBackgroundColor(UiStyle.bg(host));episodeList.setVerticalFadingEdgeEnabled(false);episodeList.setOverScrollMode(View.OVER_SCROLL_NEVER);episodeList.setDividerHeight(dp(1));seriesBody.addView(episodeList,new LinearLayout.LayoutParams(-1,0,1));
-        episodeList.setOnItemClickListener((p,v,i,id)->{if(i>=0&&i<episodeRows.size()){SeriesInfo.Episode e=episodeRows.get(i);if(!e.route.equals(media.route())&&(media.cid().isEmpty()||!media.cid().equals(e.cid))){if(media.isWeb()){ArrayList<WebStreamResolver.Episode> eps=new ArrayList<>();for(SeriesInfo.Episode z:media.series().episodes)if(!WebStreamResolver.clean(z.page).isEmpty())eps.add(new WebStreamResolver.Episode(z.page,z.title));
-                    if(!WebStreamResolver.clean(e.page).isEmpty())WebStreamDialog.show(host,new WebVideoMetadata.Item(e.page,e.title,media.cover(),media.description(),"","Web",""),eps,host::openLink);}
+        episodeList.setOnItemClickListener((p,v,i,id)->{if(i>=0&&i<episodeRows.size()){SeriesInfo.Episode e=episodeRows.get(i);if(!e.route.equals(media.route())&&(media.cid().isEmpty()||!media.cid().equals(e.cid))){if(media.isWeb())WebStreamDialog.showEpisode(host,media,e,host::openLink);
                     else openOther(VideoOpenRequest.open("https://www.bilibili.com"+e.route));}}});
         seriesTitles=new SeriesTitles(host,episodeList,episodeRows,this::bindEpisodeText);
         episodeList.setOnScrollListener(new AbsListView.OnScrollListener(){
@@ -1325,7 +1324,7 @@ final class PlayerOverlay {
                 }else row=(LinearLayout)old;
                 SeriesInfo.Episode e=episodeRows.get(i);row.setTag(e);bindEpisodeText(row,e);row.setBackgroundColor(currentEpisode(e)?UiStyle.surface(host):Color.TRANSPARENT);
                 ImageView image=(ImageView)row.getChildAt(0);
-                if(seriesActive)CoverLoader.bind(image,e.cover,FeedCache.epoch());else{image.setTag(null);image.setImageBitmap(FeedCovers.get(BiliFeed.cover(e.cover)));}
+                if(seriesActive)CoverLoader.bind(image,e.cover);else CoverLoader.bindCachedBili(image,e.cover);
                 return row;
             }
         });
@@ -1698,7 +1697,7 @@ final class PlayerOverlay {
         if(s==null)return "";
         return s.replaceAll("https?://\\S+","[URL]").substring(0,Math.min(160,s.replaceAll("https?://\\S+","[URL]").length()));
     }
-    private static String stamp(double seconds){return BiliFeed.clock((long)seconds);}
+    private static String stamp(double seconds){return MediaClock.format((long)seconds);}
 
     private void renderFrame(PlayerSessionPort.Frame f){
         if(closed||!playerInitialized)return;

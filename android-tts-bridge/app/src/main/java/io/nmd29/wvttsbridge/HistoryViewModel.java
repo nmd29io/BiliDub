@@ -21,10 +21,10 @@ final class HistoryViewModel {
     }
     static String duration(double seconds){
         int n=(int)Math.max(0,seconds);
-        return n<3600?HistoryRepository.stamp(n):String.format(Locale.ROOT,"%d:%02d:%02d",n/3600,n/60%60,n%60);
+        return MediaClock.format(n);
     }
     static String summary(WatchEntry e){
-        String date=HistoryRepository.date(e.at);
+        String date=e.at<=0?"":new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm",new Locale("vi","VN")).format(new Date(e.at));
         return date+" · "+duration(e.position)+" / "+duration(e.duration);
     }
 }
