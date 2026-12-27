@@ -1,0 +1,61 @@
+name: VieNeu Nano experiment
+on:
+  push:
+    branches: [experiment/vieneu-nano-sherpa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exercise four real graphs with Sherpa's pinned ONNX Runtime version
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP"/{ort,nano}
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/ort.zip" https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-linux-x64-glibc2_17-Release-1.28.2.zip
+          echo "c4f8994d56191d9d2c92a961b39fe790459f2c5d155f912b239506ea31359534  $RUNNER_TEMP/ort.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/ort.zip" -d "$RUNNER_TEMP/ort"
+          header=$(find "$RUNNER_TEMP/ort" -name onnxruntime_cxx_api.h -print -quit)
+          lib=$(find "$RUNNER_TEMP/ort" -name libonnxruntime.so -print -quit)
+          test -n "$header" && test -n "$lib"
+          g++ -std=c++17 -O2 -I"$(dirname "$header")" experiments/vieneu/smoke.cc -L"$(dirname "$lib")" -Wl,-rpath,"$(dirname "$lib")" -lonnxruntime -o "$RUNNER_TEMP/nano-smoke"
+          python -m pip install numpy==2.2.6
+          repo=https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Nano/resolve/58743fb
+          for name in text_encoder.onnx duration_predictor.onnx vector_estimator.onnx codec_decoder.onnx config.json constants.npz; do
+            curl --fail --location --retry 3 -o "$RUNNER_TEMP/nano/$name" "$repo/$name"
+          done
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/nano/voices.json" https://raw.githubusercontent.com/pnnbao97/VieNeu-TTS/63aead5deb7b21c1301c6e4dcd6be1edf19a1bbb/src/vieneu/assets/voices_v3_nano.json
+          python experiments/vieneu/prepare.py "$RUNNER_TEMP/nano"
+          "$RUNNER_TEMP/nano-smoke" "$RUNNER_TEMP/nano"
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+      - name: Rebuild Sherpa with one statically linked runtime and Nano JNI
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'ndk;27.3.13750724'
+          git init "$RUNNER_TEMP/sherpa"
+          git -C "$RUNNER_TEMP/sherpa" remote add origin https://github.com/k2-fsa/sherpa-onnx.git
+          git -C "$RUNNER_TEMP/sherpa" fetch --depth 1 origin 4d40f91e0ddedf4bc7937aee5a2ca5862785a745
+          git -C "$RUNNER_TEMP/sherpa" checkout --detach FETCH_HEAD
+          bash experiments/vieneu/attach.sh "$RUNNER_TEMP/sherpa"
+          cd "$RUNNER_TEMP/sherpa"
+          export ANDROID_NDK="$ANDROID_HOME/ndk/27.3.13750724"
+          export BUILD_SHARED_LIBS=OFF SHERPA_ONNX_ENABLE_JNI=ON SHERPA_ONNX_ENABLE_BINARY=OFF SHERPA_ONNX_ENABLE_TTS=ON
+          bash build-android-arm64-v8a.sh
+          lib=$(find build-android-arm64-v8a-static/install -name libsherpa-onnx-jni.so -print -quit)
+          test -n "$lib"
+          "$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$lib" | grep 'Java_com_k2fsa_sherpa_onnx_BiliNanoExperiment'
+          if "$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$lib" | grep 'libonnxruntime.so'; then exit 1; fi
+          echo 'PASS Nano JNI linked within Sherpa ARM64, no separate ONNX Runtime dependency'
