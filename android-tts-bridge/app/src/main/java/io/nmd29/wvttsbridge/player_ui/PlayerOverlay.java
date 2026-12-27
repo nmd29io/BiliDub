@@ -470,7 +470,7 @@ public final class PlayerOverlay {
         if(preferences==null)return;
         try{playerUi=PlayerUiConfig.parse(preferences.get(PreferenceStore.key(PlayerUiConfig.KEY,PlayerUiConfig.DEFAULT)));}
         catch(Exception e){playerUi=PlayerUiConfig.defaults();}
-        if(playerInitialized){appliedProfile="";applyDynamicProfile();showControls(true);}
+        if(playerInitialized){appliedProfile="";applyDynamicProfile();if(contentTabs!=null)contentTabs.applyUiLayout();if(sheet!=null)sheet.applyUiLayout();showControls(true);}
     }
     private void editPlayerUi(){
         if(!allowsDialogs())return;

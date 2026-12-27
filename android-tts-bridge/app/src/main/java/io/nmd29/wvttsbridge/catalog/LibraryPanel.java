@@ -21,8 +21,9 @@ public final class LibraryPanel implements AutoCloseable {
         Consumer<VideoListItem> play=row->open.accept(VideoOpenRequest.open(row.url()));
         likes=x?new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.LIKES,play):new PlatformVideoPanel(host,CatalogMode.Platform.BILIBILI,CatalogMode.LIKES,play);
         saved=x?new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.BOOKMARKS,play):new PlatformVideoPanel(host,CatalogMode.Platform.BILIBILI,CatalogMode.SAVED,play);
-        view=new PlayerContentTabs(host,new View[]{history.view,likes.view,saved.view},new String[]{"Đã xem","Đã thích","Đã lưu"},this::prepareScope,this::select);
+        view=new PlayerContentTabs(host,new View[]{history.view,likes.view,saved.view},new String[]{"Đã xem","Đã thích","Đã lưu"},"library.tabs",this::prepareScope,this::select);
     }
+    public void applyUiLayout(){view.applyUiLayout();}
     public void prepareScope(){
         history.prepareScope();likes.prepareScope();saved.prepareScope();
         String scope=x?"x-"+XSessionStore.scope(host):"bili-"+BiliAccountStore.feedScope(host);

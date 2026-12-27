@@ -17,7 +17,8 @@ public final class ExplorePanel {
     private final Activity host;private final boolean x;
     private final EditText handle;
     private final Button account;private final Consumer<String> open;
-    private final LinearLayout searchArea;
+    private final LinearLayout searchArea,options,searchRow;
+    private final Button backButton,searchButton;
     private final PlatformVideoPanel[] videos;
     private final CatalogPort.Access catalog;
     private final PlayerContentTabs tabs;
@@ -27,22 +28,28 @@ public final class ExplorePanel {
     private String restoredScope="";
     public ExplorePanel(Activity a,boolean x,Consumer<String> open){
         host=a;this.x=x;this.open=open;this.catalog=PlatformCatalog.access(a,x?CatalogMode.Platform.X:CatalogMode.Platform.BILIBILI);view=new LinearLayout(a);view.setOrientation(1);view.setPadding(dp(12),0,dp(12),dp(4));view.setBackgroundColor(UiStyle.bg(a));
-        LinearLayout options=new LinearLayout(a);options.setGravity(Gravity.CENTER_VERTICAL);
+        options=new LinearLayout(a);options.setGravity(Gravity.CENTER_VERTICAL);
         translateTitles=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));translateTitles.setText("Dịch tiêu đề");translateTitles.setTextSize(14);translateTitles.setChecked(TitleRepository.enabled(a));options.addView(translateTitles,new LinearLayout.LayoutParams(0,dp(44),1));
         translateTitles.setOnCheckedChangeListener((v,on)->{if(!syncingTitles)TitleRepository.setEnabled(a,on);});
         account=button("Đăng nhập",this::account);options.addView(account);view.addView(options);
         Consumer<VideoListItem> select=r->{if(!r.url().isEmpty())open.accept(r.url());else profile(r.handle());};
         videos=x?new PlatformVideoPanel[]{new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOR_YOU,select),new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,select),new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.VIDEO_SEARCH,select)}
             :new PlatformVideoPanel[]{new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.RECOMMEND,select),new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.POPULAR,select),new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.SEARCH,select)};
-        tabs=new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view},x?new String[]{"Dành cho bạn","Đang theo dõi"}:new String[]{"Đề xuất","Thịnh hành"},()->{},this::selectPage);
+        tabs=new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view},x?new String[]{"Dành cho bạn","Đang theo dõi"}:new String[]{"Đề xuất","Thịnh hành"},x?"explore.xTabs":"explore.biliTabs",()->{},this::selectPage);
         view.addView(tabs,new LinearLayout.LayoutParams(-1,0,1));
         searchArea=new LinearLayout(a);searchArea.setOrientation(1);
-        LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
-        Button back=button("‹",()->back());back.setContentDescription("Quay lại khám phá");row.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        searchRow=new LinearLayout(a);LinearLayout row=searchRow;row.setGravity(Gravity.CENTER_VERTICAL);
+        backButton=button("‹",()->back());backButton.setContentDescription("Quay lại khám phá");row.addView(backButton,new LinearLayout.LayoutParams(dp(44),dp(44)));
         handle=new EditText(a);handle.setSingleLine(true);handle.setTextSize(15);UiStyle.field(handle);handle.setHint(x?"Từ khóa hoặc @tài khoản":"Tìm video Bilibili");handle.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(x?300:100)});handle.setImeOptions(EditorInfo.IME_ACTION_SEARCH);row.addView(handle,new LinearLayout.LayoutParams(0,-2,1));
-        row.addView(button("Tìm",this::search));searchArea.addView(row);
+        searchButton=button("Tìm",this::search);row.addView(searchButton);searchArea.addView(row);
         handle.setOnEditorActionListener((v,id,e)->{if(id==EditorInfo.IME_ACTION_SEARCH){search();return true;}return false;});
-        searchArea.addView(videos[2].view,new LinearLayout.LayoutParams(-1,0,1));view.addView(searchArea,new LinearLayout.LayoutParams(-1,0,1));searchArea.setVisibility(View.GONE);
+        searchArea.addView(videos[2].view,new LinearLayout.LayoutParams(-1,0,1));view.addView(searchArea,new LinearLayout.LayoutParams(-1,0,1));searchArea.setVisibility(View.GONE);applyUiLayout();
+    }
+    public void applyUiLayout(){
+        int pad=dp(UiStyle.uiNumber(host,"feedPaddingDp"));view.setPadding(pad,0,pad,dp(4));
+        UiStyle.orderViews(options,"explore.options",translateTitles,account);
+        UiStyle.orderViews(searchRow,"explore.search",backButton,handle,searchButton);
+        tabs.applyUiLayout();
     }
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String label,Runnable action){Button b=UiStyle.action(host);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setMinimumWidth(0);b.setMinWidth(0);b.setOnClickListener(v->action.run());return b;}
