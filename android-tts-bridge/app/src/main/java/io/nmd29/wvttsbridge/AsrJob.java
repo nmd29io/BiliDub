@@ -57,7 +57,8 @@ final class AsrJob implements Runnable,AutoCloseable {
     private boolean valid(){return !stopped&&!Thread.currentThread().isInterrupted()&&playback.asrGeneration(media.id)>=0;}
     public void run(){
         if(!valid())return;
-        String stage="nạp runtime/model";
+        String stage="chuẩn bị nhận dạng";
+        media.asrStage="Đang chuẩn bị ASR…";
         BridgeLog.add("ASR · "+config.mode+" · "+("offline".equals(config.mode)?config.model:"API")+" · "+config.language+" · "+stage);
         BridgeLog.flushNow(); // preserve the stage before entering native model loading
         AsrRecognizer engine=null;AsrAudio audio=null;AsrVad vad=null;
@@ -90,7 +91,7 @@ final class AsrJob implements Runnable,AutoCloseable {
                         if(first){BridgeLog.add("ASR · khôi phục đoạn đã lưu");first=false;}
                     }else{
                         if(audio==null){stage="mở audio nguồn";audio=new AsrAudio(media,source->{audioRange=source;if(stopped)source.close();});}
-                        stage="giải mã PCM";float[] samples=audio.read(start,end);
+                        stage="giải mã PCM";media.asrStage="ASR · Đang giải mã audio…";float[] samples=audio.read(start,end);
                         if(!valid()||generation!=playback.asrGeneration(media.id))continue;
                         boolean quiet=AsrWindow.quiet(samples);
                         VadWindow window=VadWindow.whole(samples.length);
@@ -104,8 +105,8 @@ final class AsrJob implements Runnable,AutoCloseable {
                         bounds=vad==null||quiet?AsrWindow.bounds(samples,start,end):window.bounds(start,end);
                         if(skip){text="";if(!quiet)BridgeLog.add("VAD · bỏ đoạn không phát hiện lời nói");}
                         else{
-                            if(engine==null){stage="nạp runtime/model";engine="offline".equals(config.mode)?local(app,config):AsrRecognizer.open(app,config);recognizer=engine;if(!valid())return;BridgeLog.add("ASR · model/engine sẵn sàng");}
-                            stage="nhận dạng";try{text=Playback.cleanAsrText(engine.recognize(window.audio(samples)));}
+                            if(engine==null){stage="nạp runtime/model";media.asrStage="ASR · Đang chuẩn bị model/engine…";engine="offline".equals(config.mode)?local(app,config):AsrRecognizer.open(app,config);recognizer=engine;if(!valid())return;BridgeLog.add("ASR · model/engine sẵn sàng");}
+                            stage="nhận dạng";media.asrStage="Đang nhận dạng giọng nói (ASR)…";try{text=Playback.cleanAsrText(engine.recognize(window.audio(samples)));}
                             catch(InterruptedException e){throw e;} // A canceled stream is released by Local; keep the recognizer for the next video.
                             catch(Exception e){if(valid()&&generation!=playback.asrGeneration(media.id))continue;if("offline".equals(config.mode)){LOCAL.clear();engine=null;recognizer=null;}throw e;}
                         }
