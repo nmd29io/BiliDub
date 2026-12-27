@@ -330,7 +330,7 @@ public final class PlaybackService extends Service {
                     if(!media.hasSubtitles){s.asrJob=null;s.startAsr(media);}
                     else{
                         // Retain the language/cache identity of cues already attached.
-                        media.asrRetryable=false;media.subtitlePending=true;media.subtitleError="";
+                        media.asrRetryable=false;media.asrStage="Đang chuẩn bị ASR…";media.subtitlePending=true;media.subtitleError="";
                         s.asrJob=old.restart();s.asrJob.start();
                     }
                 }
@@ -353,7 +353,7 @@ public final class PlaybackService extends Service {
                 if(!playback.beginAsr(expected.id,cfg.language,"offline".equals(cfg.mode)?cfg.model:AsrConfig.endpoint(cfg.url)+":"+cfg.apiModel))return;
                 if(softsub==null||!config.same(softsub.settings)){Softsub old=softsub;softsub=translator(config);if(old!=null)old.stop();}
             }
-            expected.asrRetryable=false;expected.subtitleError="";expected.subtitlePending=true;asrJob=new AsrJob(this,expected,playback,cfg);asrJob.start();
+            expected.asrRetryable=false;expected.subtitleError="";expected.asrStage="Đang chuẩn bị ASR…";expected.subtitlePending=true;asrJob=new AsrJob(this,expected,playback,cfg);asrJob.start();
         }catch(Exception e){expected.subtitlePending=false;expected.subtitleError="ASR · cấu hình không hợp lệ";BridgeLog.add(expected.subtitleError);}
     }
     private Softsub translator(Settings config){
