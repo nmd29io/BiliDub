@@ -144,7 +144,7 @@ assert 'Math.min(requested,!signedIn&&!pgc?32:vip?127:80)' in play
 assert 'startsWith("avc")' in source and 'prefer(x,old)' in source and 'audioTrack.optLong("bandwidth")' in source
 assert 'backupUrl' not in source and 'backup_url' not in source and 'videoUrls' not in streams and 'audioUrls' not in streams
 assert 'recoverStartup' not in session and 'qualityRecovery' not in session
-assert 'restoringQuality=true;loadingMode=rollbackMode;loadQuality(rollbackQuality)' in session
+assert 'restoringQuality=true;loadQuality(rollbackQuality)' in session
 print('PASS primary-only selection, web API guest session, native FFmpeg Range, no CDN retry, manual quality rollback')
 
 assert 'preference:127;' in streams and 'Tự động · tốt nhất theo tài khoản' in overlay
@@ -217,7 +217,7 @@ print('PASS native headphone action, retained audio-only session and geometry-fi
 suspend=session.split('private boolean suspendIndependentVideo(',1)[1].split('String videoDecoder()',1)[0]
 assert 'selected.audio.isEmpty()' in suspend and '!hasAudio(m)' in suspend and 'changingQuality' in suspend
 assert suspend.index('videoProperty(m,"force-window","no")') < suspend.index('videoProperty(m,"vid","no")')
-assert 'if(outputMode()!=MediaMode.VIDEO||!suspendIndependentVideo(m))' in detach
+assert 'if(!suspendIndependentVideo(m))' in detach
 resume=session.split('if(suspendedVideoTrack!=null){',1)[1].split('}else{',1)[0]
 assert 'videoProperty(m,"vid",track)' in resume and 'videoProperty(m,"vo"' not in resume
 assert all(x not in suspend+resume for x in ('"aid"','"pause"','loadfile','seekCommand('))
@@ -253,6 +253,15 @@ assert 'layout==VideoLayout.GRID&&click!=null' in videoRows and 'index>=size()' 
 assert 'if(active&&validScope())' in (java/'PlatformVideoRows.java').read_text() and 'CoverLoader.bind(image,url,FeedCache.epoch())' in history
 assert 'android.content.Context c){super(c);}' in videoRows and 'width*9/16' in videoRows
 print('PASS review 106 independent layout preferences, shared previews, logical scroll and per-card actions')
+# Titles must wrap at the final card width, not inherit the translation button height.
+assert 'setOrientation(HORIZONTAL);setBaselineAligned(false)' in videoRows
+assert 'FrameLayout titleRow=new FrameLayout(host)' in videoRows
+assert 'titleRow.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.START))' in videoRows
+assert 'titleRow.addView(toggle,new FrameLayout.LayoutParams(dp(40),dp(40),Gravity.TOP|Gravity.END))' in videoRows
+assert 'bindToggle(index,card.toggle);card.updateTitleInsets()' in videoRows
+assert 'toggle.getVisibility()==VISIBLE?dp(44):0' in videoRows
+print('PASS card title wrap-content, independent translation action, recycled title inset')
+
 
 # Review 8: tabs live outside the scrolling list, only body transitions; history piggybacks on sampling.
 tabs=(java/'PlayerContentTabs.java').read_text()
@@ -350,15 +359,17 @@ assert 'settleMinimize(up&&dy>dp(55))' in overlay and 'drawPlayerDrag((Float)a.g
 assert 'if(resetTab)transcript.setTranslationY(0)' in overlay and 'old.cancel()' in overlay
 print('PASS relative seek and synchronized tab minimize presentation')
 
-# Manual modes: audio opens only a separately returned DASH URL; synthetic TTS clock never opens a transport.
-assert 'mpv.command("loadfile",source.audio,"replace")' in session
-assert 'mode==MediaMode.VIDEO&&!selected.audio.isEmpty()' in session
-assert 'releaseTransport();' in session and 'sampleNarration();return;' in session
-assert 'void modeMenu()' in overlay and 'void playbackMenu()' in overlay
+# One MPV timeline; background video suspension and TTS volume remain independent.
+assert 'mpv.command("loadfile",source.video,"replace")' in session
+assert 'if(!selected.audio.isEmpty())' in session and 'audio-add' in session
+for removed in ('MediaMode','NarrationClock','MEDIA_MODE','modeMenu','sampleNarration','requestMode'):
+    assert removed not in session and removed not in overlay,removed
+assert not (java/'MediaMode.java').exists() and not (java/'NarrationClock.java').exists()
+assert 'void playbackMenu()' in overlay and 'listenInBackground()' in overlay
 
 # General preferences have one owner; quick player actions keep the current session.
 general=(java/'HomePanel.java').read_text()
-quick=overlay.split('private void playbackMenu(){',1)[1].split('private void modeMenu(){',1)[0]
+quick=overlay.split('private void playbackMenu(){',1)[1].split('private void recoveryMenu(){',1)[0]
 assert 'Chế độ phát ·' not in quick and 'Nghe nền' not in quick
 for label in ('Tốc độ ·','Chất lượng video ·','Âm lượng video và TTS','Cài đặt chung'):
     assert label in quick,label
@@ -661,3 +672,12 @@ assert 'source.replies(id,selectedRoot,next,offset)' in (java/'CommunityPanel.ja
 assert 'authorChip(' in feed and 'authorCacheKey()' in feed
 assert 'searchHistory()' in xp and 'updateSearchVisibility()' in xp
 print('PASS build 156 API timeline, confirmed CC cache, separate sheets, reply threads and feed projections')
+
+# Separate CC display and ASR processing controls on both surfaces.
+assert 'PlayerUiState.showAsr(media.originalSubtitleState(),media.asrSelected())' in overlay
+assert 'transcriptAsr.busy(asrEnabled&&asrBusy)' in overlay and 'subIcon.busy(showCaptions&&ccPending)' in overlay
+assert 'transcriptSource.crossed(!layer||!sourceActive)' in overlay
+assert 'media.selectedSubtitleChoice=choice;media.activeSubtitleTrack=track.track' in (java/'SubtitlePipeline.java').read_text()
+assert 'key.equals(choice)' in (java/'SubtitleApiDialog.java').read_text()
+assert 'android.widget.RadioGroup choices' in (java/'SubtitleApiDialog.java').read_text()
+print('PASS conditional separate CC and ASR controls, independent loading, source choice')

@@ -23,6 +23,15 @@ import java.io.*;
 
 public final class AsrModelsActivity extends Activity {
     public static boolean enabled(android.content.Context c){return !"off".equals(TtsChoices.prefs(c).getString("asrMode","offline"));}
+    /** Explicit ASR source selection may enable the engine without restarting the old source. */
+    public static void enableForSelection(android.content.Context c){
+        android.content.SharedPreferences p=TtsChoices.prefs(c);
+        if("off".equals(p.getString("asrMode","offline"))){
+            String last=p.getString("asrLastMode","offline");
+            p.edit().putString("asrMode","api".equals(last)?"api":"offline").apply();
+            ModelMemory.asrSettingsChanged(c);
+        }
+    }
     private static void changed(android.content.Context c){PlaybackService.refreshAsr();ModelMemory.asrSettingsChanged(c);}
     public static void toggle(Activity a,Runnable done){
         android.content.SharedPreferences p=TtsChoices.prefs(a);String mode=p.getString("asrMode","offline");
@@ -32,7 +41,7 @@ public final class AsrModelsActivity extends Activity {
     }
     public static void quick(Activity a,Runnable done){
         AsrConfig config=AsrConfig.read(a);
-        UiDialogs.menu(a).setTitle("ASR · "+config.languageLabel()).setItems(new String[]{"Ngôn ngữ nhận dạng","Model offline đã cài","CED-mini · "+(config.classifier?"Bật":"Tắt"),"Quản lý model / API"},(d,i)->{
+        UiDialogs.menu(a).setTitle("ASR · "+config.languageLabel()).setItems(new String[]{"Ngôn ngữ nhận dạng","Model offline đã cài","CED-mini · "+(config.classifier?"Bật":"Tắt"),"VAD · "+(config.vad?"Bật":"Tắt"),"Quản lý model / API"},(d,i)->{
             if(i==0)UiDialogs.menu(a).setTitle("Ngôn ngữ ASR").setSingleChoiceItems(AsrConfig.LANGUAGE_LABELS,Arrays.asList(AsrConfig.LANGUAGES).indexOf(config.language),(dialog,k)->{TtsChoices.prefs(a).edit().putString("asrLanguage",AsrConfig.LANGUAGES[k]).apply();changed(a);dialog.dismiss();done.run();}).setNegativeButton("Đóng",null).show();
             else if(i==1){try{List<AsrModels.Pack> packs=new ArrayList<>();for(AsrModels.Pack p:AsrModels.list(a))if(AsrConfig.compatible(p,config.language)&&AsrModels.installed(AsrModels.root(a),p))packs.add(p);
                 if(packs.isEmpty()){a.startActivity(new android.content.Intent(a,AsrModelsActivity.class));return;}
@@ -40,6 +49,7 @@ public final class AsrModelsActivity extends Activity {
                 UiDialogs.menu(a).setTitle("Model ASR đã cài").setSingleChoiceItems(names,selected,(dialog,k)->{TtsChoices.prefs(a).edit().putString("asrModel",packs.get(k).id).putString("asrMode","offline").apply();changed(a);dialog.dismiss();done.run();}).setNegativeButton("Đóng",null).show();
             }catch(Exception e){Toast.makeText(a,"Không đọc được model",Toast.LENGTH_SHORT).show();}}
             else if(i==2&&AsrClassifier.installed(a)){TtsChoices.prefs(a).edit().putBoolean("asrClassifier",!config.classifier).apply();changed(a);done.run();}
+            else if(i==3){TtsChoices.prefs(a).edit().putBoolean("asrVad",!config.vad).apply();changed(a);done.run();}
             else a.startActivity(new android.content.Intent(a,AsrModelsActivity.class));
         }).setNegativeButton("Đóng",null).show();
     }

@@ -212,7 +212,6 @@ infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.narration.Settings
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.narration.SpeechTextOptions
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.narration.TranslationOptions
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.narration.TtsChoices
-infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.playback.MediaMode
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.playback.StreamQuality
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.runtime.ModelMemory
@@ -362,7 +361,6 @@ player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.narration.SpeechTextOptions
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.narration.SpeechTextRules
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.playback.BackgroundPolicy
-player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.playback.MediaMode
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.playback.MediaOpenAccess
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.playback.PlayerMediaView
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.playback.PlayerSessionAccess

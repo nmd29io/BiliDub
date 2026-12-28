@@ -8,13 +8,13 @@ final class PlayerUiConfig {
     private static Set<String> set(String... values){return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(values)));}
     static final String KEY="playerUiConfigV1";
     static final String[] MODES={"portrait","fullscreen","mini","floating"};
-    static final Set<String> MAIN=set("minimize","settings","captions","play","time","space","quality","fullscreen","back10","forward10","speed","volume","mode","pip","background","transcript","recovery","general","ttsMute","asrToggle","translateToggle","share","comments","related","series","author","subtitleApi","textRules");
+    static final Set<String> MAIN=set("minimize","settings","captions","play","time","space","quality","fullscreen","back10","forward10","speed","volume","pip","background","transcript","recovery","general","ttsMute","asrToggle","translateToggle","share","comments","related","series","author","subtitleApi","textRules");
     static final Set<String> MINI=set("play","close","expand","back10","forward10");
-    static final Set<String> ACTIONS=set("minimize","settings","captions","play","quality","fullscreen","fullscreenMenu","back10","forward10","speed","volume","mode","pip","background","transcript","recovery","general","ttsMute","asrToggle","translateToggle","share","close","expand","controls","comments","related","series","author","subtitleApi","textRules","ttsVoice","asrOptions","translationOptions","subtitleTracks");
+    static final Set<String> ACTIONS=set("minimize","settings","captions","play","quality","fullscreen","fullscreenMenu","back10","forward10","speed","volume","pip","background","transcript","recovery","general","ttsMute","asrToggle","translateToggle","share","close","expand","controls","comments","related","series","author","subtitleApi","textRules","ttsVoice","asrOptions","translationOptions","subtitleTracks");
     static final Set<String> CHAIN=set("captions","back10","forward10","ttsMute","controls");
     static final Set<String> CONDITIONS=set("always","ready","playing","paused","video","captions");
     static final Set<String> PROTECTED=set("settings","play","close","time","space","quality");
-    static final String DEFAULT="{\"version\":1,\"profiles\":{\"portrait\":{\"left\":[\"minimize\",\"background\",\"ttsMute\"],\"right\":[\"translateToggle\",\"captions\",\"settings\"],\"bottom\":[\"play\",\"time\",\"space\",\"speed\",\"quality\",\"fullscreen\"]},\"fullscreen\":{\"left\":[\"minimize\",\"background\",\"ttsMute\"],\"right\":[\"translateToggle\",\"captions\",\"settings\"],\"bottom\":[\"play\",\"time\",\"space\",\"speed\",\"quality\",\"fullscreen\"]},\"mini\":{\"bottom\":[\"play\",\"close\"]},\"floating\":{\"bottom\":[\"play\",\"close\"]}},\"buttons\":{},\"gesture\":{\"tap\":[\"controls\"],\"doubleLeft\":[\"back10\"],\"doubleRight\":[\"forward10\"],\"doubleCenter\":[\"play\"],\"hold\":true,\"swipe\":true,\"pinch\":true},\"fadeMs\":150,\"hideMs\":4000,\"buttonDp\":44}";
+    static final String DEFAULT="{\"version\":1,\"profiles\":{\"portrait\":{\"left\":[\"minimize\",\"background\",\"ttsMute\",\"asrToggle\"],\"right\":[\"translateToggle\",\"captions\",\"settings\"],\"bottom\":[\"play\",\"time\",\"space\",\"speed\",\"quality\",\"fullscreen\"]},\"fullscreen\":{\"left\":[\"minimize\",\"background\",\"ttsMute\",\"asrToggle\"],\"right\":[\"translateToggle\",\"captions\",\"settings\"],\"bottom\":[\"play\",\"time\",\"space\",\"speed\",\"quality\",\"fullscreen\"]},\"mini\":{\"bottom\":[\"play\",\"close\"]},\"floating\":{\"bottom\":[\"play\",\"close\"]}},\"buttons\":{},\"gesture\":{\"tap\":[\"controls\"],\"doubleLeft\":[\"back10\"],\"doubleRight\":[\"forward10\"],\"doubleCenter\":[\"play\"],\"hold\":true,\"swipe\":true,\"pinch\":true},\"fadeMs\":150,\"hideMs\":4000,\"buttonDp\":44}";
     static final class Profile {
         final List<String> left,right,bottom;
         Profile(List<String> l,List<String> r,List<String> b){left=l;right=r;bottom=b;}
@@ -78,9 +78,41 @@ final class PlayerUiConfig {
             }
             if(p.getJSONArray("left").toString().equals("[\"minimize\",\"background\",\"ttsMute\",\"asrToggle\"]")&&p.getJSONArray("right").toString().equals("[\"translateToggle\",\"captions\",\"settings\"]")&&p.getJSONArray("bottom").toString().equals("[\"play\",\"time\",\"space\",\"quality\",\"fullscreen\"]"))
                 p.put("bottom",new JSONArray("[\"play\",\"time\",\"space\",\"speed\",\"quality\",\"fullscreen\"]"));
-            boolean hasCaption=false;for(String side:Arrays.asList("left","right","bottom")){JSONArray list=p.getJSONArray(side);for(int i=0;i<list.length();i++)if("captions".equals(list.optString(i)))hasCaption=true;}
-            if(hasCaption&&p.getJSONArray("right").toString().equals("[\"translateToggle\",\"captions\",\"settings\"]")&&p.getJSONArray("left").toString().equals("[\"minimize\",\"background\",\"ttsMute\",\"asrToggle\"]"))for(String side:Arrays.asList("left","right","bottom")){JSONArray list=p.getJSONArray(side),next=new JSONArray();for(int i=0;i<list.length();i++)if(!"asrToggle".equals(list.optString(i)))next.put(list.get(i));p.put(side,next);}
-        }return parse(root.toString());
+        }
+        for(String profile:MODES){
+            JSONObject p=profiles.getJSONObject(profile);
+            for(String side:Arrays.asList("left","right","bottom"))if(p.has(side))p.put(side,withoutLegacyMode(p.getJSONArray(side)));
+            if(!p.has("left"))continue;
+            boolean hasCaption=false,hasAsr=false;
+            for(String side:Arrays.asList("left","right","bottom")){
+                JSONArray ids=p.getJSONArray(side);for(int i=0;i<ids.length();i++){
+                    if("captions".equals(ids.optString(i)))hasCaption=true;
+                    if("asrToggle".equals(ids.optString(i)))hasAsr=true;
+                }
+            }
+            // Upgrade existing merged layouts while preserving custom positions and bounds.
+            if(hasCaption&&!hasAsr){
+                if(p.getJSONArray("left").length()<4)p.getJSONArray("left").put("asrToggle");
+                else if(p.getJSONArray("right").length()<3)p.getJSONArray("right").put("asrToggle");
+                else if(p.getJSONArray("bottom").length()<8)p.getJSONArray("bottom").put("asrToggle");
+            }
+        }
+        JSONObject buttons=root.getJSONObject("buttons");
+        buttons.remove("mode");
+        for(Iterator<String> it=buttons.keys();it.hasNext();){
+            JSONObject binding=buttons.getJSONObject(it.next());
+            for(String action:Arrays.asList("click","hold"))if(binding.has(action)){
+                JSONArray before=binding.getJSONArray(action),after=withoutLegacyMode(before);
+                if(action.equals("click")&&before.length()>0&&after.length()==0)binding.remove(action);
+                else binding.put(action,after);
+            }
+        }
+        JSONObject gesture=root.getJSONObject("gesture");
+        for(String id:Arrays.asList("tap","doubleLeft","doubleRight","doubleCenter"))gesture.put(id,withoutLegacyMode(gesture.getJSONArray(id)));
+        return parse(root.toString());
+    }
+    private static JSONArray withoutLegacyMode(JSONArray source)throws JSONException{
+        JSONArray result=new JSONArray();for(int i=0;i<source.length();i++)if(!"mode".equals(source.optString(i)))result.put(source.get(i));return result;
     }
     static PlayerUiConfig defaults(){try{return parse(DEFAULT);}catch(JSONException e){throw new AssertionError(e);}}
     Binding binding(String id){Binding b=buttons.get(id);return b!=null?b:new Binding(defaultClick(id),defaultHold(id),"always");}
@@ -88,11 +120,9 @@ final class PlayerUiConfig {
     private static List<String> defaultHold(String id){
         if(id.equals("captions"))return Arrays.asList("subtitleTracks");
         if(id.equals("ttsMute"))return Arrays.asList("ttsVoice");
-        if(id.equals("background"))return Arrays.asList("mode");
         if(id.equals("asrToggle"))return Arrays.asList("asrOptions");
         if(id.equals("translateToggle"))return Arrays.asList("translationOptions");
         if(id.equals("minimize"))return Arrays.asList("pip");
-        if(id.equals("quality"))return Arrays.asList("mode");
         if(id.equals("fullscreen"))return Arrays.asList("fullscreenMenu");
         return Collections.emptyList();
     }

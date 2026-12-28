@@ -28,8 +28,8 @@ public final class SubtitlePipeline {
         app=context.getApplicationContext();this.nativeLock=nativeLock;this.running=running;this.nativeMedia=nativeMedia;this.playback=playback;this.translation=translation;
     }
     // All ownership checks and writes are scoped to the exact native session.
-    public void cancelSubtitleJob(){
-        trackGeneration++;
+    public void cancelSubtitleJob(){trackGeneration++;cancelJobs();}
+    private void cancelJobs(){
         AsrJob asr=asrJob;asrJob=null;if(asr!=null)asr.close();
         SubtitlePrefetch job=subtitleJob;subtitleJob=null;if(job!=null)job.close();
     }
@@ -53,7 +53,7 @@ public final class SubtitlePipeline {
                             translation.configure(config,false);
                             playback.attachDeferred(expected.id,language,cues,resolved.getJSONObject("metadata"));
                         }
-                        expected.hasSubtitles=true;expected.originalSubtitleState=1;expected.selectedAsr=false;
+                        expected.hasSubtitles=true;expected.originalSubtitleState=1;expected.selectedAsr=false;expected.activeSubtitleTrack=track.track;
                         BridgeLog.add("Phụ đề · đã gắn "+cues.length()+" cue vào MPV đang phát");
                     }else {expected.originalSubtitleState=2;expected.subtitleError="";BridgeLog.add("Phụ đề · xác nhận không có CC");startAsr(expected);}
                     if(asrJob==null)expected.subtitlePending=false;
@@ -75,29 +75,32 @@ public final class SubtitlePipeline {
     }
     public void selectTrack(NativeMedia media,String choice){
         final long token;final String account=BiliAccountStore.feedScope(app);
-        synchronized(nativeLock){if(!running.getAsBoolean()||nativeMedia.get()!=media)return;token=++trackGeneration;}
+        synchronized(nativeLock){if(!running.getAsBoolean()||nativeMedia.get()!=media)return;token=++trackGeneration;media.switchingSubtitle=true;media.subtitleError="";}
         new Thread(()->{
             try{
+                if("ASR".equals(choice)&&media.isWeb&&(!"file".equals(media.webFormat)||media.duration<=0))throw new IOException("Nguồn web này chưa hỗ trợ ASR");
                 if("ASR".equals(choice)&&"off".equals(AsrConfig.read(app).mode))throw new IOException("Hãy bật ASR trong cài đặt");
                 JSONObject data;
                 if("ASR".equals(choice)){
-                    if(media.isX||media.isWeb){synchronized(nativeLock){if(token==trackGeneration&&nativeMedia.get()==media)reconfigureAsr(media);}return;}
+                    if(media.isX||media.isWeb){synchronized(nativeLock){if(token==trackGeneration&&nativeMedia.get()==media&&running.getAsBoolean()){media.selectedSubtitleChoice="ASR";media.switchingSubtitle=false;reconfigureAsr(media);}}return;}
                     JSONObject meta=new JSONObject().put("bvid",media.bvid).put("aid",media.aid).put("cid",media.cid).put("part",media.videoId.part).put("duration",media.duration).put("expected",media.duration).put("title",media.title).put("track","").put("method","none").put("verification","none").put("objectPath","");
                     if(media.route.startsWith("/bangumi/play/ep"))meta.put("ep",media.route.substring("/bangumi/play/ep".length()));
                     data=new JSONObject().put("metadata",meta).put("route",media.route).put("source","none").put("cues",new JSONArray());
                 }else{try(io.nmd29.wvttsbridge.catalog.BiliSource source=new io.nmd29.wvttsbridge.catalog.BiliSource(app)){data=source.selectSubtitle(media,choice);}}
                 synchronized(nativeLock){
-                    if(token!=trackGeneration||nativeMedia.get()!=media||!running.getAsBoolean()||!account.equals(BiliAccountStore.feedScope(app)))return;
-                    cancelSubtitleJob();
+                    if(token!=trackGeneration||nativeMedia.get()!=media||!running.getAsBoolean())return;if(!account.equals(BiliAccountStore.feedScope(app))){media.switchingSubtitle=false;return;}
                     String lang=data.getString("source");JSONArray cues=data.getJSONArray("cues");
+                    TrackInfo track=new TrackInfo(data.getJSONObject("metadata"),media.route);
+                    if(!media.cid.equals(track.cid)||!media.aid.equals(track.aid)||!media.bvid.equals(track.bvid)||media.videoId.part!=track.part||Math.abs(media.duration-track.duration)>.01)throw new IOException("Phụ đề không khớp CID");
                     Settings config=Settings.load(app.getFilesDir());config.language(lang);
+                    cancelJobs();media.switchingSubtitle=false;
                     synchronized(playback){playback.replaceSubtitle(media.id,lang,cues,data.getJSONObject("metadata"));translation.configure(config,false);}
                     media.hasSubtitles=cues.length()>0;media.subtitlePending=false;media.asrStage="";media.subtitleError="";media.asrRetryable=false;
-                    media.selectedAsr="ASR".equals(choice);
+                    media.selectedSubtitleChoice=choice;media.activeSubtitleTrack=track.track;media.selectedAsr="ASR".equals(choice);
                     if(media.hasSubtitles){media.originalSubtitleState=1;media.selectedAsr=false;}
                     else{if(!media.selectedAsr)media.originalSubtitleState=2;startAsr(media);}
                 }
-            }catch(Exception e){synchronized(nativeLock){if(token==trackGeneration&&nativeMedia.get()==media){media.subtitleError="Không đổi được nguồn phụ đề · "+BiliSubtitle.error(e);}}}
+            }catch(Exception e){synchronized(nativeLock){if(token==trackGeneration&&nativeMedia.get()==media){media.switchingSubtitle=false;media.subtitleError="Không đổi được nguồn phụ đề · "+BiliSubtitle.error(e);}}}
         },"subtitle-choice").start();
     }
     // Called under nativeLock. Automatic ASR only follows confirmed absence.
@@ -122,17 +125,18 @@ public final class SubtitlePipeline {
         },"asr-retry").start();
     }
     public void reconfigureAsr(NativeMedia media){
-        if(subtitleJob!=null||media.isWeb&&(!"file".equals(media.webFormat)||media.duration<=0))return;
+        if(media.switchingSubtitle||subtitleJob!=null||media.isWeb&&(!"file".equals(media.webFormat)||media.duration<=0))return;
         if(asrJob!=null){asrJob.close();asrJob=null;}
         if(playback.stopAsr(media.id))media.hasSubtitles=false;
         if(media.hasSubtitles)return;
         media.subtitlePending=false;media.asrRetryable=false;media.asrStage="";media.subtitleError="";
+        media.selectedAsr="ASR".equals(media.selectedSubtitleChoice);
         startAsr(media);
     }
     public void startAsr(NativeMedia expected){
         AsrConfig cfg=AsrConfig.read(app);
         if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles||expected.originalSubtitleState==1&&!expected.selectedAsr){if(expected.asrRetryable){expected.asrRetryable=false;expected.subtitleError="ASR · đang tắt hoặc ngôn ngữ không hợp lệ";}if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
-        expected.asrRetryable=true;
+        expected.selectedAsr=true;expected.activeSubtitleTrack="";expected.asrRetryable=true;
         if("offline".equals(cfg.mode)&&!AsrRuntime.installed(app)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";BridgeLog.add("ASR · chưa cài runtime");return;}
         try{
             if("offline".equals(cfg.mode)){
@@ -145,7 +149,7 @@ public final class SubtitlePipeline {
                 if(!playback.beginAsr(expected.id,cfg.language,"offline".equals(cfg.mode)?cfg.model:AsrConfig.endpoint(cfg.url)+":"+cfg.apiModel))return;
                 translation.configure(config,false);
             }
-            expected.selectedAsr=true;expected.asrRetryable=false;expected.subtitleError="";expected.asrStage="Đang chuẩn bị ASR…";expected.subtitlePending=true;asrJob=new AsrJob(app,expected,playback,cfg);asrJob.start();
+            expected.selectedAsr=true;expected.activeSubtitleTrack="";expected.asrRetryable=false;expected.subtitleError="";expected.asrStage="Đang chuẩn bị ASR…";expected.subtitlePending=true;asrJob=new AsrJob(app,expected,playback,cfg);asrJob.start();
         }catch(Exception e){expected.subtitlePending=false;expected.subtitleError="ASR · cấu hình không hợp lệ";BridgeLog.add(expected.subtitleError);}
     }
     public void webTimelineReady(NativeMedia media){

@@ -25,7 +25,7 @@ Explore / history / share / paste / browser intent
 | Runtime/models | RuntimeModule, RuntimeManagerActivity, RuntimeAccess, MpvRuntime, PiperNativeDownload, PiperModels, PiperCatalog, AsrModelsActivity | Verified independent native runtime/model packages, gated mutations, preview and cancellation. |
 | Diagnostics | BridgeLog, CrashLog, PlaybackDiagnostics, SessionTrace | Local logs, bounded counters and opt-in diagnostics; redact credentials and signed URLs. |
 
-- PlaybackService owns the session and MPV worker; MainActivity/PlayerOverlay observe it. Surface generations prevent stale attach/detach; navigation never seeks or reopens media. PiP, MediaSession and audio-only handoff retain the session; explicit close ends it. Process-death playback restoration is not implemented.
+- PlaybackService owns the session and MPV worker; MainActivity/PlayerOverlay observe it. Surface generations prevent stale attach/detach; navigation never seeks or reopens media. PiP, MediaSession and audio-only handoff retain the session; explicit close ends it. Process-death playback restoration is not implemented. MPV is the only media clock; the removed manual modes do not create separate audio or synthetic TTS transports. The background action and voice/original volume controls work independently.
 - VIDEO uses validated media; AUDIO requires separate DASH audio; TTS uses a monotonic narration clock. Transport changes preserve position, verify and roll back on failure.
 
 ## Sources and subtitles

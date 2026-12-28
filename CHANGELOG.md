@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.19 · Build 159
+- Fix clipped titles by measuring wrapping text at its final width, separate from the translation action.
+- Remove the redundant manual playback modes and synthetic TTS media clock; retain MPV, background audio, PiP and independent audio/TTS controls.
+- Separate CC display and contextual ASR controls, with exclusive source selection, loading indicators, VAD and classifier options in player and transcript.
+- Preserve custom UI configuration through migration; maintain CI, package identity, signing and user data.
+
 ## 0.13.18 · Build 158
 - Standardize quick menus, persistent player sheets, refresh, page swipes, tabs and collapsible headers on official Material/AndroidX components.
 - Native text selection actions, vector icon assets, Material settings sliders, switches, checkboxes and progress indicators, shared theme and AndroidX back/inset handling.

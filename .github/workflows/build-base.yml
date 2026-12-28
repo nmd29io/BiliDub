@@ -36,7 +36,7 @@ jobs:
             "$src/runtime/PiperRetention.java" "$src/runtime/ResidentModel.java" tests/{PiperRetentionTest,ResidentModelTest}.java \
             "$src/history_storage/AudioCacheMigration.java" tests/AudioCacheMigrationTest.java \
             "$src/player_ui/GesturePolicy.java" "$src/player_ui/SeekDrag.java" "$src/player_ui/FloatingMiniPolicy.java" tests/GesturePolicyTest.java \
-            "$src/playback/PlaybackTiming.java" "$src/playback/MediaMode.java" "$src/playback/NarrationClock.java" tests/PlaybackTimingTest.java \
+            "$src/playback/PlaybackTiming.java" tests/PlaybackTimingTest.java \
             "$src/playback/VideoSurfaceState.java" tests/VideoSurfaceStateTest.java \
             "$src/playback/VideoOutputHealth.java" tests/VideoOutputHealthTest.java \
             "$src/playback/BackgroundPolicy.java" tests/BackgroundPolicyTest.java \
@@ -133,12 +133,12 @@ jobs:
       - name: Test dynamic player UI schema and dispatcher
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiConfig.java" tests/PlayerUiConfigTest.java
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiConfig.java" "$src/player_ui/PlayerUiState.java" tests/PlayerUiConfigTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.player_ui.PlayerUiConfigTest
       - name: Test adaptive dubbing scheduler and playback lifecycle
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/AdaptiveDubScheduler.java" "$src/narration/CueMergePolicy.java" "$src/narration/SpeechSync.java" "$src/narration/Playback.java" "$src/playback/PlaybackTiming.java" "$src/playback/MediaMode.java" "$src/playback/NarrationClock.java" "$src/narration/CueContext.java" "$src/subtitle_asr/TrackInfo.java" "$src/narration/MusicCue.java" "$src/infrastructure/SessionTrace.java" "$src/narration/SpeechTextRules.java" "$src/player_ui/SeekFeedback.java" "$src/narration/TextRuleConfig.java" tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java tests/SpeechTextRulesTest.java tests/SeekFeedbackTest.java tests/TextRulePlaybackTest.java
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/AdaptiveDubScheduler.java" "$src/narration/CueMergePolicy.java" "$src/narration/SpeechSync.java" "$src/narration/Playback.java" "$src/playback/PlaybackTiming.java" "$src/narration/CueContext.java" "$src/subtitle_asr/TrackInfo.java" "$src/narration/MusicCue.java" "$src/infrastructure/SessionTrace.java" "$src/narration/SpeechTextRules.java" "$src/player_ui/SeekFeedback.java" "$src/narration/TextRuleConfig.java" tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java tests/SpeechTextRulesTest.java tests/SeekFeedbackTest.java tests/TextRulePlaybackTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.narration.SpeechSyncTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.narration.AdaptivePlaybackTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.player_ui.SeekFeedbackTest

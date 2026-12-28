@@ -2,9 +2,13 @@ package io.nmd29.wvttsbridge.player_ui;
 
 /** Immutable UI projection; capabilities are supplied by the host, not inferred by renderer. */
 public final class PlayerUiState {
-    public final boolean ready,playing,video,captions,muted,comments,series,author,subtitleApi;
+    public final boolean ready,playing,video,captions,muted,comments,series,author,subtitleApi,asr;
     public PlayerUiState(boolean ready,boolean playing,boolean video,boolean captions,boolean muted,boolean comments,boolean series,boolean author,boolean subtitleApi){
-        this.ready=ready;this.playing=playing;this.video=video;this.captions=captions;this.muted=muted;this.comments=comments;this.series=series;this.author=author;this.subtitleApi=subtitleApi;
+        this(ready,playing,video,captions,muted,comments,series,author,subtitleApi,false);
     }
-    public boolean supported(String name){switch(name){case "comments":return comments;case "series":return series;case "author":return author;case "subtitleApi":return subtitleApi;default:return true;}}
+    public PlayerUiState(boolean ready,boolean playing,boolean video,boolean captions,boolean muted,boolean comments,boolean series,boolean author,boolean subtitleApi,boolean asr){
+        this.asr=asr;this.ready=ready;this.playing=playing;this.video=video;this.captions=captions;this.muted=muted;this.comments=comments;this.series=series;this.author=author;this.subtitleApi=subtitleApi;
+    }
+    public static boolean showAsr(int originalState,boolean selectedAsr){return originalState==2||selectedAsr;}
+    public boolean supported(String name){switch(name){case "comments":return comments;case "series":return series;case "author":return author;case "subtitleApi":return subtitleApi;case "asrToggle":return asr;default:return true;}}
 }

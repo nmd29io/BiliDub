@@ -32,7 +32,7 @@ public final class PreferenceStoreTest {
         check(prefs.get(PreferenceStore.CAPTIONS)&&prefs.get(PreferenceStore.CAPTION_SIZE)==18&&prefs.get(PreferenceStore.CAPTION_OFFSET)==5,"legacy captions");
         check(prefs.get(PreferenceStore.AUDIO_CACHE_MB)==128&&prefs.get(PreferenceStore.SUBTITLE_CACHE_MB)==32,"cache limits");
         prefs.data.put("mediaMode","AUDIO");prefs.data.put("voiceVolume",42);
-        check(prefs.get(PreferenceStore.MEDIA_MODE).equals("AUDIO")&&prefs.get(PreferenceStore.VOICE_VOLUME)==42,"read installed values");
+        check("AUDIO".equals(prefs.data.get("mediaMode"))&&prefs.get(PreferenceStore.VOICE_VOLUME)==42,"read installed values");
         List<String> updates=new ArrayList<>();
         PreferenceStore.Listener observer=(store,key)->{
             updates.add(key);
@@ -55,3 +55,4 @@ public final class PreferenceStoreTest {
         System.out.println("PASS preference schema, batch edits, listener contract, removal and legacy speech rule migration");
     }
 }
+

@@ -9,7 +9,6 @@ import io.nmd29.wvttsbridge.catalog.BiliAccountStore;
 import io.nmd29.wvttsbridge.history_storage.CacheOptions;
 import io.nmd29.wvttsbridge.narration.CueMergePolicy;
 import io.nmd29.wvttsbridge.history_storage.HistoryOptions;
-import io.nmd29.wvttsbridge.playback.MediaMode;
 import io.nmd29.wvttsbridge.runtime.ModelMemory;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
 
@@ -45,7 +44,7 @@ public final class HomePanel {
     private final PreferenceStore prefs;
     private final int accent;
     private final MaterialSwitch autoPip,backgroundAudio,deepDiagnostics,adaptiveSlow,duckVideo,defaultCaptions;
-    private final TextView defaultMode,defaultQuality,xQuality,decoder,miniStyle,mergeStyle,captionStyle;
+    private final TextView defaultQuality,xQuality,decoder,miniStyle,mergeStyle,captionStyle;
     private static final String[] DECODERS={"Tự động","MediaCodec copy","Phần mềm (CPU)"};
     private static final String[] DECODER_VALUES={"auto-safe","mediacodec-copy","no"};
     private static final String[] MINI_STYLES={"Thanh ngang","Cửa sổ di động"};
@@ -77,8 +76,7 @@ public final class HomePanel {
         xAccount=row("Tài khoản X",()->XAccountOptions.show(a,this::refresh));
         xQuality=row("Chất lượng X mặc định",this::chooseXQuality);
 
-        group("Trình phát","Chế độ, thu nhỏ, phát nền, âm lượng");
-        defaultMode=row("Chế độ phát mặc định",this::chooseDefaultMode);
+        group("Trình phát","Thu nhỏ, phát nền, âm lượng");
         decoder=row("Giải mã video",this::chooseDecoder);
         miniStyle=row("Kiểu trình thu nhỏ",this::chooseMiniStyle);
         section("Phát nền");
@@ -187,11 +185,6 @@ public final class HomePanel {
     }
     private int dp(int v){return Math.round(v*a.getResources().getDisplayMetrics().density);}
     private MaterialSwitch toggle(String label,PreferenceStore.Key<Boolean> key){MaterialSwitch b=new MaterialSwitch(UiStyle.material(a));b.setText(label);b.setMinHeight(dp(48));b.setChecked(prefs.get(key));b.setOnCheckedChangeListener((v,c)->{if(c!=prefs.get(key))prefs.edit().put(key,c).apply();});target.addView(b);return b;}
-    private void chooseDefaultMode(){
-        UiDialogs.menu(a).setTitle("Chế độ phát mặc định · video sau").setSingleChoiceItems(new String[]{"Video + TTS","Âm thanh + TTS","Chỉ TTS"},MediaMode.read(prefs.get(PreferenceStore.MEDIA_MODE)).ordinal(),(d,i)->{
-            prefs.edit().put(PreferenceStore.MEDIA_MODE,MediaMode.values()[i].name()).apply();d.dismiss();refresh();
-        }).setNegativeButton("Hủy",null).show();
-    }
     private void chooseDefaultQuality(){
         int pref=prefs.get(PreferenceStore.VIDEO_QUALITY),checked=-1;
         for(int i=0;i<QUALITY_VALUES.length;i++)if(QUALITY_VALUES[i]==pref)checked=i;
@@ -279,7 +272,6 @@ public final class HomePanel {
         systemTts.setVisibility(PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE);
         translationSummary.setText(translator.getText());voiceSummary.setText(engine.getText()+" · "+voice.getText());
         asrSummary.setText(AsrConfig.read(a).summary(a));
-        defaultMode.setText(MediaMode.read(prefs.get(PreferenceStore.MEDIA_MODE)).label);
         int qn=prefs.get(PreferenceStore.VIDEO_QUALITY);defaultQuality.setText(qn==StreamQuality.AUTO?"Tự động":StreamQuality.label(qn,0));
         decoder.setText(DECODERS[decoderIndex()]);miniStyle.setText(MINI_STYLES[prefs.get(PreferenceStore.FLOATING_MINI)?1:0]);mergeStyle.setText(MERGE_STYLES[merge().mode]);
         adaptiveSlow.setChecked(prefs.get(PreferenceStore.ADAPTIVE_SLOW));duckVideo.setChecked(prefs.get(PreferenceStore.DUCK_VIDEO));defaultCaptions.setChecked(prefs.get(PreferenceStore.CAPTIONS));

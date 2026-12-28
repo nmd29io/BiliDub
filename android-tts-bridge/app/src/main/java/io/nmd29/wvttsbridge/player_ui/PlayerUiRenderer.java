@@ -23,7 +23,7 @@ final class PlayerUiRenderer {
         String label;
         switch(name){
             case "back10":label="−10";break;case "forward10":label="+10";break;case "speed":label="Tốc độ";break;
-            case "volume":label="Âm lượng";break;case "mode":label="Chế độ";break;case "pip":label="PiP";break;
+            case "volume":label="Âm lượng";break;case "pip":label="PiP";break;
             case "background":label="Nghe nền";break;case "transcript":label="Lời thoại";break;case "recovery":label="Thử lại";break;
             case "comments":label="Bình luận";break;case "related":label="Liên quan";break;case "series":label="Series";break;case "author":label="Tác giả";break;case "subtitleApi":label="API sub";break;case "textRules":label="Văn bản";break;case "general":label="Cài đặt";break;case "ttsMute":label="TTS";break;case "share":label="Chia sẻ";break;case "expand":label="Mở";break;
             default:throw new IllegalArgumentException(name);

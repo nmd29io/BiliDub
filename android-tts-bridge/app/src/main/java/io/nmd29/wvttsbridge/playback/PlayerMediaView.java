@@ -5,6 +5,9 @@ import io.nmd29.wvttsbridge.history_storage.TitleRef;
 /** Read-only metadata; no signed transport URLs. */
 public interface PlayerMediaView extends TitleRef {
     default boolean asrSelected(){return false;}
+    default String subtitleChoice(){return "";}
+    default String subtitleTrack(){return "";}
+    default boolean subtitleSwitching(){return false;}
     String id();
     String route();
     String title();
