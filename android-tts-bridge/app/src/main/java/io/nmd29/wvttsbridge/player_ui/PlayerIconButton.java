@@ -60,11 +60,10 @@ public final class PlayerIconButton extends MaterialButton {
             if(progress>0){PathMeasure measure=new PathMeasure(outline,true);Path arc=new Path();measure.getSegment(0,measure.getLength()*Math.min(100,progress)/100f,arc,true);paint.setColor(UiStyleColor());c.drawPath(arc,paint);}
         }
         if(busy&&!crossed){
-            float ring=size*.72f,cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(getCurrentTextColor());paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(1f,size*.07f));
+            float ring=Math.min(size*.78f,Math.min(getWidth(),getHeight())/2f-2*getResources().getDisplayMetrics().density),cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(getCurrentTextColor());paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(1f,size*.07f));
             paint.setAlpha(54);c.drawCircle(cx,cy,ring,paint);paint.setAlpha(255);
             float angle=(android.os.SystemClock.uptimeMillis()%1000)*.36f;c.drawArc(cx-ring,cy-ring,cx+ring,cy+ring,angle,105,false,paint);
             if(isShown()&&getWindowVisibility()==VISIBLE&&getAlpha()>0f&&android.animation.ValueAnimator.areAnimatorsEnabled())postInvalidateOnAnimation();
-            size*=.78f;
         }
         c.translate((getWidth()-size)/2,(getHeight()-size)/2);c.scale(size/24,size/24);
         paint.setColor(getCurrentTextColor());paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(1.9f);paint.setStyle(Paint.Style.STROKE);
