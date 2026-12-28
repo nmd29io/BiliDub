@@ -36,38 +36,85 @@ public final class SubtitleStatus {
     private static String key(String scope,String bvid,int part){return CueContext.hash("subtitle-status-v1",scope,bvid,Integer.toString(part));}
     private static synchronized Record memory(String key){Record r=MEMORY.get(key);if(r!=null&&!r.fresh(System.currentTimeMillis())){MEMORY.remove(key);return null;}if(r!=null&&r.hint!=null&&System.currentTimeMillis()-r.time>URL_TTL){r=new Record(r.bvid,r.aid,r.cid,r.part,r.state,r.time,r.epoch,null);MEMORY.put(key,r);}return r;}
     private static synchronized void remember(String key,Record r){MEMORY.put(key,r);while(MEMORY.size()>512)MEMORY.remove(MEMORY.keySet().iterator().next());}
-    public static final int CC=1,MIC=2,TRANSLATED=4;
-    private static final java.util.concurrent.Executor BADGES=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(96),r->new Thread(r,"subtitle-badges"),new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
-    public static void badges(Context c,Object entry,int hint,java.util.function.IntConsumer done){
+    public static final int CC=1,MIC=2,TRANSLATED=4,NO_CC=8;
+    private static final long BADGE_TTL=60_000;
+    private static final LinkedHashMap<String,Badge> BADGE_MEMORY=new LinkedHashMap<>(32,.75f,true);
+    private static final class Badge {
+        int flags,hint=-1,wantedHint=-1;long at,revision=-1;boolean pending;
+        final List<java.util.function.IntConsumer> listeners=new ArrayList<>();
+    }
+    private static final java.util.concurrent.Executor BADGES=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(96),r->new Thread(r,"subtitle-badges"),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
+    public static final class BadgeRef {
+        final VideoId id;final String account,cid,aid;final long epoch;public final String key;
+        BadgeRef(VideoId id,String account,String cid,String aid){this.id=id;this.account=account;this.cid=cid;this.aid=aid;epoch=FeedCache.epoch();key=CueContext.hash("badge-v2",id.route(),account,cid,aid,Long.toString(epoch));}
+    }
+    private static String account(Context app,VideoId id){return id.isX()?XSessionStore.scope(app):id.isWeb()?"web-public":BiliAccountStore.feedScope(app);}
+    public static BadgeRef badgeRef(Context app,Object entry){
+        try{String cid="",aid="";VideoId id=null;
+        if(entry instanceof WatchEntry){WatchEntry e=(WatchEntry)entry;id=e.videoId;cid=e.cid;aid=e.aid;}
+        else if(entry instanceof SeriesInfo.Episode){SeriesInfo.Episode e=(SeriesInfo.Episode)entry;id=VideoId.fromRoute(e.route);cid=e.cid;}
+        else if(entry instanceof VideoListItem){VideoListItem e=(VideoListItem)entry;id=VideoId.parse(e.url());if(e instanceof BiliFeed.Item){cid=((BiliFeed.Item)e).cid;aid=((BiliFeed.Item)e).aid;}}
+        return id==null?null:new BadgeRef(id,account(app,id),cid,aid);
+        }catch(Exception ignored){return null;}
+    }
+    private static int withHint(int flags,int hint){
+        if(hint==BiliSubtitle.Availability.HAS)return (flags&~NO_CC)|CC;
+        if(hint==BiliSubtitle.Availability.NONE&&(flags&CC)==0)return flags|NO_CC;
+        return flags;
+    }
+    /** Main-thread projection: keep completed values during a background refresh. */
+    public static int peekBadge(BadgeRef ref,int hint){
+        Badge b=ref==null?null:BADGE_MEMORY.get(ref.key);return withHint(b==null?0:b.flags,hint);
+    }
+    public static void badges(Context c,BadgeRef ref,int hint,java.util.function.IntConsumer done){
+        if(ref==null)return;
         Context app=c.getApplicationContext();
-        BADGES.execute(()->{
-            int result=hint==BiliSubtitle.Availability.HAS?CC:0;
+        long revision=io.nmd29.wvttsbridge.shell.AppEvents.subtitleRevision();
+        Badge b=BADGE_MEMORY.get(ref.key);
+        if(b==null){b=new Badge();BADGE_MEMORY.put(ref.key,b);}
+        final Badge entry=b;b.wantedHint=hint;b.flags=withHint(b.flags,hint);
+        if(!b.pending&&b.at>0&&b.revision==revision&&b.hint==hint&&System.currentTimeMillis()-b.at<BADGE_TTL){done.accept(withHint(b.flags,hint));return;}
+        if(b.listeners.size()>=32)b.listeners.remove(0);
+        b.listeners.add(done);
+        if(b.pending)return;
+        b.pending=true;
+        try{BADGES.execute(()->{
+            int result=withHint(0,hint);boolean success=false;
             try{
-                String cid="",aid="";VideoId id=null;
-                if(entry instanceof WatchEntry){WatchEntry e=(WatchEntry)entry;id=e.videoId;cid=e.cid;aid=e.aid;}
-                else if(entry instanceof SeriesInfo.Episode){SeriesInfo.Episode e=(SeriesInfo.Episode)entry;id=VideoId.fromRoute(e.route);cid=e.cid;}
-                else if(entry instanceof VideoListItem){VideoListItem e=(VideoListItem)entry;id=VideoId.parse(e.url());if(e instanceof BiliFeed.Item){cid=((BiliFeed.Item)e).cid;aid=((BiliFeed.Item)e).aid;}}
-                if(id!=null){
-                    String account=id.isX()?XSessionStore.scope(app):id.isWeb()?"web-public":BiliAccountStore.feedScope(app);
-                    if(!id.isX()&&!id.isWeb()&&id.key.startsWith("BV")){
-                        Record record=read(app,account,id.key,aid,cid,id.part);
-                        if(record!=null){if(record.state==BiliSubtitle.Availability.HAS)result|=CC;cid=record.cid;}
-                    }
-                    DiskCache disk=DiskCache.get(app);
-                    int translated=disk.mediaBadge(id.route(),cid);
-                    // Existing pre-index soft-sub caches are still usable under the current translation profile.
-                    if(translated==0&&id.key.startsWith("BV")&&!cid.isEmpty()){
-                        Settings settings=Settings.load(app.getFilesDir());
-                        for(String lang:new String[]{"zh","vi"})if(disk.hasCueScope(DiskCache.cueScope(settings,CueContext.hash("cue-group-v1",id.key,cid,lang)))){translated|=1;break;}
-                    }
-                    if((translated&1)!=0)result|=CC;
-                    if(AsrSegmentCache.hasMedia(app,id.route(),account,cid))result|=MIC;
-                    if(translated!=0)result|=TRANSLATED;
+                VideoId id=ref.id;String cid=ref.cid;
+                if(!id.isX()&&!id.isWeb()&&id.key.startsWith("BV")){
+                    Record record=read(app,ref.account,id.key,ref.aid,cid,id.part);
+                    if(record!=null){result=withHint(result,record.state);cid=record.cid;}
                 }
+                DiskCache disk=DiskCache.get(app);
+                int translated=disk.mediaBadge(id.route(),cid);
+                if(translated==0&&id.key.startsWith("BV")&&!cid.isEmpty()){
+                    Settings settings=Settings.load(app.getFilesDir());
+                    for(String lang:new String[]{"zh","vi"})if(disk.hasCueScope(DiskCache.cueScope(settings,CueContext.hash("cue-group-v1",id.key,cid,lang)))){translated|=1;break;}
+                }
+                if((translated&1)!=0)result=(result&~NO_CC)|CC;
+                if(AsrSegmentCache.hasMedia(app,id.route(),ref.account,cid))result|=MIC;
+                if(translated!=0)result|=TRANSLATED;
+                success=true;
             }catch(Exception ignored){}
-            final int value=result;
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(()->done.accept(value));
-        });
+            final int value=result;final boolean ok=success;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+                entry.pending=false;
+                List<java.util.function.IntConsumer> callbacks=new ArrayList<>(entry.listeners);entry.listeners.clear();
+                if(!FeedCache.usable(ref.epoch)||!ref.account.equals(account(app,ref.id))){BADGE_MEMORY.remove(ref.key);return;}
+                if(revision!=io.nmd29.wvttsbridge.shell.AppEvents.subtitleRevision()||hint!=entry.wantedHint){
+                    for(java.util.function.IntConsumer callback:callbacks)badges(app,ref,entry.wantedHint,callback);return;
+                }
+                if(ok){int original=value&(CC|NO_CC);entry.flags=original==0?value|(entry.flags&(CC|NO_CC)):value;entry.at=System.currentTimeMillis();entry.revision=revision;entry.hint=hint;}
+                int shown=withHint(entry.flags,hint);
+                for(java.util.function.IntConsumer callback:callbacks)callback.accept(shown);
+                trimBadges();
+            });
+        });}catch(java.util.concurrent.RejectedExecutionException ignored){entry.pending=false;entry.listeners.clear();trimBadges();}
+    }
+    private static void trimBadges(){
+        Iterator<Map.Entry<String,Badge>> it=BADGE_MEMORY.entrySet().iterator();
+        while(BADGE_MEMORY.size()>768&&it.hasNext())if(!it.next().getValue().pending)it.remove();
     }
     public static int state(String scope,VideoListItem row){return row instanceof BiliFeed.Item?state(scope,(BiliFeed.Item)row):-1;}
     public static int state(String scope,BiliFeed.Item i){Record r=memory(key(scope,i.id,1));return r!=null&&r.matches(i.aid,i.cid,1)?r.state:BiliSubtitle.Availability.UNKNOWN;}

@@ -720,7 +720,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
                     }
                     return;
                 }
-                if(!media.matches(duration)){fail("MPV · thời lượng video không khớp phụ đề");return;}
+                if(!media.matches(duration)){fail(String.format(Locale.ROOT,"MPV · thời lượng luồng %.2fs không khớp metadata %.2fs",duration,media.duration));return;}
                 if(media.isWeb){if(!playback.adoptWebDuration(id,duration)){fail("MPV · timeline web không hợp lệ");return;}PlaybackService.webTimelineReady(media);}
                 // A paused video-only DASH file may expose duration before time-pos. Audio is attached first.
                 verified=true;

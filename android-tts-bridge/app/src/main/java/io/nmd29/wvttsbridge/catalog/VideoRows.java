@@ -138,7 +138,7 @@ public abstract class VideoRows extends BaseAdapter {
         View row=list.row(layout.row(logical));
         if(row instanceof Row&&((Row)row).mode==layout)((Card)((Row)row).getChildAt(logical%layout.columns)).detail.setText(text);
     }
-    void refreshSubtitleBadges(StreamList list){
+    public void refreshSubtitleBadges(StreamList list){
         for(int pos=list.first();pos<=list.last();pos++){
             View row=list.row(pos);if(!(row instanceof Row)||((Row)row).mode!=layout)continue;
             for(int c=0;c<layout.columns;c++){int i=layout.item(pos)+c;if(i<size())((Card)((Row)row).getChildAt(c)).subtitle(subtitleState(i),entry(i));}

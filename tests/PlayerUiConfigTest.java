@@ -15,6 +15,7 @@ final class PlayerUiConfigTest {
         check(d.profiles.get("portrait").left.contains("background")&&d.binding("background").click.contains("background")&&d.binding("background").hold.contains("mode"),"headphone click/hold");
         check(d.binding("minimize").hold.equals(Arrays.asList("pip"))&&d.gestures.get("doubleCenter").equals(Arrays.asList("play")),"default gesture");
         check(d.binding("ttsMute").hold.contains("ttsVoice")&&d.binding("asrToggle").hold.contains("asrOptions")&&d.binding("translateToggle").hold.contains("translationOptions"),"quick options");
+        check(d.binding("captions").hold.equals(Arrays.asList("subtitleTracks")),"caption hold opens tracks");
         JSONObject old=fresh();old.getJSONObject("profiles").getJSONObject("portrait").put("left",new JSONArray("[\"minimize\"]")).put("right",new JSONArray("[\"captions\",\"settings\"]")).put("bottom",new JSONArray("[\"play\",\"time\",\"space\",\"quality\",\"fullscreen\"]"));
         check(PlayerUiConfig.migrated(old.toString()).profiles.get("portrait").bottom.contains("speed")&&PlayerUiConfig.migrated(old.toString()).profiles.get("portrait").left.contains("asrToggle"),"legacy default migrates");
         JSONObject valid=fresh();valid.getJSONObject("profiles").getJSONObject("portrait").put("left",new JSONArray("[\"minimize\",\"asrToggle\"]"));valid.getJSONObject("profiles").getJSONObject("portrait").put("bottom",new JSONArray("[\"play\",\"time\",\"volume\",\"ttsMute\",\"fullscreen\"]"));

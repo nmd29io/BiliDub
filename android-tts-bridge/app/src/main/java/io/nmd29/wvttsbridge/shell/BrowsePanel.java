@@ -62,6 +62,7 @@ public final class BrowsePanel {
         view.setBackgroundColor(UiStyle.bg(a));
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(12),0,dp(8),0);
         title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{if(page==EXPLORE||page==HISTORY||page==FOLLOWING)choosePlatform();});
+        io.nmd29.wvttsbridge.player_ui.PlayerDialogs.quickSwitch(title,delta->{if(page==EXPLORE||page==HISTORY||page==FOLLOWING)applyPlatform(Math.floorMod(selectedPlatform()+delta,page==EXPLORE?3:2));});
         searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.focus();});searchBar=new LinearLayout(a);searchBar.setGravity(Gravity.CENTER_VERTICAL);
         searchBar.addView(searchIcon,new LinearLayout.LayoutParams(dp(44),dp(48)));
         header.addView(searchBar,new LinearLayout.LayoutParams(dp(44),dp(48)));
@@ -162,6 +163,13 @@ public final class BrowsePanel {
     private void detach(){recent.hide();View child=content.getChildAt(0);if(child!=null)NativeMotion.reset(child);if(following!=null)following.active(false);if(xFollowing!=null)xFollowing.active(false);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);content.removeAllViews();}
     public void close(){active(false);if(following!=null){following.close();following=null;}if(xFollowing!=null){xFollowing.close();xFollowing=null;}if(feed!=null){feed.close();feed=null;}if(xFeed!=null){xFeed.close();xFeed=null;}if(webFeed!=null){webFeed.close();webFeed=null;}if(history!=null){history.close();history=null;}if(xHistory!=null){xHistory.close();xHistory=null;}content.removeAllViews();}
     private void rememberNavigation(){TtsChoices.prefs(a).edit().putBoolean("browseX",xPlatform).putBoolean("browseWeb",webPlatform).putInt("browsePageV2",page).apply();}
+    private int selectedPlatform(){return page==EXPLORE&&webPlatform?2:xPlatform?1:0;}
+    private void applyPlatform(int index){
+        boolean explore=page==EXPLORE,nextWeb=explore&&index==2,nextX=index==1;
+        if(explore&&nextWeb==webPlatform&&(nextWeb||nextX==xPlatform)||!explore&&nextX==xPlatform)return;
+        detach();if(explore)webPlatform=nextWeb;if(!nextWeb)xPlatform=nextX;
+        rememberNavigation();style();if(active)attach();
+    }
     private void choosePlatform(){
         boolean explore=page==EXPLORE;
         String[] platforms=explore?new String[]{"Bilibili","X · video","Web · RSS / HTML"}:new String[]{"Bilibili","X · video"};
@@ -170,17 +178,13 @@ public final class BrowsePanel {
         LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20),dp(22),dp(20),dp(24));
         TextView heading=new TextView(c);heading.setText("Nền tảng");heading.setTextSize(23);heading.setPadding(dp(10),0,0,dp(14));box.addView(heading);
-        int selected=explore&&webPlatform?2:xPlatform?1:0;
+        int selected=selectedPlatform();
         for(int i=0;i<platforms.length;i++){
             final int index=i;
             com.google.android.material.radiobutton.MaterialRadioButton option=new com.google.android.material.radiobutton.MaterialRadioButton(c);
             option.setText(platforms[i]);option.setTextSize(17);option.setMinHeight(dp(56));option.setChecked(i==selected);
             box.addView(option);option.setOnClickListener(v->{
-            dialog.dismiss();boolean nextWeb=explore&&index==2,nextX=index==1;
-            if(explore&&nextWeb==webPlatform&&(nextWeb||nextX==xPlatform)||!explore&&nextX==xPlatform)return;
-            detach();
-            if(explore)webPlatform=nextWeb;if(!nextWeb)xPlatform=nextX;
-            rememberNavigation();style();if(active)attach();
+            dialog.dismiss();applyPlatform(index);
             });
         }
         dialog.setContentView(box);UiStyle.show(a,dialog);

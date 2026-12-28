@@ -44,24 +44,26 @@ public final class SocialControls implements AutoCloseable {
     }
     private SocialProvider.Post post(){return (SocialProvider.Post)SocialRepository.get(key(false));}
     private SocialProvider.Author author(){return (SocialProvider.Author)SocialRepository.get(key(true));}
-    private boolean current(){return !closed&&active&&scope.equals(provider.scope());}
-    private void display(Button b,Boolean state,String off,String on,boolean busy,boolean allowed){
+    private boolean sameScope(){return !closed&&scope.equals(provider.scope());}
+    private boolean current(){return active&&sameScope();}
+    private void display(Button b,Boolean state,String off,String on,boolean pending,boolean allowed){
         if(b==null)return;
+        boolean busy=pending&&state==null;
         PlayerIconButton icon=(PlayerIconButton)b;icon.busy(busy);icon.filled(Boolean.TRUE.equals(state));
         String label=busy?"Đang cập nhật "+off:Boolean.TRUE.equals(state)?on:off;
         icon.setContentDescription(label);icon.setTooltipText(label);
-        b.setEnabled(current()&&!busy&&allowed);
+        b.setEnabled(current()&&!pending&&allowed);
         b.setAlpha(Boolean.TRUE.equals(state)?1f:.85f);
         b.setTextColor(Boolean.TRUE.equals(state)?UiStyle.accent(host):UiStyle.dark(host)?0xffe4e9ea:0xff273138);
     }
     private void render(){
-        SocialProvider.Post p=current()?post():null;SocialProvider.Author a=current()?author():null;
+        SocialProvider.Post p=sameScope()?post():null;SocialProvider.Author a=sameScope()?author():null;
         boolean postBusy=SocialRepository.pending(key(false)),authorBusy=SocialRepository.pending(key(true));
         display(like,p==null?null:p.liked,"Thích","Đã thích",postBusy,true);
         display(save,p==null?null:p.saved,"Lưu","Đã lưu",postBusy,true);
         int relation=a==null?-1:a.relation;
         display(follow,relation<0?null:BiliCommunity.followed(relation),"Theo dõi","Đã theo dõi",authorBusy,relation!=-2&&relation!=128&&relation!=1);
-        if(follow!=null&&!authorBusy){
+        if(follow!=null&&(!authorBusy||relation!=-1)){
             ((PlayerIconButton)follow).icon(BiliCommunity.followed(relation)?PlayerIconButton.USER_CHECK:PlayerIconButton.USER_ADD);
             String label=relation==-2?"Kênh của bạn":relation==128?"Không khả dụng":relation==1?"Theo dõi riêng":null;
             if(label!=null){follow.setContentDescription(label);follow.setTooltipText(label);}
@@ -131,12 +133,24 @@ public final class SocialControls implements AutoCloseable {
             }catch(Exception e){failed=true;BridgeLog.add("Tương tác · "+provider.platform()+" · "+e.getClass().getSimpleName());}
             final Object confirmed=result;final boolean error=failed;
             host.runOnUiThread(()->{
-                SocialRepository.finish(key,expected.equals(provider.scope())?confirmed:null);
+                SocialRepository.finish(key,expected.equals(provider.scope())?mergeConfirmed(SocialRepository.get(key),confirmed):null);
                 AppEvents.publish(AppEvents.Change.SOCIAL_STATE);
                 if(current()&&scope.equals(expected)&&error&&mutation!=null)
                     Toast.makeText(host,"Chưa xác nhận thao tác · chạm để kiểm tra lại",Toast.LENGTH_LONG).show();
             });
         },"social-state").start();
+    }
+    /** Missing fields from a partial read are not negative confirmations. */
+    private static Object mergeConfirmed(Object before,Object next){
+        if(before instanceof SocialProvider.Post&&next instanceof SocialProvider.Post){
+            SocialProvider.Post a=(SocialProvider.Post)before,b=(SocialProvider.Post)next;
+            return new SocialProvider.Post(b.liked!=null?b.liked:a.liked,b.saved!=null?b.saved:a.saved,b.saved==null&&b.folders.isEmpty()?a.folders:b.folders);
+        }
+        if(before instanceof SocialProvider.Author&&next instanceof SocialProvider.Author){
+            SocialProvider.Author a=(SocialProvider.Author)before,b=(SocialProvider.Author)next;
+            return new SocialProvider.Author(b.id,b.name.isEmpty()?a.name:b.name,b.bio.isEmpty()?a.bio:b.bio,b.cover.isEmpty()?a.cover:b.cover,b.follows<0?a.follows:b.follows,b.followers<0?a.followers:b.followers,b.relation==-1?a.relation:b.relation);
+        }
+        return next;
     }
     public void close(){if(closed)return;closed=true;active=false;AppEvents.forget(events);}
 }

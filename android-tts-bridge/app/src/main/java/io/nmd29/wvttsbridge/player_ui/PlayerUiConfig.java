@@ -10,7 +10,7 @@ final class PlayerUiConfig {
     static final String[] MODES={"portrait","fullscreen","mini","floating"};
     static final Set<String> MAIN=set("minimize","settings","captions","play","time","space","quality","fullscreen","back10","forward10","speed","volume","mode","pip","background","transcript","recovery","general","ttsMute","asrToggle","translateToggle","share","comments","related","series","author","subtitleApi","textRules");
     static final Set<String> MINI=set("play","close","expand","back10","forward10");
-    static final Set<String> ACTIONS=set("minimize","settings","captions","play","quality","fullscreen","fullscreenMenu","back10","forward10","speed","volume","mode","pip","background","transcript","recovery","general","ttsMute","asrToggle","translateToggle","share","close","expand","controls","comments","related","series","author","subtitleApi","textRules","ttsVoice","asrOptions","translationOptions");
+    static final Set<String> ACTIONS=set("minimize","settings","captions","play","quality","fullscreen","fullscreenMenu","back10","forward10","speed","volume","mode","pip","background","transcript","recovery","general","ttsMute","asrToggle","translateToggle","share","close","expand","controls","comments","related","series","author","subtitleApi","textRules","ttsVoice","asrOptions","translationOptions","subtitleTracks");
     static final Set<String> CHAIN=set("captions","back10","forward10","ttsMute","controls");
     static final Set<String> CONDITIONS=set("always","ready","playing","paused","video","captions");
     static final Set<String> PROTECTED=set("settings","play","close","time","space","quality");
@@ -84,6 +84,7 @@ final class PlayerUiConfig {
     Binding binding(String id){Binding b=buttons.get(id);return b!=null?b:new Binding(defaultClick(id),defaultHold(id),"always");}
     private static List<String> defaultClick(String id){return Arrays.asList(id);}
     private static List<String> defaultHold(String id){
+        if(id.equals("captions"))return Arrays.asList("subtitleTracks");
         if(id.equals("ttsMute"))return Arrays.asList("ttsVoice");
         if(id.equals("background"))return Arrays.asList("mode");
         if(id.equals("asrToggle"))return Arrays.asList("asrOptions");

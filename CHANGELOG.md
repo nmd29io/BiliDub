@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.15 (build 155)
+
+- Retain last confirmed thumbnail subtitle/translation and interaction state during refresh; gray crossed CC for confirmed absence of supported original captions.
+- Vertical swipe on platform, layout and speed controls; tap opens menu. Hold CC to inspect available subtitle tracks; native dialog contrast follows theme.
+- MPV duration mismatch reports stream and metadata durations (identity guard unchanged).
+
 ## 0.13.14 (build 154)
 
 - Per-list title translation controls beside layout; shared translator/language preview and long press.

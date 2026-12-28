@@ -440,6 +440,13 @@ public final class PlayerOverlay {
         renderer().refresh(new PlayerUiState(session.ready(),videoPlaying,session.mode()==MediaMode.VIDEO,showCaptions,
             preferences.get(PreferenceStore.VOICE_VOLUME)==0,commentsPanel!=null,!media.series().episodes.isEmpty(),
             !media.isWeb()&&!(media.authorId()).isEmpty(),!media.isWeb()&&!media.isX()));
+        if(subIcon!=null){
+            boolean available=media.hasSubtitles(),pending=media.subtitlePending(),enabled=showCaptions&&(available||pending);
+            subIcon.crossed(!enabled);subIcon.busy(showCaptions&&pending&&!available);
+            int color=enabled?Color.WHITE:0xffa0a0a0;if(subIcon.getCurrentTextColor()!=color)subIcon.setTextColor(color);
+            String label=(available?(showCaptions?"Tắt phụ đề":"Bật phụ đề"):pending?"Đang tải phụ đề":media.subtitleLabel())+" · giữ để xem danh sách phụ đề";
+            if(!label.contentEquals(subIcon.getContentDescription()==null?"":subIcon.getContentDescription())){subIcon.setContentDescription(label);subIcon.setTooltipText(label);}
+        }
         quickState("ttsMute",preferences.get(PreferenceStore.VOICE_VOLUME)>0,latestFrame!=null&&latestFrame.synthesizing,"TTS","bộ máy TTS");
         quickState("asrToggle",AsrModelsActivity.enabled(host),media.asrProcessing(),"ASR","ngôn ngữ / model ASR");
         quickState("translateToggle",translationEnabled,latestFrame!=null&&latestFrame.translating,"Dịch","bộ dịch / ngôn ngữ đích");
@@ -476,6 +483,7 @@ public final class PlayerOverlay {
             case "related":openDynamicPage(PlayerContentTabs.INFO);break;
             case "series":if(media.series().episodes.isEmpty())return false;openDynamicPage(PlayerContentTabs.SERIES);break;
             case "author":if(media.isWeb()||(media.authorId()).isEmpty())return false;openAuthor();break;
+            case "subtitleTracks":if(allowsDialogs()){ui.removeCallbacks(autoHide);SubtitleApiDialog.tracks(host,media);}break;
             case "subtitleApi":if(media.isWeb()||media.isX())return false;SubtitleApiDialog.show(host,media);break;
             case "textRules":if(transcriptSelection!=null)transcriptSelection.dismiss();SpeechTextOptions.show(host,home::refresh);break;
             case "ttsVoice":if(allowsDialogs()){ui.removeCallbacks(autoHide);TtsChoices.engines(host,this::refreshQuickSettings);}break;

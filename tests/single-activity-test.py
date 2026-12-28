@@ -640,3 +640,15 @@ assert 'onTabReselected' in (java/'PlayerContentTabs.java').read_text() and 'UiS
 assert 'setOnItemReselectedListener' in (java/'BrowsePanel.java').read_text()
 assert 'a.recreate()' in (java/'HomePanel.java').read_text()
 print('PASS build 154 list-specific translation controls, shared subtitle checks, transcript activity and tab reselection')
+
+# Build 155: stable projected badge/social state, native dialogs and direct vertical choice.
+badges=(java/'SubtitleBadge.java').read_text();status=(java/'SubtitleStatus.java').read_text()
+dialogs=(java/'PlayerDialogs.java').read_text();social=(java/'SocialRepository.java').read_text()
+assert 'peekBadge(ref,hint)' in badges and 'source.crossed(none)' in badges
+assert 'BADGE_MEMORY' in status and 'ref.account.equals(account(app,ref.id))' in status and 'subtitleRevision()' in status
+assert 'dy<0?1:-1' in dialogs and 'bindChoiceSwipe' not in dialogs and 'ACTION_CANCEL' in dialogs
+assert 'quickSwitch(title' in (java/'BrowsePanel.java').read_text()
+assert 'if(value!=null)e.value=value' in social
+assert 'case "subtitleTracks"' in overlay and 'subtitleTracks(PlayerMediaView media)' in (java/'BiliSource.java').read_text()
+assert 'Theme_Material_Light_Dialog_Alert' in dialogs
+print('PASS build 155 badge cache projection, social refresh retention, vertical selectors and CC track list')

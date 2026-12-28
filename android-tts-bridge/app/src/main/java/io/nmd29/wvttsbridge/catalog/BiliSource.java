@@ -518,6 +518,16 @@ public final class BiliSource implements AutoCloseable {
         JSONObject identity=feedIdentity(item,true);
         resolveSubtitles(identity,x->{},feedWbiUntil>System.currentTimeMillis()?feedWbi:"");
     }
+    /** On-demand catalogue only; no subtitle CDN download or playback restart. */
+    public BiliSubtitle.Availability subtitleTracks(PlayerMediaView media)throws Exception{
+        if(media.isX()||media.isWeb())throw new IOException("Chỉ kiểm tra video Bilibili");
+        JSONObject meta=emptyMeta(media.bvid(),media.aid(),media.cid(),media.videoId().part,media.duration(),media.title());
+        if(media.route().startsWith("/bangumi/play/ep"))meta.put("ep",media.route().substring("/bangumi/play/ep".length()));
+        JSONObject identity=subtitleIdentity(media.route(),meta);
+        subtitleDeadline=android.os.SystemClock.elapsedRealtime()+10000;
+        String key;try{key=feedKey();}catch(Exception ignored){key=null;}
+        return BiliSubtitle.availability(identity,this::subtitleJson,key,x->{});
+    }
     /** Standalone diagnostics client; never touches the playback request or subtitle cache. */
     public void probeSubtitles(PlayerMediaView media,Consumer<String> progress)throws Exception{
         if(media.isX()||media.isWeb())throw new IOException("Chỉ kiểm tra video Bilibili");

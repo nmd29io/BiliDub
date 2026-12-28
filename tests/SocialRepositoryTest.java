@@ -16,15 +16,17 @@ public final class SocialRepositoryTest {
         check(!SocialRepository.begin(a,false));
         check(SocialRepository.begin(a,true));
         SocialRepository.finish(a,null);
-        check(SocialRepository.get(a)==null);
+        check(Boolean.TRUE.equals(SocialRepository.get(a)));
+        check(!SocialRepository.begin(a,false));
         check(SocialRepository.get(b)==null&&SocialRepository.get(c)==null&&SocialRepository.get(d)==null);
-        check(SocialRepository.begin(a,false));
+        check(SocialRepository.begin(a,true));
+        check(Boolean.TRUE.equals(SocialRepository.get(a)));
         SocialRepository.finish(a,Boolean.FALSE);
-        for(int i=0;i<260;i++){
+        for(int i=0;i<520;i++){
             String k=SocialRepository.key("x","u1","post",""+(i+100));
             check(SocialRepository.begin(k,false));SocialRepository.finish(k,i);
         }
         check(SocialRepository.get(a)==null);
-        System.out.println("PASS social cache scope, single flight, invalidation and eviction");
+        System.out.println("PASS social cache scope, single flight, refresh retention and eviction");
     }
 }

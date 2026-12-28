@@ -340,6 +340,7 @@ player_ui/PlayerContentTabs.java -> io.nmd29.wvttsbridge.shell.NativeMotion
 player_ui/PlayerContentTabs.java -> io.nmd29.wvttsbridge.shell.SwipePager
 player_ui/PlayerContentTabs.java -> io.nmd29.wvttsbridge.shell.UiStyle
 player_ui/PlayerDialogs.java -> io.nmd29.wvttsbridge.shell.MainActivity
+player_ui/PlayerDialogs.java -> io.nmd29.wvttsbridge.shell.UiStyle
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.AuthorPanel
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.CommunityPanel
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.PlatformVideoPanel
@@ -447,6 +448,7 @@ shell/BrowsePanel.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.infrastructure.HomePanel
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.playback.VideoOpenRequest
+shell/BrowsePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 shell/MainActivity.java -> io.nmd29.wvttsbridge.catalog.WebStreamDialog
 shell/MainActivity.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
@@ -541,3 +543,4 @@ subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.history_storage.WatchEn
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.narration.CueContext
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.narration.Settings
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.playback.VideoId
+subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.shell.AppEvents
