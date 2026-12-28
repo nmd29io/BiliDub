@@ -65,8 +65,11 @@ if len(sys.argv)>1:
         assert b'onnxruntime' not in helper and b'GNU GENERAL PUBLIC LICENSE' in z.read('assets/espeak-ng-COPYING.txt')
         for n in ['classes.dex','AndroidManifest.xml','resources.arsc','assets/cacert.pem','okhttp3/internal/publicsuffix/publicsuffixes.gz','kotlin/kotlin.kotlin_builtins','META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory']:
             assert n in names,n
-        for f in (app/'src/main/assets').iterdir():
-            assert z.read('assets/'+f.name)==f.read_bytes(),f.name
+        assets=app/'src/main/assets'
+        for f in sorted(assets.rglob('*')):
+            if f.is_file():
+                entry='assets/'+f.relative_to(assets).as_posix()
+                assert z.read(entry)==f.read_bytes(),entry
 print('PASS single player host, independent browse/overlay, serialized MPV owner and Base package contract')
 service=(java/'PlaybackService.java').read_text()
 assert 'new PlaybackSession(' in service and 'new PlaybackSession(' not in overlay
