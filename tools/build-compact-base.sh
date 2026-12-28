@@ -68,10 +68,11 @@ CP="$(cat "$APP/build/test-classpath.txt")"
 if [[ -n "${BILI_TEST_JSON_JAR:-}" ]]; then
   TEST_CP="$BILI_TEST_JSON_JAR:$CP:$ANDROID_JAR"
   mkdir -p "$BUILD/testclasses"
-  javac -cp "$TEST_CP" -d "$BUILD/testclasses" "$ROOT/tests/BiliPlaySessionTest.java" "$ROOT/tests/BiliAccountTest.java" "$ROOT/tests/BiliSourceTest.java" "$ROOT/tests/SeriesInfoTest.java" "$ROOT/tests/BiliCommunityTest.java" "$ROOT/tests/XSourceTest.java" "$ROOT/tests/XSessionTimelineTest.java" "$ROOT/tests/XActionsTest.java" "$ROOT/tests/TitleLanguageTest.java" "$ROOT/tests/BiliLibraryTest.java" "$ROOT/tests/AsrApiTest.java" "$ROOT/tests/WebSourceTest.java" "$ROOT/tests/WebStreamResolverTest.java" "$ROOT/tests/VadWindowTest.java" "$ROOT/tests/PiperOnnxTest.java" "$ROOT/tests/VoiceCommitTest.java" "$ROOT/tests/ViSpeechTest.java" "$ROOT/tests/PiperTokensTest.java" "$ROOT/tests/UseCaseFlowTest.java" "$ROOT/tests/HistoryViewModelTest.java" "$ROOT/tests/ResumePolicyTest.java"
-  for test in BiliPlaySessionTest BiliAccountTest BiliSourceTest SeriesInfoTest BiliCommunityTest XSourceTest XSessionTimelineTest XActionsTest TitleLanguageTest BiliLibraryTest AsrApiTest WebSourceTest WebStreamResolverTest VadWindowTest PiperOnnxTest VoiceCommitTest ViSpeechTest PiperTokensTest UseCaseFlowTest HistoryViewModelTest ResumePolicyTest; do
+  javac -cp "$TEST_CP" -d "$BUILD/testclasses" "$ROOT/tests/BiliPlaySessionTest.java" "$ROOT/tests/BiliAccountTest.java" "$ROOT/tests/BiliSourceTest.java" "$ROOT/tests/SeriesInfoTest.java" "$ROOT/tests/BiliCommunityTest.java" "$ROOT/tests/XSourceTest.java" "$ROOT/tests/XSessionTimelineTest.java" "$ROOT/tests/XActionsTest.java" "$ROOT/tests/TitleLanguageTest.java" "$ROOT/tests/BiliLibraryTest.java" "$ROOT/tests/AsrApiTest.java" "$ROOT/tests/WebSourceTest.java" "$ROOT/tests/WebStreamResolverTest.java" "$ROOT/tests/WebMediaResolverV2Test.java" "$ROOT/tests/VadWindowTest.java" "$ROOT/tests/PiperOnnxTest.java" "$ROOT/tests/VoiceCommitTest.java" "$ROOT/tests/ViSpeechTest.java" "$ROOT/tests/PiperTokensTest.java" "$ROOT/tests/UseCaseFlowTest.java" "$ROOT/tests/HistoryViewModelTest.java" "$ROOT/tests/ResumePolicyTest.java"
+  for test in BiliPlaySessionTest BiliAccountTest BiliSourceTest SeriesInfoTest BiliCommunityTest XSourceTest XSessionTimelineTest XActionsTest TitleLanguageTest BiliLibraryTest AsrApiTest WebSourceTest WebStreamResolverTest WebMediaResolverV2Test VadWindowTest PiperOnnxTest VoiceCommitTest ViSpeechTest PiperTokensTest UseCaseFlowTest HistoryViewModelTest ResumePolicyTest; do
     package=$(sed -n 's/^package \(.*\);/\1/p' "$ROOT/tests/$test.java")
     java -cp "$BUILD/testclasses:$TEST_CP" "$package.$test"
   done
 fi
 "$BUILD_TOOLS/zipalign" -c 4 "$OUTPUT"
+

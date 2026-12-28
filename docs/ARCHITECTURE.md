@@ -34,6 +34,7 @@ Explore / history / share / paste / browser intent
 - Visible feed CC probes: two concurrent metadata requests; account/part scope, 512 KiB status cache, positive 24 h/negative 20 min; preload up to two validated tracks. Subtitle fetch: three CDN candidates, 22 s overall, HTTPS redirects bounded. Never forward credentials to CDN or log signed URLs.
 - XSource/XTimeline/XSessionStore handle X; WebSourcePanel/WebStreamResolver handle public web sources. See [ASR/X](ASR-X.md). Explicit account mutations require verified state and readback; no automatic POST retry.
 - Public web playback carries only a validated document origin (HTML or explicitly observed WebView Referer) in the in-memory prepared stream; restrictive policies and direct URLs can yield no referrer. Probe, HLS sub-playlists, MPV and direct-file ASR use the same origin and app media UA. Never forward cookies, authorization, URL paths/queries, or synthesize an origin for an unobserved browser header. Respect HTTP 401/403; no access-restriction bypass.
+- Web Media Resolver v2 separates discovery hints from validation: HTML URL/type declarations and WebView URL/explicit Accept hints identify HLS, DASH and file candidates; generic requests and transport fragments are not candidates. A same-origin breadth-first queue inspects at most six additional HTML frame requests at depth three, checking origin before each redirect. WebView retains at most 24 deduplicated candidates per top-page navigation; queued observations and stale selections are fenced by an epoch. Conflicting referrer contexts are cleared. WebView exposes no exact frame identifier or response MIME in this callback; cross-origin public frame requests are only observed when the page itself loads them. The optional Web userscript transfers a user-selected public page via the existing intent; it does not intercept requests or forward browser state. Existing VOD validation remains mandatory.
 
 ## Narration and models
 - Raw cues → profile/context-scoped translation → display replacements or speech rules → WAV synthesis/cache → AdaptiveDubScheduler. Raw translations remain immutable.
@@ -101,4 +102,5 @@ current-session guard from their caller instead of querying playback. StoreHisto
 is the composition adapter for deletion. MediaClock is shared formatting;
 CoverLoader owns cached-only series previews; PiP audio-only keeps the existing
 action value in PlayerSessionPort. See MODULAR-REFACTOR.md for remaining integration seams.
+
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.9
+- Web Media Resolver v2: bounded same-origin nested HTML frame discovery, explicit media MIME hints, fragment filtering, per-navigation WebView candidate registry and stale selection rejection. Candidates still require independent public VOD validation; 401/403 are terminal.
+- Optional public web page handoff userscript; no changes to MPV, narration, model runtimes or player layouts.
+
 ## 0.13.8
 - Preserve permitted public web document origin during discovery, validation, MPV and file ASR; honor restrictive referrer policies and do not copy cookies or authentication headers. Explicit HTTP 401/403 remains a rejection.
 
@@ -41,4 +45,5 @@ Historical summaries only; earlier behavior may have been superseded. See [curre
 
 ## Older versions
 See [release reports](docs/releases/) and [full historical changelog](https://github.com/nmd29io/BiliDub/blob/8da30b9e01674ebf4b9ca8d8a34f09c1386ff45a/CHANGELOG.md).
+
 

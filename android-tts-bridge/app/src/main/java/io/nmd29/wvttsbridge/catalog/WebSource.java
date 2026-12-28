@@ -37,10 +37,16 @@ public final class WebSource implements AutoCloseable {
     private volatile Call call;
     private volatile boolean closed;
     public static String next(String base,String location){return WebVideoMetadata.publicLink(base,location);}
-    public Body fetch(String raw)throws IOException{
+    public Body fetch(String raw)throws IOException{return fetch(raw,"");}
+    Body fetchFrame(String raw,String root)throws IOException{
+        String origin=WebPlaybackContext.origin(root);if(origin.isEmpty())throw new IOException("Phạm vi iframe không hợp lệ");
+        return fetch(raw,origin);
+    }
+    private Body fetch(String raw,String scope)throws IOException{
         String url=WebVideoMetadata.publicLink(raw,raw);
         for(int redirects=0;redirects<=3;redirects++){
             if(closed||url.isEmpty())throw new IOException("URL không hỗ trợ");
+            if(!scope.isEmpty()&&!scope.equals(WebPlaybackContext.origin(url)))throw new IOException("Iframe chuyển hướng ngoài nguồn");
             Call next=HTTP.newCall(new Request.Builder().url(url).header("User-Agent","BiliDub/0.12.61 (public metadata)").header("Accept","text/html,application/rss+xml,application/atom+xml,application/xml,text/xml;q=0.9,*/*;q=0.1").build());
             call=next;if(closed){next.cancel();throw new IOException("Đã dừng");}
             try(Response r=next.execute()){
@@ -63,4 +69,5 @@ public final class WebSource implements AutoCloseable {
     public WebVideoMetadata.Item detail(String raw)throws IOException{Body body=fetch(raw);return WebVideoMetadata.detail(body.content,body.url);}
     public void close(){closed=true;Call c=call;if(c!=null)c.cancel();}
 }
+
 

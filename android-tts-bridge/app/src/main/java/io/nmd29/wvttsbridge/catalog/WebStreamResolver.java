@@ -13,7 +13,7 @@ import org.jsoup.parser.Parser;
 
 /** Bounded public VOD discovery. No credentials, encryption keys, DRM, JS execution or URL persistence. */
 public final class WebStreamResolver implements AutoCloseable {
-    static final int MAX_EPISODES=200,MAX_CANDIDATES=24;
+    static final int MAX_EPISODES=200,MAX_CANDIDATES=WebMediaResolverV2.MAX_CANDIDATES;
     public static final String UA="BiliDub/0.12.62 (public media)";
     public static final class Episode {
         public final String page,title;
@@ -22,8 +22,15 @@ public final class WebStreamResolver implements AutoCloseable {
     public static final class Page {
         public final WebVideoMetadata.Item item;public final List<Episode> episodes;public final List<String> candidates,frames;
         final Map<String,String> referrers;
+        final Map<String,WebMediaResolverV2.Candidate> details;
         public Page(WebVideoMetadata.Item item,List<Episode> episodes,List<String> candidates,List<String> frames){this(item,episodes,candidates,frames,Collections.emptyMap());}
-        Page(WebVideoMetadata.Item item,List<Episode> episodes,List<String> candidates,List<String> frames,Map<String,String> referrers){this.item=item;this.episodes=episodes;this.candidates=candidates;this.frames=frames;this.referrers=Collections.unmodifiableMap(new LinkedHashMap<>(referrers));}
+        Page(WebVideoMetadata.Item item,List<Episode> episodes,List<String> candidates,List<String> frames,Map<String,String> referrers){this(item,episodes,candidates,frames,referrers,Collections.emptyMap());}
+        Page(WebVideoMetadata.Item item,List<Episode> episodes,List<String> candidates,List<String> frames,Map<String,String> referrers,Map<String,WebMediaResolverV2.Candidate> details){
+            this.item=item;this.episodes=episodes;this.candidates=candidates;this.frames=frames;
+            this.referrers=Collections.unmodifiableMap(new LinkedHashMap<>(referrers));this.details=Collections.unmodifiableMap(new LinkedHashMap<>(details));
+        }
+        String kind(String url){WebMediaResolverV2.Candidate c=details.get(url);return c==null?format(url):c.kind;}
+        int depth(String url){WebMediaResolverV2.Candidate c=details.get(url);return c==null?0:c.depth;}
         String referrer(String candidate){return referrers.getOrDefault(candidate,"");}
     }
     public static final class Prepared {
@@ -45,9 +52,9 @@ public final class WebStreamResolver implements AutoCloseable {
     public static String checkedReferrer(String raw){return WebPlaybackContext.checked(raw);}
     static boolean sameOrigin(String a,String b){try{return new URI(a).getHost().equalsIgnoreCase(new URI(b).getHost());}catch(Exception e){return false;}}
     static boolean publicHost(String raw){try{String u=clean(raw);if(u.isEmpty())return false;for(InetAddress ip:InetAddress.getAllByName(new URI(u).getHost()))if(!WebSource.publicAddress(ip))return false;return true;}catch(Exception e){return false;}}
-    public static String format(String u){try{String p=new URI(u).getPath().toLowerCase(Locale.ROOT);if(p.endsWith(".m3u8"))return "HLS";if(p.endsWith(".mpd"))return "DASH";if(p.matches(".*\\.(?:mp4|webm|m4v|mov|mkv|ogv)$"))return "file";}catch(Exception ignored){}return "";}
+    public static String format(String u){return WebMediaResolverV2.format(u);}
     private final WebSource source=new WebSource();private volatile Call call;private volatile boolean closed;
-    public static void candidate(Set<String> set,String base,String raw){if(set.size()>=MAX_CANDIDATES)return;String url=WebVideoMetadata.publicLink(base,raw);if(!url.isEmpty())set.add(url);}
+    public static void candidate(Set<String> set,String base,String raw){if(set.size()>=MAX_CANDIDATES)return;String url=WebVideoMetadata.publicLink(base,raw);if(!url.isEmpty()&&!WebMediaResolverV2.segment(url))set.add(url);}
     public static Page parse(String html,String base,WebVideoMetadata.Item fallback){return parse(html,base,fallback,"");}
     static Page parse(String html,String base,WebVideoMetadata.Item fallback,String responsePolicy){
         Document d=Jsoup.parse(html,base);WebVideoMetadata.Item meta=WebVideoMetadata.detail(html,base);
@@ -57,13 +64,23 @@ public final class WebStreamResolver implements AutoCloseable {
         // The chosen episode URL is the identity, not a canonical series page.
         WebVideoMetadata.Item item=new WebVideoMetadata.Item(base,meta.title.isEmpty()?fallback.title:meta.title,meta.cover.isEmpty()?fallback.cover:meta.cover,meta.description.isEmpty()?fallback.description:meta.description,meta.duration,meta.kind,meta.media);
         LinkedHashSet<String> c=new LinkedHashSet<>(),f=new LinkedHashSet<>();Map<String,String> refs=new LinkedHashMap<>();
+        Map<String,String> hints=new LinkedHashMap<>();
         candidate(c,base,meta.media);for(String u:c)refs.put(u,referrer);
         candidate(c,base,fallback.media); // Feed-only fallback has no proven document context.
-        for(Element e:d.select("video[src],video source[src],source[type^=video/][src]")){
-            String u=WebVideoMetadata.publicLink(base,e.attr("src"));candidate(c,base,u);
-            if(c.contains(u))refs.merge(u,referrer.isEmpty()?"":WebPlaybackContext.document(base,e.attr("referrerpolicy")),(old,next)->old.isEmpty()||next.isEmpty()?"":old);
+        for(Element e:d.select("video[src],video source[src],source[type][src]")){
+            String u=WebVideoMetadata.publicLink(base,e.attr("src"));
+            String kind=WebMediaResolverV2.hint(u,e.attr("type"));
+            if(!e.tagName().equals("video")&&e.parents().stream().noneMatch(parent->parent.tagName().equals("video"))&&kind.isEmpty())continue;
+            candidate(c,base,u);
+            if(c.contains(u)){
+                String candidateRef=referrer.isEmpty()?"":WebPlaybackContext.document(base,e.attr("referrerpolicy"));
+                refs.merge(u,candidateRef,(old,next)->old.equals(next)?old:"");
+                if(!kind.isEmpty())hints.merge(u,kind,(old,next)->old.equals(next)?old:"");
+            }
         }
-        for(Element e:d.select("iframe[src],iframe[data-src]")){String u=WebVideoMetadata.publicLink(base,e.hasAttr("src")?e.attr("src"):e.attr("data-src"));if(!u.isEmpty()&&f.size()<4)f.add(u);}
+        for(Element e:d.select("iframe[src],iframe[data-src]")){
+            String u=WebVideoMetadata.publicLink(base,e.hasAttr("src")?e.attr("src"):e.attr("data-src"));if(!u.isEmpty()&&f.size()<WebMediaResolverV2.MAX_FRAME_FETCHES)f.add(u);
+        }
         LinkedHashMap<String,Episode> episodes=new LinkedHashMap<>();
         for(Element a:d.select("a[href]")){
             String label=WebVideoMetadata.text(a.text(),120),url=WebVideoMetadata.publicLink(base,a.attr("href"));
@@ -76,18 +93,28 @@ public final class WebStreamResolver implements AutoCloseable {
         }
         for(WebVideoMetadata.Item e:WebVideoMetadata.parse(html,base,new WebVideoMetadata.Selectors("","","","")).rows)
             if("TVEpisode".equals(e.kind)&&sameOrigin(base,e.page)&&episodes.size()<MAX_EPISODES)episodes.putIfAbsent(e.page,new Episode(e.page,e.title));
-        return new Page(item,new ArrayList<>(episodes.values()),new ArrayList<>(c),new ArrayList<>(f),refs);
+        Map<String,WebMediaResolverV2.Candidate> details=new LinkedHashMap<>();
+        for(String u:c)details.put(u,new WebMediaResolverV2.Candidate(u,hints.getOrDefault(u,format(u)),refs.getOrDefault(u,""),0));
+        return new Page(item,new ArrayList<>(episodes.values()),new ArrayList<>(c),new ArrayList<>(f),refs,details);
     }
     public Page discover(WebVideoMetadata.Item item)throws Exception{
         if(!format(item.page).isEmpty())return new Page(item,Collections.emptyList(),Collections.singletonList(item.page),Collections.emptyList());
         WebSource.Body b=source.fetch(item.page);Page p=parse(b.content,b.url,item,b.referrerPolicy);
-        // Inspect a small number of same-origin embedded HTML players, never recursively crawl or execute scripts.
-        LinkedHashSet<String> candidates=new LinkedHashSet<>(p.candidates);Map<String,String> refs=new LinkedHashMap<>(p.referrers);int tried=0;
-        for(String frame:p.frames)if(!closed&&sameOrigin(b.url,frame)&&tried++<2)try{
-            WebSource.Body child=source.fetch(frame);Page q=parse(child.content,child.url,item,child.referrerPolicy);
-            for(String u:q.candidates){boolean known=candidates.contains(u);candidate(candidates,child.url,u);if(!known&&candidates.contains(u))refs.put(u,q.referrer(u));}
+        // Breadth-first same-origin traversal, bounded by both depth and total fetches.
+        WebMediaResolverV2.Registry found=new WebMediaResolverV2.Registry();long epoch=found.epoch();
+        for(WebMediaResolverV2.Candidate c:p.details.values())found.add(epoch,c);
+        WebMediaResolverV2.FrameQueue queue=new WebMediaResolverV2.FrameQueue(b.url);queue.offer(p.frames,0);
+        for(WebMediaResolverV2.Frame frame;(frame=queue.next())!=null&&!closed;)try{
+            WebSource.Body child=source.fetchFrame(frame.url,b.url);
+            queue.visited(child.url);
+            WebVideoMetadata.Item empty=new WebVideoMetadata.Item(child.url,"","","","","Web","");
+            Page q=parse(child.content,child.url,empty,child.referrerPolicy);
+            for(WebMediaResolverV2.Candidate c:q.details.values())found.add(epoch,new WebMediaResolverV2.Candidate(c.url,c.kind,c.referrer,frame.depth));
+            queue.offer(q.frames,frame.depth);
         }catch(Exception ignored){}
-        return new Page(p.item,p.episodes,new ArrayList<>(candidates),p.frames,refs);
+        Map<String,String> refs=new LinkedHashMap<>();Map<String,WebMediaResolverV2.Candidate> details=new LinkedHashMap<>();
+        for(WebMediaResolverV2.Candidate c:found.snapshot()){refs.put(c.url,c.referrer);details.put(c.url,c);}
+        return new Page(p.item,p.episodes,new ArrayList<>(details.keySet()),p.frames,refs,details);
     }
     private static class Probe{final String url,type,text;Probe(String url,String type,String text){this.url=url;this.type=type;this.text=text;}}
     static Request mediaRequest(String url,String referrer){
@@ -103,6 +130,8 @@ public final class WebStreamResolver implements AutoCloseable {
             try(Response response=r.execute()){
                 if(response.isRedirect()){url=WebSource.next(url,response.header("Location",""));continue;}
                 if(response.code()==401||response.code()==403)throw new IOException("Nguồn từ chối truy cập (HTTP "+response.code()+") · hãy phát trên trang gốc");
+                if(response.code()==404||response.code()==410)throw new IOException("Luồng không còn khả dụng (HTTP "+response.code()+") · chọn lại nguồn");
+                if(response.code()==429)throw new IOException("Nguồn giới hạn yêu cầu (HTTP 429) · thử lại sau");
                 if(!response.isSuccessful()||response.body()==null)throw new IOException("Media không công khai (HTTP "+response.code()+")");
                 String type=response.header("Content-Type","").toLowerCase(Locale.ROOT);
                 okio.BufferedSource buf=response.body().source();String kind=format(url);
@@ -164,4 +193,5 @@ public final class WebStreamResolver implements AutoCloseable {
     }
     public void close(){closed=true;source.close();Call c=call;if(c!=null)c.cancel();}
 }
+
 

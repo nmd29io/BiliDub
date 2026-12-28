@@ -498,6 +498,8 @@ web_dialog=(java/'WebStreamDialog.java').read_text()
 web_asr=(java/'AsrAudio.java').read_text()
 assert 'request.header("Referer",safe)' in web_resolver and 'probe(u,referrer)' in web_resolver
 assert 'WebPlaybackContext.observed(req.getRequestHeaders())' in web_dialog
+assert 'source.fetchFrame(frame.url,b.url)' in web_resolver and '!scope.equals(WebPlaybackContext.origin(url))' in web_source
+assert 'observed.reset()' in web_dialog and 'observed.add(navigation,candidate)' in web_dialog and 'observed.get(navigation,candidates.get(i).url)' in web_dialog
 assert 'requiredOption(m,"referrer",media.webReferrer)' in session and 'requiredOption(m,"cookies","no")' in session
 assert 'headers.put("Referer",media.webReferrer)' in web_asr
 print('PASS public web referrer propagation through probe, MPV and direct audio ASR; cookies remain disabled')
@@ -621,4 +623,5 @@ assert opening.index('HistoryRecorder.afterPending') < opening.index('source.che
 assert 'resolvedX?XSessionStore.scope(app):BiliAccountStore.feedScope(app)' in resolution
 assert 'if(PreferenceStore.VOICE_VOLUME.matches(key))refreshDynamicState();' in overlay
 print('PASS P8 final account fence and live voice state')
+
 

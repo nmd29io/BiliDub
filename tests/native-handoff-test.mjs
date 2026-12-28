@@ -34,3 +34,23 @@ test('Bangumi season and episode handoff',()=>{
     assert.equal(r.alerts.length,0);
   }
 });
+
+const webScript=readFileSync(new URL('../BiliDub.web.user.js',import.meta.url),'utf8');
+function webRun(href,isTop=true){
+  const location={href},self={},window={self,top:isTop?self:{}};
+  let command;const alerts=[];
+  runInNewContext(webScript,{location,window,URL,alert:m=>alerts.push(m),GM_registerMenuCommand:(_label,cb)=>{command=cb;}});
+  assert.equal(location.href,href);
+  if(command)command();
+  return {href:location.href,alerts,registered:!!command};
+}
+test('web companion hands off only after explicit command, without fragment or headers',()=>{
+  assert.equal(webRun('https://example.com/watch#player').href,
+    'intent://video?url='+encodeURIComponent('https://example.com/watch')+'#Intent;scheme=bilidub;package=io.nmd29.bilidub;end');
+  assert.equal(webRun('https://example.com/watch',false).registered,false);
+});
+test('web companion rejects query, private names and credentials',()=>{
+  for(const url of ['https://example.com/watch?token=private','https://127.0.0.1/','https://host.local/','https://u:p@example.com/watch','http://example.com/watch']){
+    const result=webRun(url);assert.equal(result.href,url);assert.equal(result.alerts.length,1);
+  }
+});

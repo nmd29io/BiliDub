@@ -19,6 +19,8 @@ public final class WebStreamResolverTest {
         WebStreamResolver.Page page=WebStreamResolver.parse(html,base,item);
         check(page.episodes.size()==3,"episode links, watch link, dedup and unrelated link");
         check(page.candidates.size()==2&&page.frames.size()==1,"direct candidates / iframe");
+        WebStreamResolver.Page mime=WebStreamResolver.parse("<video><source src='/stream' type='application/vnd.apple.mpegurl'><source src='/part.m4s' type='video/mp4'></video><source src='/dash' type='application/dash+xml'>",base,item);
+        check(mime.candidates.size()==2&&mime.kind("https://example.com/stream").equals("HLS")&&mime.kind("https://example.com/dash").equals("DASH"),"declared MIME and fragment filter");
         String video="https://example.com/video.mp4";
         check("https://example.com/".equals(page.referrer(video)),"HTML media uses actual public document origin");
         WebStreamResolver.Page privacy=WebStreamResolver.parse(html,base,item,"no-referrer");
@@ -71,4 +73,5 @@ public final class WebStreamResolverTest {
         System.out.println("PASS web direct metadata, episodes, iframe, URL guards, public VOD HLS/DASH, stream identity and timeline");
     }
 }
+
 
