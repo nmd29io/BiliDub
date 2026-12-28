@@ -4,7 +4,7 @@ from pathlib import Path
 work, src = map(Path, sys.argv[1:])
 code = src.read_text()
 url = re.search(r'URL="(https://github.com/piper-tts-apps/[^"]+)"', code)[1]
-manifest = src.parents[4]/'assets/piper-runtime-0295dce.tsv'
+manifest = Path(__file__).resolve().parents[2]/'android-tts-bridge/app/src/main/assets/piper-runtime-0295dce.tsv'
 entries = {}
 for row in manifest.read_text().splitlines():
     name, size, sha = row.split('\t')
