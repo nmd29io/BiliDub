@@ -389,6 +389,38 @@ public final class Playback {
         String text=raw.replaceAll("\\s+"," ").trim();
         return text.codePoints().anyMatch(Character::isLetterOrDigit)?text:"";
     }
+    /** Prepared by the ASR worker, outside the player lock. */
+    public static final class CachedCue {
+        final double a,b;
+        final String text,language,key;
+        public CachedCue(double a,double b,String raw,String language,boolean auto){
+            this.a=a;this.b=b;this.language=language;text=cleanAsrText(raw);
+            String k=CueContext.keys(new String[]{text},new double[]{a})[0];
+            key=auto?CueContext.hash("asr-language-v1",language,k):k;
+        }
+    }
+    /** Restore history once, without queuing expired speech or shifting a live render. */
+    public synchronized int restoreAsr(String session,long generation,List<CachedCue> rows){
+        if(!incrementalAsr||!session.equals(id)||generation!=asrGeneration||lines.length!=0||rows.isEmpty())return 0;
+        int n=rows.size();if(n>50000)return 0;
+        double last=0;
+        for(CachedCue r:rows){
+            if(!Double.isFinite(r.a)||!Double.isFinite(r.b)||r.a<0||r.a<last-.001||r.b<=r.a||
+                r.b>limit()+.01||r.text.isEmpty()||r.text.length()>3995)return 0;
+            last=r.b;
+        }
+        lines=new String[n];translated=new String[n];starts=new double[n];ends=new double[n];cueEnds=new double[n];
+        failed=new boolean[n];music=new byte[n];cueKeys=new String[n];asrLanguages=new String[n];
+        int i=0;
+        for(CachedCue r:rows){
+            lines[i]=r.text;starts[i]=r.a;ends[i]=cueEnds[i]=r.b;cueKeys[i]=r.key;
+            asrLanguages[i]="auto".equals(source)?r.language:source;i++;
+        }
+        index=0;
+        double position=seq<0?0:time(clock.getAsLong());
+        while(index<n&&cueEnds[index]<=position)index++;
+        revision++;sourceStatus="ASR · "+n+" cue";tick();return n;
+    }
     public synchronized boolean appendAsr(String session,long generation,double a,double b,String raw)throws Exception{return appendAsr(session,generation,a,b,raw,source);}
     public synchronized boolean appendAsr(String session,long generation,double a,double b,String raw,String language)throws Exception{
         if(!incrementalAsr||!session.equals(id)||generation!=asrGeneration)return false;

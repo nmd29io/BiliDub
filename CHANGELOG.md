@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.24 · Build 164
+- Rebuild ASR transcript from saved matching windows on reopen, including cues before resume and outside the live recognition horizon. Keep expired speech out of the TTS queue.
+
 ## 0.13.23 · Build 163
 - Auto uses configured ASR after CC lookup failure without recording CC absence.
 - Retry mismatched MPV video with an alternate DASH representation and bounded signed MP4 recovery. Preserve CID checks and validate known ASR audio duration.

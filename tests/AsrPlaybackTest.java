@@ -98,7 +98,7 @@ final class AsrPlaybackTest {
         check(bounds[0]>10&&bounds[1]<14,"trim clear leading/trailing silence");
         AtomicLong now=new AtomicLong(10);
         AdaptivePlaybackTest.Output out=new AdaptivePlaybackTest.Output();
-        Playback p=new Playback((lang,items,cb)->{cb.accept(items.getString(0));return SpeechSyncTest.wav(100);},out,now::get,null);
+        Playback p=new Playback((lang,items,cb)->{cb.accept(items.getString(0));return SpeechSyncTest.wav(100);},out,now::get,(a,b,c,d,e)->{});
         try{
             String route="/video/BV1234567890/?p=1";
             String id=p.source(new JSONObject().put("state","searching").put("route",route)).getString("id");
@@ -133,6 +133,22 @@ final class AsrPlaybackTest {
             check(p.rowCount(id)==2&&!p.appendAsr(id,gen2,40,44,"old model"),"old model generation rejected");
             p.source(new JSONObject().put("state","close").put("id",id));
             check(!p.appendAsr(id,gen2,34,38,"closed"),"closed session rejects stale cue");
+            String reopened=p.source(new JSONObject().put("state","searching").put("route",route)).getString("id");
+            p.load(reopened,"none",new JSONArray(),m);
+            p.sync(state(reopened,1,30,false));
+            check(p.beginAsr(reopened,"auto","local"),"resume ASR");
+            long resumed=p.asrGeneration(reopened);
+            java.util.List<Playback.CachedCue> saved=java.util.Arrays.asList(
+                new Playback.CachedCue(2,4,"past","zh",true),
+                new Playback.CachedCue(29,32,"current","en",true),
+                new Playback.CachedCue(54,58,"future","zh",true));
+            check(p.restoreAsr(id,resumed,saved)==0&&p.restoreAsr(reopened,resumed-1,saved)==0,"stale restore rejected");
+            check(p.restoreAsr(reopened,resumed,saved)==3,"reopen restores both sides of resume point");
+            check(p.activeRow(reopened)==1&&p.row(reopened,0).original.equals("past")&&p.row(reopened,2).original.equals("future"),"resume position and history");
+            check(p.restoreAsr(reopened,resumed,saved)==0&&!p.appendAsr(reopened,resumed,29,32,"current"),"no duplicate rows");
+            check(p.appendAsr(reopened,resumed,36,40,"new"),"fill gap after restore");
+            p.sync(state(reopened,2,3,true));
+            check(p.activeRow(reopened)==0&&p.rowCount(reopened)==4,"seek into restored history");
         }finally{p.close();}
         System.out.println("PASS deferred track session/CID/current-position guard; ASR bounded windows, WAV, silence bounds, incremental timeline, late and seek generation guard");
     }

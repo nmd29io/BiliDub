@@ -87,6 +87,19 @@ public final class AsrSegmentCache {
         public Segment(double a,double b,String text){this(a,b,text,"auto");}
         public Segment(double a,double b,String text,String language){this.a=a;this.b=b;this.text=text;this.language=AsrConfig.detected(language);}
     }
+    // The thumbnail marker only references recent non-empty windows. Rebuild the
+    // complete transcript from exact scoped filenames, including pre-upgrade files.
+    static java.util.Set<String> filenames(Context c){
+        java.util.Set<String> names=new java.util.HashSet<>();
+        for(File folder:new File[]{dir(c),legacy(c)}){
+            String[] list=folder.list();
+            if(list!=null)java.util.Collections.addAll(names,list);
+        }
+        return names;
+    }
+    static boolean contains(java.util.Set<String> names,String scope,double start,double end){
+        return names.contains(key(scope,start,end));
+    }
     public static synchronized List<Segment> read(Context c,String scope,double start,double end,long epoch){
         if(epoch!=generation)return null;
         byte[] data=readWindow(c,key(scope,start,end),MAX_BYTES);

@@ -67,6 +67,32 @@ public final class AsrJob implements Runnable,AutoCloseable {
             BridgeLog.add(String.format(java.util.Locale.ROOT,"ASR · %d ms · ahead %.2fs",SystemClock.elapsedRealtime()-started,segment.a-playback.asrPosition(media.id)));
         }
     }
+    private void restoreTranscript(String scope,String account,double chunk,long cacheEpoch){
+        java.util.Set<String> names=AsrSegmentCache.filenames(app);
+        if(names.isEmpty())return;
+        java.util.List<Playback.CachedCue> rows=new java.util.ArrayList<>();
+        for(double start=0;start<media.duration-.02&&rows.size()<50000;start+=chunk){
+            if(Thread.currentThread().isInterrupted()||stopped||epoch!=media.asrEpoch)return;
+            double end=AsrWindow.end(start,media.duration,chunk);
+            if(!AsrSegmentCache.contains(names,scope,start,end))continue;
+            java.util.List<AsrSegmentCache.Segment> saved=AsrSegmentCache.read(app,scope,start,end,cacheEpoch);
+            if(saved==null)continue;
+            for(AsrSegmentCache.Segment s:saved){
+                if(rows.size()==50000)break;
+                rows.add(new Playback.CachedCue(s.a,s.b,s.text,s.language,"auto".equals(config.language)));
+            }
+        }
+        if(rows.isEmpty()||!valid()||cacheEpoch!=AsrSegmentCache.epoch()||!account.equals(AsrSegmentCache.account(app,media)))return;
+        int count;
+        synchronized(playback){
+            if(!valid())return;
+            count=playback.restoreAsr(media.id,playback.asrGeneration(media.id),rows);
+        }
+        if(count>0){
+            synchronized(media){if(epoch!=media.asrEpoch||stopped)return;media.hasSubtitles=true;media.subtitlePending=false;}
+            BridgeLog.add("ASR · khôi phục bản chép lời · "+count+" câu");
+        }
+    }
     public void run(){
         if(!valid())return;
         String stage="chuẩn bị nhận dạng";
@@ -90,6 +116,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
             if(!valid())return;
             long generation=-1;double cursor=0,cost=0;boolean first=true,loggedCache=false;
             synchronized(media){if(epoch!=media.asrEpoch||stopped)return;media.subtitleError="";}
+            if(playback.rowCount(media.id)==0)restoreTranscript(cacheScope,badgeAccount,chunk,cacheEpoch);
             timeline: while(valid()&&badgeAccount.equals(AsrSegmentCache.account(app,media))){
                 media.asrWindow(epoch,0,0);
                 long g=playback.asrGeneration(media.id);double position=playback.asrPosition(media.id);
