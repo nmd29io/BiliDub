@@ -64,7 +64,7 @@ public final class TtsChoices {
                 Set<Voice> voices=probe[0].getVoices();
                 if(voices!=null){
                     List<Voice> sorted=new ArrayList<>(voices);sorted.sort(Comparator.comparing(Voice::getName));
-                    for(Voice v:sorted){String lang=v.getLocale().getLanguage();if(!"vi".equals(lang)&&!"vie".equals(lang)&&!"zh".equals(lang)&&!"zho".equals(lang)&&!"cmn".equals(lang))continue;
+                    for(Voice v:sorted){String lang=v.getLocale().getLanguage();if(!"vi".equals(lang)&&!"vie".equals(lang)&&!"zh".equals(lang)&&!"zho".equals(lang)&&!"cmn".equals(lang)&&!Arrays.asList("en","ja","ko","yue").contains(lang))continue;
                         keys.add(v.getName());labels.add(v.getName()+(v.isNetworkConnectionRequired()?" · Mạng":" · Offline"));}
                 }
             }catch(RuntimeException ignored){}
@@ -80,6 +80,18 @@ public final class TtsChoices {
         try{probe[0]=pkg.isEmpty()?new TextToSpeech(a.getApplicationContext(),listener):new TextToSpeech(a.getApplicationContext(),listener,pkg);}
         catch(RuntimeException e){release.run();wait.dismiss();Toast.makeText(a,"Không mở được engine",Toast.LENGTH_SHORT).show();}
         main.postDelayed(()->{if(!done[0]){release.run();wait.dismiss();if(!a.isDestroyed())Toast.makeText(a,"Engine chưa sẵn sàng",Toast.LENGTH_SHORT).show();}},10000);
+    }
+    public static boolean translationEnabled(Context c){try{return Settings.load(c.getFilesDir()).translate;}catch(Exception e){return false;}}
+    public static void toggleTranslation(Activity a,Runnable changed){
+        try{Settings.setTranslateEnabled(a.getFilesDir(),!translationEnabled(a));PlaybackService.refreshSettings(a);changed.run();}catch(Exception e){Toast.makeText(a,"Không lưu được bộ dịch",Toast.LENGTH_SHORT).show();}
+    }
+    public static void quickTranslation(Activity a,Runnable changed){
+        new PlayerDialogs.Builder(a).setTitle("Dịch").setItems(new String[]{"Bộ dịch / model","Ngôn ngữ đích"},(d,i)->{
+            if(i==0){translation(a,changed);return;}
+            try{Settings cfg=Settings.load(a.getFilesDir());if(!cfg.isApi()){Toast.makeText(a,"STV chỉ dịch sang tiếng Việt",Toast.LENGTH_SHORT).show();return;}
+                new PlayerDialogs.Builder(a).setTitle("Ngôn ngữ dịch").setSingleChoiceItems(Settings.TARGET_LABELS,Arrays.asList(Settings.TARGETS).indexOf(cfg.target),(dialog,k)->{try{Settings.setTarget(a.getFilesDir(),Settings.TARGETS[k]);PlaybackService.refreshSettings(a);changed.run();dialog.dismiss();}catch(Exception e){Toast.makeText(a,"Không lưu được ngôn ngữ",Toast.LENGTH_SHORT).show();}}).setNegativeButton("Đóng",null).show();
+            }catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
+        }).setNegativeButton("Đóng",null).show();
     }
     public static void translation(Activity a,Runnable changed){
         try{Settings c=Settings.load(a.getFilesDir());new PlayerDialogs.Builder(a).setTitle("Bộ dịch").setSingleChoiceItems(c.translators(),c.selection(),(d,i)->{

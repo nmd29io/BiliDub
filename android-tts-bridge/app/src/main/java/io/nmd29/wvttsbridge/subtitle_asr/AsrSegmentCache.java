@@ -31,8 +31,9 @@ public final class AsrSegmentCache {
     }
     private static String key(String scope,double start,double end){return CueContext.hash("asr-window-v1",scope,Long.toString(Math.round(start*1000)),Long.toString(Math.round(end*1000)));}
     public static final class Segment {
-        public final double a,b;public final String text;
-        public Segment(double a,double b,String text){this.a=a;this.b=b;this.text=text;}
+        public final double a,b;public final String text,language;
+        public Segment(double a,double b,String text){this(a,b,text,"auto");}
+        public Segment(double a,double b,String text,String language){this.a=a;this.b=b;this.text=text;this.language=AsrConfig.detected(language);}
     }
     public static synchronized Segment read(Context c,String scope,double start,double end,long epoch){
         if(epoch!=generation)return null;
@@ -42,13 +43,13 @@ public final class AsrSegmentCache {
             JSONObject j=new JSONObject(new String(data,StandardCharsets.UTF_8));long at=j.getLong("at"),now=System.currentTimeMillis();
             double a=j.getDouble("a"),b=j.getDouble("b");String t=j.getString("text");
             if(at<=0||at>now+60000||now-at>TTL||!Double.isFinite(a)||!Double.isFinite(b)||a<start-.001||b>end+.001||a<0||b<=a||t.length()>3995)return null;
-            return new Segment(Math.max(start,a),Math.min(end,b),t);
+            return new Segment(Math.max(start,a),Math.min(end,b),t,j.optString("language","auto"));
         }catch(Exception ignored){return null;}
     }
     public static synchronized void save(Context c,String scope,double start,double end,Segment segment,long epoch){
         if(epoch!=generation||segment.text.length()>3995)return;
         try{
-            byte[] data=new JSONObject().put("at",System.currentTimeMillis()).put("a",segment.a).put("b",segment.b).put("text",segment.text).toString().getBytes(StandardCharsets.UTF_8);
+            byte[] data=new JSONObject().put("at",System.currentTimeMillis()).put("a",segment.a).put("b",segment.b).put("text",segment.text).put("language",segment.language).toString().getBytes(StandardCharsets.UTF_8);
             if(data.length<=MAX_BYTES)FeedCache.writeBlob(dir(c),key(scope,start,end),data,QUOTA,MAX_FILES);
         }catch(Exception ignored){}
     }

@@ -37,7 +37,7 @@ public final class PlayerContentTabs extends LinearLayout {
         bar.setTabMode(TabLayout.MODE_FIXED);bar.setTabGravity(TabLayout.GRAVITY_FILL);
         bar.setBackgroundColor(UiStyle.bg(c));bar.setSelectedTabIndicatorColor(UiStyle.accent(c));
         bar.setTabTextColors(UiStyle.dark(c)?0xffe4e9ea:0xff273138,UiStyle.accent(c));
-        addView(bar,new LayoutParams(-1,dp(48)));
+        addView(bar,new LayoutParams(-1,dp(UiStyle.COMPACT_TAB)));
         for(String name:names){
             bar.addTab(bar.newTab().setText(name).setContentDescription("Chép lời".equals(name)?"Bản chép lời":name));
         }

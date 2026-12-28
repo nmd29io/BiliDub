@@ -13,7 +13,10 @@ final class PlayerUiConfigTest {
         PlayerUiConfig d=PlayerUiConfig.defaults();
         check(d.profiles.size()==4&&d.profiles.get("portrait").bottom.equals(Arrays.asList("play","time","space","quality","fullscreen")),"default transport");
         check(d.binding("minimize").hold.equals(Arrays.asList("pip"))&&d.gestures.get("doubleCenter").equals(Arrays.asList("play")),"default gesture");
-        JSONObject valid=fresh();valid.getJSONObject("profiles").getJSONObject("portrait").put("bottom",new JSONArray("[\"play\",\"time\",\"volume\",\"ttsMute\",\"fullscreen\"]"));
+        check(d.binding("ttsMute").hold.contains("ttsVoice")&&d.binding("asrToggle").hold.contains("asrOptions")&&d.binding("translateToggle").hold.contains("translationOptions"),"quick options");
+        JSONObject old=fresh();old.getJSONObject("profiles").getJSONObject("portrait").put("left",new JSONArray("[\"minimize\"]")).put("right",new JSONArray("[\"captions\",\"settings\"]"));
+        check(PlayerUiConfig.migrated(old.toString()).profiles.get("portrait").left.contains("asrToggle"),"legacy default migrates");
+        JSONObject valid=fresh();valid.getJSONObject("profiles").getJSONObject("portrait").put("left",new JSONArray("[\"minimize\",\"asrToggle\"]"));valid.getJSONObject("profiles").getJSONObject("portrait").put("bottom",new JSONArray("[\"play\",\"time\",\"volume\",\"ttsMute\",\"fullscreen\"]"));
         valid.getJSONObject("buttons").put("volume",new JSONObject().put("click",new JSONArray("[\"captions\",\"volume\"]")).put("when","ready"));
         PlayerUiConfig c=PlayerUiConfig.parse(valid.toString());
         List<String> calls=new ArrayList<>();PlayerUiConfig.dispatch(c.binding("volume").click,id->{calls.add(id);return true;});

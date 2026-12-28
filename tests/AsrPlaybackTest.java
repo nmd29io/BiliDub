@@ -86,7 +86,9 @@ final class AsrPlaybackTest {
         for(String speech:new String[]{"嗯。","好!","Yes.","Ừ.","1","あ","안녕!"})
             check(Playback.cleanAsrText(speech).equals(speech),"retain real short/multilingual speech");
         check(Playback.cleanAsrText("  hello\n  world. ").equals("hello world."),"normalize whitespace");
-        check(AsrWindow.next(4,20,60,2)==23.5,"skip stale windows");
+        check(AsrWindow.next(4,20,60,2)==24,"skip stale windows");
+        check(AsrWindow.grid(19.9)==16&&AsrWindow.next(16,19.9,60,2)==16,"seek reuses absolute segment");
+        check(AsrWindow.next(59.5,59.2,59.5,2)==59.5,"partial final segment does not repeat");
         check(AsrWindow.ready(14,0,60)&&!AsrWindow.ready(15,0,60),"bounded ahead");
         check(!AsrWindow.publish(4,4),"no expired cues");
         byte[] wav=AsrWindow.wave(new float[64000]);
@@ -118,6 +120,12 @@ final class AsrPlaybackTest {
             check(p.rowCount(id)==0&&!p.appendAsr(id,gen,32,36,"stale"),"seek invalidates old generation immediately");
             long gen2=p.asrGeneration(id);
             check(p.appendAsr(id,gen2,30,34,"new"),"seek accepts new window");
+            check(p.stopAsr(id)&&p.rowCount(id)==0,"stopping ASR clears only fallback cues");
+            check(p.beginAsr(id,"auto","local"),"restart ASR in autodetect mode");
+            long autoGen=p.asrGeneration(id);
+            check(p.appendAsr(id,autoGen,32,36,"hello","en"),"auto language first cue");
+            check(p.appendAsr(id,autoGen,36,40,"你好","zh"),"auto language switch cue");
+            check(p.rowCount(id)==2&&!p.appendAsr(id,gen2,40,44,"old model"),"old model generation rejected");
             p.source(new JSONObject().put("state","close").put("id",id));
             check(!p.appendAsr(id,gen2,34,38,"closed"),"closed session rejects stale cue");
         }finally{p.close();}

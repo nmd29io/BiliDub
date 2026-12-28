@@ -58,7 +58,7 @@ public final class WebSourcePanel {
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String title,Runnable click){Button b=new Button(host);b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->{if(active&&!closed)click.run();});return b;}
     private String scope(){return selected==null?"web:none":selected.key();}
-    private void label(){picker.setText(selected==null?"Nguồn web ▾":selected.name+" ▾");refresh.setEnabled(selected!=null&&job==null&&!restoring);if(selected==null)status.setText("Thêm website hoặc RSS video (HTTPS)");}
+    private void label(){picker.setText(selected==null?"Nguồn web ▾":selected.name+" ▾");refresh.setEnabled(selected!=null&&job==null&&!restoring);if(selected==null)UiStyle.status(status,"Thêm website hoặc RSS video (HTTPS)");}
     public void inset(int px){list.setClipToPadding(false);list.setPadding(0,0,0,px);}
     public void active(boolean value){
         if(closed)return;
@@ -75,11 +75,11 @@ public final class WebSourcePanel {
     }
     private void restore(){
         label();if(!active||closed||selected==null)return;
-        final long token=++generation;epoch=FeedCache.epoch();final long expected=epoch;final String key=selected.key();restoring=true;label();status.setText("Đang đọc cache…");
+        final long token=++generation;epoch=FeedCache.epoch();final long expected=epoch;final String key=selected.key();restoring=true;label();UiStyle.status(status,"Đang đọc cache…");
         catalog.read(key,expected,snap->ui.post(()->{
             if(!current(token,expected,key))return;restoring=false;
             if(snap!=null){
-                rows.clear();rows.addAll(snap.rows);loaded=true;updated=snap.updated;adapter.rowsChanged();adapter.restore(list,snap.first,snap.top);status.setText(rows.size()+" video · đã lưu");label();return;
+                rows.clear();rows.addAll(snap.rows);loaded=true;updated=snap.updated;adapter.rowsChanged();adapter.restore(list,snap.first,snap.top);UiStyle.status(status,rows.size()+" video · đã lưu");label();return;
             }
             load();
         }));
@@ -88,12 +88,12 @@ public final class WebSourcePanel {
     private void load(){
         if(!active||closed||selected==null)return;
         if(epoch!=FeedCache.epoch())reset();
-        if(job!=null)job.close();closeDetail();restoring=false;final long token=++generation,expected=epoch;final WebSource.Config config=selected;final WebCatalogAccess.Request request=catalog.open();job=request;label();status.setText("Đang tải…");
+        if(job!=null)job.close();closeDetail();restoring=false;final long token=++generation,expected=epoch;final WebSource.Config config=selected;final WebCatalogAccess.Request request=catalog.open();job=request;label();UiStyle.status(status,"Đang tải…");
         new Thread(()->{try(WebCatalogAccess.Request ignored=request){
             List<? extends VideoListItem> result=request.browse(config);
             ui.post(()->{if(!current(token,expected,config.key()))return;job=null;loaded=true;
-                rows.clear();rows.addAll(result);updated=System.currentTimeMillis();status.setText(rows.size()+" video"+(rows.isEmpty()?" · thử RSS hoặc CSS selector":""));adapter.reset();adapter.rowsChanged();list.setSelection(0);pull.finish();label();remember();});
-        }catch(Exception e){ui.post(()->{if(!current(token,expected,config.key()))return;job=null;loaded=!rows.isEmpty();status.setText("Không tải được · giữ danh sách cũ");pull.finish();label();});}},"web-source").start();
+                rows.clear();rows.addAll(result);updated=System.currentTimeMillis();UiStyle.status(status,rows.size()+" video"+(rows.isEmpty()?" · thử RSS hoặc CSS selector":""));adapter.reset();adapter.rowsChanged();list.setSelection(0);pull.finish();label();remember();});
+        }catch(Exception e){ui.post(()->{if(!current(token,expected,config.key()))return;job=null;loaded=!rows.isEmpty();UiStyle.status(status,"Không tải được · giữ danh sách cũ");pull.finish();label();});}},"web-source").start();
     }
     private void persist(){catalog.persist(sources,selected);}
     private void select(WebSource.Config config){remember();selected=config;persist();reset();label();if(active)restore();}

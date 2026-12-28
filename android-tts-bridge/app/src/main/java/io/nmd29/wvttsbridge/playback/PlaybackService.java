@@ -68,6 +68,10 @@ public final class PlaybackService extends Service {
             s.playback.refreshRenderer();
         }}
     }
+    public static void refreshAsr(){
+        PlaybackService s=activeService;if(s==null)return;
+        new Thread(()->{synchronized(s.nativeLock){if(s.running&&s.nativeMedia!=null)s.subtitles.reconfigureAsr(s.nativeMedia);}},"asr-settings").start();
+    }
     public static boolean retryCurrent(String id){
         Playback p=nativePlayback(id);return p!=null&&p.retryCurrent();
     }
@@ -128,7 +132,7 @@ public final class PlaybackService extends Service {
     private PreferenceStore preferences;
     private volatile SpeechTextRules speechRules=SpeechTextRules.create(false,"","");
     private final PreferenceStore.Listener volumeListener=(prefs,key)->{
-        if(PreferenceStore.VOICE_VOLUME.matches(key)&&audioOutput!=null)audioOutput.setVolume(prefs.get(PreferenceStore.VOICE_VOLUME)/100f);
+        if(PreferenceStore.VOICE_VOLUME.matches(key)&&audioOutput!=null){int volume=prefs.get(PreferenceStore.VOICE_VOLUME);audioOutput.setVolume(volume/100f);if(playback!=null)playback.setVoiceEnabled(volume>0);}
         if(PreferenceStore.TTS_ENGINE.matches(key)||PreferenceStore.TTS_VOICE.matches(key)||PreferenceStore.PIPER_SPEAKER.matches(key))scheduleTts();
         if(SpeechRuleSettings.isRuleKey(key)||PreferenceStore.SKIP_MUSIC.matches(key))scheduleSpeechRules();
     };
@@ -290,7 +294,7 @@ public final class PlaybackService extends Service {
         audioOutput=new AudioOutput(this);audioOutput.setVolume(preferences.get(PreferenceStore.VOICE_VOLUME)/100f);
         preferences.subscribe(volumeListener);
         playback=new Playback(new NarrationRenderer(translation,speech,()->speechRules),audioOutput,SystemClock::elapsedRealtime,null,BridgeLog::add);
-        playback.setTextRules(speechRules,preferences.get(PreferenceStore.SKIP_MUSIC));
+        playback.setVoiceEnabled(preferences.get(PreferenceStore.VOICE_VOLUME)>0);playback.setTextRules(speechRules,preferences.get(PreferenceStore.SKIP_MUSIC));
         subtitles=new SubtitlePipeline(this,nativeLock,()->running,()->nativeMedia,playback,translation);
         PowerManager pm=getSystemService(PowerManager.class);
         if(pm!=null){

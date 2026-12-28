@@ -46,7 +46,7 @@ public final class AuthorPanel implements AutoCloseable {
                 if(!p.name.isEmpty())name.setText(p.name);
                 if(!p.cover.isEmpty()){avatar.setVisibility(View.VISIBLE);CoverLoader.bind(avatar,p.cover,FeedCache.epoch());}
                 bio.setText(p.bio);bio.setVisibility(p.bio.isEmpty()?View.GONE:View.VISIBLE);
-                counts.setText((p.follows<0?"":p.follows+" đang theo dõi")+(p.followers<0?"":(p.follows<0?"":" · ")+p.followers+" người theo dõi"));
+                counts.setText((p.follows<0?"":UiStyle.count(p.follows)+" đang theo dõi")+(p.followers<0?"":(p.follows<0?"":" · ")+UiStyle.count(p.followers)+" người theo dõi"));
                 counts.setVisibility(counts.length()==0?View.GONE:View.VISIBLE);
             });
             actions.addView(controls.view,new LinearLayout.LayoutParams(-1,-2));if(x)tab("Video",CatalogMode.PROFILE);

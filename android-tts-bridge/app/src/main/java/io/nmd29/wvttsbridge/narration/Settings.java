@@ -13,12 +13,20 @@ public final class Settings {
     final int indexBatch,customBatch;
     public final boolean context;
     public final boolean translate,stvDoh;
+    public final String target;
     public final int batch;
 
     public static synchronized Settings load(File dir) throws Exception {
         JSONObject j=read(dir);if("microsoft".equals(j.optString("engine"))||j.has("voice")){j.put("engine","android");j.remove("voice");write(dir,j);}return new Settings(j);
     }
 
+    public static final String[] TARGETS={"vi","en","zh","ja","ko"};
+    public static final String[] TARGET_LABELS={"Tiếng Việt","English","中文","日本語","한국어"};
+    public String targetLanguage(){return isApi()?target:"vi";}
+    String targetName(){return new String[]{"Vietnamese","English","Chinese","Japanese","Korean"}[java.util.Arrays.asList(TARGETS).indexOf(targetLanguage())];}
+    public static synchronized Settings manual(File dir)throws Exception{return new Settings(read(dir).put("translate",true));}
+    public static synchronized void setTranslateEnabled(File dir,boolean enabled)throws Exception{JSONObject j=read(dir).put("translate",enabled);new Settings(j);write(dir,j);}
+    public static synchronized void setTarget(File dir,String target)throws Exception{JSONObject j=read(dir).put("targetLanguage",target);new Settings(j);write(dir,j);}
     private static JSONObject read(File dir) throws Exception {
         File file=new File(dir,"settings.json");
         if(!file.exists()){
@@ -37,6 +45,7 @@ public final class Settings {
         if(!(j.get("translate") instanceof Boolean)||!(j.get("batch") instanceof Integer))
             throw new IllegalArgumentException("Invalid translation settings");
         translate=j.getBoolean("translate");
+        target=j.optString("targetLanguage","vi");if(!java.util.Arrays.asList(TARGETS).contains(target))throw new IllegalArgumentException("Ngôn ngữ đích không hợp lệ");
         stvDoh=j.optBoolean("stvDoh",true);
         provider=j.optString("provider","index");
         if(!"index".equals(provider)&&!"stv".equals(provider)&&!"custom".equals(provider))throw new IllegalArgumentException("Invalid translation provider");
@@ -134,8 +143,9 @@ public final class Settings {
         String normalized=endpoint(apiUrl());
         // Preserve the legacy default Index cache identity, but isolate any edited endpoint.
         String scope=isIndex()&&normalized.equals(endpoint(INDEX_URL))?"index":normalized;
-        return CueContext.hash("profile-v2",provider,scope,
+        String base=CueContext.hash("profile-v2",provider,scope,
             apiModel(),prompt,style,"custom".equals(style)?stylePrompt:"",glossary,Boolean.toString(context),String.valueOf(batch));
+        return "vi".equals(target)?base:CueContext.hash(base,"target",target);
     }
     String styleInstruction(){
         switch(style){
@@ -148,14 +158,16 @@ public final class Settings {
             default:return "Infer genre and relationships from context; keep Vietnamese pronouns, character names and terminology consistent.";
         }
     }
-    public boolean translates(String source){return translate&&("zh".equals(source)||isApi()&&java.util.Arrays.asList("en","ja","ko","yue").contains(source));}
+    public boolean translates(String source){return translate&&!targetLanguage().equals(source)&&("zh".equals(source)||isApi()&&java.util.Arrays.asList("en","ja","ko","yue","vi","auto").contains(source));}
     public String language(String source){
+        if(translates(source))source=targetLanguage();
+        if("auto".equals(source))source=targetLanguage();
         if("vi".equals(source))return "vi-VN";
-        if("zh".equals(source))return translate?"vi-VN":"zh-CN";
-        if("en".equals(source))return translate&&isApi()?"vi-VN":"en-US";
-        if("ja".equals(source))return translate&&isApi()?"vi-VN":"ja-JP";
-        if("ko".equals(source))return translate&&isApi()?"vi-VN":"ko-KR";
-        if("yue".equals(source))return translate&&isApi()?"vi-VN":"yue-HK";
+        if("zh".equals(source))return "zh-CN";
+        if("en".equals(source))return "en-US";
+        if("ja".equals(source))return "ja-JP";
+        if("ko".equals(source))return "ko-KR";
+        if("yue".equals(source))return "yue-HK";
         throw new IllegalArgumentException("Ngôn ngữ phụ đề không hỗ trợ");
     }
 }

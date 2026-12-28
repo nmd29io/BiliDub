@@ -3,12 +3,14 @@ package io.nmd29.wvttsbridge.subtitle_asr;
 /** Fixed bounded windows, absolute media timestamps. Never process an unlimited queue. */
 final class AsrWindow {
     static final double CHUNK=4, AHEAD=18, LATE=0.75;
+    static double grid(double position){return Math.floor(Math.max(0,position)/CHUNK)*CHUNK;}
     static double next(double cursor,double playback,double duration,double costSeconds){
-        if(cursor>=playback-LATE)return Math.max(cursor,0);
+        if(cursor>=duration-.02)return cursor;
+        if(cursor+CHUNK>playback-LATE)return grid(cursor);
         // If the worker falls behind, reserve enough lead for inference and TTS,
         // rather than repeatedly recognizing already-expired dialogue.
         double lead=Math.max(2,Math.min(8,costSeconds+1.5));
-        return Math.max(playback,Math.min(playback+lead,Math.max(playback,duration-CHUNK)));
+        return Math.max(grid(playback),Math.min(Math.ceil((playback+lead)/CHUNK)*CHUNK,grid(Math.max(0,duration-.02))));
     }
     static boolean ready(double start,double playback,double duration){
         return start<duration-.02&&Math.min(duration,start+CHUNK)<=playback+AHEAD;

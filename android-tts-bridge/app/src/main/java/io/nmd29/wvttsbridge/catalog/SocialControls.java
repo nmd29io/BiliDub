@@ -34,8 +34,8 @@ public final class SocialControls implements AutoCloseable {
         render();
     }
     private Button button(String title,SocialProvider.Kind kind){
-        Button b=UiStyle.action(host);b.setAllCaps(false);b.setText(title);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);
-        view.addView(b,new LinearLayout.LayoutParams(0,UiStyle.dp(host,44),1));b.setOnClickListener(v->click(kind));return b;
+        Button b=UiStyle.compactAction(host);b.setAllCaps(false);b.setText(title);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,UiStyle.dp(host,40),1);bp.setMargins(UiStyle.dp(host,2),0,UiStyle.dp(host,2),0);view.addView(b,bp);b.setOnClickListener(v->click(kind));return b;
     }
     private String key(boolean isAuthor){
         String id=isAuthor?author.toLowerCase(Locale.ROOT):post;
@@ -46,7 +46,7 @@ public final class SocialControls implements AutoCloseable {
     private boolean current(){return !closed&&active&&scope.equals(provider.scope());}
     private void display(Button b,Boolean state,String off,String on,boolean busy,boolean allowed){
         if(b==null)return;
-        b.setText(busy?"Đang tải…":Boolean.TRUE.equals(state)?on:state==null&&provider.signed()?off+" …":off);
+        b.setText(busy?"":Boolean.TRUE.equals(state)?on:off);UiStyle.busy(b,busy,"Đang cập nhật "+off);
         b.setEnabled(current()&&!busy&&allowed);
         b.setAlpha(Boolean.TRUE.equals(state)?1f:.85f);
         b.setTextColor(Boolean.TRUE.equals(state)?UiStyle.accent(host):UiStyle.dark(host)?0xffe4e9ea:0xff273138);

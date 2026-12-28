@@ -18,7 +18,7 @@ final class PlayerSheet extends LinearLayout {
     private boolean selecting;
     private enum State{CLOSED,LOWER,FULL}
     private State state=State.CLOSED;
-    private boolean dragging,bodyPulling;
+    private boolean dragging,bodyPulling,bodyBlocked,bodyOwned;
     private float touchX,touchY;private View scrollTarget;
     private int lowerTop;
     boolean isExpanded(){return state==State.FULL;}
@@ -39,13 +39,13 @@ final class PlayerSheet extends LinearLayout {
         action=new PlayerIconButton(c,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");
         action.setTextColor(UiStyle.accent(c));action.setBackgroundColor(android.graphics.Color.TRANSPARENT);action.setVisibility(GONE);
         headingRow.addView(action,new LinearLayout.LayoutParams(dp(48),dp(48)));header.addView(headingRow,new LinearLayout.LayoutParams(-1,-2));
-        header.setContentDescription("Kéo lên để mở rộng, kéo xuống để thu gọn hoặc đóng");header.setOnClickListener(v->{if(isExpanded())collapse();else dismiss.run();});
-        header.setOnTouchListener(new OnTouchListener(){float down;public boolean onTouch(View v,MotionEvent e){
+        header.setContentDescription("Kéo lên để mở rộng, kéo xuống để thu gọn hoặc đóng");header.setOnClickListener(v->{if(isExpanded())collapse();else snap(true);});
+        header.setOnTouchListener(new OnTouchListener(){float down,x;boolean blocked,owned;public boolean onTouch(View v,MotionEvent e){
             switch(e.getActionMasked()){
-                case MotionEvent.ACTION_DOWN:down=e.getRawY();return true;
-                case MotionEvent.ACTION_MOVE:drag(e.getRawY()-down);return true;
-                case MotionEvent.ACTION_UP:float dy=e.getRawY()-down;if(Math.abs(dy)<dp(8))v.performClick();else release(dy);return true;
-                case MotionEvent.ACTION_CANCEL:case MotionEvent.ACTION_POINTER_DOWN:reset();return true;
+                case MotionEvent.ACTION_DOWN:down=e.getRawY();x=e.getRawX();blocked=false;owned=false;return true;
+                case MotionEvent.ACTION_MOVE:float dy=e.getRawY()-down,dx=e.getRawX()-x;if(blocked||e.getPointerCount()!=1)return true;if(!owned&&Math.abs(dx)>dp(8)&&Math.abs(dx)>=Math.abs(dy)){blocked=true;return true;}if(owned||Math.abs(dy)>dp(8)&&Math.abs(dy)>1.5f*Math.abs(dx)){owned=true;drag(dy);}return true;
+                case MotionEvent.ACTION_UP:if(!blocked){if(owned)release(e.getRawY()-down);else v.performClick();}return true;
+                case MotionEvent.ACTION_CANCEL:case MotionEvent.ACTION_POINTER_DOWN:blocked=true;if(owned)reset();return true;
                 default:return true;
             }
         }});
@@ -88,20 +88,22 @@ final class PlayerSheet extends LinearLayout {
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         int action=e.getActionMasked();
         if(action==MotionEvent.ACTION_DOWN){
-            bodyPulling=false;touchX=e.getRawX();touchY=e.getRawY();
+            bodyPulling=false;bodyBlocked=false;bodyOwned=false;touchX=e.getRawX();touchY=e.getRawY();
             scrollTarget=scrollAt(body,touchX,touchY);
-        }else if(action==MotionEvent.ACTION_MOVE&&state!=State.CLOSED&&!selecting&&scrollTarget!=null){
+        }else if(action==MotionEvent.ACTION_POINTER_DOWN){bodyBlocked=true;scrollTarget=null;if(bodyPulling){bodyPulling=false;reset();}if(bodyOwned)return true;
+        }else if(bodyOwned&&bodyBlocked){if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)bodyOwned=false;return true;
+        }else if(action==MotionEvent.ACTION_MOVE&&state!=State.CLOSED&&!selecting&&!bodyBlocked&&scrollTarget!=null&&e.getPointerCount()==1){
             float dy=e.getRawY()-touchY,dx=e.getRawX()-touchX;
             if(!bodyPulling&&!scrollTarget.canScrollVertically(-1)&&
-                    (dy>dp(18)||!isExpanded()&&dy< -dp(18))&&Math.abs(dy)>Math.abs(dx)*1.5f){
-                bodyPulling=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    dy>dp(18)&&Math.abs(dy)>Math.abs(dx)*1.5f){
+                bodyPulling=true;bodyOwned=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
                 super.dispatchTouchEvent(cancel);cancel.recycle();
             }
             if(bodyPulling){drag(dy);return true;}
-            if(Math.abs(dx)>dp(18)||isExpanded()&&dy< -dp(18))scrollTarget=null;
+            if(Math.abs(dx)>dp(18)||dy< -dp(18)||scrollTarget.canScrollVertically(-1)){scrollTarget=null;bodyBlocked=true;}
         }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){
             scrollTarget=null;
-            if(bodyPulling){bodyPulling=false;if(action==MotionEvent.ACTION_UP)release(e.getRawY()-touchY);else reset();return true;}
+            if(bodyPulling){bodyPulling=false;bodyOwned=false;if(action==MotionEvent.ACTION_UP)release(e.getRawY()-touchY);else reset();return true;}
         }
         return super.dispatchTouchEvent(e);
     }

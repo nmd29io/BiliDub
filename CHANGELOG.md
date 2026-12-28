@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.11
+- Material 3 Compact catalogue and player detail layout, reusable per-item translation actions, loading indicators, axis-locked sheet gestures.
+- Player TTS/ASR/translation icon toggles and long-press settings; ASR absolute time windows, multilingual auto language, current-session fallback reconfiguration.
+
 ## 0.13.10
 - Validate full public HLS/DASH manifests rather than treating partial byte ranges as complete documents. Retain file prefix probes and terminal HTTP 401/403; report sanitized stage, host, referrer-presence and redirect count.
 

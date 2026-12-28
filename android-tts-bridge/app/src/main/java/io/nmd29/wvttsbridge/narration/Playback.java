@@ -53,7 +53,7 @@ public final class Playback {
     private String route="",sourceStatus="Chưa nhận video";
     private TrackInfo metadata;
     private long revision,command,lastPlayBlocked,asrGeneration;
-    private boolean incrementalAsr;
+    private boolean incrementalAsr;private String[] asrLanguages=new String[0];
     private Runnable asrSeekListener;
     private int pendingCue=-1;
     private String pendingAction;
@@ -80,6 +80,8 @@ public final class Playback {
     public synchronized String retryStatus(){return manualRetryStatus;}
     public synchronized String renderError(){return renderError;}
     public synchronized String language(){return lines==null?null:source;}
+    private boolean voiceEnabled=true;
+    public synchronized void setVoiceEnabled(boolean enabled){if(voiceEnabled!=enabled){voiceEnabled=enabled;refreshRenderer(true);}}
     public synchronized void refreshRenderer(){refreshRenderer(false);}
     public synchronized void refreshRenderer(boolean keepTranslations){
         renderError="";manualRetryStatus="";manualRetryCue=-1;resetRetry();
@@ -360,9 +362,13 @@ public final class Playback {
     public synchronized double asrPosition(String session){return session.equals(id)&&lines!=null&&seq>=0?time(clock.getAsLong()):-1;}
     public synchronized boolean beginAsr(String session,String language,String profile){
         if(!session.equals(id)||metadata==null||lines==null||!"none".equals(metadata.method)||lines.length!=0)return false;
-        incrementalAsr=true;source=language;
+        incrementalAsr=true;source=language;asrLanguages=new String[0];
         cacheGroup=CueContext.hash("asr-group-v1",route,metadata.cid,language,profile);trackKey=cacheGroup;sourceStatus="ASR · đang nhận dạng";
         return true;
+    }
+    public synchronized boolean stopAsr(String session){
+        if(!incrementalAsr||!session.equals(id))return false;
+        boolean allowed=prepareAllowed;reset();clearCache();cancelRestore();incrementalAsr=false;asrSeekListener=null;asrGeneration++;source="none";lines=translated=new String[0];starts=ends=cueEnds=new double[0];failed=new boolean[0];music=new byte[0];cueKeys=asrLanguages=new String[0];index=0;sourceStatus="Chưa có phụ đề";revision++;prepareAllowed=allowed;return true;
     }
     public synchronized void onAsrSeek(String session,Runnable r){if(session.equals(id)&&incrementalAsr)asrSeekListener=r;}
     /** Reject non-speech punctuation/format-only recognizer output before it reaches cue caches. */
@@ -371,7 +377,8 @@ public final class Playback {
         String text=raw.replaceAll("\\s+"," ").trim();
         return text.codePoints().anyMatch(Character::isLetterOrDigit)?text:"";
     }
-    public synchronized boolean appendAsr(String session,long generation,double a,double b,String raw)throws Exception{
+    public synchronized boolean appendAsr(String session,long generation,double a,double b,String raw)throws Exception{return appendAsr(session,generation,a,b,raw,source);}
+    public synchronized boolean appendAsr(String session,long generation,double a,double b,String raw,String language)throws Exception{
         if(!incrementalAsr||!session.equals(id)||generation!=asrGeneration)return false;
         String text=cleanAsrText(raw);int n=lines.length;
         if(n>=50000||text.isEmpty()||text.length()>3995||!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||b>limit()+.01||n>0&&a<cueEnds[n-1]-.001)return false;
@@ -381,8 +388,8 @@ public final class Playback {
         // Unlike a complete subtitle track, gaps cannot be extended before the next segment exists.
         cueEnds=Arrays.copyOf(cueEnds,n+1);cueEnds[n]=b;
         failed=Arrays.copyOf(failed,n+1);music=Arrays.copyOf(music,n+1);
-        cueKeys=Arrays.copyOf(cueKeys,n+1);cueKeys[n]=CueContext.keys(new String[]{text},new double[]{a})[0];revision++;
-        sourceStatus="ASR · "+(n+1)+" cue · "+source;tick();return true;
+        cueKeys=Arrays.copyOf(cueKeys,n+1);cueKeys[n]=CueContext.keys(new String[]{text},new double[]{a})[0];asrLanguages=Arrays.copyOf(asrLanguages,n+1);asrLanguages[n]="auto".equals(source)?language:source;if("auto".equals(source))cueKeys[n]=CueContext.hash("asr-language-v1",language,cueKeys[n]);revision++;
+        sourceStatus="ASR · "+(n+1)+" cue · "+asrLanguages[n];tick();return true;
     }
     public synchronized boolean adoptWebDuration(String session,double duration){
         if(!session.equals(id)||!route.startsWith("/web/")||metadata==null||!Double.isFinite(duration)||duration<=0||duration>86400)return false;
@@ -485,7 +492,7 @@ public final class Playback {
             rate=speed;
             if(manualRetryCue>=0){manualRetryCue=-1;manualRetryStatus="";}
             reset();index=0;
-            if(asrSeek){if(asrSeekListener!=null)asrSeekListener.run();clearCache();lines=translated=new String[0];starts=ends=cueEnds=new double[0];failed=new boolean[0];music=new byte[0];cueKeys=new String[0];sourceStatus="ASR · đang nhận dạng vị trí mới";revision++;}
+            if(asrSeek){if(asrSeekListener!=null)asrSeekListener.run();clearCache();lines=translated=new String[0];starts=ends=cueEnds=new double[0];failed=new boolean[0];music=new byte[0];cueKeys=new String[0];asrLanguages=new String[0];sourceStatus="ASR · đang nhận dạng vị trí mới";revision++;}
             while(index<ends.length&&startDeadline(index)<=t)index++;
         }
         // A queued native Pause silences speech immediately, even before browser ACK.
@@ -557,14 +564,14 @@ public final class Playback {
         int i=index;
         while(i<lines.length&&audio.containsKey(i))i++;
         if(!busy&&i<lines.length&&starts[i]<=t+horizon&&bytes<16*1024*1024&&now>=retryAt){
-            int candidate=!incrementalAsr&&nativeMode&&renderer.supportsMergedSpeech()&&i!=manualRetryCue&&i!=groupFallbackAt?mergePolicy.count(i,starts,cueEnds,lines,this::isMusic):1;
+            int candidate=voiceEnabled&&!incrementalAsr&&nativeMode&&renderer.supportsMergedSpeech()&&i!=manualRetryCue&&i!=groupFallbackAt?mergePolicy.count(i,starts,cueEnds,lines,this::isMusic):1;
             int count=1;
             for(int j=i+1;j<i+candidate&&starts[j]<=t+horizon&&!audio.containsKey(j)&&!cache.containsKey(j);j++)count++;
             // Do not delay a due first cue to wait for extra untranslated rows.
             if(starts[i]<=t+.35)for(int j=i+1;j<i+count;j++)if(translated[j]==null){count=j-i;break;}
             final int merged=count,mergeVersion=mergeGeneration;
             JSONArray items=new JSONArray();
-            for(int j=i;j<lines.length&&j<i+Math.max(merged,Math.max(1,Math.min(32,renderer.batchSize())))&&starts[j]<=t+horizon;j++)items.put(lines[j]);
+            for(int j=i;j<lines.length&&j<i+Math.max(merged,Math.max(1,Math.min(32,renderer.batchSize())))&&starts[j]<=t+horizon&&(!incrementalAsr||Objects.equals(asrLanguages[i],asrLanguages[j]));j++)items.put(lines[j]);
             final CueContext[] mergeContexts=new CueContext[merged];
             final JSONArray[] mergeItems=new JSONArray[merged];
             if(merged>1)for(int k=0;k<merged;k++){
@@ -574,8 +581,8 @@ public final class Playback {
                 mergeContexts[k]=CueContext.from(trackKey,metadata==null?"":metadata.title,start,suffix.length(),lines,translated,false,starts,cueEnds).withKeys(cacheGroup,cueKeys,suffix.length()).withTrace(trace);
             }
             final CueContext context=CueContext.from(trackKey,metadata==null?"":metadata.title,i,items.length(),lines,translated,i==manualRetryCue,starts,cueEnds).withKeys(cacheGroup,cueKeys,items.length()).withTrace(trace);
-            final int at=i,version=epoch;final boolean skipAtRender=skipMusic;final SpeechTextRules rulesAtRender=textRules;final boolean silent=skipAtRender&&isMusic(at);
-            String lang=source;
+            final int at=i,version=epoch;final boolean skipAtRender=skipMusic;final SpeechTextRules rulesAtRender=textRules;final boolean silent=!voiceEnabled||skipAtRender&&isMusic(at);
+            String lang=incrementalAsr?asrLanguages[i]:source;
             if(retryCue!=i){retryCue=i;retryCount=0;}
             building=i;started=now;busy=true;
             log.accept("Chuẩn bị cue "+(i+1)+" / "+lines.length);

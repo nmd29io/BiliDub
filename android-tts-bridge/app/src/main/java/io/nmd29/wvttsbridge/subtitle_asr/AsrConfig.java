@@ -7,15 +7,15 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 public final class AsrConfig {
-    static final String[] LANGUAGES={"zh","en","ja","ko","yue","vi"};
-    static final String[] LANGUAGE_LABELS={"Tiếng Trung","Tiếng Anh","Tiếng Nhật","Tiếng Hàn","Tiếng Quảng Đông","Tiếng Việt"};
+    static final String[] LANGUAGES={"auto","zh","en","ja","ko","yue","vi"};
+    static final String[] LANGUAGE_LABELS={"Tự phát hiện","Tiếng Trung","Tiếng Anh","Tiếng Nhật","Tiếng Hàn","Tiếng Quảng Đông","Tiếng Việt"};
     public final String mode,model,language,url,apiModel;public final boolean vad;
     public AsrConfig(SharedPreferences p,String defaultModel){
         vad=p.getBoolean("asrVad",true);mode=p.getString("asrMode","offline");model=p.getString("asrModel",defaultModel);
-        language=p.getString("asrLanguage","zh");url=p.getString("asrUrl","");apiModel=p.getString("asrApiModel","whisper-1");
+        language=p.getString("asrLanguage",defaultLanguage(model,mode));url=p.getString("asrUrl","");apiModel=p.getString("asrApiModel","whisper-1");
     }
     public static AsrConfig read(Context c){
-        SharedPreferences p=TtsChoices.prefs(c);String lang=p.getString("asrLanguage","zh");
+        SharedPreferences p=TtsChoices.prefs(c);String lang=p.getString("asrLanguage",defaultLanguage(p.getString("asrModel","zipformer-zh-int8"),p.getString("asrMode","offline")));
         String fallback="ko".equals(lang)?"zipformer-ko-int8":"en".equals(lang)?"zipformer-zh-en-int8":"zh".equals(lang)?"zipformer-zh-int8":"sensevoice-int8";
         if(!p.contains("asrModel"))try{
             String other=null;for(AsrModels.Pack pack:AsrModels.list(c))if(compatible(pack,lang)&&AsrModels.installed(AsrModels.root(c),pack)){
@@ -24,6 +24,7 @@ public final class AsrConfig {
         }catch(Exception ignored){}
         return new AsrConfig(p,fallback);
     }
+    private static String defaultLanguage(String model,String mode){return "api".equals(mode)||model.startsWith("sensevoice")||model.contains("-zh-en-")?"auto":model.contains("-ko-")?"ko":"zh";}
     String languageLabel(){
         int i=java.util.Arrays.asList(LANGUAGES).indexOf(language);return i<0?language:LANGUAGE_LABELS[i];
     }
@@ -43,10 +44,15 @@ public final class AsrConfig {
         if(raw.endsWith("/audio/transcriptions"))raw=raw.substring(0,raw.length()-"/audio/transcriptions".length());
         String chat=Settings.endpoint(raw);return chat.substring(0,chat.length()-"/chat/completions".length())+"/audio/transcriptions";
     }
+    static String detected(String value){
+        String v=value==null?"":value.trim().toLowerCase(java.util.Locale.ROOT).replace("<|","").replace("|>","");
+        switch(v){case "chinese":case "cmn":return "zh";case "english":case "eng":return "en";case "japanese":case "jpn":return "ja";case "korean":case "kor":return "ko";case "cantonese":return "yue";case "vietnamese":case "vie":return "vi";default:return language(v)?v:"auto";}
+    }
+    static String bilingual(String text){return text.codePoints().anyMatch(c->Character.UnicodeScript.of(c)==Character.UnicodeScript.HAN)?"zh":text.codePoints().anyMatch(c->Character.UnicodeScript.of(c)==Character.UnicodeScript.LATIN)?"en":"auto";}
     public static boolean language(String s){return java.util.Arrays.asList(LANGUAGES).contains(s);}
     static boolean compatible(AsrModels.Pack p,String lang){
         if(p.id.startsWith("sensevoice"))return !"vi".equals(lang);
-        if(p.id.contains("-zh-en-"))return "zh".equals(lang)||"en".equals(lang);
+        if(p.id.contains("-zh-en-"))return "auto".equals(lang)||"zh".equals(lang)||"en".equals(lang);
         return p.id.contains("-zh-")?"zh".equals(lang):p.id.contains("-ko-")&&"ko".equals(lang);
     }
 }

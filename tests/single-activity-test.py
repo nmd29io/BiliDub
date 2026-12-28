@@ -197,7 +197,7 @@ assert 'setFrameBounds(videoRoot,vp)' in overlay
 print('PASS nonblocking exact-generation retirement, watchdog transition gate, stable PiP bounds and layout')
 
 assert 'pipMode=host.isInPictureInPictureMode();pipWasVisible=pipMode' in overlay
-assert 'status.setText(session.ready()?"":"Đang mở video…")' in overlay
+assert 'status.setContentDescription(session.ready()?null:"Đang mở video")' in overlay
 assert 'time.setText(stamp(session.position())+' in overlay
 assert overlay.index('if(pipChromeHidden())hidePipChrome();\n        if(newShell)host.mountPlayer(shell);')>0
 assert 'lifecycleTrace("destroy config="+isChangingConfigurations()' in main
@@ -257,7 +257,7 @@ print('PASS review 106 independent layout preferences, shared previews, logical 
 # Review 8: tabs live outside the scrolling list, only body transitions; history piggybacks on sampling.
 tabs=(java/'PlayerContentTabs.java').read_text()
 recorder=(java/'HistoryRecorder.java').read_text();sync=(java/'HistorySync.java').read_text();historyApi=(java/'BiliHistoryApi.java').read_text()
-assert 'new TabLayout(' in tabs and 'dp(48)' in tabs and 'bar.setScrollPosition(' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
+assert 'new TabLayout(' in tabs and 'COMPACT_TAB' in tabs and 'bar.setScrollPosition(' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
 assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(active+' in tabs
 assert 'new View[]{info,comments,transcript}' in tabs and 'hasSeries?seriesBody:null' in overlay
 assert 'shell.addView(sheet' in overlay and 'contentTabs.barVisible(inline||fullscreenPanel)' in overlay

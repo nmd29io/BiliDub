@@ -67,13 +67,13 @@ public final class PlatformVideoPanel {
         view=new LinearLayout(host);view.setOrientation(1);view.setBackgroundColor(UiStyle.bg(host));
         if(heading==null){heading=new LinearLayout(host);heading.setGravity(Gravity.CENTER_VERTICAL);view.addView(heading);}
         LinearLayout footer=new LinearLayout(host);footer.setOrientation(1);
-        status=new TextView(host);status.setTextSize(related?12:13);status.setPadding(dp(5),dp(6),dp(5),dp(6));
+        status=new TextView(host);status.setTextSize(related?12:13);status.setPadding(dp(8),dp(3),dp(5),dp(3));status.setTextColor(UiStyle.secondary(host));
         if(related)footer.addView(status);else heading.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout buttons=new LinearLayout(host);
         refresh=button("Làm mới",()->load(true));more=button("Tải thêm",()->load(retry?retryReset:false));more.setVisibility(View.GONE);
         buttons.addView(refresh);buttons.addView(more);footer.addView(buttons);
         adapter=new PlatformVideoRows(host,rows,related?VideoRows.RELATED:biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?VideoRows.HISTORY:VideoRows.EXPLORE,this::accountScope,i->{if(active&&scope.equals(accountScope())&&i>=0&&i<rows.size())select.accept(rows.get(i));},this::rowOptions);
-        list=new StreamList(host,adapter,header,footer,null);list.setNestedScrollingEnabled(true);adapter.attach(list);
+        list=new StreamList(host,adapter,header,footer,null);list.setNestedScrollingEnabled(true);list.setPadding(dp(UiStyle.COMPACT_GUTTER),0,dp(UiStyle.COMPACT_GUTTER),0);list.setClipToPadding(false);adapter.attach(list);
         layout=adapter.chooser(related?"Video liên quan":biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?"Thư viện":"Khám phá");heading.addView(layout,new LinearLayout.LayoutParams(dp(44),dp(44)));
         folderButton=biliMode==CatalogMode.SAVED?button("Thư mục ▾",this::chooseFolder):null;
         if(folderButton!=null){folderButton.setEnabled(false);view.addView(folderButton);}
@@ -128,8 +128,8 @@ public final class PlatformVideoPanel {
         }).setNegativeButton("Đóng",null).show();
     }
     public CatalogMode mode(){return mode;}
-    public void message(String text){status.setText(text);}
-    public void inset(int px){list.setClipToPadding(false);list.setPadding(0,0,0,px);}
+    public void message(String text){UiStyle.status(status,text);}
+    public void inset(int px){list.setClipToPadding(false);list.setPadding(dp(UiStyle.COMPACT_GUTTER),0,dp(UiStyle.COMPACT_GUTTER),px);}
     public void select(CatalogMode value,String text){
         if(closed||related||biliMode!=null||!channelId.isEmpty())return;
         boolean changed=prepareScope();if(!changed&&mode==value&&java.util.Objects.equals(query,text)){if(active&&!loaded&&job==null&&!restoring)restoreOrLoad();return;}remember();clear();mode=value;query=text;updateLayout();

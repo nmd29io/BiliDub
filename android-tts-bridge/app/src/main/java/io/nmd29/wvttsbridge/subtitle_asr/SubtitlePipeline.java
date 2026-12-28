@@ -94,6 +94,14 @@ public final class SubtitlePipeline {
             }
         },"asr-retry").start();
     }
+    public void reconfigureAsr(NativeMedia media){
+        if(subtitleJob!=null||media.isWeb&&(!"file".equals(media.webFormat)||media.duration<=0))return;
+        if(asrJob!=null){asrJob.close();asrJob=null;}
+        if(playback.stopAsr(media.id))media.hasSubtitles=false;
+        if(media.hasSubtitles)return;
+        media.subtitlePending=false;media.asrRetryable=false;media.asrStage="";media.subtitleError="";
+        startAsr(media);
+    }
     public void startAsr(NativeMedia expected){
         AsrConfig cfg=AsrConfig.read(app);
         if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles){if(expected.asrRetryable){expected.asrRetryable=false;expected.subtitleError="ASR · đang tắt hoặc ngôn ngữ không hợp lệ";}if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}

@@ -6,12 +6,12 @@ import android.widget.Button;
 
 /** Lightweight, resolution-independent native Android icons without external dependencies. */
 public final class PlayerIconButton extends Button {
-    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17;
+    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private int icon;private boolean crossed;
     public PlayerIconButton(Context c,int icon,String description){super(c);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
-    void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
+    public void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
     private void line(Canvas c,float x,float y,float a,float b){c.drawLine(x,y,a,b,paint);}
     private void path(Canvas c,float... points){Path p=new Path();p.moveTo(points[0],points[1]);for(int i=2;i<points.length;i+=2)p.lineTo(points[i],points[i+1]);c.drawPath(p,paint);}
     @Override protected void onDraw(Canvas c){
@@ -28,6 +28,8 @@ public final class PlayerIconButton extends Button {
                 path(c,13,21,17.5f,11,22,21);line(c,15,17,20,17);break;
             case CAPTIONS:
                 c.drawRoundRect(2.5f,5,21.5f,19,2,2,paint);path(c,9,9,6,9,6,15,9,15);path(c,17,9,14,9,14,15,17,15);break;
+            case MIC:c.drawRoundRect(9,3,15,15,3,3,paint);c.drawArc(5,6,19,20,0,180,false,paint);line(c,12,20,12,23);break;
+            case REFRESH:c.drawArc(4,4,20,20,40,300,false,paint);path(c,20,3,20,10,13,10);break;
             case VOLUME:
                 path(c,3,9,7,9,12,5,12,19,7,15,3,15,3,9);c.drawArc(9,7,19,17,-55,110,false,paint);c.drawArc(7,3,23,21,-53,106,false,paint);break;
             case EXPAND:

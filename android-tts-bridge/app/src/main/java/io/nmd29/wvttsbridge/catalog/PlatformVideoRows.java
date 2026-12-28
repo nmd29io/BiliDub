@@ -22,7 +22,7 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     private final Supplier<String> accountScope;
     private final AutoCloseable events;
     private final Map<String,String> translated=new HashMap<>();
-    private final Set<String> attempted=new HashSet<>();
+    private final Set<String> attempted=new HashSet<>(),manualShown=new HashSet<>(),requested=new LinkedHashSet<>();
     private TitleRepository.Job job;
     private String profile="",scope="";
     private long epoch=-1;
@@ -43,8 +43,8 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     @Override public boolean hasStableIds(){return false;}
     public long stableId(int i){return rows.get(i).key().hashCode();}
     public String title(int i){VideoListItem r=rows.get(i);return shownTitle(r,translation(i));}
-    private String translation(int i){return TitleRepository.enabled(host)?translated.get(rows.get(i).key()):null;}
-    void bindToggle(int i,TextView link){titleAction(link,rows.get(i),translation(i));}
+    private String translation(int i){String key=rows.get(i).titleId();return TitleRepository.enabled(host)||manualShown.contains(key)?translated.get(key):null;}
+    protected void bindToggle(int i,TextView link){VideoListItem row=rows.get(i);String key=row.titleId();titleAction(link,row,translation(i),TitleRepository.needsTranslation(row),requested.contains(key),()->{manualShown.add(key);if(!translated.containsKey(key)){requested.add(key);attempted.remove(key);}notifyDataSetChanged();translate();});}
     int subtitleState(int i){return VideoRows.EXPLORE.equals(preference)?SubtitleStatus.state(accountScope.get(),rows.get(i)):-1;}
     public String detail(int i){return rows.get(i).detail();}
     boolean hasCoverSlot(int i){return !rows.get(i).url().isEmpty();}
@@ -60,21 +60,22 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     }
     private void sync(){
         String next=TitleRepository.profile(host),session=accountScope.get();long currentEpoch=FeedCache.epoch();
-        if(!next.equals(profile)||!session.equals(scope)||epoch!=currentEpoch){cancel();translated.clear();attempted.clear();profile=next;scope=session;epoch=currentEpoch;}
+        if(!next.equals(profile)||!session.equals(scope)||epoch!=currentEpoch){cancel();translated.clear();attempted.clear();manualShown.clear();requested.clear();profile=next;scope=session;epoch=currentEpoch;}
     }
-    void reset(){cancel();translated.clear();attempted.clear();notifyDataSetChanged();}
-    void rowsChanged(){notifyDataSetChanged();translate();}
+    void reset(){cancel();translated.clear();attempted.clear();manualShown.clear();requested.clear();notifyDataSetChanged();}
+    void rowsChanged(){Set<String> keys=new HashSet<>();for(VideoListItem row:rows)keys.add(row.titleId());requested.retainAll(keys);manualShown.retainAll(keys);notifyDataSetChanged();translate();}
     private void cancel(){if(job!=null){job.cancel();job=null;}}
     private void translate(){
-        if(closed||!active||!validScope()||job!=null||!TitleRepository.enabled(host))return;
+        if(closed||!active||!validScope()||job!=null||(!TitleRepository.enabled(host)&&requested.isEmpty()))return;
         List<VideoListItem> pending=new ArrayList<>();
-        for(VideoListItem row:rows)if(TitleRepository.needsTranslation(row)&&!translated.containsKey(row.key())&&!attempted.contains(row.key()))pending.add(row);
+        boolean manual=!requested.isEmpty();
+        for(VideoListItem row:rows)if(TitleRepository.needsTranslation(row)&&!translated.containsKey(row.titleId())&&(manual?requested.contains(row.titleId()):!attempted.contains(row.titleId())))pending.add(row);
         if(pending.isEmpty())return;
-        final TitleRepository.Job task=new TitleRepository.Job();job=task;
+        final TitleRepository.Job task=new TitleRepository.Job(manual);job=task;
         new Thread(()->task.run(host.getApplicationContext(),pending,new TitleRepository.Result(){
             public void batch(Map<String,String> values){host.runOnUiThread(()->{if(!closed&&active&&job==task&&validScope()){translated.putAll(values);notifyDataSetChanged();}});}
-            public void done(String error){host.runOnUiThread(()->{if(closed||!active||job!=task||!validScope())return;job=null;for(VideoListItem row:pending)attempted.add(row.key());if(error.isEmpty())translate();});}
+            public void done(String error){host.runOnUiThread(()->{if(closed||!active||job!=task||!validScope())return;job=null;for(VideoListItem row:pending){attempted.add(row.titleId());requested.remove(row.titleId());}notifyDataSetChanged();if(error.isEmpty()||!requested.isEmpty())translate();});}
         }),"platform-titles").start();
     }
-    public void close(){closed=true;cancel();AppEvents.forget(events);translated.clear();attempted.clear();}
+    public void close(){closed=true;cancel();AppEvents.forget(events);translated.clear();attempted.clear();manualShown.clear();requested.clear();}
 }

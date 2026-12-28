@@ -37,7 +37,7 @@ public final class CommunityPanel {
     private boolean loaded,loading,closed,hasMore=true,newest,retryReset;
     private final Handler ui=new Handler(Looper.getMainLooper());private boolean active,autoTranslate=true,translating;
     private java.util.function.BooleanSupplier translationAllowed=()->true;
-    private final Map<String,String> translated=new HashMap<>();private final Set<String> originals=new HashSet<>(),attempted=new HashSet<>();
+    private final Map<String,String> translated=new HashMap<>();private final Set<String> originals=new HashSet<>(),attempted=new HashSet<>(),manualShown=new HashSet<>(),requested=new LinkedHashSet<>();
     private String translationProfile="",pendingComment="";private volatile int translationGeneration;private volatile Softsub commentSource;
     private final Runnable translationTick=this::translateVisible;
     public CommunityPanel(Activity a,PlayerMediaView media){
@@ -47,9 +47,8 @@ public final class CommunityPanel {
         LinearLayout bar=new LinearLayout(a);bar.setGravity(Gravity.CENTER_VERTICAL);
         status=new TextView(a);status.setTextSize(12);status.setPadding(dp(8),0,dp(4),0);bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         sort=button("Nổi bật",()->{newest=!newest;sortLabel();resetAndLoad();});if(!isX)bar.addView(sort,new LinearLayout.LayoutParams(-2,dp(42)));
-        refresh=button("Làm mới",this::resetAndLoad);bar.addView(refresh,new LinearLayout.LayoutParams(-2,dp(42)));
-        view.addView(bar);
-        {android.widget.CompoundButton translate=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));translate.setText("Tự dịch");translate.setChecked(true);translate.setOnCheckedChangeListener((b,v)->{autoTranslate=v;cancelTranslation();attempted.clear();adapter.notifyDataSetChanged();scheduleTranslation();});view.addView(translate,new LinearLayout.LayoutParams(-1,dp(36)));}
+        refresh=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.REFRESH,"Làm mới bình luận");refresh.setTextColor(UiStyle.accent(a));refresh.setBackgroundColor(android.graphics.Color.TRANSPARENT);refresh.setOnClickListener(v->resetAndLoad());bar.addView(refresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        {io.nmd29.wvttsbridge.player_ui.PlayerIconButton translate=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.TRANSLATE,"Tự dịch bình luận");translate.setTextColor(UiStyle.accent(a));translate.setBackgroundColor(android.graphics.Color.TRANSPARENT);translate.setOnClickListener(v->{autoTranslate=!autoTranslate;translate.setAlpha(autoTranslate?1f:.65f);translate.crossed(!autoTranslate);translate.setContentDescription(autoTranslate?"Tắt tự dịch bình luận":"Bật tự dịch bình luận");cancelTranslation();attempted.clear();adapter.notifyDataSetChanged();scheduleTranslation();});bar.addView(translate,new LinearLayout.LayoutParams(dp(44),dp(44)));}view.addView(bar);
         more=button("Tải thêm",()->load(retryReset));
         list=new StreamList(a,adapter,more,null);
         view.addView(list,new LinearLayout.LayoutParams(-1,0,1));more.setVisibility(View.GONE);
@@ -65,7 +64,7 @@ public final class CommunityPanel {
     private static void closeJob(AutoCloseable source){if(source!=null)try{source.close();}catch(Exception ignored){}}
     private void cancel(){generation++;closeJob(job);job=null;loading=false;}
     public View contentList(){return list;}
-    private void reset(){cancel();cancelTranslation();translated.clear();originals.clear();attempted.clear();loaded=false;rows.clear();seen.clear();page=0;cursor="";hasMore=true;retryReset=false;refresh.setEnabled(true);sort.setEnabled(true);more.setEnabled(true);adapter.notifyDataSetChanged();more.setVisibility(View.GONE);}
+    private void reset(){cancel();cancelTranslation();translated.clear();originals.clear();attempted.clear();manualShown.clear();requested.clear();loaded=false;rows.clear();seen.clear();page=0;cursor="";hasMore=true;retryReset=false;refresh.setEnabled(true);sort.setEnabled(true);more.setEnabled(true);adapter.notifyDataSetChanged();more.setVisibility(View.GONE);}
     public void show(){
         if(closed)return;active=true;String next=accountScope();
         if(!scope.equals(next)){scope=next;reset();}
@@ -78,7 +77,7 @@ public final class CommunityPanel {
         if(id==null||!id.matches("[1-9][0-9]{0,19}")){status.setText("Chưa có dữ liệu");refresh.setEnabled(false);return;}
         if(isX&&!catalog.signedIn()){status.setText("Đăng nhập X trong Cài đặt hoặc Khám phá để xem bình luận.");loaded=true;return;}
         final int token=++generation,next=reset?1:page+1;final String offset=reset?"":cursor;final boolean latest=newest;
-        loading=true;refresh.setEnabled(false);sort.setEnabled(false);more.setEnabled(false);status.setText("Đang tải…");
+        loading=true;refresh.setEnabled(false);sort.setEnabled(false);more.setEnabled(false);UiStyle.status(status,"Đang tải…");
         final CatalogPort source;
         try{source=catalog.open();}
         catch(Exception e){finish();status.setText("X · không đọc được phiên · đăng nhập lại");return;}
@@ -111,7 +110,7 @@ public final class CommunityPanel {
         if(!scope.equals(accountScope())){finish();reset();return false;}
         return true;
     }
-    private void finish(){loading=false;job=null;refresh.setEnabled(true);sort.setEnabled(true);}
+    private void finish(){UiStyle.busy(status,false,"");loading=false;job=null;refresh.setEnabled(true);sort.setEnabled(true);}
     public void setTranslationAllowed(java.util.function.BooleanSupplier allowed){translationAllowed=allowed;}
     public void active(boolean value){
         if(!scope.equals(accountScope())){scope=accountScope();reset();active=false;}
@@ -121,27 +120,29 @@ public final class CommunityPanel {
         else {cancelTranslation();if(loading){cancel();finish();retryReset=!loaded;more.setText("Thử lại");more.setEnabled(true);more.setVisibility(View.VISIBLE);}}
     }
     private void cancelTranslation(){translationGeneration++;ui.removeCallbacks(translationTick);Softsub s=commentSource;if(s!=null)s.stop();commentSource=null;translating=false;if(!pendingComment.isEmpty())attempted.remove(pendingComment);pendingComment="";}
-    private void scheduleTranslation(){if(active&&autoTranslate&&!closed){ui.removeCallbacks(translationTick);ui.postDelayed(translationTick,350);}}
+    private void scheduleTranslation(){if(active&&(autoTranslate||!requested.isEmpty())&&!closed){ui.removeCallbacks(translationTick);ui.postDelayed(translationTick,350);}}
     private void translateVisible(){
-        if(closed||!active||!autoTranslate||!view.isShown()||translating||!scope.equals(accountScope()))return;
+        if(closed||!active||(!autoTranslate&&requested.isEmpty())||!view.isShown()||translating||!scope.equals(accountScope()))return;
         if(!translationAllowed.getAsBoolean()){ui.postDelayed(translationTick,750);return;}
         String profile=TitleRepository.profile(a);if(!profile.equals(translationProfile)){translationProfile=profile;translated.clear();attempted.clear();originals.clear();adapter.notifyDataSetChanged();}
         CatalogPort.Comment target=null;
-        for(int i=Math.max(0,list.first());i<=list.last()&&i<rows.size();i++){
+        boolean manual=!requested.isEmpty();
+        if(manual){for(CatalogPort.Comment r:rows)if(requested.contains(r.id)){target=r;break;}}
+        else for(int i=Math.max(0,list.first());i<=list.last()&&i<rows.size();i++){
             CatalogPort.Comment r=(CatalogPort.Comment)rows.get(i);if(!attempted.contains(r.id)&&!translated.containsKey(r.id)&&TitleRepository.needsTranslation(r.message,isX)&&r.message.length()<=1800){target=r;break;}
         }
         if(target==null)return;
         final CatalogPort.Comment row=target;final int token=translationGeneration;final long epoch=FeedCache.epoch();final String scoped=scope,profileKey=profile;
         attempted.add(row.id);pendingComment=row.id;translating=true;
         new Thread(()->{String result=null;Softsub source=null;
-            try{Settings config=Settings.load(a.getFilesDir());if(!config.translate||!TitleRepository.supported(config,row.message,isX))return;
+            try{Settings config=manual?Settings.manual(a.getFilesDir()):Settings.load(a.getFilesDir());if(!config.translate||!TitleRepository.supported(config,row.message,isX))return;
                 String key=CueContext.hash("community-comment-v1",scoped,profileKey,row.message);result=FeedCache.title(a,key);
                 if(result==null){if(token!=translationGeneration)return;String secret=ApiSecret.read(a,config);source=new Softsub(config,secret);commentSource=source;if(token!=translationGeneration)return;
                     result=source.comments(new JSONArray().put(row.message)).getString(0).trim();if(result.isEmpty()||result.length()>4000)result=null;
                     if(result!=null&&FeedCache.usable(epoch))FeedCache.title(a,key,result,epoch);}
             }catch(Exception e){BridgeLog.add("Dịch bình luận · "+e.getClass().getSimpleName());}
-            finally{if(source!=null)source.stop();final String value=result;ui.post(()->{if(token!=translationGeneration||closed)return;commentSource=null;translating=false;pendingComment="";
-                if(value!=null&&scope.equals(scoped)&&scope.equals(accountScope())&&FeedCache.usable(epoch)&&profileKey.equals(TitleRepository.profile(a))){translated.put(row.id,value);adapter.notifyDataSetChanged();}scheduleTranslation();});}
+            finally{if(source!=null)source.stop();final String value=result;ui.post(()->{if(token!=translationGeneration||closed)return;commentSource=null;translating=false;pendingComment="";requested.remove(row.id);
+                if(value!=null&&scope.equals(scoped)&&scope.equals(accountScope())&&FeedCache.usable(epoch)&&profileKey.equals(TitleRepository.profile(a))){translated.put(row.id,value);}adapter.notifyDataSetChanged();scheduleTranslation();});}
         },"bilidub-comment-translation").start();
     }
     public void close(){closed=true;cancel();cancelTranslation();}
@@ -151,17 +152,17 @@ public final class CommunityPanel {
         public long getItemId(int i){return i;}
         public View getView(int i,View old,ViewGroup parent){
                 LinearLayout row;
-                if(old==null){row=new LinearLayout(a);row.setOrientation(1);row.setPadding(dp(16),dp(14),dp(16),dp(14));for(int n=0;n<4;n++){TextView t=new TextView(a);t.setTextSize(n==1?16:13);
+                if(old==null){row=new LinearLayout(a);row.setOrientation(1);row.setPadding(dp(12),dp(8),dp(12),dp(8));for(int n=0;n<4;n++){TextView t=new TextView(a);t.setTextSize(n==1?14:12);
                     if(n==0){t.setTypeface(null,android.graphics.Typeface.BOLD);t.setTextColor(UiStyle.accent(a));}
                     if(n==1)t.setLineSpacing(dp(3),1);
                     if(n==2)t.setAlpha(.72f);
-                    if(n==3){t.setMinHeight(dp(44));t.setGravity(Gravity.CENTER_VERTICAL);}
+                    if(n==3){t.setMinHeight(dp(32));t.setGravity(Gravity.CENTER_VERTICAL);}
                     if(n<2)TextActions.bind(a,t);t.setPadding(0,n==0?0:dp(4),0,0);row.addView(t);}}else row=(LinearLayout)old;
                 CatalogPort.Comment r=(CatalogPort.Comment)rows.get(i);
                 ((TextView)row.getChildAt(0)).setText(r.user);
-                String translatedText=autoTranslate?translated.get(r.id):null;boolean original=originals.contains(r.id);
+                String translatedText=autoTranslate||manualShown.contains(r.id)?translated.get(r.id):null;boolean original=originals.contains(r.id);
                 ((TextView)row.getChildAt(1)).setText(translatedText!=null&&!original?translatedText:r.message);
-                TextView switchText=(TextView)row.getChildAt(3);switchText.setTextColor(UiStyle.accent(a));switchText.setText(original?"Xem bản dịch":"Xem bản gốc");switchText.setVisibility(translatedText==null?View.GONE:View.VISIBLE);switchText.setOnClickListener(v->{if(!originals.add(r.id))originals.remove(r.id);notifyDataSetChanged();});
+                TextView switchText=(TextView)row.getChildAt(3);switchText.setTextColor(UiStyle.accent(a));boolean eligible=TitleRepository.needsTranslation(r.message,isX)&&r.message.length()<=1800;boolean pending=requested.contains(r.id);UiStyle.busy(switchText,pending,"Đang dịch bình luận");switchText.setText(pending?"":translatedText==null?"Dịch":original?"Bản dịch":"Bản gốc");switchText.setVisibility(eligible||translatedText!=null?View.VISIBLE:View.GONE);switchText.setOnClickListener(v->{if(translatedText==null){manualShown.add(r.id);if(!translated.containsKey(r.id)){requested.add(r.id);attempted.remove(r.id);}originals.remove(r.id);scheduleTranslation();}else if(!originals.add(r.id))originals.remove(r.id);notifyDataSetChanged();});
                 String date=r.time>0?new java.text.SimpleDateFormat("d/M/yyyy",Locale.ROOT).format(new Date(r.time*1000))+" · ":"";
                 TextView stats=(TextView)row.getChildAt(2);stats.setVisibility(r.likes<0?View.GONE:View.VISIBLE);stats.setText(date+r.likes+" thích"+(r.replies>0?" · "+r.replies+" trả lời":""));
                 return row;

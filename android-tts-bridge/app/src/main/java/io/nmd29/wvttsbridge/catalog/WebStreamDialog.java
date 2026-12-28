@@ -55,13 +55,13 @@ public final class WebStreamDialog {
         inherited.clear();inherited.addAll(map.values());return new WebStreamResolver.Page(p.item,new ArrayList<>(inherited),p.candidates,p.frames,p.referrers,p.details);
     }
     private void discover(WebVideoMetadata.Item next){
-        cancel();item=next;dialog.setTitle(next.title);choices.removeAllViews();status.setText(next.detail()+"\n"+next.description+"\n\nĐang tìm danh sách tập và media…");
+        cancel();item=next;dialog.setTitle(next.title);choices.removeAllViews();UiStyle.status(status,next.detail()+"\n"+next.description+"\n\nĐang tìm danh sách tập và media…");
         final WebStreamResolver resolver=new WebStreamResolver();job=resolver;final long ticket=generation;
         new Thread(()->{try(WebStreamResolver r=resolver){WebStreamResolver.Page p=r.discover(next);ui.post(()->{if(current(ticket)){job=null;page=merged(p);item=page.item;render("");}});}catch(Exception e){ui.post(()->{if(current(ticket)){job=null;page=merged(new WebStreamResolver.Page(next,Collections.emptyList(),next.media.isEmpty()?Collections.emptyList():Collections.singletonList(next.media),Collections.emptyList()));render("Không đọc được HTML · thử phát hiện qua WebView.");}});}},"web-discover").start();
     }
     private boolean current(long ticket){return !closed&&generation==ticket&&!host.isDestroyed();}
     private void render(String message){
-        dialog.setTitle(item.title);status.setText(item.detail()+"\n"+item.description+"\n\n"+(message.isEmpty()?"Chọn tập hoặc luồng media công khai.":message));choices.removeAllViews();
+        dialog.setTitle(item.title);UiStyle.status(status,item.detail()+"\n"+item.description+"\n\n"+(message.isEmpty()?"Chọn tập hoặc luồng media công khai.":message));choices.removeAllViews();
         if(!page.episodes.isEmpty()){
             ArrayList<WebStreamResolver.Episode> eps=new ArrayList<>(page.episodes);choices.addView(button("Danh sách tập ("+eps.size()+")",()->{
                 String[] labels=new String[eps.size()];for(int i=0;i<labels.length;i++)labels[i]=eps.get(i).title+(eps.get(i).page.equals(item.page)?" · hiện tại":"");
@@ -75,7 +75,7 @@ public final class WebStreamDialog {
     private void validate(String candidate){validate(candidate,page.referrer(candidate),page.kind(candidate));}
     private void validate(String candidate,String referrer,String kind){
         cancel();final long ticket=generation;final WebStreamResolver resolver=new WebStreamResolver();job=resolver;final WebStreamResolver.Page target=page;
-        choices.removeAllViews();status.setText("Đang kiểm tra media công khai, VOD và định dạng…");
+        choices.removeAllViews();UiStyle.status(status,"Đang kiểm tra media công khai, VOD và định dạng…");
         new Thread(()->{try(WebStreamResolver r=resolver){WebStreamResolver.Prepared prepared=r.validate(target,candidate,referrer,kind);ui.post(()->{
             if(!current(ticket))return;job=null;WebStreamResolver.remember(prepared);dialog.dismiss();open.accept(VideoOpenRequest.open(prepared.page));
         });}catch(Exception e){ui.post(()->{if(current(ticket)){job=null;render("Không mở được media · "+(e instanceof java.io.IOException?e.getMessage():"định dạng không hỗ trợ"));}});}},"web-validate").start();

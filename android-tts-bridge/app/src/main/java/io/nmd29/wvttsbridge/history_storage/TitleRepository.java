@@ -19,7 +19,7 @@ public final class TitleRepository {
     public static final String PREF="feedTranslateTitles";
     public static boolean enabled(Context c){return TtsChoices.prefs(c).getBoolean(PREF,true);}
     public static void setEnabled(Context c,boolean value){TtsChoices.prefs(c).edit().putBoolean(PREF,value).apply();AppEvents.publish(AppEvents.Change.TITLES);}
-    public static String profile(Context c){try{return Settings.load(c.getFilesDir()).cacheProfile();}catch(Exception e){return "";}}
+    public static String profile(Context c){try{return Settings.manual(c.getFilesDir()).cacheProfile();}catch(Exception e){return "";}}
     public interface Result {void batch(Map<String,String> translated);void done(String error);}
     private static final LinkedHashMap<String,String> cache=new LinkedHashMap<>(128,.75f,true);
     private static final SingleFlight<String,String> flights=new SingleFlight<>();
@@ -41,13 +41,14 @@ public final class TitleRepository {
     }
     public static final class Job {
         private volatile boolean canceled;
+        private final boolean manual;public Job(){this(false);}public Job(boolean manual){this.manual=manual;}
         public void cancel(){canceled=true;}
-        private boolean valid(Context c,long epoch,long revision){return !canceled&&FeedCache.usable(epoch)&&enabled(c)&&revision==AppEvents.titleRevision();}
+        private boolean valid(Context c,long epoch,long revision){return !canceled&&FeedCache.usable(epoch)&&(manual||enabled(c))&&revision==AppEvents.titleRevision();}
         public void run(Context c,List<? extends TitleRef> rows,Result result){
             final long epoch=FeedCache.epoch(),revision=AppEvents.titleRevision();
             Softsub source=null;String failure="";try{
-                Settings config=Settings.load(c.getFilesDir());
-                if(!enabled(c))return;if(!config.translate)throw new IOException("Bộ dịch đang tắt");
+                Settings config=manual?Settings.manual(c.getFilesDir()):Settings.load(c.getFilesDir());
+                if(!manual&&!enabled(c))return;if(!config.translate)throw new IOException("Bộ dịch đang tắt");
                 int size=Math.max(1,Math.min(6,config.batch));
                 for(int start=0;start<rows.size()&&valid(c,epoch,revision);start+=size){
                     List<Pending> claims=new ArrayList<>(),misses=new ArrayList<>();

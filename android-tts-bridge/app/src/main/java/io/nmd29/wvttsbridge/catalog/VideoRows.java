@@ -31,16 +31,21 @@ public abstract class VideoRows extends BaseAdapter {
     public abstract Object entry(int i);
     public abstract long stableId(int i);
     private final java.util.Set<String> originals=new java.util.HashSet<>();
-    void bindToggle(int i,TextView link){}
-    final void titleAction(TextView link,VideoListItem item,String translated){
-        boolean show=translated!=null&&!item.title().equals(translated);
-        link.setVisibility(show?View.VISIBLE:View.GONE);
-        link.setText(originals.contains(item.key())?"Xem bản dịch":"Xem bản gốc");
-        link.setOnClickListener(v->{if(!originals.add(item.key()))originals.remove(item.key());notifyDataSetChanged();});
+    protected void bindToggle(int i,TextView link){}
+    final void titleAction(TextView link,VideoListItem item,String translated){titleAction(link,item,translated,false,false,null);}
+    final void titleAction(TextView link,VideoListItem item,String translated,boolean eligible,boolean loading,Runnable request){titleAction(link,item.key(),item.title(),translated,eligible,loading,request);}
+    protected final void titleAction(TextView link,String key,String original,String translated,boolean eligible,boolean loading,Runnable request){
+        boolean show=translated!=null&&!original.equals(translated);
+        link.setVisibility(show||eligible?View.VISIBLE:View.GONE);
+        link.setText(loading?"":show?(originals.contains(key)?"Dịch":"Gốc"):"Dịch");
+        UiStyle.busy(link,loading,"Đang dịch tiêu đề");
+        if(!loading)link.setContentDescription(show?(originals.contains(key)?"Xem bản dịch":"Xem bản gốc"):"Dịch tiêu đề này");
+        link.setEnabled(!loading);link.setOnClickListener(v->{if(show){if(!originals.add(key))originals.remove(key);notifyDataSetChanged();}else if(request!=null){originals.remove(key);request.run();}});
     }
     final String shownTitle(VideoListItem item,String translation){
-        return translation==null||originals.contains(item.key())?item.title():translation;
+        return shownTitle(item.key(),item.title(),translation);
     }
+    protected final String shownTitle(String key,String original,String translation){return translation==null||originals.contains(key)?original:translation;}
     public abstract String title(int i);
     public abstract String detail(int i);
     public abstract void cover(int i,ImageView image);
@@ -129,7 +134,7 @@ public abstract class VideoRows extends BaseAdapter {
         final VideoLayout mode;
         Row(VideoLayout mode){
             super(host);this.mode=mode;setGravity(Gravity.TOP);setOrientation(HORIZONTAL);
-            for(int i=0;i<mode.columns;i++){Card card=new Card(mode);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);if(i>0)params.leftMargin=dp(8);params.bottomMargin=dp(10);addView(card,params);}
+            for(int i=0;i<mode.columns;i++){Card card=new Card(mode);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);if(i>0)params.leftMargin=dp(8);params.bottomMargin=dp(8);addView(card,params);}
         }
     }
     private final class Card extends LinearLayout {
@@ -137,8 +142,8 @@ public abstract class VideoRows extends BaseAdapter {
         Card(VideoLayout mode){
             super(host);boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
-            setBackground(UiStyle.ripple(host,UiStyle.surface(host),18));setClipToOutline(true);
-            if(horizontal)setPadding(dp(6),dp(6),dp(6),dp(6));
+            setBackground(UiStyle.ripple(host,android.graphics.Color.TRANSPARENT,12));setClipToOutline(true);
+            if(horizontal)setPadding(0,dp(4),0,dp(4));
             image=horizontal?new ImageView(host):new AspectCover(host);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
             coverFrame=new FrameLayout(host);
@@ -157,11 +162,12 @@ public abstract class VideoRows extends BaseAdapter {
                 coverFrame.addView(watched,new FrameLayout.LayoutParams(-1,dp(4),Gravity.BOTTOM));
             }else watched=null;
             addView(coverFrame,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
-            LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(dp(10),horizontal?0:dp(10),dp(9),horizontal?0:dp(10));
+            LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(dp(8),horizontal?0:dp(6),dp(4),0);
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
-            title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(2),1f);title.setTextSize(mode==VideoLayout.GRID?15:horizontal?titleSize:18);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:mode==VideoLayout.GRID?3:2);if(mode==VideoLayout.GRID)title.setLines(3);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
-            detail=new TextView(host);detail.setPadding(0,dp(4),0,0);detail.setTextSize(13);if(history)detail.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);detail.setMaxLines(2);if(mode==VideoLayout.GRID)detail.setLines(2);detail.setEllipsize(TextUtils.TruncateAt.END);detail.setAlpha(.76f);meta.addView(detail,new LinearLayout.LayoutParams(-1,-2));
-            toggle=new TextView(host);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(0,dp(8),dp(6),dp(8));toggle.setMinHeight(dp(40));toggle.setGravity(Gravity.CENTER_VERTICAL);meta.addView(toggle);
+            title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(1),1f);title.setTextColor(UiStyle.text(host));title.setTextSize(mode==VideoLayout.GRID?14:horizontal?titleSize:16);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
+            LinearLayout metaLine=new LinearLayout(host);metaLine.setGravity(Gravity.CENTER_VERTICAL);meta.addView(metaLine,new LinearLayout.LayoutParams(-1,dp(40)));
+            detail=new TextView(host);detail.setTextSize(12);detail.setTextColor(UiStyle.secondary(host));detail.setMaxLines(1);detail.setEllipsize(TextUtils.TruncateAt.END);metaLine.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
+            toggle=new TextView(host);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(dp(6),0,dp(6),0);toggle.setMinWidth(dp(44));toggle.setGravity(Gravity.CENTER);metaLine.addView(toggle,new LinearLayout.LayoutParams(-2,-1));
         }
         void subtitle(int state){
             subtitleBadge.setVisibility(state<0?View.GONE:View.VISIBLE);

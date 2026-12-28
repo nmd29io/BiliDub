@@ -60,6 +60,38 @@ public final class UiStyle {
     public static GradientDrawable rounded(Context c,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}
     public static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}
     public static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(ColorStateList.valueOf(dark(c)?0x3382d7ca:0x26146d63),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
+    public static final int COMPACT_GUTTER=8,COMPACT_NAV=64,COMPACT_TAB=40;
+    public static int text(Context c){return dark(c)?0xffe7e3e9:0xff24232a;}
+    public static int secondary(Context c){return dark(c)?0xffbdb7c2:0xff625e69;}
+    public static void avatar(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),100));v.setClipToOutline(true);}
+    public static String count(long n){
+        if(n<1000)return Long.toString(Math.max(0,n));
+        double scale=n>=1000000?1000000d:1000d;
+        java.text.DecimalFormat f=new java.text.DecimalFormat("0.#",java.text.DecimalFormatSymbols.getInstance(new java.util.Locale("vi","VN")));
+        return f.format(n/scale)+(scale==1000d?"K":"M");
+    }
+    public static void busy(TextView v,boolean loading,String description){
+        android.graphics.drawable.Drawable old=v.getCompoundDrawablesRelative()[0];
+        if(loading){
+            if(!(old instanceof androidx.swiperefreshlayout.widget.CircularProgressDrawable)){
+                androidx.swiperefreshlayout.widget.CircularProgressDrawable d=new androidx.swiperefreshlayout.widget.CircularProgressDrawable(v.getContext());
+                d.setColorSchemeColors(v.getCurrentTextColor());d.setStrokeWidth(dp(v.getContext(),2));d.setCenterRadius(dp(v.getContext(),7));d.setBounds(0,0,dp(v.getContext(),20),dp(v.getContext(),20));
+                v.setCompoundDrawablesRelative(d,null,null,null);v.setCompoundDrawablePadding(dp(v.getContext(),4));d.start();
+            }
+            v.setContentDescription(description);
+        }else if(old instanceof androidx.swiperefreshlayout.widget.CircularProgressDrawable){
+            ((androidx.swiperefreshlayout.widget.CircularProgressDrawable)old).stop();v.setCompoundDrawablesRelative(null,null,null,null);v.setContentDescription(null);
+        }
+    }
+    public static void status(TextView v,String message){
+        boolean loading=message.startsWith("Đang ")||message.startsWith("ASR · Đang ");
+        busy(v,loading,message);String text=loading?"":message;
+        if(!text.contentEquals(v.getText()))v.setText(text);
+    }
+    public static Button compactAction(Context c){
+        Button b=new Button(c);b.setAllCaps(false);b.setTextSize(13);b.setSingleLine(true);b.setEllipsize(android.text.TextUtils.TruncateAt.END);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);
+        b.setPadding(dp(c,6),0,dp(c,6),0);b.setBackground(ripple(c,surface(c),18));b.setTextColor(text(c));return b;
+    }
     public static Button action(Context c){
         return new com.google.android.material.button.MaterialButton(material(c),null,
             com.google.android.material.R.attr.materialButtonOutlinedStyle);

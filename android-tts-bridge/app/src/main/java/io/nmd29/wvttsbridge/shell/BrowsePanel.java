@@ -38,7 +38,7 @@ public final class BrowsePanel {
     private final com.google.android.material.bottomnavigation.BottomNavigationView navFrame;
     private final RecentShelf recent;
     private boolean syncingNav;
-    public int navHeight(){return navFrame.getHeight()>0?navFrame.getHeight():dp(72);}
+    public int navHeight(){return navFrame.getHeight()>0?navFrame.getHeight():dp(UiStyle.COMPACT_NAV);}
     private final String[] labels={"Khám phá","Theo dõi","Thư viện","Cá nhân"};
     private int page=EXPLORE;
     private int bottomInset;
@@ -59,8 +59,8 @@ public final class BrowsePanel {
         }
         view=new LinearLayout(a);view.setOrientation(1);
         view.setBackgroundColor(UiStyle.bg(a));
-        header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(4),dp(8),dp(4));
-        title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(20);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{if(page==EXPLORE||page==HISTORY||page==FOLLOWING)choosePlatform();});
+        header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(12),0,dp(8),0);
+        title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{if(page==EXPLORE||page==HISTORY||page==FOLLOWING)choosePlatform();});
         searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.focus();});searchBar=new LinearLayout(a);searchBar.setGravity(Gravity.CENTER_VERTICAL);
         searchBar.setBackground(UiStyle.ripple(a,UiStyle.surface(a),26));
         searchBar.addView(searchIcon,new LinearLayout.LayoutParams(dp(44),dp(48)));
@@ -71,7 +71,7 @@ public final class BrowsePanel {
         header.addView(gear,new LinearLayout.LayoutParams(dp(48),dp(48)));
         Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
         content=new FrameLayout(a);
-        scrollingHeader=new CollapsingHeaderLayout(a,header,content,dp(56));
+        scrollingHeader=new CollapsingHeaderLayout(a,header,content,dp(48));
         view.addView(scrollingHeader,new LinearLayout.LayoutParams(-1,0,1));
         navFrame=new com.google.android.material.bottomnavigation.BottomNavigationView(UiStyle.material(a));
         navFrame.setBackgroundColor(UiStyle.surface(a));
@@ -79,7 +79,7 @@ public final class BrowsePanel {
         navFrame.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
         for(int i=0;i<labels.length;i++)if(i!=HISTORY)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(new BottomTabIcon(a,i,UiStyle.accent(a)));
         navFrame.setOnItemSelectedListener(item->{if(!syncingNav)select(item.getItemId()-1);return true;});
-        view.addView(navFrame,new LinearLayout.LayoutParams(-1,-2));
+        view.addView(navFrame,new LinearLayout.LayoutParams(-1,dp(UiStyle.COMPACT_NAV)));
         recent=new RecentShelf(a,open,this::libraryPage);
         LinearLayout personalLibrary=new LinearLayout(a);personalLibrary.setOrientation(LinearLayout.VERTICAL);
         personalLibrary.addView(button("Thư viện",()->select(HISTORY)),new LinearLayout.LayoutParams(-1,dp(48)));
