@@ -72,7 +72,7 @@ public final class RecentShelf {
             image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
             FrameLayout cover=new FrameLayout(host);cover.addView(image,new FrameLayout.LayoutParams(-1,-1));
             badge=new io.nmd29.wvttsbridge.player_ui.SubtitleBadge(host);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,android.view.Gravity.BOTTOM|android.view.Gravity.START);bp.setMargins(dp(4),0,0,dp(4));cover.addView(badge,bp);card.addView(cover,new LinearLayout.LayoutParams(-1,dp(89)));
-            progress=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
+            progress=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(host));
             card.addView(progress,new LinearLayout.LayoutParams(-1,dp(5)));
             title=new TextView(host);title.setTextSize(14);title.setLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
             card.addView(title);

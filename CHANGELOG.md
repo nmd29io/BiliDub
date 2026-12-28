@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.18 · Build 158
+- Standardize quick menus, persistent player sheets, refresh, page swipes, tabs and collapsible headers on official Material/AndroidX components.
+- Native text selection actions, vector icon assets, Material settings sliders, switches, checkboxes and progress indicators, shared theme and AndroidX back/inset handling.
+- Remove obsolete UI engines and add native UI CI audit, AGENTS contract and updated module boundaries. MPV, speech runtime, data formats and signing configuration unchanged.
+
 ## 0.13.17 · Build 157
 - Validate DURL segment totals, retry playurl on timeline mismatch, construct validated MPV EDL and decode ASR per segment.
 - Unified CC/ASR source selection, per-track raw cache and exact cached-translation badge progress.

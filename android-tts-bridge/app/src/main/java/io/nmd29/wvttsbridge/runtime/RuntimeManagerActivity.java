@@ -1,5 +1,6 @@
 package io.nmd29.wvttsbridge.runtime;
 
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity;
 import io.nmd29.wvttsbridge.shell.MainActivity;
 import io.nmd29.wvttsbridge.playback.PlayerSessionAccess;
@@ -42,7 +43,7 @@ public final class RuntimeManagerActivity extends Activity {
         label(root,"Quản lý runtime",24);
         label(root,"Cài một lần, giữ lại khi cập nhật BiliDub.",14);
         status=label(root,"",14);status.setVisibility(View.GONE);
-        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);root.addView(progress);
+        progress=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(this));progress.setMax(100);root.addView(progress);
         cancel=button(root,"Hủy tác vụ",()->{if(task!=null){task.cancel();cancel.setEnabled(false);status.setText("Đang hủy…");}},false);
         for(RuntimeModule module:RuntimeModule.values()){
             divider(root);cards.put(module,new Card(root,module));
@@ -82,7 +83,7 @@ public final class RuntimeManagerActivity extends Activity {
     private void primaryAction(Card c){
         if(c.module.damaged()||!c.module.installed(this)){
             if(!safeMutation())return;
-            new AlertDialog.Builder(this).setTitle("Tải "+c.module.title+"?").setMessage("Dung lượng tải "+c.module.downloadSize+". Xác minh SHA-256 trước khi cài.").setPositiveButton("Tải",(d,i)->download(c)).setNegativeButton("Hủy",null).show();
+            UiDialogs.alert(this).setTitle("Tải "+c.module.title+"?").setMessage("Dung lượng tải "+c.module.downloadSize+". Xác minh SHA-256 trước khi cài.").setPositiveButton("Tải",(d,i)->download(c)).setNegativeButton("Hủy",null).show();
         }else run(c,"Đang kiểm tra…",j->c.module.verify(this),"Runtime hợp lệ",true,false);
     }
     private boolean safeMutation(){
@@ -91,10 +92,10 @@ public final class RuntimeManagerActivity extends Activity {
     }
     private void options(Card c){
         ArrayList<String> choices=new ArrayList<>();choices.add("Nhập gói ZIP");if(c.module.directory(this).exists())choices.add("Xóa runtime");
-        new AlertDialog.Builder(this).setTitle(c.module.title).setItems(choices.toArray(new String[0]),(d,i)->{
+        UiDialogs.menu(this).setTitle(c.module.title).setItems(choices.toArray(new String[0]),(d,i)->{
             if(!safeMutation())return;
             if(i==0){try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),20+c.module.ordinal());}catch(Exception e){status.setText("Không mở được trình chọn tệp");status.setVisibility(View.VISIBLE);}}
-            else new AlertDialog.Builder(this).setTitle("Xóa "+c.module.title+"?").setMessage("Giữ nguyên model, lịch sử và cache. Cần cài lại runtime để sử dụng.").setPositiveButton("Xóa",(x,y)->{if(safeMutation())run(c,"Đang xóa…",j->c.module.remove(this),"Đã xóa runtime",false,false);}).setNegativeButton("Hủy",null).show();
+            else UiDialogs.alert(this).setTitle("Xóa "+c.module.title+"?").setMessage("Giữ nguyên model, lịch sử và cache. Cần cài lại runtime để sử dụng.").setPositiveButton("Xóa",(x,y)->{if(safeMutation())run(c,"Đang xóa…",j->c.module.remove(this),"Đã xóa runtime",false,false);}).setNegativeButton("Hủy",null).show();
         }).show();
     }
     private void download(Card c){

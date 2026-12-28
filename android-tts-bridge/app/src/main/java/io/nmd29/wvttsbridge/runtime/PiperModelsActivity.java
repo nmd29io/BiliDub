@@ -1,5 +1,7 @@
 package io.nmd29.wvttsbridge.runtime;
 
+import androidx.appcompat.app.AlertDialog;
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.narration.AudioOutput;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.history_storage.DiskCache;
@@ -38,7 +40,7 @@ public final class PiperModelsActivity extends Activity {
     private boolean nativeMode(){return PiperRuntime.available(this);}
     private void chooseModel(PiperModels.Model m){
         if(nativeMode()){PiperModels.select(this,m);render();return;}
-        new AlertDialog.Builder(this).setTitle("Nhập "+m.label+" vào Piper")
+        UiDialogs.alert(this).setTitle("Nhập "+m.label+" vào Piper")
             .setMessage("Trong Piper: Settings → Import Model from Files. Khi chọn ONNX và JSON, mở nguồn BiliDub · Model Piper, rồi thư mục "+m.label+". Sau khi nhập và chọn giọng, quay lại BiliDub chọn Piper trong Bộ máy TTS.")
             .setPositiveButton("Mở Piper",(d,i)->openPiper()).setNegativeButton("Đóng",null).show();
     }
@@ -86,7 +88,7 @@ public final class PiperModelsActivity extends Activity {
                 LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
                 TextView label=text(voice.name+" · "+voice.source,15);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
                 row.addView(button("Nghe",()->sampleActions(voice)));
-                row.addView(button("Xóa",()->new AlertDialog.Builder(this).setMessage("Xóa mẫu "+voice.name+"?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->{DiskCache.get(this).deleteSample(voice.sample);render();}).show()));
+                row.addView(button("Xóa",()->UiDialogs.alert(this).setMessage("Xóa mẫu "+voice.name+"?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,i)->{DiskCache.get(this).deleteSample(voice.sample);render();}).show()));
                 section.addView(row);
                 section.addView(button("Cài giọng",()->installSampleVoice(voice)));
             }
@@ -95,39 +97,39 @@ public final class PiperModelsActivity extends Activity {
     private void installSampleVoice(PiperCatalog.Voice voice){
         if(importing||downloadJob.busy())return;
         for(PiperModels.Model m:PiperModels.list(this))if(PiperModels.hasSource(m,voice)){chooseModel(m);return;}
-        new AlertDialog.Builder(this).setTitle("Cài "+voice.name+"?").setMessage("Tải model ONNX và JSON.").setPositiveButton("Cài",(d,i)->download(voice)).setNegativeButton("Hủy",null).show();
+        UiDialogs.alert(this).setTitle("Cài "+voice.name+"?").setMessage("Tải model ONNX và JSON.").setPositiveButton("Cài",(d,i)->download(voice)).setNegativeButton("Hủy",null).show();
     }
     private void sampleActions(PiperCatalog.Voice voice){
         if(importing)return;String info=voice.detail+"\nMẫu đã tải.";
-        AlertDialog d=new AlertDialog.Builder(this).setTitle(voice.name).setMessage(info).setNeutralButton("Nghe thử",null).setPositiveButton("Cài giọng",(x,i)->installSampleVoice(voice)).setNegativeButton("Đóng",null).create();
+        AlertDialog d=UiDialogs.alert(this).setTitle(voice.name).setMessage(info).setNeutralButton("Nghe thử",null).setPositiveButton("Cài giọng",(x,i)->installSampleVoice(voice)).setNegativeButton("Đóng",null).create();
         d.setOnDismissListener(x->{if(sampleDialog==d)stopSample();});d.show();d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(x->{if(sampleDialog==d)stopSample();else playSample(d,voice,info);});playSample(d,voice,info);
     }
     private void modelActions(PiperModels.Model m){
         if(importing)return;
         if(!nativeMode()){
-            new AlertDialog.Builder(this).setTitle(m.label).setItems(new String[]{"Nhập vào Piper","Đổi tên","Xóa bản tải trong BiliDub"},(d,i)->{
+            UiDialogs.menu(this).setTitle(m.label).setItems(new String[]{"Nhập vào Piper","Đổi tên","Xóa bản tải trong BiliDub"},(d,i)->{
                 if(i==0)chooseModel(m);
-                else if(i==1){EditText name=new EditText(this);name.setSingleLine(true);name.setText(m.label);new AlertDialog.Builder(this).setTitle("Đổi tên").setView(name).setPositiveButton("Lưu",(dd,j)->{try{PiperModels.rename(m,name.getText().toString());render();}catch(Exception e){message.setText(e.getMessage());}}).setNegativeButton("Hủy",null).show();}
-                else new AlertDialog.Builder(this).setTitle("Xóa model đã tải?").setMessage("Không xóa giọng đã nhập vào ứng dụng Piper riêng. Chỉ xóa bản lưu do BiliDub quản lý.").setPositiveButton("Xóa",(dd,j)->{PiperModels.delete(this,m);render();}).setNegativeButton("Hủy",null).show();
+                else if(i==1){EditText name=new EditText(this);name.setSingleLine(true);name.setText(m.label);UiDialogs.alert(this).setTitle("Đổi tên").setView(name).setPositiveButton("Lưu",(dd,j)->{try{PiperModels.rename(m,name.getText().toString());render();}catch(Exception e){message.setText(e.getMessage());}}).setNegativeButton("Hủy",null).show();}
+                else UiDialogs.alert(this).setTitle("Xóa model đã tải?").setMessage("Không xóa giọng đã nhập vào ứng dụng Piper riêng. Chỉ xóa bản lưu do BiliDub quản lý.").setPositiveButton("Xóa",(dd,j)->{PiperModels.delete(this,m);render();}).setNegativeButton("Hủy",null).show();
             }).setNegativeButton("Đóng",null).show();return;
         }
         ArrayList<String> items=new ArrayList<>(Arrays.asList("Dùng model","Nghe thử","Đổi tên"));
         if(m.info.speakers>1)items.add("Chọn speaker");items.add("Xóa model");
-        new AlertDialog.Builder(this).setTitle(m.label).setItems(items.toArray(new String[0]),(d,i)->{
+        UiDialogs.menu(this).setTitle(m.label).setItems(items.toArray(new String[0]),(d,i)->{
             switch(items.get(i)){
                 case "Dùng model":PiperModels.select(this,m);render();break;
                 case "Nghe thử":preview(m);break;
                 case "Đổi tên":
                     EditText name=new EditText(this);name.setSingleLine(true);name.setText(m.label);
-                    new AlertDialog.Builder(this).setTitle("Đổi tên model").setView(name).setPositiveButton("Lưu",(dd,j)->{try{PiperModels.rename(m,name.getText().toString());render();}catch(Exception e){message.setText(e.getMessage());}}).setNegativeButton("Hủy",null).show();break;
+                    UiDialogs.alert(this).setTitle("Đổi tên model").setView(name).setPositiveButton("Lưu",(dd,j)->{try{PiperModels.rename(m,name.getText().toString());render();}catch(Exception e){message.setText(e.getMessage());}}).setNegativeButton("Hủy",null).show();break;
                 case "Chọn speaker":
                     int count=Math.min(m.info.speakers,1000);String[] speakers=new String[count];for(int k=0;k<count;k++)speakers[k]="Speaker "+k;
-                    new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(this).setTitle("Speaker").setSingleChoiceItems(speakers,-1,(dialog,k)->{
+                    UiDialogs.menu(this).setTitle("Speaker").setSingleChoiceItems(speakers,-1,(dialog,k)->{
                         PiperModels.select(this,m);TtsChoices.prefs(this).edit().putInt("piperSpeaker",k).apply();dialog.dismiss();render();
                     }).setNegativeButton("Hủy",null).show();break;
                 default:
                     if(m.id.equals(TtsChoices.prefs(this).getString("ttsVoice",""))&&PiperModels.ENGINE.equals(TtsChoices.prefs(this).getString("ttsEngine",""))){message.setText("Chọn giọng khác hoặc Android TTS trước khi xóa model đang dùng.");return;}
-                    new AlertDialog.Builder(this).setTitle("Xóa "+m.label+"?").setMessage("Xóa model trong BiliDub. File nhập từ bộ nhớ vẫn còn.").setPositiveButton("Xóa",(dd,ii)->{PiperModels.delete(this,m);render();}).setNegativeButton("Hủy",null).show();
+                    UiDialogs.alert(this).setTitle("Xóa "+m.label+"?").setMessage("Xóa model trong BiliDub. File nhập từ bộ nhớ vẫn còn.").setPositiveButton("Xóa",(dd,ii)->{PiperModels.delete(this,m);render();}).setNegativeButton("Hủy",null).show();
             }
         }).setNegativeButton("Đóng",null).show();
     }
@@ -160,7 +162,7 @@ public final class PiperModelsActivity extends Activity {
             adapter.notifyDataSetChanged();
         };
         query.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){filter.run();}public void afterTextChanged(android.text.Editable e){}});
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(src+" · Tiếng Việt").setView(box).setNeutralButton("Làm mới",null).setNegativeButton("Đóng",null).create();
+        AlertDialog dialog=UiDialogs.alert(this).setTitle(src+" · Tiếng Việt").setView(box).setNeutralButton("Làm mới",null).setNegativeButton("Đóng",null).create();
         catalogDialog=dialog;
         java.util.function.Consumer<Boolean> load=refresh->{
             if(owned.busy())return;PiperCatalog.Job task=owned.begin();status.setText(refresh?"Đang cập nhật…":"Đang mở danh mục…");dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
@@ -177,7 +179,7 @@ public final class PiperModelsActivity extends Activity {
             if(owned.busy()||pos>=visible.size())return;PiperCatalog.Voice voice=visible.get(pos);
             for(PiperModels.Model m:PiperModels.list(this))if(PiperModels.hasSource(m,voice)){dialog.dismiss();chooseModel(m);return;}
             String info=voice.detail+"\nTải model và JSON qua mạng.\n"+(voice.sample.isEmpty()?"Nguồn chưa có audio mẫu.":("Nghe mẫu online"+(PiperCatalog.HUB.equals(voice.source)?" (speaker 0)":"")+" · không tải model."));
-            AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("Tải "+voice.name+"?").setMessage(info).setPositiveButton("Tải",(d,i)->{dialog.dismiss();download(voice);}).setNegativeButton("Hủy",null);
+            AlertDialog.Builder builder=UiDialogs.alert(this).setTitle("Tải "+voice.name+"?").setMessage(info).setPositiveButton("Tải",(d,i)->{dialog.dismiss();download(voice);}).setNegativeButton("Hủy",null);
             if(!voice.sample.isEmpty())builder.setNeutralButton("Nghe thử",null);
             AlertDialog choice=builder.create();
             choice.setOnDismissListener(d->{if(sampleDialog==choice)stopSample();});
@@ -224,12 +226,12 @@ public final class PiperModelsActivity extends Activity {
     private void download(PiperCatalog.Voice v){
         if(importing||downloadJob.busy())return;importing=true;refreshButtons();PiperCatalog.Job task=downloadJob.begin();message.setText("Đang tải "+v.name+"…");BridgeLog.add(v.source+" · bắt đầu tải "+v.name);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(24),dp(12),dp(24),dp(12));TextView status=text("Đang tải và kiểm tra JSON…",15);box.addView(status);
-        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setIndeterminate(true);bar.setMax(100);box.addView(bar);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(v.name).setView(box).setNegativeButton("Hủy tải",null).setCancelable(false).create();dialog.show();dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(x->{task.cancel();status.setText("Đang hủy…");dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
+        ProgressBar bar=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(this));bar.setIndeterminate(true);bar.setMax(100);box.addView(bar);
+        AlertDialog dialog=UiDialogs.alert(this).setTitle(v.name).setView(box).setNegativeButton("Hủy tải",null).setCancelable(false).create();dialog.show();dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(x->{task.cancel();status.setText("Đang hủy…");dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
         Context context=getApplicationContext();worker.execute(()->{
             try{PiperModels.Model m=PiperModels.download(context,v,task,(bytes,total)->runOnUiThread(()->{if(!dialog.isShowing()||task.canceled)return;bar.setIndeterminate(total<=0);if(total>0)bar.setProgress((int)(bytes*100/total));status.setText(String.format(Locale.US,"%.1f MB%s",bytes/1048576.0,total>0?String.format(Locale.US," / %.1f MB",total/1048576.0):""));}));
                 runOnUiThread(()->{if(!downloadJob.complete(task)||isDestroyed())return;dialog.dismiss();importing=false;render();message.setText("Đã tải "+m.label+(nativeMode()?" · chạm để sử dụng hoặc nghe thử.":" · chạm để nhập vào Piper."));BridgeLog.add(v.source+" · đã cài "+m.label);});
-            }catch(Exception e){runOnUiThread(()->{if(!downloadJob.complete(task)||isDestroyed())return;dialog.dismiss();importing=false;render();String error=task.canceled?"Đã hủy tải":"Lỗi tải model · "+e.getMessage();message.setText(error);BridgeLog.add(v.source+" · "+error);if(!task.canceled&&!isFinishing())new AlertDialog.Builder(this).setTitle("Không tải được "+v.name).setMessage(error).setPositiveButton("Thử lại",(d,i)->download(v)).setNegativeButton("Đóng",null).show();});}
+            }catch(Exception e){runOnUiThread(()->{if(!downloadJob.complete(task)||isDestroyed())return;dialog.dismiss();importing=false;render();String error=task.canceled?"Đã hủy tải":"Lỗi tải model · "+e.getMessage();message.setText(error);BridgeLog.add(v.source+" · "+error);if(!task.canceled&&!isFinishing())UiDialogs.alert(this).setTitle("Không tải được "+v.name).setMessage(error).setPositiveButton("Thử lại",(d,i)->download(v)).setNegativeButton("Đóng",null).show();});}
         });
     }
     @Override protected void onResume(){super.onResume();foreground=true;}

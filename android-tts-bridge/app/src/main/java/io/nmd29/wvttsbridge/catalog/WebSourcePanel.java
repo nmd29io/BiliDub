@@ -1,8 +1,10 @@
 package io.nmd29.wvttsbridge.catalog;
 
+import androidx.appcompat.app.AlertDialog;
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.shell.AppEvents;
 import io.nmd29.wvttsbridge.history_storage.FeedCache;
-import io.nmd29.wvttsbridge.shell.PullRefreshLayout;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 import io.nmd29.wvttsbridge.playback.VideoOpenRequest;
 
@@ -24,7 +26,7 @@ public final class WebSourcePanel {
     private final List<VideoListItem> rows=new ArrayList<>();
     private final ListView list;
     private final PlatformVideoRows adapter;
-    private final PullRefreshLayout pull;
+    private final SwipeRefreshLayout pull;
     private final Button picker,refresh;
     private final TextView status;
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -50,14 +52,14 @@ public final class WebSourcePanel {
         adapter=new PlatformVideoRows(host,list,rows,VideoRows.EXPLORE,"WEB",this::scope,i->{if(active&&i>=0&&i<rows.size())inspect((WebVideoMetadata.Item)rows.get(i));});
         controls.addView(adapter.autoTranslate(),new LinearLayout.LayoutParams(dp(44),dp(44)));
         controls.addView(adapter.chooser("Khám phá web"),new LinearLayout.LayoutParams(dp(44),dp(44)));
-        pull=new PullRefreshLayout(host,list,()->active&&!closed&&selected!=null&&job==null&&!restoring,this::load);
+        pull=UiStyle.pullRefresh(host,list,()->active&&!closed&&selected!=null&&job==null&&!restoring,this::load);
         view.addView(pull,new LinearLayout.LayoutParams(-1,0,1));
         list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int state){if(state==SCROLL_STATE_IDLE){ui.removeCallbacks(scroll);ui.postDelayed(scroll,150);}}public void onScroll(AbsListView v,int first,int visible,int count){}});
         events=AppEvents.observe(change->{if(change==AppEvents.Change.FEED_CACHE&&!closed){reset();if(active)restore();}});
         label();
     }
     private int dp(int n){return UiStyle.dp(host,n);}
-    private Button button(String title,Runnable click){Button b=new Button(host);b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->{if(active&&!closed)click.run();});return b;}
+    private Button button(String title,Runnable click){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(host));b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->{if(active&&!closed)click.run();});return b;}
     private String scope(){return selected==null?"web:none":selected.key();}
     private void label(){picker.setText(selected==null?"Nguồn web ▾":selected.name+" ▾");refresh.setEnabled(selected!=null&&job==null&&!restoring);if(selected==null)UiStyle.status(status,"Thêm website hoặc RSS video (HTTPS)");}
     public void scrollTop(){list.setSelection(0);}
@@ -68,7 +70,7 @@ public final class WebSourcePanel {
         if(epoch!=FeedCache.epoch())reset();
         active=true;adapter.active(true);if(!loaded&&!restoring&&job==null)restore();
     }
-    private void cancel(){generation++;restoring=false;if(job!=null){job.close();job=null;}closeDetail();ui.removeCallbacks(scroll);pull.finish();label();}
+    private void cancel(){generation++;restoring=false;if(job!=null){job.close();job=null;}closeDetail();ui.removeCallbacks(scroll);pull.setRefreshing(false);label();}
     private void reset(){cancel();rows.clear();loaded=false;updated=0;epoch=FeedCache.epoch();adapter.reset();if(active)adapter.active(true);}
     private void remember(){
         ui.removeCallbacks(scroll);
@@ -94,20 +96,20 @@ public final class WebSourcePanel {
         new Thread(()->{try(WebCatalogAccess.Request ignored=request){
             List<? extends VideoListItem> result=request.browse(config);
             ui.post(()->{if(!current(token,expected,config.key()))return;job=null;loaded=true;
-                rows.clear();rows.addAll(result);updated=System.currentTimeMillis();UiStyle.status(status,rows.size()+" video"+(rows.isEmpty()?" · thử RSS hoặc CSS selector":""));adapter.reset();adapter.rowsChanged();list.setSelection(0);pull.finish();label();remember();});
-        }catch(Exception e){ui.post(()->{if(!current(token,expected,config.key()))return;job=null;loaded=!rows.isEmpty();UiStyle.status(status,"Không tải được · giữ danh sách cũ");pull.finish();label();});}},"web-source").start();
+                rows.clear();rows.addAll(result);updated=System.currentTimeMillis();UiStyle.status(status,rows.size()+" video"+(rows.isEmpty()?" · thử RSS hoặc CSS selector":""));adapter.reset();adapter.rowsChanged();list.setSelection(0);pull.setRefreshing(false);label();remember();});
+        }catch(Exception e){ui.post(()->{if(!current(token,expected,config.key()))return;job=null;loaded=!rows.isEmpty();UiStyle.status(status,"Không tải được · giữ danh sách cũ");pull.setRefreshing(false);label();});}},"web-source").start();
     }
     private void persist(){catalog.persist(sources,selected);}
     private void select(WebSource.Config config){remember();selected=config;persist();reset();label();if(active)restore();}
     public void choose(){
         if(sources.isEmpty()){edit(null);return;}
         String[] names=new String[sources.size()];for(int i=0;i<names.length;i++)names[i]=sources.get(i).name;
-        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(host).setTitle("Nguồn web").setSingleChoiceItems(names,sources.indexOf(selected),(d,i)->{d.dismiss();if(i<sources.size()&&sources.get(i)!=selected)select(sources.get(i));}).setNegativeButton("Đóng",null).setPositiveButton("Thêm nguồn",(d,i)->edit(null)).show();
+        UiDialogs.menu(host).setTitle("Nguồn web").setSingleChoiceItems(names,sources.indexOf(selected),(d,i)->{d.dismiss();if(i<sources.size()&&sources.get(i)!=selected)select(sources.get(i));}).setNegativeButton("Đóng",null).setPositiveButton("Thêm nguồn",(d,i)->edit(null)).show();
     }
     private void manage(){
         if(sources.isEmpty()){edit(null);return;}
         String[] names=new String[sources.size()];for(int i=0;i<names.length;i++)names[i]=sources.get(i).name;
-        new AlertDialog.Builder(host).setTitle("Quản lý nguồn").setItems(names,(d,i)->{WebSource.Config c=sources.get(i);new AlertDialog.Builder(host).setTitle(c.name).setItems(new String[]{"Sửa nguồn","Xóa nguồn"},(dd,k)->{if(k==0)edit(c);else new AlertDialog.Builder(host).setMessage("Xóa nguồn và cache danh sách của nguồn này?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(x,y)->remove(c)).show();}).show();}).setNegativeButton("Đóng",null).show();
+        UiDialogs.menu(host).setTitle("Quản lý nguồn").setItems(names,(d,i)->{WebSource.Config c=sources.get(i);UiDialogs.menu(host).setTitle(c.name).setItems(new String[]{"Sửa nguồn","Xóa nguồn"},(dd,k)->{if(k==0)edit(c);else UiDialogs.alert(host).setMessage("Xóa nguồn và cache danh sách của nguồn này?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(x,y)->remove(c)).show();}).show();}).setNegativeButton("Đóng",null).show();
     }
     private void remove(WebSource.Config c){boolean was=selected==c;if(was){reset();selected=null;}sources.remove(c);catalog.remove(c.key());if(was&&!sources.isEmpty())selected=sources.get(0);persist();if(was){reset();label();if(active)restore();}}
     private EditText field(LinearLayout box,String hint,String value){EditText e=new EditText(host);e.setTextSize(14);e.setSingleLine(true);e.setHint(hint);e.setText(value);box.addView(e);return e;}
@@ -118,7 +120,7 @@ public final class WebSourcePanel {
         url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
         TextView hint=new TextView(host);hint.setText("CSS selector tùy chọn. Để trống mục video để tự nhận diện RSS / JSON-LD / HTML.");box.addView(hint);
         EditText item=field(box,"Mục video, ví dụ .video-card",old==null?"":old.selectors.item),title=field(box,"Tiêu đề, ví dụ h3",old==null?"":old.selectors.title),link=field(box,"Liên kết, ví dụ a[href]",old==null?"":old.selectors.link),image=field(box,"Ảnh, ví dụ img",old==null?"":old.selectors.image);
-        ScrollView scroll=new ScrollView(host);scroll.addView(box);AlertDialog dialog=new AlertDialog.Builder(host).setTitle(old==null?"Thêm nguồn web":"Sửa nguồn").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();dialog.show();
+        ScrollView scroll=new ScrollView(host);scroll.addView(box);AlertDialog dialog=UiDialogs.alert(host).setTitle(old==null?"Thêm nguồn web":"Sửa nguồn").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
             WebSource.Config c=new WebSource.Config(old==null?UUID.randomUUID().toString():old.id,name.getText().toString(),url.getText().toString().trim(),new WebVideoMetadata.Selectors(item.getText().toString(),title.getText().toString(),link.getText().toString(),image.getText().toString()));
             if(old==null)sources.add(c);else{int at=sources.indexOf(old);if(at<0)return;sources.set(at,c);}

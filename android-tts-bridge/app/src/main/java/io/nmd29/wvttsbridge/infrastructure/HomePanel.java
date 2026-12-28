@@ -1,5 +1,6 @@
 package io.nmd29.wvttsbridge.infrastructure;
 
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.settings.AndroidPreferenceStore;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrConfig;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity;
@@ -11,7 +12,7 @@ import io.nmd29.wvttsbridge.history_storage.HistoryOptions;
 import io.nmd29.wvttsbridge.playback.MediaMode;
 import io.nmd29.wvttsbridge.runtime.ModelMemory;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
-import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+
 import io.nmd29.wvttsbridge.settings.PreferenceStore;
 import io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity;
 import io.nmd29.wvttsbridge.narration.Settings;
@@ -127,7 +128,7 @@ public final class HomePanel {
         category("Thông tin ứng dụng","BiliDub · phiên bản và giấy phép",()->{
             String version="";
             try{version=a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}catch(Exception ignored){}
-            new PlayerDialogs.Builder(a).setTitle("BiliDub "+version).setMessage("MPV · Sherpa-ONNX · eSpeak NG · PiperHub")
+            UiDialogs.alert(a).setTitle("BiliDub "+version).setMessage("MPV · Sherpa-ONNX · eSpeak NG · PiperHub")
                 .setPositiveButton("Mã nguồn và giấy phép",(d,i)->{try{a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/nmd29io/BiliDub")));}catch(android.content.ActivityNotFoundException missing){Toast.makeText(a,"Không tìm thấy trình duyệt",Toast.LENGTH_SHORT).show();}})
                 .setNegativeButton("Đóng",null).show();
         });
@@ -151,7 +152,7 @@ public final class HomePanel {
         UiStyle.transition(body);dashboard.setVisibility(View.GONE);menu.setVisibility(View.VISIBLE);view.scrollTo(0,0);
     }
     private void chooseTheme(){
-        new PlayerDialogs.Builder(a).setTitle("Giao diện").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
+        UiDialogs.menu(a).setTitle("Giao diện").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
             d.dismiss();if(i==UiStyle.theme(a))return;
             prefs.edit().put(PreferenceStore.THEME,i).apply();
             TextView summary=menu.findViewWithTag("theme");summary.setText(UiStyle.THEMES[i]);
@@ -187,7 +188,7 @@ public final class HomePanel {
     private int dp(int v){return Math.round(v*a.getResources().getDisplayMetrics().density);}
     private MaterialSwitch toggle(String label,PreferenceStore.Key<Boolean> key){MaterialSwitch b=new MaterialSwitch(UiStyle.material(a));b.setText(label);b.setMinHeight(dp(48));b.setChecked(prefs.get(key));b.setOnCheckedChangeListener((v,c)->{if(c!=prefs.get(key))prefs.edit().put(key,c).apply();});target.addView(b);return b;}
     private void chooseDefaultMode(){
-        new PlayerDialogs.Builder(a).setTitle("Chế độ phát mặc định · video sau").setSingleChoiceItems(new String[]{"Video + TTS","Âm thanh + TTS","Chỉ TTS"},MediaMode.read(prefs.get(PreferenceStore.MEDIA_MODE)).ordinal(),(d,i)->{
+        UiDialogs.menu(a).setTitle("Chế độ phát mặc định · video sau").setSingleChoiceItems(new String[]{"Video + TTS","Âm thanh + TTS","Chỉ TTS"},MediaMode.read(prefs.get(PreferenceStore.MEDIA_MODE)).ordinal(),(d,i)->{
             prefs.edit().put(PreferenceStore.MEDIA_MODE,MediaMode.values()[i].name()).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
@@ -195,23 +196,23 @@ public final class HomePanel {
         int pref=prefs.get(PreferenceStore.VIDEO_QUALITY),checked=-1;
         for(int i=0;i<QUALITY_VALUES.length;i++)if(QUALITY_VALUES[i]==pref)checked=i;
         String[] entries=QUALITY_LABELS.clone();entries[0]="Tự động · tốt nhất theo tài khoản";
-        new PlayerDialogs.Builder(a).setTitle("Yêu cầu chất lượng · video sau").setSingleChoiceItems(entries,checked,(d,i)->{
+        UiDialogs.menu(a).setTitle("Yêu cầu chất lượng · video sau").setSingleChoiceItems(entries,checked,(d,i)->{
             prefs.edit().put(PreferenceStore.VIDEO_QUALITY,QUALITY_VALUES[i]).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
     private void chooseXQuality(){
-        new PlayerDialogs.Builder(a).setTitle("Chất lượng X · video sau").setSingleChoiceItems(new String[]{"Tốt nhất có sẵn","Tiết kiệm dữ liệu · bản MP4 thấp nhất"},prefs.get(PreferenceStore.X_LOW_QUALITY)?1:0,(d,i)->{
+        UiDialogs.menu(a).setTitle("Chất lượng X · video sau").setSingleChoiceItems(new String[]{"Tốt nhất có sẵn","Tiết kiệm dữ liệu · bản MP4 thấp nhất"},prefs.get(PreferenceStore.X_LOW_QUALITY)?1:0,(d,i)->{
             prefs.edit().put(PreferenceStore.X_LOW_QUALITY,i==1).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
     private int decoderIndex(){return Math.max(0,java.util.Arrays.asList(DECODER_VALUES).indexOf(prefs.get(PreferenceStore.DECODER)));}
     private void chooseDecoder(){
-        new PlayerDialogs.Builder(a).setTitle("Giải mã video").setSingleChoiceItems(DECODERS,decoderIndex(),(d,i)->{
+        UiDialogs.menu(a).setTitle("Giải mã video").setSingleChoiceItems(DECODERS,decoderIndex(),(d,i)->{
             prefs.edit().put(PreferenceStore.DECODER,DECODER_VALUES[i]).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
     private void chooseMiniStyle(){
-        new PlayerDialogs.Builder(a).setTitle("Kiểu trình thu nhỏ").setSingleChoiceItems(MINI_STYLES,prefs.get(PreferenceStore.FLOATING_MINI)?1:0,(d,i)->{
+        UiDialogs.menu(a).setTitle("Kiểu trình thu nhỏ").setSingleChoiceItems(MINI_STYLES,prefs.get(PreferenceStore.FLOATING_MINI)?1:0,(d,i)->{
             prefs.edit().put(PreferenceStore.FLOATING_MINI,i==1).apply();d.dismiss();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
@@ -222,15 +223,15 @@ public final class HomePanel {
         Spinner mode=new Spinner(a);mode.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,MERGE_STYLES));mode.setSelection(current.mode);box.addView(mode);
         LinearLayout custom=new LinearLayout(a);custom.setOrientation(1);box.addView(custom);
         TextView gapLabel=new TextView(a),spanLabel=new TextView(a);
-        SeekBar gap=new SeekBar(a);gap.setMax(14);gap.setProgress(current.gapMs/100-1);
-        SeekBar span=new SeekBar(a);span.setMax(10);span.setProgress(current.maxSeconds-2);
+        com.google.android.material.slider.Slider gap=UiStyle.slider(a,0,14,current.gapMs/100-1);
+        com.google.android.material.slider.Slider span=UiStyle.slider(a,0,10,current.maxSeconds-2);
         custom.addView(gapLabel);custom.addView(gap);custom.addView(spanLabel);custom.addView(span);
-        Runnable update=()->{gapLabel.setText("Khoảng cách tối đa · "+((gap.getProgress()+1)/10f)+"s");spanLabel.setText("Độ dài tối đa · "+(span.getProgress()+2)+"s");custom.setVisibility(mode.getSelectedItemPosition()==CueMergePolicy.CUSTOM?View.VISIBLE:View.GONE);};
-        SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int p,boolean user){update.run();}};
-        gap.setOnSeekBarChangeListener(listener);span.setOnSeekBarChangeListener(listener);
+        Runnable update=()->{gapLabel.setText("Khoảng cách tối đa · "+((Math.round(gap.getValue())+1)/10f)+"s");spanLabel.setText("Độ dài tối đa · "+(Math.round(span.getValue())+2)+"s");custom.setVisibility(mode.getSelectedItemPosition()==CueMergePolicy.CUSTOM?View.VISIBLE:View.GONE);};
+        com.google.android.material.slider.Slider.OnChangeListener listener=(b,p,user)->update.run();
+        gap.addOnChangeListener(listener);span.addOnChangeListener(listener);
         mode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int i,long id){update.run();}});update.run();
-        new PlayerDialogs.Builder(a).setTitle("Gộp câu TTS").setView(box).setPositiveButton("Áp dụng",(d,w)->{
-            CueMergePolicy next=new CueMergePolicy(mode.getSelectedItemPosition(),(gap.getProgress()+1)*100,span.getProgress()+2);
+        UiDialogs.alert(a).setTitle("Gộp câu TTS").setView(box).setPositiveButton("Áp dụng",(d,w)->{
+            CueMergePolicy next=new CueMergePolicy(mode.getSelectedItemPosition(),(Math.round(gap.getValue())+1)*100,Math.round(span.getValue())+2);
             prefs.edit().put(PreferenceStore.MERGE_MODE,next.mode).put(PreferenceStore.MERGE_GAP,next.gapMs).put(PreferenceStore.MERGE_SPAN,next.maxSeconds).apply();refresh();
         }).setNegativeButton("Hủy",null).show();
     }
@@ -238,12 +239,12 @@ public final class HomePanel {
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(20),dp(8),dp(20),0);
         preferenceSlider(box,"Cỡ phụ đề",PreferenceStore.CAPTION_SIZE,12,30);
         preferenceSlider(box,"Cách đáy video (%)",PreferenceStore.CAPTION_OFFSET,0,35);
-        new PlayerDialogs.Builder(a).setTitle("Kiểu phụ đề").setView(box).setPositiveButton("Xong",(d,i)->refresh()).setOnDismissListener(d->refresh()).show();
+        UiDialogs.alert(a).setTitle("Kiểu phụ đề").setView(box).setPositiveButton("Xong",(d,i)->refresh()).setOnDismissListener(d->refresh()).show();
     }
     private void preferenceSlider(LinearLayout box,String label,PreferenceStore.Key<Integer> key,int min,int max){
         int value=Math.max(min,Math.min(max,prefs.get(key)));TextView title=new TextView(a);title.setText(label+" · "+value);box.addView(title);
-        SeekBar slider=new SeekBar(a);slider.setMax(max-min);slider.setProgress(value-min);box.addView(slider);
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int p,boolean user){if(user){int next=min+p;title.setText(label+" · "+next);prefs.edit().put(key,next).apply();}}});
+        com.google.android.material.slider.Slider slider=UiStyle.slider(a,min,max,value);box.addView(slider);
+        slider.addOnChangeListener((b,p,user)->{if(user){int next=Math.round(p);title.setText(label+" · "+next);prefs.edit().put(key,next).apply();}});
     }
     private void section(String name){TextView t=new TextView(a);t.setText(name);t.setTextSize(13);t.setTextColor(accent);t.setTypeface(null,Typeface.BOLD);t.setPadding(0,dp(16),0,dp(4));target.addView(t);}
     private void divider(LinearLayout parent){View v=new View(a);v.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.topMargin=dp(5);p.bottomMargin=dp(5);parent.addView(v,p);}

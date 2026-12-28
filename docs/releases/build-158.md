@@ -1,0 +1,6 @@
+# Build 158 — 0.13.18
+Base: main 2b16472e82a5bb5bdf2763aced64a1b09b630682 (157).
+
+Scope: official Material modal/persistent sheets, AndroidX pager, refresh, AppBarLayout, native selection, theme, vector controls, settings widgets, back and insets. Retired engines removed; AGENTS and CI prevent restoring them. Native player-specific transport seek, mini gestures, cache ratio overlay, stable MPV surface, native PiP, MediaSession, subtitle pipeline, TTS/ASR, model and history/cache formats remain unchanged. ListView is retained where existing cursor/selection or small picker logic currently depends on it. Main player seek keeps SeekBar for precise seek behavior. No Compose or engine migration.
+
+Verification before push: static full source module inventory, native UI audit, single-activity regression contract and SQLite migration tests. Android compilation, signing, packaging and device gesture/accessibility/selection tests are not established by these static checks; CI builds and verifies separately. Device checks: tap and drag from close icon, expanded/collapsed/hidden sheet, scroll vs drag, native text selection/revision freeze, swipe tabs with no preview requests, refresh, theme incl AMOLED, rotation/PiP, MPV seek, TTS voice and cache. Roll back UI via reverting this commit if needed; preserve existing installed app data and signer.

@@ -1,8 +1,3 @@
 <resources>
-  <style name="BiliTheme" parent="android:style/Theme.Material.NoActionBar">
-    <item name="android:colorBackground">#14171b</item>
-    <item name="android:colorAccent">#82d7ca</item>
-    <item name="android:statusBarColor">#14171b</item>
-    <item name="android:navigationBarColor">#14171b</item>
-  </style>
+  <style name="BiliTheme" parent="BiliMaterial"/>
 </resources>

@@ -1,11 +1,12 @@
 package io.nmd29.wvttsbridge.catalog;
 
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.shell.AppEvents;
 import io.nmd29.wvttsbridge.history_storage.FeedCache;
-import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+
 import io.nmd29.wvttsbridge.player_ui.PlayerIconButton;
 import io.nmd29.wvttsbridge.playback.PlayerMediaView;
-import io.nmd29.wvttsbridge.shell.PullRefreshLayout;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import io.nmd29.wvttsbridge.subtitle_asr.SubtitleFeedChecks;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 
@@ -34,7 +35,7 @@ public final class PlatformVideoPanel {
     private List<CatalogPort.Folder> folders=Collections.emptyList();
     private String folder="";
 
-    private final PullRefreshLayout pull;
+    private final SwipeRefreshLayout pull;
     private final String excludedStatus;
     private final int limit;
     private final StreamList list;
@@ -97,7 +98,7 @@ public final class PlatformVideoPanel {
         folderButton=biliMode==CatalogMode.SAVED?button("Thư mục ▾",this::chooseFolder):null;
         if(folderButton!=null){folderButton.setEnabled(false);view.addView(folderButton);}
         if(followingList){HorizontalScrollView strip=new HorizontalScrollView(host);strip.setHorizontalScrollBarEnabled(false);authors=new LinearLayout(host);authors.setGravity(Gravity.CENTER_VERTICAL);strip.addView(authors);view.addView(strip,new LinearLayout.LayoutParams(-1,dp(76)));strip.setVisibility(View.GONE);}
-        pull=related||initial==CatalogMode.CHANNEL||initial==CatalogMode.PROFILE?null:new PullRefreshLayout(host,list,()->active&&!closed&&job==null,()->load(true));
+        pull=related||initial==CatalogMode.CHANNEL||initial==CatalogMode.PROFILE?null:UiStyle.pullRefresh(host,list,()->active&&!closed&&job==null,()->load(true));
         view.addView(pull==null?list:pull,new LinearLayout.LayoutParams(-1,0,1));
         cacheEvents=AppEvents.observe(change->{if(!closed&&change==AppEvents.Change.FEED_CACHE){prepareScope();if(active){adapter.active(true);restoreOrLoad();}}else if(!closed&&!related&&scope.equals(accountScope())&&(xSource()&&XSocialRefresh.relevant(mode,change)||biliMode==CatalogMode.LIKES&&change==AppEvents.Change.BILI_LIKE||biliMode==CatalogMode.SAVED&&change==AppEvents.Change.BILI_SAVE)){stopRestore();cancel();updated=0;loaded=false;FeedCache.removePlatform(host,cacheKey());if(active)load(true);}});
         list.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener(){
@@ -136,7 +137,7 @@ public final class PlatformVideoPanel {
     private void rowOptions(int i){
         if(!active||!scope.equals(accountScope())||i<0||i>=visibleRows.size()||visibleRows.get(i).url().isEmpty())return;
         String url=visibleRows.get(i).url();
-        new PlayerDialogs.Builder(host).setItems(new String[]{"Sao chép link","Chia sẻ"},(d,n)->{
+        UiDialogs.menu(host).setItems(new String[]{"Sao chép link","Chia sẻ"},(d,n)->{
             if(n==0){android.content.ClipboardManager clipboard=(android.content.ClipboardManager)host.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Video",url));Toast.makeText(host,"Đã sao chép link",Toast.LENGTH_SHORT).show();}
             else host.startActivity(android.content.Intent.createChooser(new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,url),"Chia sẻ video"));
@@ -160,7 +161,7 @@ public final class PlatformVideoPanel {
         String[] names=new String[folders.size()];int selected=-1;
         for(int i=0;i<names.length;i++){names[i]=folders.get(i).title;if(folders.get(i).id.equals(folder))selected=i;}
         final List<CatalogPort.Folder> choices=folders;final String session=scope;
-        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(host).setTitle("Đã lưu").setSingleChoiceItems(names,selected,(dialog,i)->{
+        UiDialogs.menu(host).setTitle("Đã lưu").setSingleChoiceItems(names,selected,(dialog,i)->{
             dialog.dismiss();if(active&&session.equals(accountScope())&&choices==folders&&!folder.equals(choices.get(i).id)){
                 remember();folder=choices.get(i).id;rememberFolder();clear();restoreOrLoad();
             }
@@ -279,7 +280,7 @@ public final class PlatformVideoPanel {
     private void clear(){stopRestore();cancel();ui.removeCallbacks(saveScroll);rows.clear();visibleRows.clear();selectedAuthor="";authorEntries.clear();channelStates.clear();seen.clear();updateAuthors();cursor="";loaded=false;feedPage=0;updated=0;retry=false;adapter.reset();buttons();}
     private void cancel(){AutoCloseable previous=job;job=null;closeSource(previous);}
     private static void closeSource(AutoCloseable source){if(source!=null)try{source.close();}catch(Exception ignored){}}
-    private void finish(){buttons();if(pull!=null)pull.finish();}
+    private void finish(){buttons();if(pull!=null)pull.setRefreshing(false);}
     private void buttons(){refresh.setEnabled(true);more.setEnabled(true);more.setText(retry?"Thử lại":"Tải thêm");more.setVisibility(cursor.isEmpty()&&!retry?View.GONE:View.VISIBLE);updateFolder();}
     private boolean current(AutoCloseable source,String session){return !closed&&active&&job==source&&scope.equals(session)&&session.equals(accountScope())&&FeedCache.usable(cacheEpoch);}
     private void load(boolean reset){

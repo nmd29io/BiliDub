@@ -1,5 +1,7 @@
 package io.nmd29.wvttsbridge.history_storage;
 
+import androidx.appcompat.app.AlertDialog;
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity;
 import io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity;
 import io.nmd29.wvttsbridge.narration.TtsChoices;
@@ -96,9 +98,9 @@ public final class CacheOptions {
             if(verb!=null)row.addView(button(verb,click),new LinearLayout.LayoutParams(-2,dp(48)));
             parent.addView(row);
         }
-        Button button(String label,Runnable click){Button b=new Button(a);b.setText(label);b.setTextSize(12);b.setAllCaps(false);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(9),0,dp(4),0);b.setTextColor(UiStyle.accent(a));b.setBackground(UiStyle.ripple(a,0x00000000,8));b.setOnClickListener(v->{if(!busy&&!closed)click.run();});return b;}
+        Button button(String label,Runnable click){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));b.setText(label);b.setTextSize(12);b.setAllCaps(false);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(9),0,dp(4),0);b.setTextColor(UiStyle.accent(a));b.setBackground(UiStyle.ripple(a,0x00000000,8));b.setOnClickListener(v->{if(!busy&&!closed)click.run();});return b;}
         void action(LinearLayout parent,String label,Runnable click){Button b=button(label,click);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);parent.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));}
-        void confirm(String title,String message,Runnable clear){new AlertDialog.Builder(a).setTitle(title).setMessage(message).setNegativeButton("Hủy",null).setPositiveButton("Xác nhận",(d,i)->work(()->{clear.run();return "Đã xử lý";})).show();}
+        void confirm(String title,String message,Runnable clear){UiDialogs.alert(a).setTitle(title).setMessage(message).setNegativeButton("Hủy",null).setPositiveButton("Xác nhận",(d,i)->work(()->{clear.run();return "Đã xử lý";})).show();}
         void work(java.util.function.Supplier<String> op){
             if(busy||closed)return;busy=true;
             new Thread(()->{String msg;try{msg=op.get();}catch(Exception e){msg="Không hoàn tất thao tác";}final String result=msg;
@@ -122,9 +124,9 @@ public final class CacheOptions {
         void segment(long bytes,int color,long sum){if(bytes<=0)return;View v=new View(a);v.setBackgroundColor(color);bar.addView(v,new LinearLayout.LayoutParams(0,-1,(float)((double)bytes/sum)));}
         void show(){
             ScrollView scroll=new ScrollView(a);scroll.addView(box);
-            dialog=new AlertDialog.Builder(a).setTitle("Quản lý bộ nhớ").setView(scroll).setPositiveButton("Lưu",(d,i)->{
+            dialog=UiDialogs.alert(a).setTitle("Quản lý bộ nhớ").setView(scroll).setPositiveButton("Lưu",(d,i)->{
                 storage.setAudioLimit(limits[audio.getSelectedItemPosition()]);new Thread(storage::trim,"cache-trim").start();
-            }).setNegativeButton("Đóng",null).create();dialog.setOnDismissListener(d->closed=true);dialog.show();update();
+            }).setNegativeButton("Đóng",null).create();dialog.setOnDismissListener(d->closed=true);if(UiDialogs.show(a,dialog))update();else closed=true;
         }
     }
     private static Spinner spinner(Activity a,LinearLayout box,int[] values,int selected){

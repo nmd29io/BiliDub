@@ -1,13 +1,10 @@
 package io.nmd29.wvttsbridge.history_storage;
 
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.shell.AppEvents;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.shell.NativeMotion;
-import io.nmd29.wvttsbridge.shell.NativeTabs;
-import io.nmd29.wvttsbridge.player_ui.PageSwipePolicy;
 import io.nmd29.wvttsbridge.catalog.StreamList;
-import io.nmd29.wvttsbridge.shell.SwipePager;
-import io.nmd29.wvttsbridge.shell.TabRail;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 import io.nmd29.wvttsbridge.player_ui.VideoLayout;
 import io.nmd29.wvttsbridge.playback.VideoOpenRequest;
@@ -29,10 +26,6 @@ public final class HistoryPanel implements AutoCloseable {
     private String platformSession="";
     private final Consumer<VideoOpenRequest> open;
     private final EditText search;
-    private final Button account,device;
-    private final TabRail tabs;
-    private final SwipePager pager;
-    private View preview; private float swipeOffset; private android.animation.ValueAnimator swipeMotion;
     private int bottom;
     private boolean localOnly,pulling,refreshingLocal;
     private final androidx.swiperefreshlayout.widget.SwipeRefreshLayout pullRefresh;
@@ -62,30 +55,16 @@ public final class HistoryPanel implements AutoCloseable {
         LinearLayout bar=new LinearLayout(a);
         search=new EditText(a);UiStyle.field(search);search.setSingleLine(true);search.setHint("Tìm video đã xem");
         bar.addView(search,new LinearLayout.LayoutParams(0,-2,1));UiStyle.searchToggle(a,bar,search);
-        Button menu=new Button(a);menu.setText("⋮");menu.setTextSize(23);menu.setContentDescription("Tùy chọn lịch sử");
-        NativeTabs.style(menu,false);menu.setOnClickListener(this::options);
+        Button menu=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));menu.setText("⋮");menu.setTextSize(23);menu.setContentDescription("Tùy chọn lịch sử");
+        menu.setOnClickListener(this::options);
         bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));view.addView(bar);
-        TabRail strip=new TabRail(a);tabs=strip;
-        account=new Button(a);device=new Button(a);
-        account.setText(x?"Tài khoản · trên máy":"Tài khoản");device.setText("Thiết bị");
-        for(Button tab:new Button[]{account,device}){
-            tab.setAllCaps(false);tab.setOnClickListener(v->{if(localOnly==(v==device))scrollTop();else select(v==device);});
-            strip.addView(tab,new LinearLayout.LayoutParams(0,pad*4,1));
-        }
-        view.addView(strip);
         notice=new TextView(a);notice.setTextSize(13);view.addView(notice);
         pullRefresh=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(a);
         pullRefresh.setColorSchemeColors(UiStyle.accent(a));
-        pager=new SwipePager(a,new SwipePager.Host(){
-            public boolean canStart(int direction,float x,float y){return canSwipe(direction);}
-            public boolean busy(){return swipeMotion!=null;}
-            public void drag(float dx){dragHistory(dx);}
-            public void release(float speed,boolean cancelled){releaseHistory(speed,cancelled);}
-        });
-        pager.addView(pullRefresh,new FrameLayout.LayoutParams(-1,-1));view.addView(pager,new LinearLayout.LayoutParams(-1,0,1));
+        view.addView(pullRefresh,new LinearLayout.LayoutParams(-1,0,1));
         java.util.function.IntConsumer openItem=i->{if(i<0||i>=visible.size())return;WatchEntry e=visible.get(i);open.accept(VideoOpenRequest.resume(e.url,e.position));};
         java.util.function.IntConsumer longItem=i->{if(i<0||i>=visible.size())return;WatchEntry e=visible.get(i);String scope=shownScope;
-            new AlertDialog.Builder(a).setTitle(display(e)).setItems(new String[]{"Phát lại từ đầu","Xóa khỏi lịch sử"},(d,k)->{
+            UiDialogs.menu(a).setTitle(display(e)).setItems(new String[]{"Phát lại từ đầu","Xóa khỏi lịch sử"},(d,k)->{
                 if(k==0)open.accept(VideoOpenRequest.restart(e.url));
                 else history.delete(scope,e);
             }).show();};
@@ -103,7 +82,7 @@ public final class HistoryPanel implements AutoCloseable {
     public void scrollTop(){list.restore(0,0);}
     private void changeLayout(VideoLayout next){
         if(closed||next==adapter.layout)return;
-        cancelHistorySwipe();VideoRows.save(host,VideoRows.HISTORY,next);adapter.change(list,next);
+        VideoRows.save(host,VideoRows.HISTORY,next);adapter.change(list,next);
     }
     private VideoRows rows(List<WatchEntry> data,Map<String,String> saved,VideoLayout layout,boolean cachedOnly,java.util.function.IntConsumer click,java.util.function.IntConsumer longClick){
         return new VideoRows(host,layout,116,68,3,15,true,click,longClick){
@@ -121,55 +100,11 @@ public final class HistoryPanel implements AutoCloseable {
     private String session(){return history.session();}
     public void prepareScope(){
         String now=session();if(now.equals(platformSession))return;
-        platformSession=now;readGeneration++;cancel();cancelHistorySwipe();shownScope="";lastPull=0;localOnly=x||!logged();
+        platformSession=now;readGeneration++;cancel();shownScope="";lastPull=0;localOnly=x||!logged();
         all.clear();visible.clear();titles.clear();attempted.clear();manualShown.clear();requested.clear();rowsByScope.clear();revisionByScope.clear();titlesByScope.clear();attemptedByScope.clear();scrollByScope.clear();
         render();
     }
-    private boolean canSwipe(int direction){return false;}
-    public boolean handlesSwipe(int direction,float x,float y){
-        int[] loc=new int[2];pager.getLocationOnScreen(loc);
-        return canSwipe(direction)&&x>=loc[0]&&x<loc[0]+pager.getWidth()&&y>=loc[1]&&y<loc[1]+pager.getHeight();
-    }
-    private View cachedPreview(){
-        String scope=history.scope(!localOnly);
-        Map<String,String> saved=titlesByScope.getOrDefault(scope,Collections.emptyMap());
-        List<WatchEntry> rows=HistoryViewModel.filter(rowsByScope.getOrDefault(scope,Collections.emptyList()),saved,search.getText().toString());
-        ListView cached=new ListView(host);cached.setBackgroundColor(UiStyle.bg(host));
-        View padding=new View(host);padding.setLayoutParams(new AbsListView.LayoutParams(-1,bottom));cached.addFooterView(padding,null,false);
-        VideoRows cachedRows=rows(rows,saved,adapter.layout,true,null,null);cached.setAdapter(cachedRows);
-        int[] scroll=scrollByScope.get(scope);if(scroll!=null&&!rows.isEmpty())cachedRows.restore(cached,scroll[0],scroll[1]);
-        return cached;
-    }
-    private void dragHistory(float dx){
-        int direction=PageSwipePolicy.direction(dx);
-        if(!canSwipe(direction)){clearHistorySwipe();return;}
-        if(preview==null){preview=cachedPreview();preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);pager.addView(preview,new FrameLayout.LayoutParams(-1,-1));}
-        positionHistory(dx,direction);
-    }
-    private void positionHistory(float dx,int direction){
-        swipeOffset=dx;pullRefresh.setTranslationX(dx);
-        if(preview!=null)preview.setTranslationX(dx+direction*pager.getWidth());
-        tabs.position((localOnly?1:0)-dx/Math.max(1,pager.getWidth()),false);
-    }
-    private void releaseHistory(float speed,boolean cancelled){
-        float from=swipeOffset;int direction=PageSwipePolicy.direction(from);
-        boolean commit=!cancelled&&preview!=null&&SwipePager.commit(pager,from,speed);
-        if(preview==null||!NativeMotion.enabled()){finishHistorySwipe(commit);return;}
-        swipeMotion=SwipePager.settle(from,commit?Math.signum(from)*pager.getWidth():0,dx->positionHistory(dx,direction),()->{swipeMotion=null;finishHistorySwipe(commit);});swipeMotion.start();
-    }
-    private void clearHistorySwipe(){if(preview!=null){pager.removeView(preview);preview=null;}swipeOffset=0;NativeMotion.reset(pullRefresh);tabs.position(localOnly?1:0,false);}
-    private void finishHistorySwipe(boolean commit){clearHistorySwipe();if(commit){select(!localOnly,false);tabs.position(localOnly?1:0,false);}}
-    private void cancelHistorySwipe(){if(swipeMotion!=null){swipeMotion.cancel();swipeMotion=null;}clearHistorySwipe();}
-    private void select(boolean local){
-        cancelHistorySwipe();if(localOnly==local)return;
-        if(!NativeMotion.enabled()||pager.getWidth()==0||!canSwipe(local?1:-1)){select(local,false);return;}
-        int direction=local?1:-1;dragHistory(-direction);
-        swipeMotion=SwipePager.settle(-direction,-direction*pager.getWidth(),dx->positionHistory(dx,direction),()->{swipeMotion=null;finishHistorySwipe(true);});swipeMotion.start();
-    }
-    private void select(boolean local,boolean animate){
-        if(localOnly==local)return;
-        pullRefresh.setRefreshing(false);refreshingLocal=false;localOnly=local;cancel();reload();if(animate)NativeMotion.enter(pullRefresh,local?1:-1,200);
-    }
+    public boolean handlesSwipe(int direction,float x,float y){return false;}
     private void options(View anchor){
         PopupMenu menu=new PopupMenu(host,anchor);
         if(!localOnly&&history.canSync())menu.getMenu().add(0,1,0,pulling?"Đang đồng bộ…":"Lấy lịch sử Bilibili").setEnabled(!pulling);
@@ -180,7 +115,7 @@ public final class HistoryPanel implements AutoCloseable {
             else if(item.getItemId()==2)HistoryOptions.show(host);
             else {
                 String scope=shownScope;
-                new AlertDialog.Builder(host).setMessage("Xóa lịch sử "+(x?"X":"Bilibili")+" của mục này trên máy? Dữ liệu trên nền tảng không bị xóa.")
+                UiDialogs.alert(host).setMessage("Xóa lịch sử "+(x?"X":"Bilibili")+" của mục này trên máy? Dữ liệu trên nền tảng không bị xóa.")
                     .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,k)->history.clear(scope)).show();
             }
             return true;
@@ -195,14 +130,12 @@ public final class HistoryPanel implements AutoCloseable {
             events=AppEvents.observe(change->{if(change==AppEvents.Change.SUBTITLE_CACHE){if(active&&!closed)adapter.refreshSubtitleBadges(list);return;}if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();manualShown.clear();requested.clear();profile=next;epoch=latestEpoch;render();translate();}});
             reload();if(history.canSync()&&!localOnly&&lastPull==0)pull(false);
         }else{
-            cancelHistorySwipe();pullRefresh.setRefreshing(false);refreshingLocal=false;readGeneration++;AppEvents.forget(historyEvents);historyEvents=null;AppEvents.forget(events);events=null;cancel();
+            pullRefresh.setRefreshing(false);refreshingLocal=false;readGeneration++;AppEvents.forget(historyEvents);historyEvents=null;AppEvents.forget(events);events=null;cancel();
         }
     }
     private void reload(){
         prepareScope();boolean logged=logged();localOnly=x||!logged;
         String scope=history.scope(localOnly);
-        tabs.setVisibility(View.GONE);
-        tabs.style(account,!localOnly);tabs.style(device,localOnly);if(preview==null)tabs.position(localOnly?1:0,true);
         final int token=++readGeneration;
         if(!scope.equals(shownScope)){
             cancel();

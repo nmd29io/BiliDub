@@ -1,8 +1,10 @@
 package io.nmd29.wvttsbridge.narration;
 
+import androidx.appcompat.app.AlertDialog;
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.infrastructure.NetworkCleanup;
 import io.nmd29.wvttsbridge.playback.PlaybackService;
-import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+
 import io.nmd29.wvttsbridge.R;
 import android.app.*;
 import android.widget.*;
@@ -28,11 +30,11 @@ public final class TranslationOptions {
             EditText url=field(a,box,"Base URL",s.profileUrl(preset),"https://example.com/v1",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
             EditText model=field(a,box,"Model",s.profileModel(preset),"Nhập model hoặc chọn từ danh sách",InputType.TYPE_CLASS_TEXT);
             EditText key=field(a,box,"API key","","Để trống: giữ key nếu cùng endpoint",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            CheckBox clear=new CheckBox(a);clear.setText("Xóa key đã lưu / API không cần key");box.addView(clear);
-            Button discover=new Button(a);discover.setText("Lấy danh sách model");box.addView(discover);
+            com.google.android.material.checkbox.MaterialCheckBox clear=new com.google.android.material.checkbox.MaterialCheckBox(io.nmd29.wvttsbridge.shell.UiStyle.material(a));clear.setText("Xóa key đã lưu / API không cần key");box.addView(clear);
+            Button discover=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));discover.setText("Lấy danh sách model");box.addView(discover);
             EditText batch=field(a,box,"Số câu mỗi batch",String.valueOf(s.profileBatch(preset)),"1–32",InputType.TYPE_CLASS_NUMBER);
             TextView hint=new TextView(a);hint.setText("API chat/completions tương thích OpenAI. HTTPS hoặc HTTP localhost. Có thể nhập model thủ công.");box.addView(hint);
-            AlertDialog d=new PlayerDialogs.Builder(a).setTitle(preset?"Cấu hình Index Translate":"API tùy chỉnh").setView(scroll(a,box)).setPositiveButton("Lưu và dùng",null).setNeutralButton("Lưu và thử",null).setNegativeButton("Hủy",null).create();if(!PlayerDialogs.show(a,d))return;
+            AlertDialog d=UiDialogs.alert(a).setTitle(preset?"Cấu hình Index Translate":"API tùy chỉnh").setView(scroll(a,box)).setPositiveButton("Lưu và dùng",null).setNeutralButton("Lưu và thử",null).setNegativeButton("Hủy",null).create();if(!UiDialogs.show(a,d))return;
             AtomicBoolean closed=new AtomicBoolean(false);
             AtomicReference<Call> active=new AtomicReference<>();
             d.setOnDismissListener(dialog->{closed.set(true);NetworkCleanup.cancel(active.get());});
@@ -81,7 +83,7 @@ public final class TranslationOptions {
                     if(clear.isChecked()||!k.isEmpty()||!endpoint.equals(oldEndpoint))ApiSecret.save(a,preset,u,clear.isChecked()?"":k);
                     Settings.configureApi(a.getFilesDir(),preset,n,u,m,count);
                     PlaybackService.refreshSettings(a);changed.run();d.dismiss();
-                    if(test)TranslationTest.run(a,message->{if(!a.isDestroyed())new PlayerDialogs.Builder(a).setTitle("Kết quả thử dịch").setMessage(message).setPositiveButton("Đóng",null).show();});
+                    if(test)TranslationTest.run(a,message->{if(!a.isDestroyed())UiDialogs.alert(a).setTitle("Kết quả thử dịch").setMessage(message).setPositiveButton("Đóng",null).show();});
                 }catch(Exception e){hint.setText("Lỗi cấu hình · "+e.getMessage());}
             };
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->save.accept(false));
@@ -94,14 +96,14 @@ public final class TranslationOptions {
         // Bound list height; the native list scrolls on small screens.
         int height=Math.min(dp(a,320),a.getResources().getDisplayMetrics().heightPixels/3);
         content.addView(list,new LinearLayout.LayoutParams(-1,height));
-        AlertDialog picker=new PlayerDialogs.Builder(a).setTitle(title).setView(content).setNegativeButton("Nhập thủ công",null).create();
+        AlertDialog picker=UiDialogs.alert(a).setTitle(title).setView(content).setNegativeButton("Nhập thủ công",null).create();
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
             public void onTextChanged(CharSequence s,int start,int before,int count){adapter.getFilter().filter(s);}
             public void afterTextChanged(Editable e){}
         });
         list.setOnItemClickListener((parent,view,position,id)->{if(owner.isShowing())model.setText(adapter.getItem(position));picker.dismiss();});
-        PlayerDialogs.show(a,picker);
+        UiDialogs.show(a,picker);
     }
     public static void style(Activity a,Runnable changed){
         try{Settings s=Settings.load(a.getFilesDir());LinearLayout box=form(a);TextView t=new TextView(a);t.setText("Phong cách dịch");box.addView(t);
@@ -109,9 +111,9 @@ public final class TranslationOptions {
             int promptLabelIndex=box.getChildCount();EditText prompt=field(a,box,"Prompt tùy chỉnh",s.stylePrompt,"Ví dụ: dùng tôi/bạn, giữ tên riêng",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);prompt.setMinLines(3);View promptLabel=box.getChildAt(promptLabelIndex);
             spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> av){}public void onItemSelected(android.widget.AdapterView<?> av,View v,int i,long id){prompt.setVisibility(i==6?View.VISIBLE:View.GONE);promptLabel.setVisibility(i==6?View.VISIBLE:View.GONE);}});
             EditText glossary=field(a,box,"Từ điển tên / thuật ngữ",s.glossary,"Ví dụ: 主角 = tên nhân vật",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);glossary.setMinLines(2);
-            CheckBox ctx=new CheckBox(a);ctx.setText("Context: tiêu đề, lời trước/sau, bản dịch trước");ctx.setChecked(s.context);box.addView(ctx);
+            com.google.android.material.checkbox.MaterialCheckBox ctx=new com.google.android.material.checkbox.MaterialCheckBox(io.nmd29.wvttsbridge.shell.UiStyle.material(a));ctx.setText("Context: tiêu đề, lời trước/sau, bản dịch trước");ctx.setChecked(s.context);box.addView(ctx);
             TextView hint=new TextView(a);hint.setText("Áp dụng các API tương thích OpenAI. Sáng Tác Việt không hỗ trợ prompt/context.");box.addView(hint);
-            AlertDialog d=new PlayerDialogs.Builder(a).setTitle("Context và phong cách dịch").setView(scroll(a,box)).setPositiveButton("Lưu",null).setNegativeButton("Hủy",null).create();if(!PlayerDialogs.show(a,d))return;d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            AlertDialog d=UiDialogs.alert(a).setTitle("Context và phong cách dịch").setView(scroll(a,box)).setPositiveButton("Lưu",null).setNegativeButton("Hủy",null).create();if(!UiDialogs.show(a,d))return;d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                 try{Settings.configureStyle(a.getFilesDir(),Settings.STYLE_KEYS[spinner.getSelectedItemPosition()],prompt.getText().toString(),glossary.getText().toString(),ctx.isChecked());PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
                 catch(Exception e){hint.setText("Lỗi · "+e.getMessage());}
             });

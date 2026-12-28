@@ -1,10 +1,11 @@
 package io.nmd29.wvttsbridge.catalog;
 
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.player_ui.PlayerContentTabs;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
@@ -121,7 +122,7 @@ public final class ExplorePanel {
         if(!x){videos[2].selectBiliQuery(q);rememberNavigation(CatalogMode.VIDEO_SEARCH,q);return;}
         if(q.startsWith("@")&&q.substring(1).matches("[A-Za-z0-9_]{1,15}")){profile(q.substring(1));return;}
         if(!catalog.signedIn()){videos[2].message("Cần đăng nhập X để tìm kiếm.");return;}
-        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(host).setTitle("Tìm kiếm X").setItems(new String[]{"Video","Tài khoản"},(d,i)->select(i==0?CatalogMode.VIDEO_SEARCH:CatalogMode.PEOPLE_SEARCH,q)).setNegativeButton("Hủy",null).show();
+        UiDialogs.menu(host).setTitle("Tìm kiếm X").setItems(new String[]{"Video","Tài khoản"},(d,i)->select(i==0?CatalogMode.VIDEO_SEARCH:CatalogMode.PEOPLE_SEARCH,q)).setNegativeButton("Hủy",null).show();
     }
 }
 

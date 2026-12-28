@@ -1,8 +1,9 @@
 package io.nmd29.wvttsbridge.catalog;
 
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.shell.AppEvents;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
-import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+
 import io.nmd29.wvttsbridge.player_ui.PlayerIconButton;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 
@@ -92,7 +93,7 @@ public final class SocialControls implements AutoCloseable {
             SocialProvider.Author a=author();
             if(a==null||a.relation==-1){
                 String expected=scope;
-                PlayerDialogs.Builder dialog=new PlayerDialogs.Builder(host);
+                androidx.appcompat.app.AlertDialog.Builder dialog=UiDialogs.alert(host);
                 dialog.setMessage("Chưa xác minh trạng thái theo dõi.")
                     .setNeutralButton("Kiểm tra lại",(d,i)->{if(current()&&expected.equals(scope))request(true,true,null);}).setNegativeButton("Hủy",null);
                 if(provider.explicitUnknownFollow()){
@@ -105,7 +106,7 @@ public final class SocialControls implements AutoCloseable {
             boolean on=!BiliCommunity.followed(a.relation);
             String expected=scope;
             Runnable change=()->{if(current()&&expected.equals(scope))request(true,true,()->provider.follow(author,a,on,expected));};
-            if(on)change.run();else new PlayerDialogs.Builder(host).setMessage("Bỏ theo dõi tài khoản này?")
+            if(on)change.run();else UiDialogs.alert(host).setMessage("Bỏ theo dõi tài khoản này?")
                 .setPositiveButton("Bỏ theo dõi",(d,i)->change.run()).setNegativeButton("Hủy",null).show();
             return;
         }
@@ -116,7 +117,7 @@ public final class SocialControls implements AutoCloseable {
             if(p.folders.isEmpty()){Toast.makeText(host,"Không có thư mục lưu khả dụng",Toast.LENGTH_SHORT).show();return;}
             String[] labels=new String[p.folders.size()];
             for(int n=0;n<labels.length;n++){SocialProvider.Folder item=p.folders.get(n);labels[n]=(item.selected?"✓ ":"")+item.title;}
-            new PlayerDialogs.Builder(host).setTitle("Lưu vào thư mục").setItems(labels,(d,i)->{
+            UiDialogs.menu(host).setTitle("Lưu vào thư mục").setItems(labels,(d,i)->{
                 if(!current()||!expected.equals(scope))return;SocialProvider.Folder item=p.folders.get(i);
                 request(false,true,()->provider.changePost(kind,post,!item.selected,item.id,expected));
             }).setNegativeButton("Hủy",null).show();

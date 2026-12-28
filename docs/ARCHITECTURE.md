@@ -14,10 +14,10 @@ Explore / history / share / paste / browser intent
 
 | Area | Source entry points | Responsibility |
 | --- | --- | --- |
-| Navigation and gestures | MainActivity, BrowsePanel, NativeTabs, SwipePager, CollapsingHeaderLayout, PullRefreshLayout, GesturePolicy | One retained browse root; presentational tabs, header, refresh and scroll. |
+| Navigation and gestures | MainActivity, BrowsePanel, PlayerContentTabs (ViewPager2/TabLayoutMediator), BrowseHeader (AppBarLayout), SwipeRefreshLayout, GesturePolicy | One retained browse root; presentational tabs, header, refresh and scroll. |
 | Media opening | VideoId, VideoOpenRequest, MediaOpenCoordinator, BiliSource, XSource, StreamCache | Canonical video/part/episode, short-link resolution, account/quality-scoped stream descriptors, explicit resume/restart, stale-open cancellation. |
 | Native playback | PlaybackService, PlaybackSession, PlaybackController, VideoSurfaceState, VideoOutputHealth, PlaybackStatePublisher | Service-owned session, serialized MPV worker, generation-bound surface, seek/quality/rate/audio focus and MediaSession. |
-| Player UI | PlayerOverlay, PlayerContentTabs, PlayerSheet, PlatformVideoPanel, CommunityPanel, AuthorPanel, SocialControls, SeriesInfo, SeriesTitles, SeekFeedback, TranscriptWordPopup, WordSelection | Single overlay, mini/portrait-full/landscape-full/PiP, shared sheets, lazy comments and channel uploads, transcript selection and seek feedback; no independent MPV ownership. |
+| Player UI | PlayerOverlay, PlayerContentTabs, PlayerSheetHost (BottomSheetBehavior), PlatformVideoPanel, CommunityPanel, AuthorPanel, SocialControls, SeriesInfo, SeriesTitles, SeekFeedback, native selection ActionMode | Single overlay, mini/portrait-full/landscape-full/PiP, shared sheets, lazy comments and channel uploads, transcript selection and seek feedback; no independent MPV ownership. |
 | Account and sources | BiliAccountStore, BiliLogin, BiliCookie, BiliPlaySession, BiliWbi, BiliSubtitle, BiliCommunity, TrackInfo | Keystore-protected credentials, native session/signing, catalogue/track validation. |
 | Narration | Playback, AdaptiveDubScheduler, SpeechSync, AudioOutput, Softsub, CueContext, AndroidTtsFiles, PiperRuntime | Cue buffering, translation, WAV synthesis/playback, measured-duration scheduling, independent user rate. |
 | Settings and text | HomePanel, Settings, TranslationOptions, TtsChoices, SpeechTextRules, TextRuleConfig, SpeechTextOptions | Translation profile, voice/volume, immutable raw text, display replacement and speech-only omissions. |
@@ -56,6 +56,7 @@ Explore / history / share / paste / browser intent
 ASR cache: 16 MiB/8192 files/7 days, exact media/account/model/language/window scope. WAV/preview cache lives in cacheDir/tts-cache-v1 with idempotent legacy migration. Model/runtime/history are persistent, not disposable caches.
 
 ## UI
+- Build 158: UiDialogs wraps real Material modal sheets and alert dialogs with the existing Activity/PiP lifetime guard. PlayerSheetHost uses a persistent Material behavior; AndroidX owns refresh and page swipes. Native selection ActionMode exposes translation replacement/omission/lookup while retaining transcript follow freeze. AGENTS.md and tools/audit-native-ui.py prohibit restoring the retired custom UI engines. MPV seek/surface, mini and player-only gestures remain special-purpose.
 - Material bottom navigation tap-only; inner pager owns swipes. Retain scroll, logical anchors and committed-page loading; cached previews never fetch.
 - PlayerOverlay owns presentation only: mini/full/PiP, shared sheets, transcript selection and seek feedback. Floating mini supports drag/dock/pinch; close at bottom on release.
 - Transcript original/translation/Pinyin independent; selection freezes follow/revision. History checkpoint every 30 s plus pause/EOF; optional scoped Bilibili sync.

@@ -11,6 +11,7 @@ import android.widget.*;
 
 /** WebView for interactive first-party X login only. No JS bridge or credential forms. */
 public final class XLoginActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(io.nmd29.wvttsbridge.shell.UiStyle.themed(base));}
     private WebView web;
     private TextView status;
     private boolean done,leaving;
@@ -23,8 +24,8 @@ public final class XLoginActivity extends Activity {
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);
         status=new TextView(this);status.setText("Đăng nhập trên trang X chính thức. BiliDub không lưu mật khẩu.");status.setPadding(12,12,12,12);root.addView(status);
         LinearLayout actions=new LinearLayout(this);
-        Button cancel=new Button(this);cancel.setText("Hủy");cancel.setOnClickListener(v->finish());actions.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));
-        Button complete=new Button(this);complete.setText("Hoàn tất");complete.setOnClickListener(v->complete(true));actions.addView(complete,new LinearLayout.LayoutParams(0,-2,1));root.addView(actions);
+        Button cancel=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(this));cancel.setText("Hủy");cancel.setOnClickListener(v->finish());actions.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));
+        Button complete=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(this));complete.setText("Hoàn tất");complete.setOnClickListener(v->complete(true));actions.addView(complete,new LinearLayout.LayoutParams(0,-2,1));root.addView(actions);
         web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);settings.setCacheMode(WebSettings.LOAD_NO_CACHE);settings.setSaveFormData(false);

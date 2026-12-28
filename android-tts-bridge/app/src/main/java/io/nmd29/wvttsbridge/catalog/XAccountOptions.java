@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge.catalog;
 
-import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+
 
 import android.app.Activity;
 import android.content.Intent;
@@ -12,7 +13,7 @@ public final class XAccountOptions {
     public static void show(Activity host,Runnable changed){
         Runnable login=()->host.startActivity(new Intent(host,XLoginActivity.class));
         if(!XSessionStore.present(host)){login.run();return;}
-        new PlayerDialogs.Builder(host).setTitle("Tài khoản X")
+        UiDialogs.menu(host).setTitle("Tài khoản X")
             .setItems(new String[]{"Đăng nhập lại / đổi tài khoản","Đăng xuất khỏi BiliDub"},(d,i)->{
                 if(i==0)login.run();
                 else if(XSessionStore.clear(host))changed.run();

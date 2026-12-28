@@ -1,5 +1,7 @@
 package io.nmd29.wvttsbridge.catalog;
 
+import androidx.appcompat.app.AlertDialog;
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.shell.MainActivity;
 import io.nmd29.wvttsbridge.playback.NativeMedia;
 import io.nmd29.wvttsbridge.playback.PlayerMediaView;
@@ -41,12 +43,12 @@ public final class WebStreamDialog {
         status=new TextView(a);status.setTextSize(14);box.addView(status);
         choices=new LinearLayout(a);choices.setOrientation(1);box.addView(choices);
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
-        dialog=new AlertDialog.Builder(a).setTitle(item.title).setView(scroll).setNeutralButton("Sao chép trang",(d,i)->copy()).setNegativeButton("Đóng",null).create();
+        dialog=UiDialogs.alert(a).setTitle(item.title).setView(scroll).setNeutralButton("Sao chép trang",(d,i)->copy()).setNegativeButton("Đóng",null).create();
         dialog.setOnDismissListener(d->{closed=true;cancel();if(detector!=null)detector.dismiss();});dialog.show();if(a instanceof MainActivity)((MainActivity)a).trackUiDialog(dialog);discover(item);
     }
     private int dp(int n){return UiStyle.dp(host,n);}
     private void copy(){ClipboardManager c=(ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);if(c!=null)c.setPrimaryClip(ClipData.newPlainText("Trang video",item.page));}
-    private Button button(String title,Runnable click){Button b=new Button(host);b.setText(title);b.setAllCaps(false);b.setOnClickListener(v->{if(!closed)click.run();});return b;}
+    private Button button(String title,Runnable click){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(host));b.setText(title);b.setAllCaps(false);b.setOnClickListener(v->{if(!closed)click.run();});return b;}
     private void cancel(){generation++;if(job!=null)job.close();job=null;}
     private WebStreamResolver.Page merged(WebStreamResolver.Page p){
         LinkedHashMap<String,WebStreamResolver.Episode> map=new LinkedHashMap<>();
@@ -65,7 +67,7 @@ public final class WebStreamDialog {
         if(!page.episodes.isEmpty()){
             ArrayList<WebStreamResolver.Episode> eps=new ArrayList<>(page.episodes);choices.addView(button("Danh sách tập ("+eps.size()+")",()->{
                 String[] labels=new String[eps.size()];for(int i=0;i<labels.length;i++)labels[i]=eps.get(i).title+(eps.get(i).page.equals(item.page)?" · hiện tại":"");
-                AlertDialog list=new AlertDialog.Builder(host).setTitle("Chọn tập").setItems(labels,(d,i)->{WebStreamResolver.Episode e=eps.get(i);discover(new WebVideoMetadata.Item(e.page,e.title,item.cover,item.description,"","Web",""));}).setNegativeButton("Đóng",null).show();
+                AlertDialog list=UiDialogs.alert(host).setTitle("Chọn tập").setItems(labels,(d,i)->{WebStreamResolver.Episode e=eps.get(i);discover(new WebVideoMetadata.Item(e.page,e.title,item.cover,item.description,"","Web",""));}).setNegativeButton("Đóng",null).show();
                 if(host instanceof MainActivity)((MainActivity)host).trackUiDialog(list);
             }));
         }
@@ -83,7 +85,7 @@ public final class WebStreamDialog {
     private void intercept(){
         if(page==null)return;
         if(WebStreamResolver.clean(item.page).isEmpty())return;
-        AlertDialog consent=new AlertDialog.Builder(host).setTitle("Phát hiện media").setMessage("Mở trang trong WebView. Chạm nút phát trên trang rồi chọn luồng công khai phát bằng MPV. Không đăng nhập, nhập thông tin cá nhân hoặc sử dụng nội dung không có quyền truy cập.").setNegativeButton("Hủy",null).setPositiveButton("Mở WebView",(d,i)->detect()).show();
+        AlertDialog consent=UiDialogs.alert(host).setTitle("Phát hiện media").setMessage("Mở trang trong WebView. Chạm nút phát trên trang rồi chọn luồng công khai phát bằng MPV. Không đăng nhập, nhập thông tin cá nhân hoặc sử dụng nội dung không có quyền truy cập.").setNegativeButton("Hủy",null).setPositiveButton("Mở WebView",(d,i)->detect()).show();
         if(host instanceof MainActivity)((MainActivity)host).trackUiDialog(consent);
     }
     private void detect(){
@@ -96,7 +98,7 @@ public final class WebStreamDialog {
         WebSettings cfg=web.getSettings();cfg.setJavaScriptEnabled(true);cfg.setDomStorageEnabled(false);cfg.setAllowFileAccess(false);cfg.setAllowContentAccess(false);cfg.setAllowFileAccessFromFileURLs(false);cfg.setAllowUniversalAccessFromFileURLs(false);cfg.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);cfg.setMediaPlaybackRequiresUserGesture(true);cfg.setSupportMultipleWindows(false);cfg.setJavaScriptCanOpenWindowsAutomatically(false);cfg.setSaveFormData(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         WebMediaResolverV2.Registry observed=new WebMediaResolverV2.Registry();Map<String,Boolean> hosts=new java.util.concurrent.ConcurrentHashMap<>();java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean();
-        AlertDialog browser=new AlertDialog.Builder(host).setTitle("Phát hiện media công khai").setView(layout).setNegativeButton("Đóng",null).create();
+        AlertDialog browser=UiDialogs.alert(host).setTitle("Phát hiện media công khai").setView(layout).setNegativeButton("Đóng",null).create();
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap favicon){
                 observed.reset();select.setEnabled(false);hint.setText("Chạm phát trên trang · 0 luồng");
@@ -138,7 +140,7 @@ public final class WebStreamDialog {
                 WebMediaResolverV2.Candidate c=candidates.get(i);
                 labels[i]=(c.kind.isEmpty()?"media":c.kind)+" · "+NativeMedia.cdnHost(c.url)+" · "+(i+1);
             }
-            AlertDialog pick=new AlertDialog.Builder(host).setTitle("Luồng phát hiện được").setItems(labels,(d,i)->{
+            AlertDialog pick=UiDialogs.alert(host).setTitle("Luồng phát hiện được").setItems(labels,(d,i)->{
                 WebMediaResolverV2.Candidate latest=observed.get(navigation,candidates.get(i).url);
                 if(latest!=null&&!done.get()&&current(ticket)){browser.dismiss();validate(latest.url,latest.referrer,latest.kind);}
                 else if(!done.get())hint.setText("Trang đã thay đổi · chọn lại luồng");

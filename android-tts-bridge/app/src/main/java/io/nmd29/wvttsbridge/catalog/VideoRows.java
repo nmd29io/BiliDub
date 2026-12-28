@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge.catalog;
 
-import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+
 import io.nmd29.wvttsbridge.player_ui.SubtitleBadge;
 import io.nmd29.wvttsbridge.player_ui.PlayerIconButton;
 import io.nmd29.wvttsbridge.shell.TextActions;
@@ -56,8 +57,8 @@ public abstract class VideoRows extends BaseAdapter {
     public static void save(Activity a,String key,VideoLayout value){a.getSharedPreferences("video_layouts",0).edit().putString(key,value.name()).apply();}
     public static PlayerIconButton chooser(Activity a,String label,java.util.function.Supplier<VideoLayout> selected,java.util.function.Consumer<VideoLayout> apply){
         PlayerIconButton b=new PlayerIconButton(a,PlayerIconButton.LAYOUT,"Bố cục "+label);b.setTextColor(UiStyle.accent(a));b.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        b.setOnClickListener(v->new PlayerDialogs.Builder(a).setTitle("Bố cục "+label).setSingleChoiceItems(new String[]{"Danh sách","Thẻ lớn","Lưới 2 cột"},selected.get().ordinal(),(d,i)->{d.dismiss();apply.accept(VideoLayout.values()[i]);}).setNegativeButton("Đóng",null).show());
-        PlayerDialogs.quickSwitch(b,delta->{int next=Math.floorMod(selected.get().ordinal()+delta,VideoLayout.values().length);apply.accept(VideoLayout.values()[next]);});
+        b.setOnClickListener(v->UiDialogs.menu(a).setTitle("Bố cục "+label).setSingleChoiceItems(new String[]{"Danh sách","Thẻ lớn","Lưới 2 cột"},selected.get().ordinal(),(d,i)->{d.dismiss();apply.accept(VideoLayout.values()[i]);}).setNegativeButton("Đóng",null).show());
+        UiDialogs.quickSwitch(b,delta->{int next=Math.floorMod(selected.get().ordinal()+delta,VideoLayout.values().length);apply.accept(VideoLayout.values()[next]);});
         return b;
     }
     public static PlayerIconButton autoTranslate(Activity a,String key,Runnable refresh){

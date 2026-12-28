@@ -1,7 +1,9 @@
 package io.nmd29.wvttsbridge.narration;
 
+import androidx.appcompat.app.AlertDialog;
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.settings.AndroidPreferenceStore;
-import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+
 import io.nmd29.wvttsbridge.settings.PreferenceStore;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 import android.app.*;
@@ -15,8 +17,8 @@ public final class SpeechTextOptions {
     public static void show(Activity a,Runnable changed){
         PreferenceStore p=new AndroidPreferenceStore(a);migrate(p);
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);int pad=UiStyle.dp(a,20);box.setPadding(pad,pad,pad,0);
-        Switch music=new Switch(a);music.setText("Bỏ đọc lời nhạc / tiếng hát");music.setChecked(p.get(PreferenceStore.SKIP_MUSIC));box.addView(music);
-        Switch replace=new Switch(a);replace.setText("Thay thế từ / cụm từ");replace.setChecked(p.get(REPLACE));box.addView(replace);
+        com.google.android.material.materialswitch.MaterialSwitch music=new com.google.android.material.materialswitch.MaterialSwitch(io.nmd29.wvttsbridge.shell.UiStyle.material(a));music.setText("Bỏ đọc lời nhạc / tiếng hát");music.setChecked(p.get(PreferenceStore.SKIP_MUSIC));box.addView(music);
+        com.google.android.material.materialswitch.MaterialSwitch replace=new com.google.android.material.materialswitch.MaterialSwitch(io.nmd29.wvttsbridge.shell.UiStyle.material(a));replace.setText("Thay thế từ / cụm từ");replace.setChecked(p.get(REPLACE));box.addView(replace);
         TextView hint=new TextView(a);hint.setText("Mỗi dòng: từ gốc => từ thay thế. Áp dụng cho bản dịch và giọng đọc.");box.addView(hint);
         EditText rules=new EditText(a);rules.setText(p.get(RULES));rules.setHint("tiểu tỷ tỷ => chị gái");rules.setMinLines(3);rules.setGravity(android.view.Gravity.TOP);rules.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8000)});box.addView(rules);
         rules.setEnabled(replace.isChecked());replace.setOnCheckedChangeListener((b,v)->rules.setEnabled(v));
@@ -24,12 +26,12 @@ public final class SpeechTextOptions {
         EditText omit=new EditText(a);omit.setText(p.get(OMIT));omit.setHint("Mỗi dòng một từ hoặc cụm từ");omit.setMinLines(3);omit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(12000)});box.addView(omit);
         String inactive=p.get(INACTIVE);final boolean[] restored={false};
         if(!inactive.isEmpty()){
-            Button restore=new Button(a);restore.setText("Nhập lại từ từng tắt");box.addView(restore);
+            Button restore=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));restore.setText("Nhập lại từ từng tắt");box.addView(restore);
             restore.setOnClickListener(v->{omit.setText(TextRuleConfig.merge(omit.getText().toString(),inactive));restored[0]=true;restore.setEnabled(false);});
         }
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
-        AlertDialog dialog=new PlayerDialogs.Builder(a).setTitle("Xử lý văn bản").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();
-        if(!PlayerDialogs.show(a,dialog))return;dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        AlertDialog dialog=UiDialogs.alert(a).setTitle("Xử lý văn bản").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();
+        if(!UiDialogs.show(a,dialog))return;dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String r=rules.getText().toString(),o=omit.getText().toString();
             try{SpeechTextRules.create(replace.isChecked(),r,o);}
             catch(IllegalArgumentException ex){Toast.makeText(a,ex.getMessage(),Toast.LENGTH_LONG).show();return;}

@@ -1,12 +1,13 @@
 package io.nmd29.wvttsbridge.runtime;
 
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrJob;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime;
 import io.nmd29.wvttsbridge.playback.PlaybackService;
-import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -68,8 +69,8 @@ public final class ModelMemory {
         Button asr=button(a,box,"Giải phóng ASR",()->release(a,false,true,false,message));
         Button vad=button(a,box,"Giải phóng VAD",()->release(a,false,false,true,message));
         Button all=button(a,box,"Giải phóng tất cả",()->release(a,true,true,true,message));
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Model trong RAM").setView(box).setNegativeButton("Đóng",null).create();
-        if(!PlayerDialogs.show(a,dialog))return;
+        AlertDialog dialog=UiDialogs.alert(a).setTitle("Model trong RAM").setView(box).setNegativeButton("Đóng",null).create();
+        if(!UiDialogs.show(a,dialog))return;
         Runnable poll=new Runnable(){public void run(){
             if(!dialog.isShowing())return;
             status.setText("Piper · "+PiperRuntime.memoryStatus()+"\nASR offline · "+AsrJob.status()+"\nVAD · "+AsrJob.vadStatus());
@@ -79,7 +80,7 @@ public final class ModelMemory {
         }};
         dialog.setOnDismissListener(d->MAIN.removeCallbacks(poll));poll.run();
     }
-    private static Button button(Activity a,LinearLayout box,String label,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(label);box.addView(b);b.setOnClickListener(v->action.run());return b;}
+    private static Button button(Activity a,LinearLayout box,String label,Runnable action){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));b.setAllCaps(false);b.setText(label);box.addView(b);b.setOnClickListener(v->action.run());return b;}
     private static void release(Activity a,boolean piper,boolean asr,boolean vad,TextView message){
         if(unload(piper,asr,vad,()->message.setText("Đã giải phóng model. Không xóa dữ liệu.")))message.setText("Đang giải phóng…");
         else Toast.makeText(a,"Đóng video trước khi giải phóng model.",Toast.LENGTH_SHORT).show();

@@ -1,5 +1,6 @@
 package io.nmd29.wvttsbridge.shell;
 
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.catalog.CatalogMode;
 import io.nmd29.wvttsbridge.catalog.ExplorePanel;
 import io.nmd29.wvttsbridge.history_storage.FeedCache;
@@ -16,7 +17,7 @@ import io.nmd29.wvttsbridge.playback.VideoOpenRequest;
 import io.nmd29.wvttsbridge.catalog.WebSourcePanel;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Color;
@@ -31,7 +32,7 @@ public final class BrowsePanel {
     public static final int EXPLORE=0,FOLLOWING=1,HISTORY=2,SETTINGS=3;
     public final LinearLayout view;
     private final FrameLayout content;
-    private final CollapsingHeaderLayout scrollingHeader;
+    private final BrowseHeader scrollingHeader;
     private final Activity a;
     private final HomePanel settings;
     private final Consumer<VideoOpenRequest> open;
@@ -62,7 +63,7 @@ public final class BrowsePanel {
         view.setBackgroundColor(UiStyle.bg(a));
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(12),0,dp(8),0);
         title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{choosePlatform();});
-        io.nmd29.wvttsbridge.player_ui.PlayerDialogs.quickSwitch(title,delta->{applyPlatform(Math.floorMod(selectedPlatform()+delta,page==EXPLORE||page==SETTINGS?3:2));});
+        UiDialogs.quickSwitch(title,delta->{applyPlatform(Math.floorMod(selectedPlatform()+delta,page==EXPLORE||page==SETTINGS?3:2));});
         searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.focus();});searchBar=new LinearLayout(a);searchBar.setGravity(Gravity.CENTER_VERTICAL);
         searchBar.addView(searchIcon,new LinearLayout.LayoutParams(dp(44),dp(48)));
         header.addView(searchBar,new LinearLayout.LayoutParams(dp(44),dp(48)));
@@ -70,13 +71,13 @@ public final class BrowsePanel {
         header.addView(gear,new LinearLayout.LayoutParams(dp(48),dp(48)));
         Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
         content=new FrameLayout(a);
-        scrollingHeader=new CollapsingHeaderLayout(a,header,content,dp(48));
+        scrollingHeader=new BrowseHeader(a,header,content,dp(48));
         view.addView(scrollingHeader,new LinearLayout.LayoutParams(-1,0,1));
         navFrame=new com.google.android.material.bottomnavigation.BottomNavigationView(UiStyle.material(a));
         navFrame.setBackgroundColor(UiStyle.surface(a));
         navFrame.setItemHorizontalTranslationEnabled(false);
         navFrame.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
-        for(int i=0;i<labels.length;i++)if(i!=HISTORY)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(new BottomTabIcon(a,i,UiStyle.accent(a)));
+        for(int i=0;i<labels.length;i++)if(i!=HISTORY)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(new int[]{io.nmd29.wvttsbridge.R.drawable.browse_explore,io.nmd29.wvttsbridge.R.drawable.browse_following,io.nmd29.wvttsbridge.R.drawable.browse_history,io.nmd29.wvttsbridge.R.drawable.browse_personal}[i]);
         navFrame.setOnItemReselectedListener(item->{if(!syncingNav)scrollTop();});
         navFrame.setOnItemSelectedListener(item->{if(!syncingNav)select(item.getItemId()-1);return true;});
         view.addView(navFrame,new LinearLayout.LayoutParams(-1,dp(UiStyle.COMPACT_NAV)));
@@ -95,7 +96,7 @@ public final class BrowsePanel {
     private Button icon(int glyph,String label,Runnable action){Button b=new PlayerIconButton(a,glyph,label);b.setBackground(UiStyle.ripple(a,Color.TRANSPARENT,12));b.setOnClickListener(v->action.run());return b;}
     private int theme(int attr,int fallback){android.util.TypedValue t=new android.util.TypedValue();return a.getTheme().resolveAttribute(attr,t,true)?t.data:fallback;}
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
-    private Button button(String text,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
+    private Button button(String text,Runnable action){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
     private void style(){
         gear.setVisibility(page==SETTINGS?View.VISIBLE:View.GONE);
         searchBar.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);
@@ -173,7 +174,7 @@ public final class BrowsePanel {
     private void choosePlatform(){
         boolean explore=page==EXPLORE||page==SETTINGS;
         String[] platforms=explore?new String[]{"Bilibili","X · video","Web · RSS / HTML"}:new String[]{"Bilibili","X · video"};
-        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(a).setTitle("Nền tảng").setSingleChoiceItems(platforms,selectedPlatform(),(d,i)->{d.dismiss();applyPlatform(i);}).setNegativeButton("Đóng",null).show();
+        UiDialogs.menu(a).setTitle("Nền tảng").setSingleChoiceItems(platforms,selectedPlatform(),(d,i)->{d.dismiss();applyPlatform(i);}).setNegativeButton("Đóng",null).show();
     }
     private void linkDialog(){
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(20),dp(4),dp(20),0);

@@ -159,10 +159,10 @@ print('PASS native default buffering and actual response quality menu')
 
 feed=(java/'PlatformVideoPanel.java').read_text();browse=(java/'BrowsePanel.java').read_text()
 assert 'addTab("Tìm kiếm"' not in feed and 'PlayerIconButton.SEARCH' in browse
-sheet=(java/'PlayerSheet.java').read_text();related=(java/'PlatformVideoPanel.java').read_text()
-assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'linesList=new ListView(host)' in overlay and 'media.series().current' in overlay
+sheet=(java/'PlayerSheetHost.java').read_text();related=(java/'PlatformVideoPanel.java').read_text()
+assert 'new PlayerSheetHost(host,this::closeSheet)' in overlay and 'linesList=new ListView(host)' in overlay and 'media.series().current' in overlay
 assert 'new StreamList(host,adapter,header,footer,null)' in related and 'relatedPanel=new PlatformVideoPanel(host,media,about,relatedHeading' in overlay
-assert 'sheet.show(' in overlay and 'header.setOnTouchListener' in sheet and 'dispatchTouchEvent' not in sheet
+assert 'sheet.show(' in overlay and 'BottomSheetBehavior' in sheet and 'dispatchTouchEvent' not in sheet
 projection=(java/'SessionPlayer.java').read_text()
 assert 'extends SimpleBasePlayer' in projection and 'setArtworkData' in projection and 'handleSeek(' in projection
 assert 'session.seekAbsolute(position/1000.0)' in service and 'CoverLoader.load(this,m.cover' in service
@@ -224,8 +224,8 @@ assert all(x not in suspend+resume for x in ('"aid"','"pause"','loadfile','seekC
 assert 'host.dismissUiDialogs();' in overlay.split('private void hidePipChrome(){',1)[1].split('private boolean pipAvailable()',1)[0]
 assert 'onPause(){resumed=false;dismissUiDialogs();' in main and 'if(pip)dismissUiDialogs();' in main
 assert 'new android.app.AlertDialog.Builder(host)' not in overlay
-managed=(java/'PlayerDialogs.java').read_text()
-assert 'host.canShowUiDialog()' in managed and 'host.trackUiDialog(dialog)' in managed
+managed=(java/'UiDialogs.java').read_text()
+assert 'UiStyle.show(owner,dialog)' in managed and 'host.canShowUiDialog()' in (java/'UiStyle.java').read_text() and 'host.trackUiDialog(dialog)' in (java/'UiStyle.java').read_text()
 for name in ('TtsChoices.java','TranslationOptions.java','SpeechTextOptions.java'):
     assert 'new AlertDialog.Builder(a)' not in (java/name).read_text()
 print('PASS independent DASH video suspension, managed dialog dismissal and late popup guard')
@@ -238,7 +238,7 @@ assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
 assert 'Spinner audio;' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
 assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
 assert 'rules.setOnClickListener' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
-assert 'setHeadingAction(null)' in overlay and 'animate().translationY(0).setDuration(220)' in sheet
+assert 'setHeadingAction(null)' in overlay and 'behavior.setState(BottomSheetBehavior.STATE_COLLAPSED)' in sheet
 assert 'boolean follow=!s.canScrollVertically(1)' in choices and 'dialog.setOnDismissListener(d->ui.removeCallbacks(refresh))' in choices
 print('PASS review 105 cover fallback/recycle guards, cache UI, interactive gestures, sheet and log follow')
 
@@ -246,19 +246,19 @@ print('PASS review 105 cover fallback/recycle guards, cache UI, interactive gest
 history=(java/'HistoryPanel.java').read_text();videoRows=(java/'VideoRows.java').read_text()
 assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in sheet
 assert 'VideoRows.EXPLORE' in feed and 'VideoRows.HISTORY' in history and 'VideoRows.RELATED' in related
-assert 'VideoRows cachedRows=rows(' in history and 'PlayerContentTabs' in (java/'ExplorePanel.java').read_text()
+assert 'adapter=rows(visible,titles' in history and 'PlayerContentTabs' in (java/'ExplorePanel.java').read_text()
 assert 'adapter.firstItem(list)' in feed and 'adapter.firstItem(list)' in history
 assert 'adapter.updateDetail(list,offset' in history and 'list.getHeaderViewsCount()+layout.row' in videoRows
 assert 'layout==VideoLayout.GRID&&click!=null' in videoRows and 'index>=size()' in videoRows
-assert 'if(active&&validScope())' in (java/'PlatformVideoRows.java').read_text() and 'if(cachedOnly)' in history and 'FeedCovers.get(url)' in history
+assert 'if(active&&validScope())' in (java/'PlatformVideoRows.java').read_text() and 'CoverLoader.bind(image,url,FeedCache.epoch())' in history
 assert 'android.content.Context c){super(c);}' in videoRows and 'width*9/16' in videoRows
 print('PASS review 106 independent layout preferences, shared previews, logical scroll and per-card actions')
 
 # Review 8: tabs live outside the scrolling list, only body transitions; history piggybacks on sampling.
 tabs=(java/'PlayerContentTabs.java').read_text()
 recorder=(java/'HistoryRecorder.java').read_text();sync=(java/'HistorySync.java').read_text();historyApi=(java/'BiliHistoryApi.java').read_text()
-assert 'new TabLayout(' in tabs and 'COMPACT_TAB' in tabs and 'bar.setScrollPosition(' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
-assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(active+' in tabs
+assert 'new TabLayout(' in tabs and 'COMPACT_TAB' in tabs and 'new ViewPager2(' in tabs and 'new TabLayoutMediator(' in tabs
+assert 'SCROLL_STATE_IDLE' in tabs and 'selected.accept(active)' in tabs
 assert 'new View[]{info,comments,transcript}' in tabs and 'new View[]{infoPage}' in overlay
 assert 'shell.addView(sheet' in overlay and 'contentTabs.barVisible(false)' in overlay
 assert 'seriesActive)CoverLoader.bind' in overlay and 'adapter.active(value)' in related
@@ -269,7 +269,7 @@ assert 'attempt<2' in sync and 'catch(BiliHistoryApi.Rejected' in sync
 print('PASS review 107 fixed content tabs, preview-only navigation and opt-in heartbeat wiring')
 
 # Review 108: separate seek + transport, bounded selection popup, manual history restore and series labels.
-popup=(java/'TranscriptWordPopup.java').read_text()
+popup=overlay
 seriesTitles=(java/'SeriesTitles.java').read_text()
 historyRepo=(java/'HistoryRepository.java').read_text()
 assert 'panel.addView(seek,new LinearLayout.LayoutParams(-1,dp(36)))' in overlay
@@ -277,8 +277,8 @@ assert 'progressRow.addView(play,' in overlay and 'root.addView(play,' not in ov
 doubleTap=overlay.split('public boolean onDoubleTap(MotionEvent e)')[1].split('public boolean onDoubleTapEvent')[0]
 assert 'dispatchUi(binding)' in doubleTap and 'doubleCenter' in doubleTap and 'session.ready()' in doubleTap
 assert 'relativeSeek(action.equals("back10")?-10:10)' in overlay and 'togglePlayback();break;' in overlay
-assert 'showAtLocation(anchor.getRootView(),Gravity.TOP|Gravity.LEFT,x,y)' in popup and 'showAsDropDown(' not in popup
-assert 'frame.width()-dp(16)' in popup and 'anchor.removeOnAttachStateChangeListener' in popup and 'window.setOutsideTouchable(false)' in popup
+assert 'setCustomSelectionActionModeCallback' in popup and 'text.setTextIsSelectable(true)' in popup
+assert 'getSelectionStart()' in popup and 'getSelectionEnd()' in popup and 'onDestroyActionMode' in popup
 assert 'duration.setText(e.seconds>0?stamp(e.seconds):"")' in overlay
 assert 'TitleRepository.Job' in seriesTitles and '!active||!list.isShown()' in seriesTitles
 assert 'seriesTitles.active(seriesActive)' in overlay and 'seriesTitles.close()' in overlay
@@ -296,15 +296,15 @@ assert 'staleFollowing(updated)' in feed and 'FeedCache.markFollowingChanged' in
 print('PASS portrait fullscreen, lazy community tabs and scoped follow refresh')
 audio_output=(java/'AudioOutput.java').read_text()
 assert 'v.adaptive&&v.started&&duration<=0' in audio_output
-assert 'new PlayerDialogs.Builder(host)' in (java/'SocialControls.java').read_text()
+assert 'UiDialogs.alert(host)' in (java/'SocialControls.java').read_text()
 print('PASS completed narration guard and managed follow confirmation')
 
 # 111: presentation-only fullscreen and selection tools.
 assert 'ViewGroup desired=inline?shell:panel' in overlay and 'thinProgress' in overlay
 assert 'fullscreenPanelTouch()' in overlay and 'transcript.setTranslationY(offset)' in overlay
 assert 'lockHold();mode[0]=10' in overlay and 'if(!holdLocked||action==MotionEvent.ACTION_CANCEL)endHold()' in overlay
-assert 'ViewConfiguration.getLongPressTimeout()' in overlay and 'markAt(text,at)' in overlay
-assert 'player.wordTouch(e)' in main and 'selection.moveLeft(offset)' in popup and 'editMarked' in popup
+assert 'setCustomSelectionActionModeCallback' in overlay and 'markAt(text,a)' in overlay
+assert 'onDestroyActionMode' in popup and 'editMarked' in popup and 'setSelectionActive(true)' in popup
 assert 'PlayerIconButton.FOLLOW' in overlay and 'Switch followBox' not in overlay
 community=(java/'CommunityPanel.java').read_text()
 assert 'community-comment-v1' in community and 'translationAllowed.getAsBoolean()' in community
@@ -316,7 +316,7 @@ print('PASS fullscreen panel, hold lock, anchored rule toolbar, visible comment 
 # 112: compact inline transport, transcript short taps and explicit unknown-follow action.
 assert 'layoutInlineRail(vp.height)' in overlay and 'bounds.topMargin=videoHeight-(dp(32)+dp(8))/2' in overlay
 assert 'layoutTransport(!mini&&!immersive());updateCaptionPosition()' in overlay
-assert 'else text.performClick()' in overlay and 'text.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);})' in overlay
+assert 'text.setTextIsSelectable(true)' in overlay and 'text.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);})' in overlay
 follow_control=(java/'SocialControls.java').read_text()
 assert 'a==null||a.relation==-1' in follow_control and 'setNeutralButton("Kiểm tra lại"' in follow_control
 assert 'relation=on?2:0' in (java/'SocialProvider.java').read_text() and 'e.getClass().getSimpleName()' in follow_control
@@ -421,7 +421,7 @@ assert 'relatedPanel.active(visible&&contentPage==0)' in overlay and 'sheetMode=
 assert 'animateMini(previous,tabTop)' in overlay and 'transcript.animate().translationY(0)' in overlay
 assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view}' in xp
 assert 'BottomNavigationView' in browse and 'new SwipePager(' not in browse and 'setOnItemSelectedListener' in browse
-assert 'new PullRefreshLayout(host,list' in x_panel
+assert 'UiStyle.pullRefresh(host,list' in x_panel
 assert 'videos[page].active(false);page=index' in xp and 'if(resumed&&!searching)videos[page].active(true)' in xp
 x_source=(java/'XSource.java').read_text()
 assert 'NetworkCleanup.close(client,running)' in x_source and 'client.connectionPool().evictAll()' not in x_source
@@ -565,7 +565,7 @@ print('PASS navigation migration, following isolation and inline buffer wiring')
 shelf=(java/'RecentShelf.java').read_text()
 assert 'access.read(null,' in shelf and 'HistoryRecorder.afterPending(' in (java/'StoreHistoryAccess.java').read_text() and 'token!=revision' in shelf
 assert 'HistoryViewModel.platform(' in (java/'StoreHistoryAccess.java').read_text() and 'shownScope.equals(history.scope(false))' in shelf
-assert 'new PlayerContentTabs' in xp and 'new PullRefreshLayout' in feed and 'pull.finish()' in feed
+assert 'new PlayerContentTabs' in xp and 'UiStyle.pullRefresh' in feed and 'pull.setRefreshing(false)' in feed
 assert 'minifyEnabled true' in gradle and 'shrinkResources true' in gradle
 print('PASS scoped recent history, Material tabs, AndroidX refresh and release shrinking')
 
@@ -643,14 +643,14 @@ print('PASS build 154 list-specific translation controls, shared subtitle checks
 
 # Build 155: stable projected badge/social state, native dialogs and direct vertical choice.
 badges=(java/'SubtitleBadge.java').read_text();status=(java/'SubtitleStatus.java').read_text()
-dialogs=(java/'PlayerDialogs.java').read_text();social=(java/'SocialRepository.java').read_text()
+dialogs=(java/'UiDialogs.java').read_text();social=(java/'SocialRepository.java').read_text()
 assert 'peekBadge(ref,hint)' in badges and 'source.crossed(none)' in badges
 assert 'BADGE_MEMORY' in status and 'ref.account.equals(account(app,ref.id))' in status and 'subtitleRevision()' in status
 assert 'dy<0?1:-1' in dialogs and 'bindChoiceSwipe' not in dialogs and 'ACTION_CANCEL' in dialogs
 assert 'quickSwitch(title' in (java/'BrowsePanel.java').read_text()
 assert 'if(value!=null)e.value=value' in social
 assert 'case "subtitleTracks"' in overlay and 'subtitleTracks(PlayerMediaView media)' in (java/'BiliSource.java').read_text()
-assert 'Theme_Material_Light_Dialog_Alert' in dialogs
+assert 'MaterialAlertDialogBuilder' in dialogs and 'BottomSheetDialog' in dialogs
 print('PASS build 155 badge cache projection, social refresh retention, vertical selectors and CC track list')
 
 # Build 156: original caption availability distinct from ASR, new player sheets and scoped feed projections.

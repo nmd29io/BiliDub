@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge.shell;
 
-import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+
 
 import android.app.Activity;
 import android.content.*;
@@ -39,7 +40,7 @@ public final class TextActions {
         TextView text=new TextView(a);int pad=UiStyle.dp(a,18);
         text.setPadding(pad,pad,pad,pad);text.setTextSize(18);text.setText(value);text.setTextIsSelectable(true);
         ScrollView scroll=new ScrollView(a);scroll.addView(text);
-        new PlayerDialogs.Builder(a).setTitle("Chọn văn bản").setView(scroll)
+        UiDialogs.alert(a).setTitle("Chọn văn bản").setView(scroll)
             .setPositiveButton("Sao chép",(d,i)->copy(a,selected(text,value)))
             .setNeutralButton("Tra từ",(d,i)->lookup(a,selected(text,value)))
             .setNegativeButton("Đóng",null).show();

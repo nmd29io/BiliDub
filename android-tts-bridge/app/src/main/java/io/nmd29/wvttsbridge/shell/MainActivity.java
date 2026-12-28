@@ -24,7 +24,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends androidx.activity.ComponentActivity {
     @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(UiStyle.themed(base));}
 
     static final String ACTION_RETURN_HOME="io.nmd29.bilidub.RETURN_HOME";
@@ -107,7 +107,8 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);receiveShare(intent);}
 
     @Override public void onCreate(Bundle state){
-        setTheme(R.style.BiliMaterial);super.onCreate(state);
+        super.onCreate(state);
+        getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){@Override public void handleOnBackPressed(){if(player!=null)player.onBackPressed();else if(!browse.back()){setEnabled(false);try{getOnBackPressedDispatcher().onBackPressed();}finally{setEnabled(true);}}}});
         com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this);UiStyle.window(this);
         mediaOpen=new AndroidMediaOpenAccess(this);
         voicePreview=new TtsPreview(this);
@@ -124,11 +125,10 @@ public final class MainActivity extends Activity {
     public void stopVoicePreview(){if(voicePreview!=null)voicePreview.cancel();}
     public void runVoicePreview(java.util.function.BiConsumer<String,Boolean> message){if(voicePreview!=null)voicePreview.start(message);}
     private void preview(){if(player!=null){player.previewFromSettings();return;}runVoicePreview((message,done)->{home.message(message);if(done)BridgeLog.add(message);});}
-    @Override public void onBackPressed(){if(player!=null)player.onBackPressed();else if(!browse.back())super.onBackPressed();}
     private void lifecycleTrace(String event){
         if(new AndroidPreferenceStore(this).get(PreferenceStore.DEEP_DIAGNOSTICS))BridgeLog.add("Perf · Activity #"+Integer.toHexString(System.identityHashCode(this))+" · "+event+" pip="+isInPictureInPictureMode());
     }
-    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){if(player!=null&&player.wordTouch(e))return true;
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){
         if(player!=null){
             int handled=player.portraitTouch(e);
             if(handled==2){

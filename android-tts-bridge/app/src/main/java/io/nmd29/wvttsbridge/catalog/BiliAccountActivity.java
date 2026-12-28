@@ -1,7 +1,8 @@
 package io.nmd29.wvttsbridge.catalog;
 
+import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.os.*;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -11,6 +12,7 @@ import java.util.concurrent.*;
 
 /** Native account settings. Manual cookies are protected; QR screenshots are allowed. */
 public final class BiliAccountActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(io.nmd29.wvttsbridge.shell.UiStyle.themed(base));}
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private volatile BiliLogin job;
@@ -36,7 +38,7 @@ public final class BiliAccountActivity extends Activity {
         button(body,"Quay lại",this::finish);
         setContentView(scroll);idle();if(BiliAccountStore.exists(this))verifySaved();
     }
-    private Button button(LinearLayout body,String text,Runnable action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());body.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));return b;}
+    private Button button(LinearLayout body,String text,Runnable action){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(this));b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());body.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));return b;}
     private void idle(){
         boolean saved=BiliAccountStore.exists(this);
         status.setText(idleStatus.isEmpty()?(saved?"Đã lưu phiên · chưa kiểm tra":"Chưa đăng nhập"):idleStatus);
@@ -87,7 +89,7 @@ public final class BiliAccountActivity extends Activity {
         EditText input=new EditText(this);input.setSingleLine(true);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);input.setHint("SESSDATA=...; bili_jct=...");input.setSaveEnabled(false);input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         if(Build.VERSION.SDK_INT>=26)input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),0,dp(20),0);TextView note=new TextView(this);note.setText("Dán Cookie header của tài khoản Bilibili của bạn. Cần SESSDATA; các cookie khác là tùy chọn. Không gửi cookie cho người khác.");box.addView(note);box.addView(input);
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("Nhập cookie").setView(box).setPositiveButton("Kiểm tra và lưu",null).setNegativeButton("Hủy",null).create();
+        AlertDialog d=UiDialogs.alert(this).setTitle("Nhập cookie").setView(box).setPositiveButton("Kiểm tra và lưu",null).setNegativeButton("Hủy",null).create();
         d.setOnDismissListener(v->input.setText(""));d.show();if(d.getWindow()!=null)d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try{String cookie=BiliCookie.normalize(input.getText().toString());input.setText("");d.dismiss();verify(cookie,true);}
             catch(IllegalArgumentException e){input.setError(e.getMessage());}
@@ -113,7 +115,7 @@ public final class BiliAccountActivity extends Activity {
         job=null;idle();
     }
     private void logout(){
-        new AlertDialog.Builder(this).setTitle("Đăng xuất khỏi BiliDub?").setMessage("Xóa cookie lưu trong ứng dụng. Không đăng xuất khỏi tài khoản trên thiết bị khác.").setPositiveButton("Đăng xuất",(d,i)->{
+        UiDialogs.alert(this).setTitle("Đăng xuất khỏi BiliDub?").setMessage("Xóa cookie lưu trong ứng dụng. Không đăng xuất khỏi tài khoản trên thiết bị khác.").setPositiveButton("Đăng xuất",(d,i)->{
             cancel();try{BiliAccountStore.clear(this);idleStatus="Chưa đăng nhập";}catch(Exception e){idleStatus="Không xóa được phiên";}idle();
         }).setNegativeButton("Hủy",null).show();
     }
