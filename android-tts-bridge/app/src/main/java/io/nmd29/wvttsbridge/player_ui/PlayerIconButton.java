@@ -12,7 +12,7 @@ public final class PlayerIconButton extends MaterialButton {
     public void progress(int value){if(progress!=value){progress=value;invalidate();}}
     public void filled(boolean value){if(filled!=value){filled=value;invalidate();}}
     public void busy(boolean value){if(busy!=value){busy=value;invalidate();}}
-    public PlayerIconButton(Context c,int icon,String description){super(io.nmd29.wvttsbridge.shell.UiStyle.material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);setInsetTop(0);setInsetBottom(0);setStrokeWidth(0);setBackground(io.nmd29.wvttsbridge.shell.UiStyle.controlBackground(c,false));this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
+    public PlayerIconButton(Context c,int icon,String description){super(io.nmd29.wvttsbridge.shell.UiStyle.material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);setInsetTop(0);setInsetBottom(0);setStrokeWidth(0);setBackgroundColor(android.graphics.Color.TRANSPARENT);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
     public void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
     private int UiStyleColor(){return io.nmd29.wvttsbridge.shell.UiStyle.accent(getContext());}
@@ -49,7 +49,7 @@ public final class PlayerIconButton extends MaterialButton {
         default:return 0;
     }}
     @Override protected void onDraw(Canvas c){
-        super.onDraw(c);float size=Math.min(Math.min(getWidth(),getHeight())*.58f,22*getResources().getDisplayMetrics().density);
+        super.onDraw(c);float size=Math.min(Math.min(getWidth(),getHeight())*.58f,24*getResources().getDisplayMetrics().density);
         if(size<=0)return;
         c.save();
         if(progress>=0){

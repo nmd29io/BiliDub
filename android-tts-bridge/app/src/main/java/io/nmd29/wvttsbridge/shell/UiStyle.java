@@ -81,7 +81,6 @@ public final class UiStyle {
     }
     public static com.google.android.material.slider.Slider slider(Context c,int min,int max,int value){com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(material(c));slider.setValueFrom(min);slider.setValueTo(max);slider.setStepSize(1);slider.setValue(Math.max(min,Math.min(max,value)));return slider;}
     public static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
-    public static android.graphics.drawable.Drawable controlBackground(Context c,boolean video){return new android.graphics.drawable.InsetDrawable(ripple(c,video?0x66000000:surface(c),24),dp(c,3));}
     public static GradientDrawable rounded(Context c,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}
     public static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}
     public static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(ColorStateList.valueOf(dark(c)?0x3382d7ca:0x26146d63),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
