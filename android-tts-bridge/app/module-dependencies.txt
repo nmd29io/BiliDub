@@ -552,3 +552,10 @@ subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.playback.VideoId
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.settings.AndroidPreferenceStore
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.settings.PreferenceStore
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.shell.AppEvents
+infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.shell.UiAppearance
+player_ui/AppearanceTextButton.java -> io.nmd29.wvttsbridge.shell.UiAppearance
+player_ui/AppearanceTextButton.java -> io.nmd29.wvttsbridge.shell.UiStyle
+player_ui/PlayerIconButton.java -> io.nmd29.wvttsbridge.shell.UiAppearance
+player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.shell.UiAppearance
+player_ui/PlayerSheetHost.java -> io.nmd29.wvttsbridge.shell.UiAppearance
+shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs

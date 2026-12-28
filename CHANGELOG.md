@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.26 · Build 166 (review)
+- Native transcript header drag, consistent hit areas, Pinyin strike-through and out-of-view sync action.
+- Dynamic UI appearance registry: built-in icon packs, bounded local SVG ZIP imports, palette, presets, per-icon overrides, text modes and loading styles.
+- No playback, recognition, synthesis, runtime or existing data migration changes.
+
 ## 0.13.25 · Build 165
 - Persistent account/CID subtitle metadata, skip repeated confirmed-empty CC queries; manual refresh remains available.
 - Show translation badge only for saved translations; use shared video rows for episodes, publication metadata, progress and current episode.

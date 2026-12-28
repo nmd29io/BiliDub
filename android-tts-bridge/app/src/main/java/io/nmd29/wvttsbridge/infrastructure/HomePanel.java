@@ -120,6 +120,7 @@ public final class HomePanel {
 
         TextView appearance=category("Giao diện",UiStyle.THEMES[UiStyle.theme(a)],()->chooseTheme());
         appearance.setTag("theme");
+        category("Theme & Icon","Bảng màu, icon pack, preset",()->io.nmd29.wvttsbridge.shell.UiAppearance.show(a));
         group("Chẩn đoán","Nhật ký, kiểm tra lỗi");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
         deepDiagnostics=toggle("Chẩn đoán sâu · từ video tiếp theo",PreferenceStore.DEEP_DIAGNOSTICS);

@@ -237,7 +237,7 @@ assert 'bindings.get(img)!=token' in covers and 'bindAttempt(ref,url,key,epoch,t
 assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
 assert 'Spinner audio;' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
 assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
-assert 'rules.setOnClickListener' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
+assert 'sheet.setHeadingAction(page==PlayerContentTabs.TRANSCRIPT?()->runUiAction("textRules"):null)' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
 assert 'setHeadingAction(null)' in overlay and 'behavior.setState(BottomSheetBehavior.STATE_COLLAPSED)' in sheet
 assert 'boolean follow=!s.canScrollVertically(1)' in choices and 'dialog.setOnDismissListener(d->ui.removeCallbacks(refresh))' in choices
 print('PASS review 105 cover fallback/recycle guards, cache UI, interactive gestures, sheet and log follow')
@@ -314,7 +314,7 @@ assert 'fullscreenPanelTouch()' in overlay and 'transcript.setTranslationY(offse
 assert 'lockHold();mode[0]=10' in overlay and 'if(!holdLocked||action==MotionEvent.ACTION_CANCEL)endHold()' in overlay
 assert 'setCustomSelectionActionModeCallback' in overlay and 'markAt(text,a)' in overlay
 assert 'onDestroyActionMode' in popup and 'editMarked' in popup and 'setSelectionActive(true)' in popup
-assert 'PlayerIconButton.FOLLOW' in overlay and 'Switch followBox' not in overlay
+assert 'PlayerIconButton.FOLLOW' not in overlay and 'syncTranscript()' in overlay and 'offset>=0&&!visible' in overlay and 'Switch followBox' not in overlay
 community=(java/'CommunityPanel.java').read_text()
 assert 'community-comment-v1' in community and 'translationAllowed.getAsBoolean()' in community
 assert 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
@@ -337,7 +337,7 @@ assert 'sheetMode=SheetMode.PAGE' in overlay and 'page==PlayerContentTabs.TRANSC
 assert 'openDynamicPage(PlayerContentTabs.TRANSCRIPT)' in overlay
 assert 'contentPage==PlayerContentTabs.TRANSCRIPT' in overlay and 'seriesActive=page==PlayerContentTabs.SERIES' in overlay
 assert 'if(!transcriptActive()||linesAdapter==null' in overlay and 'if(!transcriptActive()||!query.equals(transcriptQuery())' in overlay
-assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in overlay and 'hideTranscriptInput()' in overlay
+assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in sheet and 'setHeadingAction(page==PlayerContentTabs.TRANSCRIPT?' in overlay and 'hideTranscriptInput()' in overlay
 print('PASS retained transcript sheet, active-only work, preserved controls and one fullscreen handle')
 
 # 113: rail is a sibling at the video/tab boundary, not a translated/clipped child.

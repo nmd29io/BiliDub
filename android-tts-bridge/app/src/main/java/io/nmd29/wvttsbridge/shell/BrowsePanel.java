@@ -31,6 +31,12 @@ import java.util.function.Consumer;
 public final class BrowsePanel {
     public static final int EXPLORE=0,FOLLOWING=1,HISTORY=2,SETTINGS=3;
     public final LinearLayout view;
+    private android.graphics.drawable.Drawable navIcon(int index){
+        String[] ids={"explore","following","history","account"};
+        android.graphics.drawable.Drawable icon=UiAppearance.drawable(a,ids[index]);
+        return icon!=null?icon:a.getDrawable(new int[]{io.nmd29.wvttsbridge.R.drawable.browse_explore,io.nmd29.wvttsbridge.R.drawable.browse_following,io.nmd29.wvttsbridge.R.drawable.browse_history,io.nmd29.wvttsbridge.R.drawable.browse_personal}[index]);
+    }
+    public void refreshAppearance(){if(navFrame==null)return;for(int i=0;i<4;i++){android.view.MenuItem item=navFrame.getMenu().findItem(i+1);if(item!=null)item.setIcon(navIcon(i));}}
     private final FrameLayout content;
     private final BrowseHeader scrollingHeader;
     private final Activity a;
@@ -77,7 +83,7 @@ public final class BrowsePanel {
         navFrame.setBackgroundColor(UiStyle.surface(a));
         navFrame.setItemHorizontalTranslationEnabled(false);
         navFrame.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
-        for(int i=0;i<labels.length;i++)if(i!=HISTORY)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(new int[]{io.nmd29.wvttsbridge.R.drawable.browse_explore,io.nmd29.wvttsbridge.R.drawable.browse_following,io.nmd29.wvttsbridge.R.drawable.browse_history,io.nmd29.wvttsbridge.R.drawable.browse_personal}[i]);
+        for(int i=0;i<labels.length;i++)if(i!=HISTORY)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(navIcon(i));
         navFrame.setOnItemReselectedListener(item->{if(!syncingNav)scrollTop();});
         navFrame.setOnItemSelectedListener(item->{if(!syncingNav)select(item.getItemId()-1);return true;});
         view.addView(navFrame,new LinearLayout.LayoutParams(-1,dp(UiStyle.COMPACT_NAV)));

@@ -61,7 +61,7 @@ public final class UiStyle {
     public static void searchToggle(android.app.Activity a,LinearLayout row,EditText field){
         field.setVisibility(View.GONE);View spacer=new View(a);row.addView(spacer,new LinearLayout.LayoutParams(0,1,1));
         io.nmd29.wvttsbridge.player_ui.PlayerIconButton icon=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.SEARCH,"Tìm kiếm");
-        icon.setBackgroundColor(android.graphics.Color.TRANSPARENT);row.addView(icon,new LinearLayout.LayoutParams(dp(a,44),dp(a,48)));
+        icon.setBackgroundColor(android.graphics.Color.TRANSPARENT);row.addView(icon,new LinearLayout.LayoutParams(dp(a,48),dp(a,48)));
         icon.setOnClickListener(v->{boolean open=field.getVisibility()!=View.VISIBLE;field.setVisibility(open?View.VISIBLE:View.GONE);spacer.setVisibility(open?View.GONE:View.VISIBLE);
             icon.icon(open?io.nmd29.wvttsbridge.player_ui.PlayerIconButton.CLOSE:io.nmd29.wvttsbridge.player_ui.PlayerIconButton.SEARCH);icon.setContentDescription(open?"Đóng tìm kiếm":"Tìm kiếm");
             android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -71,9 +71,9 @@ public final class UiStyle {
     }
     public static boolean dark(Context c){int mode=theme(c);if(mode!=0)return mode!=1;return (c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
     private static int color(Context c,int attr,int fallback){return com.google.android.material.color.MaterialColors.getColor(c,attr,fallback);}
-    public static int bg(Context c){return theme(c)==3?0xff000000:color(c,com.google.android.material.R.attr.colorSurface,dark(c)?0xff141318:0xfffffbff);}
-    public static int surface(Context c){return theme(c)==3?0xff161616:color(c,com.google.android.material.R.attr.colorSurfaceContainer,dark(c)?0xff28262f:0xffefedf5);}
-    public static int accent(Context c){return color(c,androidx.appcompat.R.attr.colorPrimary,dark(c)?0xffd0bcff:0xff6245a3);}
+    public static int bg(Context c){return UiAppearance.color(c,"background",theme(c)==3?0xff000000:color(c,com.google.android.material.R.attr.colorSurface,dark(c)?0xff141318:0xfffffbff));}
+    public static int surface(Context c){return UiAppearance.color(c,"surface",theme(c)==3?0xff161616:color(c,com.google.android.material.R.attr.colorSurfaceContainer,dark(c)?0xff28262f:0xffefedf5));}
+    public static int accent(Context c){return UiAppearance.color(c,"primary",color(c,androidx.appcompat.R.attr.colorPrimary,dark(c)?0xffd0bcff:0xff6245a3));}
     public static androidx.swiperefreshlayout.widget.SwipeRefreshLayout pullRefresh(Context c,View list,java.util.function.BooleanSupplier enabled,Runnable refresh){
         androidx.swiperefreshlayout.widget.SwipeRefreshLayout layout=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(material(c));layout.addView(list,new android.view.ViewGroup.LayoutParams(-1,-1));layout.setColorSchemeColors(accent(c));
         layout.setOnChildScrollUpCallback((v,child)->!enabled.getAsBoolean()||BrowseHeader.hidden(list)||list.canScrollVertically(-1));
@@ -85,8 +85,9 @@ public final class UiStyle {
     public static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}
     public static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(ColorStateList.valueOf(dark(c)?0x3382d7ca:0x26146d63),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
     public static final int COMPACT_GUTTER=8,COMPACT_NAV=76,COMPACT_TAB=40;
-    public static int text(Context c){return color(c,com.google.android.material.R.attr.colorOnSurface,dark(c)?0xffe7e3e9:0xff24232a);}
-    public static int secondary(Context c){return color(c,com.google.android.material.R.attr.colorOnSurfaceVariant,dark(c)?0xffbdb7c2:0xff625e69);}
+    public static int text(Context c){return UiAppearance.color(c,"text",color(c,com.google.android.material.R.attr.colorOnSurface,dark(c)?0xffe7e3e9:0xff24232a));}
+    public static int outline(Context c){return UiAppearance.color(c,"outline",color(c,com.google.android.material.R.attr.colorOutlineVariant,dark(c)?0xff49454f:0xffcac4d0));}
+    public static int secondary(Context c){return UiAppearance.color(c,"muted",color(c,com.google.android.material.R.attr.colorOnSurfaceVariant,dark(c)?0xffbdb7c2:0xff625e69));}
     public static void avatar(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),100));v.setClipToOutline(true);}
     public static String count(long n){
         if(n<1000)return Long.toString(Math.max(0,n));
