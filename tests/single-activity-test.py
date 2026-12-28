@@ -380,8 +380,8 @@ opening=(java/'MediaOpenCoordinator.java').read_text()
 resolution=(java/'MediaSourceResolver.java').read_text()
 prefetch=(java/'SubtitlePrefetch.java').read_text()
 svc=(java/'SubtitlePipeline.java').read_text()
-assert bili.index('early.accept(subtitleIdentity("/bangumi/') < bili.index('JSONObject result=playData(fetch,"player/web/playurl')
-assert bili.index('early.accept(subtitleIdentity("/video/') < bili.index('JSONObject result=playData(fetch,"player/wbi/playurl')
+assert bili.index('early.accept(subtitleIdentity("/bangumi/') < bili.index('JSONObject media=playComplete(fetch,"player/web/playurl')
+assert bili.index('early.accept(subtitleIdentity("/video/') < bili.index('JSONObject media=playComplete(fetch,"player/wbi/playurl')
 assert 'session().wbiKey()' in bili and 'prefetch::start' in resolution
 assert 'prefetch.start(data,"")' in resolution and 'trace,source.prefetch())' in opening
 assert 'if(!adopted)source.closePrefetch()' in opening and 'if(sub!=null)sub.close()' in resolution
