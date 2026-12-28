@@ -15,6 +15,15 @@ class BiliSourceTest {
    try{BiliSource.validateTimeline(new JSONObject().put("dash",new JSONObject().put("duration",1665)),21675,x->{});}catch(java.io.IOException expected){mismatch=true;}
    ok(mismatch,"Reject short DASH for long CID");
 
+   JSONArray multi=new JSONArray().put(new JSONObject().put("url","https://test.bilivideo.com/a.mp4").put("length",40000)).put(new JSONObject().put("url","https://test.bilivideo.com/b.mp4").put("length",60000));
+   JSONObject segmented=new JSONObject().put("durl",multi).put("quality",32).put("timelength",100000);
+   BiliSource.validateTimeline(segmented,100,x->{});
+   JSONObject selection=BiliSource.chooseMedia(segmented,32);
+   ok(selection.getJSONArray("segments").length()==2,"DURL segments preserved");
+   mismatch=false;try{BiliSource.validateTimeline(segmented,150,x->{});}catch(java.io.IOException expected){mismatch=true;}
+   ok(mismatch,"DURL total mismatch");
+   mismatch=false;try{BiliSource.validateTimeline(new JSONObject().put("durl",new JSONArray().put(new JSONObject().put("length",12000))),100,x->{});}catch(java.io.IOException expected){mismatch=true;}
+   ok(mismatch,"single DURL short despite missing playurl duration");
    BiliSource.Video v=BiliSource.video(BiliSource.shareUrl("【示例】 https://www.bilibili.com/video/BV1hLUhzVEgE/?p=2&share_source=copy_web"));
    ok(v.id.equals("BV1hLUhzVEgE")&&v.part==2,"share BV/P2");
    ok(BiliSource.video(BiliSource.shareUrl("http://m.bilibili.com/video/av1234/")).id.equals("av1234"),"av");

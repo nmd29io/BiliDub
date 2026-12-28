@@ -31,6 +31,7 @@ public final class StreamCache {
             NativeMedia media=new NativeMedia("",body.getString("route"),body.getJSONObject("metadata"),body.getJSONObject("media"));
             if(media.videoId==null)return;
             long end=now+TTL;for(StreamQuality q:media.qualities){end=Math.min(end,expiry(q.video,now));if(!q.audio.isEmpty())end=Math.min(end,expiry(q.audio,now));}
+            for(NativeMedia.Segment part:media.segments)end=Math.min(end,expiry(part.url,now));
             String json=body.toString();if(end<=now||json.length()>256*1024)return;
             Entry e=new Entry(json,end,media.videoId);rows.put(key(scope,media.videoId),e);
             VideoId request=VideoId.parse(raw);if(media.videoId.matches(request,media.aid))rows.put(key(scope,request),e);

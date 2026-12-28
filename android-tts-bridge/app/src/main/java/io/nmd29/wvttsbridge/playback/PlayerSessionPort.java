@@ -61,5 +61,5 @@ public interface PlayerSessionPort<S> {
     void enableBackgroundAudio(); void retainAudioAfterPip(); void restoreVideo(); void saveHistory();
     long surfaceCreated(S handle); void surfaceDestroyed(long generation); void surfaceSize(long generation,int w,int h);
     void transcript(String query,Consumer<List<TranscriptItem>> done); boolean transcriptMusic(TranscriptItem item);
-    void updateTitle(String title); boolean retryCurrent(); void retryAsr();
+    void updateTitle(String title); boolean retryCurrent(); void retryAsr(); default void selectSubtitle(String track){}
 }

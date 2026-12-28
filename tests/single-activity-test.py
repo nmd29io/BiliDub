@@ -137,7 +137,7 @@ assert 'player/wbi/playurl?bvid=' in source and 'setQueryParameter("platform","p
 assert 'BiliPlaySession.API_UA' in source and 'BiliPlaySession.PLAYBACK_UA' in session
 assert '/x/frontend/finger/spi' in source and 'BiliCookie.withDevice' in source
 assert 'setQueryParameter("fnval","4048")' in play and 'setQueryParameter("web_location","1315873")' in play
-assert 'return playExact(fetch,path,pgc,qn,false)' in source and 'Math.min(requested,granted)' in source
+assert 'JSONObject result=playExact(fetch,path,pgc,qn,false)' in source and 'Math.min(requested,granted)' in source
 assert 'source.refreshMedia(media,pref)' in session and 'if(session.failed())retryWithQuality(quality)' in overlay
 assert 'qualityScope=scope+":qn="+StreamQuality.requestQn(preference)' in (java/'MediaSourceResolver.java').read_text()
 assert 'Math.min(requested,!signedIn&&!pgc?32:vip?127:80)' in play
@@ -401,7 +401,7 @@ catalog=(java/'PlatformCatalog.java').read_text()
 assert 'new XSource(' not in x_panel and 'source.videos(' in x_panel and catalog.count('new XSource(')==1 and 'x.browse(XTimeline.Mode.valueOf(q.mode.name()),q.subject,q.cursor)' in catalog
 assert 'job==source&&scope.equals(session)&&session.equals(accountScope())' in x_panel
 assert 'previous=job;job=null;closeSource(previous)' in x_panel
-assert 'boolean prepareScope(){' in x_panel and 'rows.clear();visibleRows.clear();selectedAuthor="";seen.clear();updateAuthors();cursor="";loaded=false' in x_panel
+assert 'boolean prepareScope(){' in x_panel and 'rows.clear();visibleRows.clear();selectedAuthor="";authorEntries.clear();channelStates.clear();seen.clear();updateAuthors();cursor="";loaded=false' in x_panel
 assert 'seen.add(row.key())' in x_panel and 'next.equals(after)' in x_panel
 assert 'if(active&&scope.equals(accountScope())' in x_panel
 assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
@@ -655,9 +655,9 @@ print('PASS build 155 badge cache projection, social refresh retention, vertical
 
 # Build 156: original caption availability distinct from ASR, new player sheets and scoped feed projections.
 assert 'validateTimeline(result,duration,progress)' in bili and 'Timeline API' in bili
-assert 'NONE_TTL=24*60*60*1000L' in status and 'microphone.setVisibility(asr?VISIBLE:GONE)' in badges
+assert 'NONE_TTL=24*60*60*1000L' in status and 'microphone.setVisibility(asr&&!cc?VISIBLE:GONE)' in badges
 assert 'stickyActions' in overlay and 'contentTabs.barVisible(false)' in overlay and 'sheetMode=SheetMode.PAGE' in overlay
 assert 'source.replies(id,selectedRoot,next,offset)' in (java/'CommunityPanel.java').read_text()
-assert 'authorChip(' in feed and 'selectedAuthor.equals(row.authorKey())' in feed
+assert 'authorChip(' in feed and 'authorCacheKey()' in feed
 assert 'searchHistory()' in xp and 'updateSearchVisibility()' in xp
 print('PASS build 156 API timeline, confirmed CC cache, separate sheets, reply threads and feed projections')

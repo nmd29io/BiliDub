@@ -17,6 +17,10 @@ import org.json.JSONObject;
 /** Authenticated, short-lived handoff of public Bilibili streams; never a blob URL. */
 public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     public final String id,route,title,video,audio,aid,cid,bvid,cover;
+    public final java.util.List<Segment> segments;
+    private volatile StreamQuality refreshedAudio;
+    public StreamQuality refreshedAudio(){return refreshedAudio;}
+    void refreshedAudio(StreamQuality quality){refreshedAudio=quality;}
     public volatile String historyScope="";
     public SessionTrace trace=SessionTrace.OFF;
     public final VideoId videoId;
@@ -30,7 +34,8 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     public boolean multilingual(){return isX||isWeb;}
     public final java.util.List<StreamQuality> qualities;
     final int apiQuality;
-    public volatile boolean hasSubtitles,subtitlePending,asrRetryable;
+    public volatile boolean hasSubtitles,subtitlePending,asrRetryable,selectedAsr;
+    public boolean asrSelected(){return selectedAsr;}
     public volatile String asrStage="";
     public volatile long asrEpoch;private volatile double[] activeAsrWindow=new double[0];
     public double[] asrWindow(){return activeAsrWindow.clone();}
@@ -86,13 +91,40 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
         series=new SeriesInfo(metadata);author=metadata.optString("author");
         String mid=metadata.optString("ownerMid");ownerMid=mid.matches("[1-9][0-9]{0,19}")?mid:"";
         portraitVideo=metadata.optBoolean("portraitVideo",false);views=metadata.optLong("views",-1);published=metadata.optLong("published");
-        video=isWeb?webCdn(stream.getString("video")):isX?xCdn(stream.getString("video")):cdn(stream.getString("video"));
+        segments=isWeb||isX?java.util.Collections.emptyList():segments(stream);
+        video=isWeb?webCdn(stream.getString("video")):isX?xCdn(stream.getString("video")):videoStream(stream);
         webReferrer=isWeb?WebStreamResolver.checkedReferrer(stream.optString("webReferrer","")):"";
         if(isWeb&&!cid.equals(CueContext.hash("web-stream-v1",video)))throw new IllegalArgumentException("Web stream identity mismatch");
         String a=stream.optString("audio","");
         if(isWeb&&!a.isEmpty())throw new IllegalArgumentException("Unsupported web audio");
         audio=a.isEmpty()?"":isX?xCdn(a):cdn(a);
         qualities=StreamQuality.read(stream,isX,isWeb);apiQuality=stream.optInt("qn",qualities.get(0).qn);
+    }
+    public static final class Segment {
+        public final String url;public final double duration;
+        Segment(String url,double duration){this.url=url;this.duration=duration;}
+    }
+    static java.util.List<Segment> segments(JSONObject stream)throws Exception{
+        org.json.JSONArray parts=stream.optJSONArray("segments");
+        if(parts==null)return java.util.Collections.emptyList();
+        if(parts.length()<2||parts.length()>128||!stream.optString("audio").isEmpty())throw new IllegalArgumentException("Invalid DURL segments");
+        java.util.ArrayList<Segment> all=new java.util.ArrayList<>();
+        for(int i=0;i<parts.length();i++){
+            JSONObject part=parts.getJSONObject(i);String url=cdn(part.getString("url"));double duration=part.getDouble("duration");
+            if(!Double.isFinite(duration)||duration<=0||duration>86400)throw new IllegalArgumentException("Invalid DURL duration");
+            if(i==0&&!url.equals(stream.getString("video")))throw new IllegalArgumentException("Invalid DURL identity");
+            all.add(new Segment(url,duration));
+        }
+        return java.util.Collections.unmodifiableList(all);
+    }
+    static String videoStream(JSONObject stream)throws Exception{
+        java.util.List<Segment> parts=segments(stream);if(parts.isEmpty())return cdn(stream.getString("video"));
+        StringBuilder edl=new StringBuilder("edl://");
+        for(Segment part:parts){
+            if(edl.length()>6)edl.append(';');
+            edl.append('%').append(part.url.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).append('%').append(part.url);
+        }
+        return edl.toString();
     }
     static String webCdn(String raw){String u=WebStreamResolver.clean(raw);if(u.isEmpty()||!u.equals(raw))throw new IllegalArgumentException("Invalid public web stream");return u;}
     public static String xCdn(String raw)throws Exception{

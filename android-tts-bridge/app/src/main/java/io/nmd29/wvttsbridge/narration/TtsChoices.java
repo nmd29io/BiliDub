@@ -29,14 +29,26 @@ public final class TtsChoices {
         catch(Exception e){return pkg;}
     }
     public static String voiceLabel(Context c){if(PiperModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE);return v.isEmpty()?"Mặc định":v;}
-    public static void engines(Activity a,Runnable changed){
-        List<String> keys=new ArrayList<>(),labels=new ArrayList<>();keys.add("");labels.add("Mặc định hệ thống");if(PiperRuntime.available(a)){keys.add(PiperModels.ENGINE);labels.add("Sherpa · Piper (runtime)");}
+    private static void engineChoices(Activity a,List<String> keys,List<String> labels){
+        keys.add("");labels.add("Mặc định hệ thống");if(PiperRuntime.available(a)){keys.add(PiperModels.ENGINE);labels.add("Sherpa · Piper (runtime)");}
         PackageManager pm=a.getPackageManager();
         List<ResolveInfo> services=pm.queryIntentServices(new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE),0);
         for(ResolveInfo r:services){
             if(r.serviceInfo==null)continue;String pkg=r.serviceInfo.packageName;if(keys.contains(pkg))continue;
             keys.add(pkg);labels.add(r.loadLabel(pm).toString());
         }
+    }
+    public static void engineControls(Activity a,android.widget.LinearLayout layout,Runnable changed){
+        List<String> keys=new ArrayList<>(),labels=new ArrayList<>();engineChoices(a,keys,labels);
+        android.widget.RadioGroup group=new android.widget.RadioGroup(layout.getContext());
+        int selected=keys.indexOf(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE));
+        for(int i=0;i<keys.size();i++){com.google.android.material.radiobutton.MaterialRadioButton b=new com.google.android.material.radiobutton.MaterialRadioButton(layout.getContext());b.setId(android.view.View.generateViewId());b.setText(labels.get(i));b.setTag(i);group.addView(b);if(i==selected)group.check(b.getId());}
+        layout.addView(group,new android.widget.LinearLayout.LayoutParams(-1,-2));
+        group.setOnCheckedChangeListener((g,id)->{android.view.View button=g.findViewById(id);if(button==null)return;String key=keys.get((Integer)button.getTag());if(!key.equals(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE))){new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_ENGINE,key).remove(PreferenceStore.TTS_VOICE).apply();changed.run();if(!PiperModels.ENGINE.equals(key))PiperRuntime.releaseMemory();}});
+        android.widget.Button runtime=io.nmd29.wvttsbridge.shell.UiStyle.action(a);runtime.setText("Sherpa và eSpeak");layout.addView(runtime);runtime.setOnClickListener(v->a.startActivity(RuntimeManagerActivity.piperIntent(a)));
+    }
+    public static void engines(Activity a,Runnable changed){
+        List<String> keys=new ArrayList<>(),labels=new ArrayList<>();engineChoices(a,keys,labels);
         int selected=keys.indexOf(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE));
         new PlayerDialogs.Builder(a).setTitle("Bộ máy TTS").setSingleChoiceItems(labels.toArray(new String[0]),selected,(d,i)->{
             if(!keys.get(i).equals(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE)))new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_ENGINE,keys.get(i)).remove(PreferenceStore.TTS_VOICE).apply();

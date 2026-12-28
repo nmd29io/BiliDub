@@ -54,6 +54,12 @@ public final class DiskCache extends SQLiteOpenHelper {
             while(rows.moveToNext())result|=rows.getInt(0)==0?1:2;
         }}catch(Exception ignored){}return result;
     }
+    public synchronized int cachedCueCount(String scope,String[] keys){
+        if(translationLimit()==0)return 0;
+        int count=0;try(Cursor rows=getReadableDatabase().query("cue_items",new String[]{"cue_key"},"scope=?",new String[]{scope},null,null,null)){
+            Set<String> hits=new HashSet<>();while(rows.moveToNext())hits.add(rows.getString(0));for(String key:keys)if(hits.contains(key))count++;
+        }catch(Exception ignored){}return count;
+    }
     public synchronized boolean hasCueScope(String scope){
         if(translationLimit()==0)return false;
         try(Cursor row=getReadableDatabase().rawQuery("SELECT 1 FROM cue_items WHERE scope=? LIMIT 1",new String[]{scope})){return row.moveToFirst();}catch(Exception ignored){return false;}
@@ -142,7 +148,7 @@ public final class DiskCache extends SQLiteOpenHelper {
                 for(int i=0;i<values.length();i++){String text=values.getString(i);if(text.isEmpty())continue;writeItem(db,scope,keys[i],text,now);written++;}
                 db.setTransactionSuccessful();
             }finally{db.endTransaction();}
-            trimTranslation(db);BridgeLog.add("Cache dịch · đã lưu "+written+" cue");
+            trimTranslation(db);if(written>0)io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);BridgeLog.add("Cache dịch · đã lưu "+written+" cue");
         }catch(Exception e){BridgeLog.add("Cache dịch · lỗi lưu · "+e.getClass().getSimpleName()+" · "+e.getMessage());}
     }
     private long translationSize(SQLiteDatabase db){

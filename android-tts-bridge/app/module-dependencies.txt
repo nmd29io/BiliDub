@@ -547,3 +547,8 @@ subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.shell.AppEvents
 catalog/ExplorePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
 catalog/MediaSourceResolver.java -> io.nmd29.wvttsbridge.subtitle_asr.SubtitleStatus
 catalog/PlatformVideoPanel.java -> io.nmd29.wvttsbridge.history_storage.CoverLoader
+subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.playback.StreamQuality
+subtitle_asr/SubtitlePipeline.java -> io.nmd29.wvttsbridge.catalog.BiliSource
+subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.settings.AndroidPreferenceStore
+subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.settings.PreferenceStore
+player_ui/PlayerIconButton.java -> io.nmd29.wvttsbridge.shell.UiStyle

@@ -255,6 +255,12 @@ final class SubtitleResolverTest {
         ok(cache.read(media(1,"455"),"guest",32)==null&&cache.read(initial,"other",32)==null,"part/scope isolation");
         ok(cache.read(initial,"guest",0)==null,"disabled");
         ok(Arrays.equals(cache.stats(),new long[]{dir.listFiles()[0].length(),1,1}),"stats");
+        JSONObject english=new JSONObject(result.toString());
+        english.put("source","en");english.getJSONObject("metadata").put("track","en");
+        ok(cache.write(english,"guest",32,cache.epoch()),"alternate track retained");
+        ok(cache.read(initial,"guest",32,"en")!=null&&cache.read(initial,"guest",32,result.getJSONObject("metadata").getString("track"))!=null,"independent track cache");
+        cache.clear();epoch=cache.epoch();ok(cache.write(result,"guest",32,epoch),"restore single-track fixture");
+
         String raw=Files.readString(dir.listFiles()[0].toPath());ok(!raw.contains("secret")&&!raw.contains("https:"),"no stream/CDN query");
         Files.writeString(dir.listFiles()[0].toPath(),"corrupt");ok(cache.read(initial,"guest",32)==null,"corruption evicted");
         ok(cache.write(result,"guest",32,epoch),"restore");

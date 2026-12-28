@@ -50,6 +50,9 @@ public final class PlayerDialogs {
             if(!host.canShowUiDialog())return false;
             host.trackUiDialog(dialog);
         }
-        dialog.show();return true;
+        dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawable(io.nmd29.wvttsbridge.shell.UiStyle.rounded(owner,io.nmd29.wvttsbridge.shell.UiStyle.surface(owner),24));
+        for(int which:new int[]{AlertDialog.BUTTON_POSITIVE,AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_NEUTRAL}){android.widget.Button b=dialog.getButton(which);if(b!=null)b.setTextColor(io.nmd29.wvttsbridge.shell.UiStyle.accent(owner));}
+        return true;
     }
 }

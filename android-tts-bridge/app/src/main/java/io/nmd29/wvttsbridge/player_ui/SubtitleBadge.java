@@ -34,8 +34,8 @@ public final class SubtitleBadge extends LinearLayout {
     private void apply(int flags){
         boolean cc=(flags&SubtitleStatus.CC)!=0,asr=(flags&SubtitleStatus.MIC)!=0,translated=(flags&SubtitleStatus.TRANSLATED)!=0;
         boolean none=(flags&SubtitleStatus.NO_CC)!=0&&!cc;
-        source.icon(PlayerIconButton.CAPTIONS);source.crossed(none);source.setTextColor(none?0xffa0a0a0:Color.WHITE);source.setVisibility(cc||none?VISIBLE:GONE);microphone.setVisibility(asr?VISIBLE:GONE);
-        translation.setVisibility(translated?VISIBLE:GONE);setVisibility(flags==0?GONE:VISIBLE);
+        source.icon(PlayerIconButton.CAPTIONS);source.crossed(none);source.setTextColor(none?0xffa0a0a0:Color.WHITE);source.setVisibility(cc||none?VISIBLE:GONE);microphone.setVisibility(asr&&!cc?VISIBLE:GONE);
+        translation.setVisibility(cc&&!none?VISIBLE:GONE);translation.progress(cc?SubtitleStatus.progress(flags):-1);setVisibility(flags==0?GONE:VISIBLE);
         setContentDescription((cc?"Có phụ đề gốc":none?"Không có phụ đề vi/zh":"")+(asr?(cc||none?" · ":"")+"Có phụ đề ASR":"")+(translated?(cc||asr||none?" · ":"")+"Có bản dịch phụ đề trong cache":""));
     }
 }

@@ -109,6 +109,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     public void updateTitle(String title){PlaybackService.updateTitle(id,title);}
     public boolean retryCurrent(){return PlaybackService.retryCurrent(id);}
     public void retryAsr(){PlaybackService.retryAsr(media);}
+    public void selectSubtitle(String track){PlaybackService.selectSubtitle(media,track);}
     StreamQuality selected(){return selected;}List<StreamQuality> qualities(){return qualities;}public int qualityPreference(){return qualityPreference;}
     public MediaMode mode(){return mode;}
     public boolean supportsAudioOnly(){return selected!=null&&!selected.audio.isEmpty();}
@@ -350,6 +351,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     private volatile java.util.List<StreamQuality> qualities;
     private volatile StreamQuality selected;
     private volatile boolean changingQuality,qualityRequest;
+    private boolean timelineRetried,timelineRefreshPending;
     private volatile int qualityPreference=StreamQuality.AUTO;
     private int apiQuality;
     private StreamQuality rollbackQuality,loadingQuality;
@@ -649,6 +651,23 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     private void init()throws Exception{
         openMpv();if(!loadStartup(selected))fail("MPV · không mở được nguồn");
     }
+    private boolean retryTimeline(){
+        if(timelineRetried||media.isWeb||media.isX||mode!=MediaMode.VIDEO||started||startupExpired()||accessDenied())return false;
+        timelineRetried=true;timelineRefreshPending=true;
+        StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);
+        final int pref=qualityPreference;
+        BridgeLog.add("MPV · timeline nguồn thiếu · yêu cầu lại playurl một lần");
+        emit(l->l.loading(playbackLabel(),"Đang lấy lại nguồn video đầy đủ…"));
+        try{qualityWorker.execute(()->{
+            try(BiliSource source=new BiliSource(app,trace)){
+                qualityRefresh=source;if(closed||closing)return;
+                JSONObject response=source.refreshMedia(media,pref);List<StreamQuality> fresh=StreamQuality.read(response);
+                StreamQuality candidate=StreamQuality.exact(fresh,response.optInt("qn",0));if(candidate==null)throw new IOException("Nguồn không khả dụng");
+                submit(()->{timelineRefreshPending=false;if(closed||closing||failed)return;qualities=fresh;media.refreshedAudio(candidate);PlaybackService.refreshAsr();if(!loadStartup(candidate))fail("MPV · không mở lại được nguồn đầy đủ");});
+            }catch(Exception e){submit(()->{timelineRefreshPending=false;if(!closed&&!closing&&!failed)fail("MPV · không lấy được nguồn đúng timeline");});}
+            finally{qualityRefresh=null;}
+        });return true;}catch(RejectedExecutionException e){timelineRefreshPending=false;return false;}
+    }
     private boolean hasAudio(MPV m){String aid=m.getPropertyString("aid");return aid!=null&&aid.matches("[0-9]+");}
     private boolean startupExpired(){return startupBegan>=0&&StartupDeadline.expired(SystemClock.elapsedRealtime(),startupBegan,StartupDeadline.TOTAL_MS);}
     private void resetLoadState(){audioAdded=false;lastMpvHttp=0;lastMpvTls=false;lastMpvIssue="";mpvEndError=false;mpvFileLoaded=false;mpvAudioError=false;mpvStartSeen=false;mpvEntry=null;}
@@ -704,6 +723,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         try{
             if(!started&&startupExpired()){fail("MPV · quá hạn mở nguồn (18 giây)");return;}
             if(PlaybackService.nativePlayback(id)!=playback){emit(Listener::closeRequested);return;}
+            if(timelineRefreshPending)return;
             if(mode==MediaMode.TTS&&!changingQuality){if(!ready){if(!mayPlay())return;enterNarration(resumeAt,playbackController.intent(),userSpeed,false);}sampleNarration();return;}
             if(mpv==null){if(!mayPlay())return;if(mode==MediaMode.AUDIO&&selected.audio.isEmpty()){fail("Nguồn không có DASH audio riêng");return;}VideoSurfaceState.Snapshot<Surface> target=surfaces.snapshot();Surface s=target.surface;if(mode==MediaMode.VIDEO&&(s==null||!s.isValid()||!target.hasGeometry()))return;init();if(failed||closed||closing)return;}
             attach();MPV m=mpv;
@@ -720,7 +740,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
                     }
                     return;
                 }
-                if(!media.matches(duration)){fail(String.format(Locale.ROOT,"MPV · thời lượng luồng %.2fs không khớp metadata %.2fs",duration,media.duration));return;}
+                if(!media.matches(duration)){if(retryTimeline())return;fail(String.format(Locale.ROOT,"MPV · thời lượng luồng %.2fs không khớp metadata %.2fs",duration,media.duration));return;}
                 if(media.isWeb){if(!playback.adoptWebDuration(id,duration)){fail("MPV · timeline web không hợp lệ");return;}PlaybackService.webTimelineReady(media);}
                 // A paused video-only DASH file may expose duration before time-pos. Audio is attached first.
                 verified=true;

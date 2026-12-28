@@ -12,7 +12,9 @@ import java.util.*;
 
 /** Independent audio-only decoder. No microphone, PCM file, or MPV surface changes. */
 final class AsrAudio implements AutoCloseable {
-    private final MediaExtractor extractor=new MediaExtractor();
+    private MediaExtractor extractor=new MediaExtractor();
+    private final NativeMedia media;private final java.util.function.Consumer<AsrHttpDataSource> onRange;private int segmentIndex=-1;
+    private final java.util.List<NativeMedia.Segment> segments;
     private MediaCodec decoder;
     private AsrHttpDataSource range;
     static final class Failure extends IOException {Failure(String label,Throwable e){super(label,e);}}
@@ -29,12 +31,17 @@ final class AsrAudio implements AutoCloseable {
     private long frameUs;
     private double cursor=-1;
     AsrAudio(NativeMedia media,java.util.function.Consumer<AsrHttpDataSource> onRange)throws Exception{
+        this.media=media;this.onRange=onRange;
+        io.nmd29.wvttsbridge.playback.StreamQuality refreshed=media.refreshedAudio();segments=refreshed==null?media.segments:refreshed.segments;
+        String audio=refreshed==null?media.audio:refreshed.audio,video=refreshed==null?media.video:refreshed.video;
+        if(segments.isEmpty())open(audio.isEmpty()?video:audio);
+    }
+    private void open(String url)throws Exception{
         String stage="nguồn";
         try{
             Map<String,String> headers=new HashMap<>();
             if(media.isX||media.isWeb)headers.put("android-allow-cross-domain-redirect","0");
             headers.put("User-Agent",media.isWeb?WebStreamResolver.UA:BiliPlaySession.PLAYBACK_UA);if(media.isWeb){if(!media.webReferrer.isEmpty())headers.put("Referer",media.webReferrer);}else headers.put("Referer",media.isX?"https://x.com/":BiliPlaySession.REFERER);
-            String url=media.audio.isEmpty()?media.video:media.audio;
             if(!media.isX&&!media.isWeb){
                 stage="HTTP Range";range=new AsrHttpDataSource(url);onRange.accept(range);range.getSize();
                 stage="MediaExtractor sau HTTP 206";extractor.setDataSource(range);range.check();
@@ -59,6 +66,20 @@ final class AsrAudio implements AutoCloseable {
     }
     void invalidate(){cursor=-1;}
     float[] read(double start,double end)throws Exception{
+        if(segments.isEmpty())return readLocal(start,end);
+        float[] result=new float[(int)Math.round((end-start)*16000)];double offset=0;
+        for(int i=0;i<segments.size();i++){
+            NativeMedia.Segment part=segments.get(i);double a=Math.max(start,offset),b=Math.min(end,offset+part.duration);
+            if(b>a){
+                if(segmentIndex!=i){close();extractor=new MediaExtractor();decoder=null;range=null;cursor=-1;frame=null;open(part.url);segmentIndex=i;}
+                float[] pcm=readLocal(a-offset,b-offset);int at=Math.max(0,(int)Math.round((a-start)*16000));
+                System.arraycopy(pcm,0,result,at,Math.min(pcm.length,result.length-at));
+            }
+            offset+=part.duration;if(offset>=end)break;
+        }
+        return result;
+    }
+    private float[] readLocal(double start,double end)throws Exception{
         if(range!=null)range.check();
         if(cursor<0||Math.abs(cursor-start)>.001)seek(start);
         int size=(int)Math.round((end-start)*16000);float[] samples=new float[size];

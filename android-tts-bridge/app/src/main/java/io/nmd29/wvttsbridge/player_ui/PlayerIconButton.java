@@ -8,18 +8,27 @@ import android.widget.Button;
 public final class PlayerIconButton extends Button {
     public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19, HEADPHONES=20, HEART=21, BOOKMARK=22, USER_ADD=23, USER_CHECK=24, UP=25, COMMENTS=26, THUMB_UP=27;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private int icon;private boolean crossed,busy,filled;
+    private int icon;private boolean crossed,busy,filled;private int progress=-1;
+    public void progress(int value){if(progress!=value){progress=value;invalidate();}}
     public void filled(boolean value){if(filled!=value){filled=value;invalidate();}}
     public void busy(boolean value){if(busy!=value){busy=value;invalidate();}}
     public PlayerIconButton(Context c,int icon,String description){super(c);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
     public void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
+    private int UiStyleColor(){return io.nmd29.wvttsbridge.shell.UiStyle.accent(getContext());}
     private void line(Canvas c,float x,float y,float a,float b){c.drawLine(x,y,a,b,paint);}
     private void path(Canvas c,float... points){Path p=new Path();p.moveTo(points[0],points[1]);for(int i=2;i<points.length;i+=2)p.lineTo(points[i],points[i+1]);c.drawPath(p,paint);}
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);float size=Math.min(Math.min(getWidth(),getHeight())*.58f,24*getResources().getDisplayMetrics().density);
         if(size<=0)return;
         c.save();
+        if(progress>=0){
+            float unit=getResources().getDisplayMetrics().density;float w=getWidth()-4*unit,h=getHeight()-4*unit;
+            RectF bounds=new RectF((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);
+            Path outline=new Path();outline.addRoundRect(bounds,3*unit,3*unit,Path.Direction.CW);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.4f*unit);paint.setColor(0x66777777);c.drawPath(outline,paint);
+            if(progress>0){PathMeasure measure=new PathMeasure(outline,true);Path arc=new Path();measure.getSegment(0,measure.getLength()*Math.min(100,progress)/100f,arc,true);paint.setColor(UiStyleColor());c.drawPath(arc,paint);}
+        }
         if(busy&&!crossed){
             float ring=size*.72f,cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(getCurrentTextColor());paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(1f,size*.07f));
             paint.setAlpha(54);c.drawCircle(cx,cy,ring,paint);paint.setAlpha(255);

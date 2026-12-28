@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.17 · Build 157
+- Validate DURL segment totals, retry playurl on timeline mismatch, construct validated MPV EDL and decode ASR per segment.
+- Unified CC/ASR source selection, per-track raw cache and exact cached-translation badge progress.
+- Fix title alignment, drag handle, header loading, personal source selector and per-channel following pagination.
+- Combined Material TTS/audio controls; preserve existing runtime, signer and user preferences.
+
+
 ## 0.13.16 (build 156)
 
 - Validate reported Bilibili playurl/DASH/DURL duration against the selected CID; keep the MPV duration guard.

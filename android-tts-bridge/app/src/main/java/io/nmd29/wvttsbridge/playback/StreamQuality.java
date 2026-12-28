@@ -9,13 +9,15 @@ public final class StreamQuality {
     public static final int AUTO=-1;
     public static int requestQn(int preference){return preference>0&&preference<=127?preference:127;}
     public final int qn,height;public final String video,audio,codec;
+    public final java.util.List<NativeMedia.Segment> segments;
     final long audioBandwidth;
     public StreamQuality(JSONObject x)throws Exception{this(x,false);}
     public StreamQuality(JSONObject x,boolean isX)throws Exception{this(x,isX,false);}
     public StreamQuality(JSONObject x,boolean isX,boolean isWeb)throws Exception{
         qn=x.optInt("qn",0);height=x.optInt("height",0);
         if(qn<0||qn>127||height<0||height>8640)throw new IllegalArgumentException("Invalid quality");
-        video=isWeb?NativeMedia.webCdn(x.getString("video")):isX?NativeMedia.xCdn(x.getString("video")):NativeMedia.cdn(x.getString("video"));
+        segments=isX||isWeb?Collections.emptyList():NativeMedia.segments(x);
+        video=isWeb?NativeMedia.webCdn(x.getString("video")):isX?NativeMedia.xCdn(x.getString("video")):NativeMedia.videoStream(x);
         String a=x.optString("audio","");if(isWeb&&!a.isEmpty())throw new IllegalArgumentException("Unsupported web audio");audio=a.isEmpty()?"":isX?NativeMedia.xCdn(a):NativeMedia.cdn(a);
         codec=TrackInfo.bounded(x.optString("codec",""),80);
         audioBandwidth=Math.max(0,x.optLong("audioBandwidth",0));

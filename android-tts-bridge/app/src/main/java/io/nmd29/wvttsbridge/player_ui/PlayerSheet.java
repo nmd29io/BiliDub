@@ -31,6 +31,8 @@ final class PlayerSheet extends LinearLayout {
         android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(UiStyle.bg(c));float r=dp(24);bg.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});setBackground(bg);setClipToOutline(false);
         setClickable(true);setFocusable(true);
         LinearLayout header=new LinearLayout(c);header.setOrientation(VERTICAL);header.setGravity(Gravity.CENTER_HORIZONTAL);
+        android.graphics.drawable.GradientDrawable headerBg=new android.graphics.drawable.GradientDrawable();headerBg.setColor(UiStyle.surface(c));headerBg.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});header.setBackground(headerBg);
+        View handle=new View(c);handle.setBackground(UiStyle.rounded(c,UiStyle.secondary(c),3));LinearLayout.LayoutParams handleSize=new LinearLayout.LayoutParams(dp(36),dp(4));handleSize.topMargin=dp(8);header.addView(handle,handleSize);
         title=new TextView(c);title.setTextSize(18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setMaxLines(2);title.setPadding(dp(16),dp(8),dp(12),dp(8));title.setMinimumHeight(dp(48));title.setGravity(Gravity.CENTER_VERTICAL);LinearLayout headingRow=new LinearLayout(c);headingRow.setGravity(Gravity.CENTER_VERTICAL);
         headingRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         action=new PlayerIconButton(c,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");

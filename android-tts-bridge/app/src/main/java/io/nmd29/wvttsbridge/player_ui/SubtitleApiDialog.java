@@ -15,34 +15,31 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** On-demand read-only check with the user's existing Bilibili session. */
 final class SubtitleApiDialog {
-    static void tracks(Activity activity,PlayerMediaView media){
-        PlayerDialogs.Builder builder=new PlayerDialogs.Builder(activity);
-        builder.setTitle("Danh sách phụ đề").setNegativeButton("Đóng",null);
-        if(media.isX()||media.isWeb()){
-            builder.setMessage(media.hasSubtitles()?"Có phụ đề trong phiên hiện tại":media.subtitleLabel()).show();return;
-        }
+    static void tracks(Activity activity,PlayerMediaView media,java.util.function.Consumer<String> selected,Runnable asrSettings){
+        Context context=io.nmd29.wvttsbridge.shell.UiStyle.material(activity);
+        android.widget.LinearLayout box=new android.widget.LinearLayout(context);box.setOrientation(1);
+        int pad=io.nmd29.wvttsbridge.shell.UiStyle.dp(activity,20);box.setPadding(pad,0,pad,0);
+        ScrollView scroll=new ScrollView(context);scroll.addView(box);
+        androidx.appcompat.app.AlertDialog dialog=new com.google.android.material.dialog.MaterialAlertDialogBuilder(context).setTitle("Nguồn phụ đề").setView(scroll).setNegativeButton("Đóng",null).create();
+        java.util.function.BiConsumer<String,Runnable> add=(label,run)->{com.google.android.material.button.MaterialButton button=new com.google.android.material.button.MaterialButton(context);button.setText(label);button.setAllCaps(false);box.addView(button,new android.widget.LinearLayout.LayoutParams(-1,-2));button.setOnClickListener(v->{dialog.dismiss();run.run();});};
+        if(!media.isX()&&!media.isWeb())add.accept("Tự động · ưu tiên CC",()->selected.accept(""));
+        add.accept("Nhận dạng ASR",()->selected.accept("ASR"));add.accept("Cài đặt ASR · model / ngôn ngữ / lọc âm",asrSettings);
+        if(media.isX()||media.isWeb()){io.nmd29.wvttsbridge.shell.UiStyle.show(activity,dialog);return;}
         BiliSource source=new BiliSource(activity);AtomicBoolean closed=new AtomicBoolean();
-        TextView output=new TextView(builder.getContext());
-        int padding=Math.round(20*activity.getResources().getDisplayMetrics().density);
-        output.setPadding(padding,padding,padding,padding);output.setTextSize(16);output.setText("Đang lấy danh sách phụ đề…");
-        ScrollView scroll=new ScrollView(builder.getContext());scroll.addView(output);
-        AlertDialog dialog=builder.setView(scroll).setNeutralButton("Kiểm tra API",(d,i)->show(activity,media)).create();
+        TextView status=new TextView(context);status.setText("Đang lấy danh sách phụ đề…");box.addView(status);
         dialog.setOnDismissListener(d->{closed.set(true);source.close();});
-        if(!PlayerDialogs.show(activity,dialog)){closed.set(true);source.close();return;}
+        io.nmd29.wvttsbridge.shell.UiStyle.show(activity,dialog);if(!dialog.isShowing()){source.close();return;}
         new Thread(()->{
-            String result;
             try{
                 BiliSubtitle.Availability availability=source.subtitleTracks(media);
-                java.util.LinkedHashSet<String> names=new java.util.LinkedHashSet<>();
-                for(BiliSubtitle.Track track:availability.tracks){
-                    String language="zh".equals(track.language)?"Tiếng Trung":"Tiếng Việt";
-                    names.add(language+" · "+track.name);
-                }
-                result=names.isEmpty()?(availability.state==BiliSubtitle.Availability.NONE?"Không có phụ đề vi/zh từ Bilibili":"Chưa xác minh được danh sách phụ đề"):String.join("\n\n",names);
-                if(media.hasSubtitles())result+="\n\nCó phụ đề trong phiên hiện tại";
-            }catch(Exception e){result="Không lấy được danh sách · "+BiliSubtitle.error(e);}
+                activity.runOnUiThread(()->{if(closed.get()||!dialog.isShowing())return;
+                    status.setText(availability.state==BiliSubtitle.Availability.NONE?"Không có CC":availability.state==BiliSubtitle.Availability.UNKNOWN?"Chưa xác minh CC":"Phụ đề video");
+                    java.util.Set<String> names=new java.util.LinkedHashSet<>();
+                    for(BiliSubtitle.Track track:availability.tracks)if(names.add(track.name))add.accept(track.name,()->selected.accept(track.name));
+                    add.accept("Tải lại danh sách",()->tracks(activity,media,selected,asrSettings));add.accept("Kiểm tra API",()->show(activity,media));
+                });
+            }catch(Exception e){activity.runOnUiThread(()->{if(!closed.get())status.setText("Không lấy được danh sách · "+BiliSubtitle.error(e));});}
             finally{source.close();}
-            final String text=result;activity.runOnUiThread(()->{if(!closed.get()&&dialog.isShowing())output.setText(text);});
         },"subtitle-track-list").start();
     }
     static void show(Activity activity,PlayerMediaView media){

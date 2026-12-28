@@ -50,7 +50,8 @@ public final class SubtitleCache {
         }
         return lines;
     }
-    public JSONObject read(JSONObject media,String scope,int mb){
+    public JSONObject read(JSONObject media,String scope,int mb){return read(media,scope,mb,"");}
+    public JSONObject read(JSONObject media,String scope,int mb,String track){
         if(mb<=0)return null;
         synchronized(LOCK){
             try{
@@ -60,7 +61,8 @@ public final class SubtitleCache {
                     if(!f.getName().startsWith(prefix))continue;
                     try{
                         JSONObject j=load(f),e=j.getJSONObject("evidence");String source=j.getString("source");
-                        if(!Arrays.asList("vi","zh").contains(source)||!source.equals(BiliSubtitle.lang(e.getString("track")))||
+                        if(!track.isEmpty()&&!track.equals(e.getString("track")))continue;
+                        if(!source.matches("[a-z]{2,8}")||!source.equals(BiliSubtitle.lang(e.getString("track")))||
                             "none".equals(e.getString("method"))||
                             !f.getName().equals(prefix+hash(source+"|"+e.getString("track"))+".json"))throw new IOException("identity");
                         double duration=media.getJSONObject("metadata").getDouble("duration");
@@ -73,13 +75,26 @@ public final class SubtitleCache {
             return null;
         }
     }
+    public JSONObject badgeTrack(String route,String aid,String cid,int part,String scope,int mb){
+        if(mb<=0||aid.isEmpty()||cid.isEmpty())return null;
+        synchronized(LOCK){try{
+            JSONObject identity=new JSONObject().put("route",route).put("metadata",new JSONObject().put("aid",aid).put("cid",cid).put("part",part));
+            String prefix=prefix(identity,scope);File[] files=entries();
+            Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());
+            for(File file:files)if(file.getName().startsWith(prefix))try{
+                JSONObject data=load(file);JSONObject evidence=data.getJSONObject("evidence");String source=data.getString("source");
+                if(!source.equals(BiliSubtitle.lang(evidence.getString("track")))||!file.getName().equals(prefix+hash(source+"|"+evidence.getString("track"))+".json"))continue;
+                validate(data,data.getDouble("duration"));return data;
+            }catch(Exception ignored){}
+        }catch(Exception ignored){}return null;}
+    }
     public boolean write(JSONObject result,String scope,int mb,long epoch){
         if(mb<=0)return false;
         synchronized(LOCK){
             if(epoch!=generation)return false;
             File temp=null;
             try{
-                String source=result.getString("source");if(!Arrays.asList("vi","zh").contains(source))return false;
+                String source=result.getString("source");if(!source.matches("[a-z]{2,8}"))return false;
                 JSONObject m=result.getJSONObject("metadata"),e=new JSONObject();
                 for(String key:new String[]{"track","method","verification","objectPath"})e.put(key,m.getString(key));
                 JSONObject j=new JSONObject().put("schema",1).put("created",System.currentTimeMillis())
@@ -93,8 +108,7 @@ public final class SubtitleCache {
                 temp=File.createTempFile("subtitle-", ".tmp",dir);
                 Files.write(temp.toPath(),bytes);
                 Files.move(temp.toPath(),dst.toPath(),StandardCopyOption.REPLACE_EXISTING);
-                // Only last successful selection is cached for a video/part and session.
-                for(File f:entries())if(f.getName().startsWith(prefix)&&!f.equals(dst))f.delete();
+                // Each successful track is cached independently; global LRU still bounds size.
                 trimLocked(mb);return dst.exists();
             }catch(Exception ignored){return false;}finally{if(temp!=null)temp.delete();}
         }

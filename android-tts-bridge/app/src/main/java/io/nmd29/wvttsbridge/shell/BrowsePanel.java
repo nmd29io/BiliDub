@@ -61,8 +61,8 @@ public final class BrowsePanel {
         view=new LinearLayout(a);view.setOrientation(1);
         view.setBackgroundColor(UiStyle.bg(a));
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(12),0,dp(8),0);
-        title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{if(page==EXPLORE||page==HISTORY||page==FOLLOWING)choosePlatform();});
-        io.nmd29.wvttsbridge.player_ui.PlayerDialogs.quickSwitch(title,delta->{if(page==EXPLORE||page==HISTORY||page==FOLLOWING)applyPlatform(Math.floorMod(selectedPlatform()+delta,page==EXPLORE?3:2));});
+        title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{choosePlatform();});
+        io.nmd29.wvttsbridge.player_ui.PlayerDialogs.quickSwitch(title,delta->{applyPlatform(Math.floorMod(selectedPlatform()+delta,page==EXPLORE||page==SETTINGS?3:2));});
         searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.focus();});searchBar=new LinearLayout(a);searchBar.setGravity(Gravity.CENTER_VERTICAL);
         searchBar.addView(searchIcon,new LinearLayout.LayoutParams(dp(44),dp(48)));
         header.addView(searchBar,new LinearLayout.LayoutParams(dp(44),dp(48)));
@@ -99,8 +99,8 @@ public final class BrowsePanel {
     private void style(){
         gear.setVisibility(page==SETTINGS?View.VISIBLE:View.GONE);
         searchBar.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);
-        title.setText(page==EXPLORE&&webPlatform?"Web ▾":page==EXPLORE||page==HISTORY||page==FOLLOWING?(xPlatform?"X ▾":"Bilibili ▾"):"");
-        title.setClickable(page==EXPLORE||page==HISTORY||page==FOLLOWING);title.setContentDescription(title.isClickable()?"Chọn nền tảng · "+(page==EXPLORE&&webPlatform?"Web":xPlatform?"X":"Bilibili"):labels[page]);
+        title.setText((page==EXPLORE||page==SETTINGS)&&webPlatform?"Web ▾":(xPlatform?"X ▾":"Bilibili ▾"));
+        title.setClickable(true);title.setContentDescription(title.isClickable()?"Chọn nền tảng · "+(page==EXPLORE&&webPlatform?"Web":xPlatform?"X":"Bilibili"):labels[page]);
         syncingNav=true;
         try{navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);}finally{syncingNav=false;}
     }
@@ -163,15 +163,15 @@ public final class BrowsePanel {
     private void detach(){recent.hide();View child=content.getChildAt(0);if(child!=null)NativeMotion.reset(child);if(following!=null)following.active(false);if(xFollowing!=null)xFollowing.active(false);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);content.removeAllViews();}
     public void close(){active(false);if(following!=null){following.close();following=null;}if(xFollowing!=null){xFollowing.close();xFollowing=null;}if(feed!=null){feed.close();feed=null;}if(xFeed!=null){xFeed.close();xFeed=null;}if(webFeed!=null){webFeed.close();webFeed=null;}if(history!=null){history.close();history=null;}if(xHistory!=null){xHistory.close();xHistory=null;}content.removeAllViews();}
     private void rememberNavigation(){TtsChoices.prefs(a).edit().putBoolean("browseX",xPlatform).putBoolean("browseWeb",webPlatform).putInt("browsePageV2",page).apply();}
-    private int selectedPlatform(){return page==EXPLORE&&webPlatform?2:xPlatform?1:0;}
+    private int selectedPlatform(){return (page==EXPLORE||page==SETTINGS)&&webPlatform?2:xPlatform?1:0;}
     private void applyPlatform(int index){
-        boolean explore=page==EXPLORE,nextWeb=explore&&index==2,nextX=index==1;
+        boolean explore=page==EXPLORE||page==SETTINGS,nextWeb=explore&&index==2,nextX=index==1;
         if(explore&&nextWeb==webPlatform&&(nextWeb||nextX==xPlatform)||!explore&&nextX==xPlatform)return;
         detach();if(explore)webPlatform=nextWeb;if(!nextWeb)xPlatform=nextX;
         rememberNavigation();style();if(active)attach();
     }
     private void choosePlatform(){
-        boolean explore=page==EXPLORE;
+        boolean explore=page==EXPLORE||page==SETTINGS;
         String[] platforms=explore?new String[]{"Bilibili","X · video","Web · RSS / HTML"}:new String[]{"Bilibili","X · video"};
         new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(a).setTitle("Nền tảng").setSingleChoiceItems(platforms,selectedPlatform(),(d,i)->{d.dismiss();applyPlatform(i);}).setNegativeButton("Đóng",null).show();
     }

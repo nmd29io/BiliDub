@@ -46,7 +46,7 @@ public final class BiliSubtitle {
         for(int i=0;i<tracks.length();i++){
             JSONObject t=tracks.optJSONObject(i);if(t==null)continue;
             String name=t.optString("lan"),language=lang(name);
-            if(!"vi".equals(language)&&!"zh".equals(language))continue;
+            if(!language.matches("[a-z]{2,8}"))continue;
             for(String field:new String[]{"subtitle_url","subtitle_url_v2"}){
             String raw=t.optString(field);if(raw.isEmpty())continue;
             HttpUrl u=HttpUrl.parse(raw.startsWith("//")?"https:"+raw:raw);
@@ -58,7 +58,7 @@ public final class BiliSubtitle {
             if(name.length()<=100&&u.encodedPath().length()<=1000&&seen.add(name+"\n"+u))found.add(new Track(u,name,verified?"url":"query"));
         }
         }
-        found.sort(Comparator.comparingInt((Track t)->(t.verification.equals("url")?10:0)+("zh".equals(t.language)?2:1)).reversed());
+        found.sort(Comparator.comparingInt((Track t)->(t.verification.equals("url")?10:0)+("zh".equals(t.language)?2:"vi".equals(t.language)?1:0)).reversed());
         return found;
     }
     public static JSONArray cues(JSONArray body,double duration)throws Exception{
@@ -190,7 +190,7 @@ public final class BiliSubtitle {
         List<Track> candidates=tracks(catalog,info.aid,info.cid);
         if(!candidates.isEmpty())return new Availability(Availability.HAS,method,candidates);
         boolean invalid=false;
-        for(int i=0;i<catalog.length();i++){JSONObject t=catalog.optJSONObject(i);if(t==null||t.optString("lan").isEmpty()||Arrays.asList("vi","zh").contains(lang(t.optString("lan"))))invalid=true;}
+        for(int i=0;i<catalog.length();i++){JSONObject t=catalog.optJSONObject(i);if(t==null||t.optString("lan").isEmpty()||lang(t.optString("lan")).matches("[a-z]{2,8}"))invalid=true;}
         return new Availability(present&&!login&&!invalid?Availability.NONE:Availability.UNKNOWN,method,Collections.emptyList());
     }
     /** Only catalogue metadata, no CDN requests. Both APIs must explicitly confirm absence. */
@@ -203,6 +203,18 @@ public final class BiliSubtitle {
             empty&=a.state==Availability.NONE;
         }catch(Exception e){empty=false;log.accept("Phụ đề "+method+" · "+error(e));}
         return new Availability(empty?Availability.NONE:Availability.UNKNOWN,"",Collections.emptyList());
+    }
+    public static JSONObject selected(JSONObject media,Fetcher fetch,String key,String requested,Consumer<String> log)throws Exception{
+        JSONObject meta=new JSONObject(media.getJSONObject("metadata").toString());TrackInfo info=new TrackInfo(meta,media.getString("route"));
+        Availability availability=availability(media,fetch,key,log);
+        for(Track track:availability.tracks)if(track.name.equals(requested)){
+            JSONObject json=fetch.get(track.url,MAX_BODY);JSONArray body=json.optJSONArray("body");
+            if(body==null&&json.optJSONObject("data")!=null)body=json.getJSONObject("data").optJSONArray("body");
+            JSONArray lines=cues(body,info.duration,log);
+            meta.put("track",track.name).put("method",availability.method).put("verification",track.verification).put("objectPath",track.url.encodedPath());
+            return result(media,meta,track.language,lines);
+        }
+        throw new Status("Track phụ đề không còn khả dụng");
     }
     public static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log)throws Exception{return resolve(media,fetch,log,"",null);}
     public static JSONObject resolve(JSONObject media,Fetcher fetch,Consumer<String> log,String knownKey)throws Exception{return resolve(media,fetch,log,knownKey,null);}

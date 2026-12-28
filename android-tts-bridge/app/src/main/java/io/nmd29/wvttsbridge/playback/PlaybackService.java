@@ -281,6 +281,7 @@ public final class PlaybackService extends Service {
         service.mainHandler.post(()->{if(service.nativeMedia==media&&service.mediaSession!=null)service.publishMetadata(media);});
         service.subtitles.webTimelineReady(media);
     }
+    public static void selectSubtitle(NativeMedia media,String track){PlaybackService service=activeService;if(service!=null)service.subtitles.selectTrack(media,track);}
     public static void retryAsr(NativeMedia media){
         PlaybackService service=activeService;if(service!=null)service.subtitles.retryAsr(media);
     }

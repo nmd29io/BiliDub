@@ -364,6 +364,12 @@ public final class Playback {
         if(cues.length()==0||"none".equals(next.method))throw new IllegalArgumentException("Empty deferred track");
         return loadTrack(session,language,cues,info,true);
     }
+    public synchronized String replaceSubtitle(String session,String language,JSONArray cues,JSONObject info)throws Exception{
+        if(session==null||!session.equals(id)||metadata==null)throw new IllegalArgumentException("Unknown session");
+        TrackInfo next=new TrackInfo(info,route);
+        if(!metadata.bvid.equals(next.bvid)||!metadata.aid.equals(next.aid)||!metadata.cid.equals(next.cid)||metadata.part!=next.part||Math.abs(metadata.duration-next.duration)>.01)throw new IllegalArgumentException("Track identity mismatch");
+        return loadTrack(session,language,cues,info,true);
+    }
     public synchronized long asrGeneration(String session){return session.equals(id)&&lines!=null?asrGeneration:-1;}
     public synchronized double asrPosition(String session){return session.equals(id)&&lines!=null&&seq>=0?time(clock.getAsLong()):-1;}
     public synchronized boolean beginAsr(String session,String language,String profile){
