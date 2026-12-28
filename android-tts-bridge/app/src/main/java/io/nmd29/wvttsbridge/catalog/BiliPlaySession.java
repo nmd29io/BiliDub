@@ -63,7 +63,13 @@ public final class BiliPlaySession {
         int requested=StreamQuality.requestQn(input.queryParameter("qn")==null?StreamQuality.AUTO:Integer.parseInt(input.queryParameter("qn")));
         int qn=Math.min(requested,!signedIn&&!pgc?32:vip?127:80);
         b.setQueryParameter("qn",Integer.toString(qn)).setQueryParameter("fourk",qn>=120?"1":"0");
-        if(!pgc)webParams(b);
+        if(!pgc){
+            webParams(b);
+            // Exact-identity recovery uses the same signed WBI endpoint and rights,
+            // but a normal playback query rather than the preload profile.
+            if(input.queryParameter("avid")!=null&&input.queryParameter("bvid")!=null)
+                b.removeAllQueryParameters("gaia_source").removeAllQueryParameters("isGaiaAvoided");
+        }
         HttpUrl url=b.build();String ref=REFERER;
         if(!pgc&&!key.isEmpty())url=BiliWbi.sign(url,key,System.currentTimeMillis()/1000);
         else if(!pgc)throw new IOException("Bilibili · thiếu khóa WBI");

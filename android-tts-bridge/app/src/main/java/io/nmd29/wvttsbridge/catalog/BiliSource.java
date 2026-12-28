@@ -370,13 +370,25 @@ public final class BiliSource implements AutoCloseable {
     }
     private static JSONObject playExact(Fetcher fetch,String path,boolean pgc,int qn,boolean mp4)throws Exception{
         String params=path+qualityParams(qn,mp4);
-        return pgc?pgcResult(fetch.get(pgcApi(params),4*1024*1024),"Luồng Bangumi"):data(fetch.get(api(params),4*1024*1024),"Luồng video");
+        if(pgc)return pgcResult(fetch.get(pgcApi(params),4*1024*1024),"Luồng Bangumi");
+        HttpUrl request=api(params);
+        JSONObject result=data(fetch.get(request,4*1024*1024),"Luồng video");
+        for(String field:new String[]{"bvid","cid","avid"}){
+            String expected=request.queryParameter(field);
+            if(expected!=null&&result.has(field)&&!result.isNull(field)&&!expected.equals(result.optString(field)))
+                throw new TimelineMismatch("Luồng API trả về sai "+field);
+        }
+        return result;
     }
     private static JSONObject playComplete(Fetcher fetch,String path,boolean pgc,int qn,double duration,Consumer<String> progress)throws Exception{
+        return playComplete(fetch,path,pgc,qn,duration,progress,true);
+    }
+    private static JSONObject playComplete(Fetcher fetch,String path,boolean pgc,int qn,double duration,Consumer<String> progress,boolean retryTimeline)throws Exception{
         JSONObject result=playExact(fetch,path,pgc,qn,false);
         requirePlayable(result);
         try{validateTimeline(result,duration,progress);return chooseMedia(result,qn);}
         catch(IOException first){
+            if(first instanceof TimelineMismatch&&!retryTimeline)throw first;
             progress.accept("Timeline hoặc luồng thiếu · yêu cầu lại DASH");
             JSONObject retry=playExact(fetch,path,pgc,qn,false);
             requirePlayable(retry);
@@ -386,8 +398,11 @@ public final class BiliSource implements AutoCloseable {
     private static void requirePlayable(JSONObject result)throws IOException{
         if(result.optBoolean("is_drm")||result.optInt("is_drm",0)==1||result.optBoolean("is_preview")||result.optInt("is_preview",0)==1)throw new IOException("Luồng không khả dụng");
     }
+    private static final class TimelineMismatch extends IOException {
+        TimelineMismatch(String message){super(message);}
+    }
     /** Compare known API timeline fields; absent fields are not evidence of a mismatch. */
-    static void validateTimeline(JSONObject result,double expected,Consumer<String> progress)throws IOException{
+    static boolean validateTimeline(JSONObject result,double expected,Consumer<String> progress)throws IOException{
         double play=result.has("timelength")?result.optDouble("timelength",Double.NaN)/1000:Double.NaN;
         JSONObject dash=result.optJSONObject("dash");double dashSeconds=dash!=null&&dash.has("duration")?dash.optDouble("duration",Double.NaN):Double.NaN;
         JSONArray durl=result.optJSONArray("durl");double segment=Double.NaN;
@@ -402,8 +417,24 @@ public final class BiliSource implements AutoCloseable {
         }
         progress.accept(String.format(Locale.ROOT,"Timeline API · CID %.2fs · playurl %s · DASH %s · DURL %s",expected,timelineValue(play),timelineValue(dashSeconds),timelineValue(segment)));
         if(result.has("timelength")&&(!Double.isFinite(play)||play<=0))throw new IOException("Thời lượng playurl không hợp lệ");
-        for(double seconds:new double[]{play,dashSeconds,segment})if(Double.isFinite(seconds)&&seconds>0&&Math.abs(seconds-expected)>3)
-            throw new IOException(String.format(Locale.ROOT,"Luồng API %.2fs không khớp CID %.2fs",seconds,expected));
+        boolean known=false;
+        for(double seconds:new double[]{play,dashSeconds,segment})if(Double.isFinite(seconds)&&seconds>0){
+            known=true;
+            if(Math.abs(seconds-expected)>3)
+                throw new TimelineMismatch(String.format(Locale.ROOT,"Luồng API %.2fs không khớp CID %.2fs",seconds,expected));
+        }
+        return known;
+    }
+    private static JSONObject playRecovery(Fetcher fetch,String bvid,String aid,String cid,int qn,double duration,Consumer<String> progress)throws Exception{
+        JSONObject result=playExact(fetch,exactVideoPath(bvid,aid,cid),false,qn,false);
+        requirePlayable(result);
+        // Some responses also return identifiers; reject a contradictory explicit identity.
+        for(String field:new String[]{"bvid","aid","avid","cid"}){
+            String expected="bvid".equals(field)?bvid:"cid".equals(field)?cid:aid;
+            if(result.has(field)&&!result.isNull(field)&&!expected.equals(result.optString(field)))throw new IOException("Luồng API trả về sai ID video");
+        }
+        if(!validateTimeline(result,duration,progress))throw new IOException("Luồng phục hồi thiếu bằng chứng thời lượng");
+        return chooseMedia(result,qn);
     }
     private static String timelineValue(double seconds){return Double.isFinite(seconds)&&seconds>0?String.format(Locale.ROOT,"%.2fs",seconds):"—";}
     /** User-requested quality menu refresh, never called after a playback failure. */
@@ -411,7 +442,17 @@ public final class BiliSource implements AutoCloseable {
         int qn=StreamQuality.requestQn(preference);
         boolean pgc=media.route.startsWith("/bangumi/");
         String path=pgc?"player/web/playurl?ep_id="+media.route.substring("/bangumi/play/ep".length())+"&avid="+media.aid+"&cid="+media.cid:"player/wbi/playurl?bvid="+media.bvid+"&cid="+media.cid;
-        return playComplete(this::json,path,pgc,qn,media.duration,x->{});
+        try{return playComplete(this::json,path,pgc,qn,media.duration,x->{},pgc);}
+        catch(TimelineMismatch mismatch){
+            // A live session cannot change CID or duration; retry only its exact identity.
+            if(pgc)throw mismatch;
+            return playRecovery(this::json,media.bvid,media.aid,media.cid,qn,media.duration,x->{});
+        }
+    }
+    /** MPV startup mismatch: request a fresh stream for the already verified identity. */
+    public JSONObject refreshTimelineMedia(NativeMedia media,int preference)throws Exception{
+        if(media.route.startsWith("/bangumi/"))return refreshMedia(media,preference);
+        return playRecovery(this::json,media.bvid,media.aid,media.cid,StreamQuality.requestQn(preference),media.duration,BridgeLog::add);
     }
     public JSONObject resolve(String share,Consumer<String> progress)throws Exception{
         JSONObject media=resolveMedia(share,progress);return resolveSubtitles(media,progress);
@@ -488,15 +529,74 @@ public final class BiliSource implements AutoCloseable {
     public static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress)throws Exception{return resolveVideoMedia(v,fetch,progress,StreamQuality.requestQn(StreamQuality.AUTO));}
     public static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress,int qn)throws Exception{return resolveVideoMedia(v,fetch,progress,qn,x->{});}
     public static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress,int qn,Consumer<JSONObject> early)throws Exception{
+        JSONObject info=videoInfo(v,fetch);
+        JSONArray pages=info.getJSONArray("pages");
+        JSONObject page=videoPage(pages,v.part);
+        JSONObject meta=videoMetadata(v,info,pages,page);
+        String route="/video/"+meta.getString("bvid")+"/?p="+v.part;
+        early.accept(subtitleIdentity(route,meta));
+        progress.accept("Đang lấy video/audio · "+meta.getString("bvid")+" · P"+v.part);
+        try{
+            JSONObject media=playComplete(fetch,"player/wbi/playurl?bvid="+meta.getString("bvid")+"&cid="+meta.getString("cid"),false,qn,meta.getDouble("duration"),progress,false);
+            return mediaPayload(route,meta,media);
+        }catch(TimelineMismatch mismatch){
+            // A retry with the same cached identity cannot resolve a changed page or stale duration.
+            progress.accept("Timeline lệch · xác minh lại video, phần và CID");
+            JSONObject fresh=videoInfo(v,fetch);
+            String bv=fresh.getString("bvid"),aid=id(fresh.get("aid"));
+            if(!bv.equals(meta.getString("bvid"))||!aid.equals(meta.getString("aid")))throw new IOException("Video ID thay đổi");
+            JSONArray freshPages=fresh.getJSONArray("pages");
+            JSONObject freshPage=videoPage(freshPages,v.part);
+            JSONObject pageList=fetch.get(api("player/pagelist?bvid="+bv),2*1024*1024);
+            JSONArray listed=pageList.optJSONArray("data");
+            if(pageList.optInt("code",-1)!=0||listed==null)throw new IOException("Không xác minh được danh sách CID",mismatch);
+            JSONObject exact=videoPage(listed,v.part);
+            if(!exact.has("page")||!id(exact.get("cid")).equals(id(freshPage.get("cid"))))
+                throw new IOException("CID không khớp giữa view và pagelist",mismatch);
+            // pagelist is part-scoped; it must agree on CID with the fresh view. Never
+            // infer duration from a shorter playurl or switch to another part.
+            JSONObject confirmed=videoMetadata(v,fresh,listed,exact);
+            double expected=confirmed.getDouble("duration");
+            progress.accept(String.format(Locale.ROOT,"CID đã xác minh · P%d · view %.2fs · pagelist %.2fs",v.part,freshPage.getDouble("duration"),expected));
+            JSONObject media=playRecovery(fetch,bv,aid,confirmed.getString("cid"),qn,expected,progress);
+            // The successful retry is the only identity eligible for handoff/cache.
+            early.accept(subtitleIdentity(route,confirmed));
+            return mediaPayload(route,confirmed,media);
+        }
+    }
+    private static String exactVideoPath(String bvid,String aid,String cid){
+        return "player/wbi/playurl?bvid="+bvid+"&avid="+aid+"&cid="+cid;
+    }
+    private static JSONObject videoInfo(Video v,Fetcher fetch)throws Exception{
         String selector=v.id.startsWith("av")?"aid="+v.id.substring(2):"bvid="+v.id;
         JSONObject info=data(fetch.get(api("web-interface/view?"+selector),2*1024*1024),"Thông tin video");
         String bvid=info.getString("bvid"),aid=id(info.get("aid"));
         if(!bvid.matches("BV[0-9A-Za-z]{10}")||!(v.id.startsWith("av")?aid.equals(v.id.substring(2)):bvid.equals(v.id)))
             throw new IOException("Video ID không khớp");
-        JSONArray pages=info.getJSONArray("pages");
-        if(v.part<1||v.part>pages.length())throw new IOException("Không có phần "+v.part);
-        JSONObject page=pages.getJSONObject(v.part-1);
-        String cid=id(page.get("cid"));double duration=page.getDouble("duration");
+        return info;
+    }
+    // Prefer explicit page numbers over array position; legacy unnumbered fixtures
+    // are accepted only when the entire list is unnumbered.
+    private static JSONObject videoPage(JSONArray pages,int part)throws Exception{
+        if(part<1||part>pages.length())throw new IOException("Không có phần "+part);
+        JSONObject selected=null;boolean numbered=false,unnumbered=false;
+        Set<Integer> seen=new HashSet<>();
+        for(int i=0;i<pages.length();i++){
+            JSONObject page=pages.getJSONObject(i);
+            if(page.has("page")){
+                numbered=true;int n=page.optInt("page",0);
+                if(n<1||n>pages.length()||!seen.add(n))throw new IOException("Danh sách phần không hợp lệ");
+                if(n==part)selected=page;
+            }else unnumbered=true;
+        }
+        if(numbered&&unnumbered)throw new IOException("Danh sách phần không đầy đủ");
+        if(!numbered)selected=pages.getJSONObject(part-1);
+        if(selected==null)throw new IOException("Không có phần "+part);
+        return selected;
+    }
+    private static JSONObject videoMetadata(Video v,JSONObject info,JSONArray pages,JSONObject page)throws Exception{
+        String bvid=info.getString("bvid"),aid=id(info.get("aid")),cid=id(page.get("cid"));
+        double duration=page.getDouble("duration");
         if(!Double.isFinite(duration)||duration<=0)throw new IOException("Thời lượng không hợp lệ");
         String title=TitleRef.normalize(info.optString("title",bvid));
         JSONObject meta=emptyMeta(bvid,aid,cid,v.part,duration,title).put("cover",BiliFeed.cover(info.optString("pic",""))).put("description",description(info.optString("desc","")));
@@ -505,10 +605,7 @@ public final class BiliSource implements AutoCloseable {
         JSONObject owner=info.optJSONObject("owner");if(owner!=null){meta.put("author",TitleRef.normalize(owner.optString("name","")));String mid=owner.optString("mid");if(mid.matches("[1-9][0-9]{0,19}"))meta.put("ownerMid",mid);meta.put("ownerAvatar",BiliFeed.cover(owner.optString("face")));}
         JSONObject stats=info.optJSONObject("stat");if(stats!=null)meta.put("views",stats.optLong("view",-1)).put("likes",stats.optLong("like",-1)).put("replies",stats.optLong("reply",-1));meta.put("published",info.optLong("pubdate",0));
         try{SeriesInfo.video(meta,info,pages,bvid);}catch(org.json.JSONException ignored){}
-        early.accept(subtitleIdentity("/video/"+bvid+"/?p="+v.part,meta));
-        progress.accept("Đang lấy video/audio · "+bvid+" · P"+v.part);
-        JSONObject media=playComplete(fetch,"player/wbi/playurl?bvid="+bvid+"&cid="+cid,false,qn,duration,progress);
-        return mediaPayload("/video/"+bvid+"/?p="+v.part,meta,media);
+        return meta;
     }
     private static String description(String text){if(text.length()<=16000)return text;return text.substring(0,Character.isHighSurrogate(text.charAt(15999))?15999:16000);}
     private static JSONObject emptyMeta(String bvid,String aid,String cid,int part,double duration,String title)throws Exception{
@@ -535,7 +632,7 @@ public final class BiliSource implements AutoCloseable {
         if(exactDuration||aid.isEmpty()||cid.isEmpty()){
             JSONObject info=data(json(api("web-interface/view?bvid="+item.id),2*1024*1024),"Thông tin video");
             if(!item.id.equals(info.getString("bvid")))throw new IOException("Video ID không khớp");
-            aid=id(info.get("aid"));JSONObject p=info.getJSONArray("pages").getJSONObject(0);cid=id(p.get("cid"));duration=p.getDouble("duration");
+            aid=id(info.get("aid"));JSONObject p=videoPage(info.getJSONArray("pages"),1);cid=id(p.get("cid"));duration=p.getDouble("duration");
         }
         return subtitleIdentity("/video/"+item.id+"/?p=1",emptyMeta(item.id,aid,cid,1,duration,title));
     }
@@ -664,4 +761,3 @@ public final class BiliSource implements AutoCloseable {
     }
     @Override public synchronized void close(){if(closed)return;closed=true;NetworkCleanup.closeRetainingPool(client,activeCall);}
 }
-

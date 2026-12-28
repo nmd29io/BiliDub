@@ -42,7 +42,7 @@ public final class SeriesInfo {
         }
         if(list.length()<2&&pages.length()>1){list=new JSONArray();seen.clear();name=info.optString("title","Các phần");
             for(int i=0;i<pages.length();i++){JSONObject p=pages.optJSONObject(i);if(p==null)continue;
-                append(list,seen,"/video/"+bvid+"/?p="+(i+1),p.optString("part","Phần "+(i+1)),info.optString("pic"),p.optString("cid"),p.optLong("duration"));}
+                append(list,seen,"/video/"+bvid+"/?p="+p.optInt("page",i+1),p.optString("part","Phần "+p.optInt("page",i+1)),info.optString("pic"),p.optString("cid"),p.optLong("duration"));}
         }
         if(list.length()>1)meta.put("series",new JSONObject().put("title",name.isEmpty()?"Series":name).put("episodes",list));
         JSONObject owner=info.optJSONObject("owner"),stat=info.optJSONObject("stat");

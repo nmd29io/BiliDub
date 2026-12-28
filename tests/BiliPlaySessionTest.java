@@ -67,6 +67,15 @@ class BiliPlaySessionTest {
         },logs::add);
         JSONArray allowed=filtered.get(VIDEO,4096).getJSONObject("data").getJSONObject("dash").getJSONArray("video");
         ok(allowed.length()==2&&allowed.getJSONObject(0).getInt("id")==80&&allowed.getJSONObject(1).getInt("id")==16,"intersect actual DASH, advertised formats and entitlement");
+        BiliPlaySession exactRecovery=new BiliPlaySession(COOKIE,(u,max,c,ref)->{
+            if(u.equals(BiliLogin.NAV))return nav(true);
+            ok(COOKIE.equals(c)&&"80".equals(u.queryParameter("qn")),"recovery retains authenticated quality cap");
+            ok("123".equals(u.queryParameter("cid"))&&"456".equals(u.queryParameter("avid")),"recovery exact identity");
+            ok(u.queryParameter("gaia_source")==null&&u.queryParameter("isGaiaAvoided")==null,"normal WBI profile, not preload");
+            ok(u.queryParameter("w_rid").matches("[a-f0-9]{32}"),"recovery signed");
+            return streams(false);
+        },logs::add);
+        exactRecovery.get(VIDEO.newBuilder().addQueryParameter("avid","456").build(),4096);
         BiliPlaySession bad=new BiliPlaySession(COOKIE,(u,max,c,ref)->{
             ok(u.equals(BiliLogin.NAV),"not silently downgraded on connection error");throw new IOException("fixture");
         },logs::add);

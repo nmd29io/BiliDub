@@ -1,12 +1,108 @@
 package io.nmd29.wvttsbridge.catalog;
 
 import io.nmd29.wvttsbridge.playback.NativeMedia;
+import io.nmd29.wvttsbridge.playback.VideoId;
+import io.nmd29.wvttsbridge.history_storage.StreamCache;
 import org.json.*;
 import java.nio.file.*;
 class BiliSourceTest {
  static void ok(boolean value,String name){if(!value)throw new AssertionError(name);}
  static void rejected(String raw)throws Exception{try{BiliSource.shareUrl(raw);throw new AssertionError(raw);}catch(java.io.IOException expected){}}
+ static JSONObject part(int page,long cid,double duration)throws Exception{
+   return new JSONObject().put("page",page).put("cid",cid).put("duration",duration);
+ }
+ static JSONObject view(JSONArray pages)throws Exception{
+   return new JSONObject().put("code",0).put("data",new JSONObject().put("bvid","BV1hLUhzVEgE")
+     .put("aid",123).put("duration",21675).put("title","Multipart fixture").put("pages",pages));
+ }
+ static JSONObject play(double seconds,long cid)throws Exception{
+   return new JSONObject().put("code",0).put("data",new JSONObject().put("cid",cid).put("timelength",Math.round(seconds*1000))
+     .put("quality",32).put("durl",new JSONArray().put(new JSONObject().put("length",Math.round(seconds*1000))
+     .put("url","https://test.bilivideo.com/video.mp4"))));
+ }
+ static void timelineRecovery()throws Exception{
+   BiliSource.Video selected=new BiliSource.Video("BV1hLUhzVEgE",2);
+   JSONArray initial=new JSONArray().put(part(1,456,200)).put(part(2,789,21675));
+   // The exact reported mismatch: alternate request must recover the same full CID,
+   // not accept the short 1664.99s response against 21675s.
+   for(int mode=0;mode<6;mode++){
+     final int scenario=mode;int[] views={0},lists={0},plays={0};
+     java.util.List<JSONObject> identities=new java.util.ArrayList<>();
+     try{
+       JSONObject body=BiliSource.resolveVideoMedia(selected,(u,max)->{
+         String path=u.encodedPath();
+         if(path.endsWith("/view")){views[0]++;return view(initial);}
+         if(path.endsWith("/pagelist")){
+           lists[0]++;ok("BV1hLUhzVEgE".equals(u.queryParameter("bvid")),"pagelist canonical BV");
+           // Independently reported exact page duration, reordered compared with view.
+           return new JSONObject().put("code",0).put("data",new JSONArray()
+             .put(part(2,scenario==3?999:789,scenario==1?1665:21675)).put(part(1,456,200)));
+         }
+         ok(path.endsWith("/wbi/playurl")&&"789".equals(u.queryParameter("cid")),"never switch requested CID");
+         ok("32".equals(u.queryParameter("qn")),"do not change quality");
+         if(++plays[0]==1){ok(u.queryParameter("avid")==null,"normal first request");return play(1664.99,789);}
+         ok("123".equals(u.queryParameter("avid"))&&"BV1hLUhzVEgE".equals(u.queryParameter("bvid")),"explicit dual identity retry");
+         if(scenario==4)return play(21675,999);
+         if(scenario==5){JSONObject r=play(21675,789);r.getJSONObject("data").remove("timelength");r.getJSONObject("data").getJSONArray("durl").getJSONObject(0).remove("length");return r;}
+         return play(scenario==0?21675:1664.99,789);
+       },x->{},32,identities::add);
+       ok(scenario<2,"only independently validated full or corrected page timeline may pass");
+       JSONObject m=body.getJSONObject("metadata");
+       ok(m.getInt("part")==2&&"789".equals(m.getString("cid")),"final handoff exact CID");
+       ok(m.getDouble("duration")== (scenario==0?21675:1665)&&m.getDouble("expected")==m.getDouble("duration"),"final expected duration");
+       ok(identities.size()==2&&identities.get(1).getJSONObject("metadata").getDouble("duration")==m.getDouble("duration"),"subtitle identity updated");
+       ok(plays[0]==2,"one alternate request");
+       long now=System.currentTimeMillis();
+       String raw="https://www.bilibili.com/video/BV1hLUhzVEgE/?p=2";
+       StreamCache.clear();
+       long epoch=StreamCache.epoch();
+       StreamCache.put("account:qn=32",raw,body,now,epoch);
+       StreamCache.put("account:qn=80",raw,body,now,epoch);
+       StreamCache.put("other:qn=32",raw,body,now,epoch);
+       ok(StreamCache.get("account:qn=32",raw,now)!=null,"confirmed stream cached");
+       StreamCache.invalidate("account",VideoId.parse(raw));
+       ok(StreamCache.get("account:qn=32",raw,now)==null&&StreamCache.get("account:qn=80",raw,now)==null,"invalidate every quality for this account");
+       ok(StreamCache.get("other:qn=32",raw,now)!=null,"preserve other account");
+       StreamCache.put("account:qn=32",raw.replace("p=2","p=1"),body,now,StreamCache.epoch());
+       ok(StreamCache.get("account:qn=32",raw,now)==null,"wrong request part never cached");
+       StreamCache.clear();
+     }catch(java.io.IOException e){ok(scenario>=2,"unexpected failure: "+e.getMessage());ok(identities.size()==1,"no invalid subtitle handoff");}
+     ok(views[0]==2&&lists[0]==1&&plays[0]==(scenario==3?1:2),"bounded metadata and playback retry");
+   }
+   int[] freshViews={0},freshPlays={0};
+   java.util.List<JSONObject> rebound=new java.util.ArrayList<>();
+   JSONArray updated=new JSONArray().put(part(1,456,200)).put(part(2,888,1665));
+   JSONObject changed=BiliSource.resolveVideoMedia(selected,(u,max)->{
+     if(u.encodedPath().endsWith("/view"))return view(++freshViews[0]==1?initial:updated);
+     if(u.encodedPath().endsWith("/pagelist"))return new JSONObject().put("code",0).put("data",updated);
+     if(++freshPlays[0]==1){
+       ok("789".equals(u.queryParameter("cid")),"initial stale CID");return play(1664.99,789);
+     }
+     ok("888".equals(u.queryParameter("cid")),"fresh view and pagelist agree on updated CID");
+     return play(1664.99,888);
+   },x->{},32,rebound::add);
+   ok("888".equals(changed.getJSONObject("metadata").getString("cid"))&&rebound.size()==2
+      &&"888".equals(rebound.get(1).getJSONObject("metadata").getString("cid")),"updated CID reaches subtitle handoff");
+   // Preview is an access restriction, not a reason to search for another stream.
+   int[] previewCalls={0};
+   try{
+     BiliSource.resolveVideoMedia(selected,(u,max)->{
+       if(u.encodedPath().endsWith("/view"))return view(initial);
+       ok(++previewCalls[0]==1&&u.encodedPath().endsWith("/playurl"),"preview never retried");
+       JSONObject response=play(1664.99,789);response.getJSONObject("data").put("is_preview",1);return response;
+     },x->{},32);
+     throw new AssertionError("preview rejected");
+   }catch(java.io.IOException expected){ok(previewCalls[0]==1,"no access bypass");}
+   // Explicit part numbers, not array order or archive duration.
+   JSONObject opened=BiliSource.resolveVideoMedia(selected,(u,max)->{
+     if(u.encodedPath().endsWith("/view"))return view(new JSONArray().put(part(2,789,1665)).put(part(1,456,200)));
+     ok("789".equals(u.queryParameter("cid")),"explicit page number selects P2");
+     return play(1664.99,789);
+   },x->{},32);
+   ok(opened.getJSONObject("metadata").getDouble("duration")==1665,"ignore aggregate duration");
+ }
  public static void main(String[] args)throws Exception{
+   timelineRecovery();
    BiliSource.validateTimeline(new JSONObject().put("timelength",21675000).put("dash",new JSONObject().put("duration",21675)),21675,x->{});
    boolean mismatch=false;
    try{BiliSource.validateTimeline(new JSONObject().put("timelength",1665100),21675,x->{});}catch(java.io.IOException expected){mismatch=true;}

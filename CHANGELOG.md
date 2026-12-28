@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.21 · Build 161
+- Recover Bilibili timeline mismatch by re-resolving the canonical view and explicit pagelist CID, then retrying one signed WBI request with BV/AV/CID and unchanged account/quality privileges.
+- Keep full API and MPV duration checks; reject truncated responses, conflicting CID, missing recovery duration and unavailable preview/DRM streams.
+- Rebind pending subtitles on confirmed timeline changes; invalidate stream descriptors for all qualities of the affected account/video.
+
 ## 0.13.20 · Build 160
 - Fix empty subtitle source validation and allow manual ASR when original CC is unknown; preserve exclusive CC/ASR selection and distinguish API failure from confirmed absence.
 - Support selectable CC language codes beyond the original six, with multilingual API translation where configured.
@@ -106,5 +111,3 @@ Historical summaries only; earlier behavior may have been superseded. See [curre
 
 ## Older versions
 See [release reports](docs/releases/) and [full historical changelog](https://github.com/nmd29io/BiliDub/blob/8da30b9e01674ebf4b9ca8d8a34f09c1386ff45a/CHANGELOG.md).
-
-

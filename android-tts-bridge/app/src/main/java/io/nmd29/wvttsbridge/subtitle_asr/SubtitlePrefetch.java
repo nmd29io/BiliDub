@@ -16,26 +16,35 @@ public final class SubtitlePrefetch implements AutoCloseable {
     private final Context app;
     private final String scope;
     private final SessionTrace trace;
-    private final BiliSource source;
+    private BiliSource source;
+    private String identityKey;
     private FutureTask<JSONObject> task;
     private boolean closed;
     public SubtitlePrefetch(Context context,String scope,SessionTrace trace){
-        app=context.getApplicationContext();this.scope=scope;this.trace=trace;source=new BiliSource(app,trace);
+        app=context.getApplicationContext();this.scope=scope;this.trace=trace;
     }
     boolean sameAccount(){return scope.equals(BiliAccountStore.feedScope(app));}
     public synchronized void start(JSONObject identity,String key){
-        if(closed||task!=null)return;
+        if(closed)return;
+        JSONObject m=identity.optJSONObject("metadata");
+        if(m==null)return;
+        String next=identity.optString("route")+"|"+m.optString("aid")+"|"+m.optString("cid")+"|"+m.optInt("part")+"|"+m.optDouble("duration");
+        if(task!=null&&next.equals(identityKey))return;
+        if(task!=null&&!task.isDone()){trace.inc(SessionTrace.Count.SUB_CANCEL);task.cancel(true);}
+        if(source!=null)source.close();
+        identityKey=next;
+        BiliSource request=new BiliSource(app,trace);source=request;
         trace.inc(SessionTrace.Count.SUB_START);
         task=new FutureTask<>(()->{
             long started=SystemClock.elapsedRealtime();
             try{
                 if(!sameAccount())throw new IOException("Tài khoản đã thay đổi");
                 BridgeLog.add("Phụ đề · kiểm tra nguồn song song");
-                JSONObject track=source.resolveSubtitles(identity,BridgeLog::add,key);
+                JSONObject track=request.resolveSubtitles(identity,BridgeLog::add,key);
                 if(!sameAccount())throw new IOException("Tài khoản đã thay đổi");
                 BridgeLog.add("Phụ đề · kiểm tra nguồn hoàn tất sau "+(SystemClock.elapsedRealtime()-started)+" ms");
                 return track;
-            }catch(Exception e){BridgeLog.add("Phụ đề · kiểm tra nguồn bị gián đoạn hoặc lỗi · "+e.getClass().getSimpleName());throw e;}finally{source.close();trace.inc(SessionTrace.Count.SUB_END);}
+            }catch(Exception e){BridgeLog.add("Phụ đề · kiểm tra nguồn bị gián đoạn hoặc lỗi · "+e.getClass().getSimpleName());throw e;}finally{request.close();trace.inc(SessionTrace.Count.SUB_END);}
         });
         new Thread(task,"bili-subtitles-prefetch").start();
     }
@@ -48,6 +57,6 @@ public final class SubtitlePrefetch implements AutoCloseable {
     @Override public synchronized void close(){
         if(closed)return;closed=true;
         if(task!=null&&!task.isDone()){trace.inc(SessionTrace.Count.SUB_CANCEL);task.cancel(true);}
-        source.close();
+        if(source!=null)source.close();
     }
 }

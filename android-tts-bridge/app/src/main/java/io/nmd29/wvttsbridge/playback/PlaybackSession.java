@@ -582,7 +582,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         try{qualityWorker.execute(()->{
             try(BiliSource source=new BiliSource(app,trace)){
                 qualityRefresh=source;if(closed||closing)return;
-                JSONObject response=source.refreshMedia(media,pref);List<StreamQuality> fresh=StreamQuality.read(response);
+                JSONObject response=source.refreshTimelineMedia(media,pref);List<StreamQuality> fresh=StreamQuality.read(response);
                 StreamQuality candidate=StreamQuality.exact(fresh,response.optInt("qn",0));if(candidate==null)throw new IOException("Nguồn không khả dụng");
                 submit(()->{timelineRefreshPending=false;if(closed||closing||failed)return;qualities=fresh;media.refreshedAudio(candidate);PlaybackService.refreshAsr();if(!loadStartup(candidate))fail("MPV · không mở lại được nguồn đầy đủ");});
             }catch(Exception e){submit(()->{timelineRefreshPending=false;if(!closed&&!closing&&!failed)fail("MPV · không lấy được nguồn đúng timeline");});}
@@ -773,5 +773,3 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     public void saveHistory(){if(everReady&&historyRecorder!=null)historyRecorder.enqueue(app,position,SystemClock.elapsedRealtime(),true);}
 
 }
-
-
