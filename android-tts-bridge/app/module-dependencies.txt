@@ -434,6 +434,8 @@ shell/BiliApplication.java -> io.nmd29.wvttsbridge.runtime.ModelMemory
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.runtime.PiperRuntime
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.settings.AndroidPreferenceStore
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.settings.PreferenceStore
+# Build 162: application startup owns idempotent ASR storage migration.
+shell/BiliApplication.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrSegmentCache
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.subtitle_asr.SubtitleCache
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.catalog.CatalogMode
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.catalog.ExplorePanel
