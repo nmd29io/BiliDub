@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class TranslationContextTest {
     static void check(boolean x,String m){if(!x)throw new AssertionError(m);}
-    static Settings config(String provider,String style,String model,boolean context)throws Exception{
+    public static Settings config(String provider,String style,String model,boolean context)throws Exception{
         return new Settings(new JSONObject().put("translate",true).put("batch",8).put("model","Index-Translate-35B-A3B").put("prompt","Natural Vietnamese")
             .put("provider",provider).put("customName","My API").put("customUrl","https://example.com/v1").put("customModel",model).put("customBatch",12).put("style",style).put("context",context));
     }
@@ -40,3 +40,4 @@ public final class TranslationContextTest {
         soft.stop();System.out.println("PASS custom API endpoint/auth/context, style cache isolation, retry bypass and track identity");
     }
 }
+
