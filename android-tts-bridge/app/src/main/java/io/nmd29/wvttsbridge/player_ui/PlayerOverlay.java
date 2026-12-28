@@ -112,7 +112,7 @@ public final class PlayerOverlay {
     private SocialControls social;private AuthorPanel authorPanel;
     private int contentPage;
 
-    private TextView detailTitle,seriesOrder;private final ArrayList<TextView> transcriptCounts=new ArrayList<>();private ListView episodeList;private boolean ascending=true;private final ArrayList<SeriesInfo.Episode> episodeRows=new ArrayList<>();
+    private TextView detailTitle,seriesOrder;private final ArrayList<TextView> transcriptCounts=new ArrayList<>();private ListView episodeList;private java.util.Map<String,io.nmd29.wvttsbridge.history_storage.WatchEntry> episodeHistory=Collections.emptyMap();private boolean ascending=true;private final ArrayList<SeriesInfo.Episode> episodeRows=new ArrayList<>();
     private TextView miniTime,miniTitle;
     private PlayerIconButton miniPlay;
     private SeekBar miniProgress;
@@ -179,7 +179,7 @@ public final class PlayerOverlay {
     // Only the MPV worker reads/writes these session.speed() values.
     private final SeekFeedback seekFeedback=new SeekFeedback();
     private boolean seekHintActive;
-    private android.view.ActionMode transcriptSelection;
+    private android.view.ActionMode transcriptSelection;private boolean transcriptTouch;
     private final Runnable clearGesture=this::hideGesture;
     private void hideGesture(){
         ui.removeCallbacks(clearGesture);
@@ -1249,7 +1249,7 @@ public final class PlayerOverlay {
         transcriptNotice=new TextView(host);transcriptNotice.setTextSize(13);transcriptBody.addView(transcriptNotice);
         transcriptNotice.setOnClickListener(v->{if(media.asrRetryable())session.retryAsr();});
         linesList=new ListView(host);linesList.setBackgroundColor(UiStyle.bg(host));linesList.setVerticalFadingEdgeEnabled(false);linesList.setOverScrollMode(View.OVER_SCROLL_NEVER);linesList.setDividerHeight(dp(1));linesAdapter=new TranscriptAdapter();linesList.setAdapter(linesAdapter);transcriptBody.addView(linesList,new LinearLayout.LayoutParams(-1,0,1));
-        if(media.portraitVideo())linesList.setNestedScrollingEnabled(true);
+        linesList.setNestedScrollingEnabled(true);
         linesList.setOnScrollListener(new AbsListView.OnScrollListener(){
             public void onScroll(AbsListView v,int first,int count,int total){}
             public void onScrollStateChanged(AbsListView v,int state){
@@ -1391,7 +1391,7 @@ public final class PlayerOverlay {
             int pyStart=-1,pyEnd=-1;
             if(item!=null&&transcriptLayers[2]){
                 String py=pinyin.get(item.original,()->{
-                    if(!closed&&transcriptActive()&&transcriptSelection==null&&transcriptLayers[2])notifyDataSetChanged();
+                    if(!closed&&transcriptActive()&&transcriptSelection==null&&!transcriptTouch&&transcriptLayers[2])notifyDataSetChanged();
                 });
                 if(!py.isEmpty()){if(lines.length()>0)lines.append('\n');pyStart=lines.length();lines.append(py);pyEnd=lines.length();}
             }
@@ -1424,11 +1424,29 @@ public final class PlayerOverlay {
     }
     private void configureTranscriptSelection(TextView text){
         text.setTextIsSelectable(true);
+        // Selectable TextView consumes its own clicks; preserve native long press
+        // selection and dispatch a short tap explicitly to the bound seek action.
+        text.setOnTouchListener(new View.OnTouchListener(){
+            float x,y;long down;boolean moved;
+            public boolean onTouch(View view,MotionEvent event){
+                int action=event.getActionMasked();
+                if(action==MotionEvent.ACTION_DOWN){x=event.getX();y=event.getY();down=event.getEventTime();moved=false;transcriptTouch=true;}
+                else if(action==MotionEvent.ACTION_MOVE){int slop=ViewConfiguration.get(host).getScaledTouchSlop();if(Math.abs(event.getX()-x)>slop||Math.abs(event.getY()-y)>slop)moved=true;}
+                else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                    transcriptTouch=false;
+                    if(action==MotionEvent.ACTION_UP&&!moved&&transcriptSelection==null&&event.getEventTime()-down<ViewConfiguration.getLongPressTimeout()){
+                        MotionEvent cancel=MotionEvent.obtain(event);cancel.setAction(MotionEvent.ACTION_CANCEL);text.onTouchEvent(cancel);cancel.recycle();text.performClick();return true;
+                    }
+                    ui.post(()->{if(!closed)updateTranscript();});
+                }
+                return false;
+            }
+        });
         text.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){
             public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){
                 if(!transcriptActive())return false;
                 transcriptSelection=mode;if(sheet!=null)sheet.setSelectionActive(true);
-                menu.add(0,101,0,"Thay thế");menu.add(0,102,1,"Bỏ đọc");menu.add(0,103,2,"Hủy quy tắc");menu.add(0,104,3,"Tra từ");return true;
+                menu.add(0,101,0,"Thay thế").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);menu.add(0,102,1,"Bỏ đọc").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);menu.add(0,103,2,"Hủy quy tắc");menu.add(0,104,3,"Tra từ");return true;
             }
             public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){return false;}
             public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){
@@ -1457,9 +1475,8 @@ public final class PlayerOverlay {
         seriesBody=new LinearLayout(host);seriesBody.setOrientation(1);seriesBody.setPadding(dp(8),0,dp(8),0);
         Button sort=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(host));sort.setAllCaps(false);sort.setTextSize(13);sort.setBackgroundColor(Color.TRANSPARENT);sort.setTextColor(UiStyle.accent(host));sort.setOnClickListener(v->{ascending=!ascending;refreshEpisodes();});LinearLayout seriesActions=new LinearLayout(host);seriesActions.addView(sort,new LinearLayout.LayoutParams(0,dp(40),1));seriesActions.addView(io.nmd29.wvttsbridge.catalog.VideoRows.autoTranslate(host,"SERIES",()->{if(seriesTitles!=null)seriesTitles.settingsChanged();}),new LinearLayout.LayoutParams(dp(44),dp(40)));PlayerIconButton reload=new PlayerIconButton(host,PlayerIconButton.REFRESH,"Làm mới danh sách tập đã tải");reload.setBackgroundColor(Color.TRANSPARENT);reload.setTextColor(UiStyle.accent(host));reload.setOnClickListener(v->{refreshEpisodes();if(seriesTitles!=null)seriesTitles.settingsChanged();});seriesActions.addView(reload,new LinearLayout.LayoutParams(dp(44),dp(40)));seriesBody.addView(seriesActions);seriesOrder=sort;
         episodeList=new ListView(host);episodeList.setBackgroundColor(UiStyle.bg(host));episodeList.setVerticalFadingEdgeEnabled(false);episodeList.setOverScrollMode(View.OVER_SCROLL_NEVER);episodeList.setDividerHeight(dp(1));seriesBody.addView(episodeList,new LinearLayout.LayoutParams(-1,0,1));
-        episodeList.setOnItemClickListener((p,v,i,id)->{if(i>=0&&i<episodeRows.size()){SeriesInfo.Episode e=episodeRows.get(i);if(!e.route.equals(media.route())&&(media.cid().isEmpty()||!media.cid().equals(e.cid))){if(media.isWeb())WebStreamDialog.showEpisode(host,media,e,host::openLink);
-                    else openOther(VideoOpenRequest.open("https://www.bilibili.com"+e.route));}}});
-        seriesTitles=new SeriesTitles(host,episodeList,episodeRows,this::bindEpisodeText);
+        episodeList.setOnItemClickListener((p,v,i,id)->openEpisode(i));
+        seriesTitles=new SeriesTitles(host,episodeList,episodeRows,(v,e)->{});
         episodeList.setOnScrollListener(new AbsListView.OnScrollListener(){
             public void onScrollStateChanged(AbsListView v,int state){if(state==SCROLL_STATE_IDLE)seriesTitles.visible();}
             public void onScroll(AbsListView v,int first,int count,int total){if(seriesActive)seriesTitles.visible();}
@@ -1470,37 +1487,26 @@ public final class PlayerOverlay {
     private void refreshEpisodes(){
         episodeRows.clear();episodeRows.addAll(media.series().episodes);if(!ascending)Collections.reverse(episodeRows);
         seriesOrder.setText(ascending?"Thứ tự ↑":"Thứ tự ↓");
-        episodeList.setAdapter(new BaseAdapter(){
-            public int getCount(){return episodeRows.size();}
-            public Object getItem(int i){return episodeRows.get(i);}
-            public long getItemId(int i){return i;}
-            public View getView(int i,View old,android.view.ViewGroup parent){
-                LinearLayout row;
-                if(old==null){
-                    row=new LinearLayout(host);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(8),dp(4),dp(8));
-                    ImageView image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);FrameLayout cover=new FrameLayout(host);cover.addView(image,new FrameLayout.LayoutParams(-1,-1));
-                    SubtitleBadge badge=new SubtitleBadge(host);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);bp.setMargins(dp(3),0,0,dp(3));cover.addView(badge,bp);row.addView(cover,new LinearLayout.LayoutParams(dp(112),dp(63)));
-                    LinearLayout meta=new LinearLayout(host);meta.setOrientation(1);meta.setPadding(dp(10),0,0,0);
-                    TextView title=new TextView(host);title.setTextSize(14);title.setMaxLines(3);title.setEllipsize(android.text.TextUtils.TruncateAt.END);meta.addView(title);TextActions.inList(host,title,episodeList);
-                    TextView duration=new TextView(host);duration.setTextSize(12);duration.setAlpha(.75f);meta.addView(duration);
-                    row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));TextView translate=new PlayerIconButton(host,PlayerIconButton.TRANSLATE,"Dịch tiêu đề tập");translate.setBackgroundColor(Color.TRANSPARENT);translate.setTextColor(UiStyle.accent(host));translate.setTextSize(12);translate.setGravity(Gravity.CENTER);row.addView(translate,new LinearLayout.LayoutParams(dp(44),dp(44)));
-                }else row=(LinearLayout)old;
-                SeriesInfo.Episode e=episodeRows.get(i);row.setTag(e);bindEpisodeText(row,e);row.setBackgroundColor(currentEpisode(e)?UiStyle.surface(host):Color.TRANSPARENT);
-                FrameLayout cover=(FrameLayout)row.getChildAt(0);ImageView image=(ImageView)cover.getChildAt(0);((SubtitleBadge)cover.getChildAt(1)).bind(e,-1);
-                if(seriesActive)CoverLoader.bind(image,e.cover);else CoverLoader.bindCachedBili(image,e.cover);
-                return row;
-            }
+        episodeList.setAdapter(new io.nmd29.wvttsbridge.catalog.VideoRows(host,VideoLayout.LIST,144,81,3,15,false,this::openEpisode,null){
+            public int size(){return episodeRows.size();}
+            public Object entry(int i){return episodeRows.get(i);}
+            public long stableId(int i){return episodeRows.get(i).route.hashCode();}
+            public String title(int i){SeriesInfo.Episode e=episodeRows.get(i);return (currentEpisode(e)?"▶ ":"")+(seriesTitles==null?e.title:seriesTitles.display(e));}
+            public String detail(int i){SeriesInfo.Episode e=episodeRows.get(i);return e.detail();}
+            protected boolean selected(int i){return currentEpisode(episodeRows.get(i));}
+            protected int watchedPercent(int i){SeriesInfo.Episode ep=episodeRows.get(i);if(currentEpisode(ep))return (int)(100*session.position()/Math.max(1,media.duration()));io.nmd29.wvttsbridge.history_storage.WatchEntry w=episodeHistory.get(ep.route);return w!=null&&w.duration>0&&ep.cid.equals(w.cid)?(int)(100*w.position/w.duration):0;}
+            protected void bindToggle(int i,TextView link){if(seriesTitles!=null)seriesTitles.bindAction(link,episodeRows.get(i));}
+            public void cover(int i,ImageView image){String cover=episodeRows.get(i).cover;if(cover.isEmpty())cover=media.cover();if(seriesActive)CoverLoader.bind(image,cover);else CoverLoader.bindCachedBili(image,cover);}
         });
         int current=media.series().current(media.route(),media.cid());
         if(current>=0)episodeList.setSelection(ascending?current:episodeRows.size()-1-current);
         if(seriesTitles!=null)episodeList.post(seriesTitles::visible);
     }
-    private void bindEpisodeText(View view,SeriesInfo.Episode e){
-        LinearLayout meta=(LinearLayout)((LinearLayout)view).getChildAt(1);
-        TextView title=(TextView)meta.getChildAt(0),duration=(TextView)meta.getChildAt(1);
-        title.setText((currentEpisode(e)?"▶ ":"")+(seriesTitles==null?e.title:seriesTitles.display(e)));
-        title.setTextColor(currentEpisode(e)?UiStyle.accent(host):(UiStyle.dark(host)?0xffe4e9ea:0xff273138));
-        duration.setText(e.seconds>0?stamp(e.seconds):"");duration.setVisibility(e.seconds>0?View.VISIBLE:View.GONE);if(seriesTitles!=null)seriesTitles.bindAction((TextView)((LinearLayout)view).getChildAt(2),e);
+    private void openEpisode(int i){
+        if(i<0||i>=episodeRows.size())return;
+        SeriesInfo.Episode e=episodeRows.get(i);if(currentEpisode(e))return;
+        if(media.isWeb())WebStreamDialog.showEpisode(host,media,e,host::openLink);
+        else openOther(VideoOpenRequest.open("https://www.bilibili.com"+e.route));
     }
     private void selectContentPage(int page){
         boolean leavingTranscript=contentPage==PlayerContentTabs.TRANSCRIPT&&page!=contentPage;
@@ -1510,6 +1516,8 @@ public final class PlayerOverlay {
 
         if(seriesTitles!=null)seriesTitles.active(seriesActive);
         if(seriesActive&&episodeList!=null){
+            final String scope=io.nmd29.wvttsbridge.history_storage.HistoryRepository.scope(host);
+            new Thread(()->{Map<String,io.nmd29.wvttsbridge.history_storage.WatchEntry> saved=new HashMap<>();for(io.nmd29.wvttsbridge.history_storage.WatchEntry w:io.nmd29.wvttsbridge.history_storage.HistoryRepository.entries(host,scope))if(w.videoId!=null)saved.put(w.videoId.route(),w);ui.post(()->{if(!closed&&seriesActive&&scope.equals(io.nmd29.wvttsbridge.history_storage.HistoryRepository.scope(host))){episodeHistory=saved;((BaseAdapter)episodeList.getAdapter()).notifyDataSetChanged();}});},"series-history").start();
             int first=episodeList.getFirstVisiblePosition();
             View child=episodeList.getChildAt(0);int top=child==null?0:child.getTop();
             ((BaseAdapter)episodeList.getAdapter()).notifyDataSetChanged();
@@ -1520,7 +1528,7 @@ public final class PlayerOverlay {
     private boolean transcriptActive(){return !closed&&!mini&&!pipChromeHidden()&&transcriptShown&&sheetMode==SheetMode.PAGE
         &&contentPage==PlayerContentTabs.TRANSCRIPT&&(!immersive()||fullscreenPanel);}
     private void hideTranscriptInput(){
-        if(transcriptSelection!=null)transcriptSelection.finish();
+        transcriptTouch=false;if(transcriptSelection!=null)transcriptSelection.finish();
         if(search!=null&&search.hasFocus()){search.clearFocus();((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);}
     }
     private void openTranscript(){
@@ -1536,13 +1544,13 @@ public final class PlayerOverlay {
         UiStyle.status(transcriptNotice,notice);
         transcriptNotice.setVisibility(notice.isEmpty()?View.GONE:View.VISIBLE);
         int active=latestFrame.active;long rev=latestFrame.revision;
-        if(transcriptSelection!=null)return;
+        if(transcriptSelection!=null||transcriptTouch)return;
         linesAdapter.activity(media.asrWindow(),latestFrame.translatingRange);
         if(rev!=lastRevision&&!transcriptPending){
             transcriptPending=true;String query=transcriptQuery();
             session.transcript(query,rows->{
                 transcriptPending=false;
-                if(!transcriptActive()||!query.equals(transcriptQuery())||transcriptSelection!=null)return;
+                if(!transcriptActive()||!query.equals(transcriptQuery())||transcriptSelection!=null||transcriptTouch)return;
                 linesAdapter.actual=rows;linesAdapter.project();lastRevision=rev;lastActive=-2;updateTranscript();linesAdapter.notifyDataSetChanged();
             });
         }

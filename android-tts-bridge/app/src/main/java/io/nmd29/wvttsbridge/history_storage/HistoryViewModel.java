@@ -27,7 +27,7 @@ final class HistoryViewModel {
     }
     static String summary(WatchEntry e){
         String date=e.at<=0?"":new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm",new Locale("vi","VN")).format(new Date(e.at));
-        return date+" · "+duration(e.position)+" / "+duration(e.duration);
+        String publication=e.publication();return (publication.isEmpty()?"":publication+"\n")+date+" · "+duration(e.position)+" / "+duration(e.duration);
     }
 }
 

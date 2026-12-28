@@ -675,12 +675,19 @@ print('PASS build 155 badge cache projection, social refresh retention, vertical
 
 # Build 156: original caption availability distinct from ASR, new player sheets and scoped feed projections.
 assert 'validateTimeline(result,duration,progress)' in bili and 'Timeline API' in bili
-assert 'NONE_TTL=24*60*60*1000L' in status and 'microphone.setVisibility(asr?VISIBLE:GONE)' in badges
+assert 'state==BiliSubtitle.Availability.NONE||now-time<=HAS_TTL' in status and 'microphone.setVisibility(asr?VISIBLE:GONE)' in badges
+assert 'subtitle-status-v1' in (java/'FeedCache.java').read_text() and 'cidKey(scope,i.cid)' in status
+assert 'known.state==BiliSubtitle.Availability.NONE)return known.playbackHint()' in bili
+assert 'if(track.isEmpty())return resolveSubtitles(identity' in bili
+assert 'dy<0&&Math.abs(dy)>Math.abs(dx)&&!target.canScrollVertically(-1)' in sheet
+assert 'direct(parent,event)&&super.onInterceptTouchEvent' in sheet
+assert 'text.performClick();return true' in overlay and 'transcriptSelection!=null||transcriptTouch' in overlay
+assert 'new io.nmd29.wvttsbridge.catalog.VideoRows(host,VideoLayout.LIST' in overlay
 assert 'stickyActions' in overlay and 'contentTabs.barVisible(false)' in overlay and 'sheetMode=SheetMode.PAGE' in overlay
 assert 'source.replies(id,selectedRoot,next,offset)' in (java/'CommunityPanel.java').read_text()
 assert 'authorChip(' in feed and 'authorCacheKey()' in feed
 assert 'searchHistory()' in xp and 'updateSearchVisibility()' in xp
-assert 'translation.setVisibility(cc||translated?VISIBLE:GONE)' in badges
+assert 'translation.setVisibility(translated?VISIBLE:GONE)' in badges
 assert 'result=(result&~NO_CC)|CC|RAW_CC' in status
 assert 'reload();adapter.refreshSubtitleBadges(list)' in history and 'if(badgeIdentityChanged)adapter.refreshSubtitleBadges(list)' in history
 assert 'AsrCacheFiles.migrate(legacy(c),persistent(c))' in vad_cache and 'new File(c.getFilesDir(),AsrCacheFiles.DIRECTORY)' in vad_cache

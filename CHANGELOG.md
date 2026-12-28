@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.25 · Build 165
+- Persistent account/CID subtitle metadata, skip repeated confirmed-empty CC queries; manual refresh remains available.
+- Show translation badge only for saved translations; use shared video rows for episodes, publication metadata, progress and current episode.
+- Restrict persistent sheet expansion to handle; allow downward nested scroll at list top. Restore short-tap transcript seek and native word actions; fix history menu contrast.
+
 ## 0.13.24 · Build 164
 - Rebuild ASR transcript from saved matching windows on reopen, including cues before resume and outside the live recognition horizon. Keep expired speech out of the TTS queue.
 

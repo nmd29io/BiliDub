@@ -55,7 +55,7 @@ public final class HistoryPanel implements AutoCloseable {
         LinearLayout bar=new LinearLayout(a);
         search=new EditText(a);UiStyle.field(search);search.setSingleLine(true);search.setHint("Tìm video đã xem");
         bar.addView(search,new LinearLayout.LayoutParams(0,-2,1));UiStyle.searchToggle(a,bar,search);
-        Button menu=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));menu.setText("⋮");menu.setTextSize(23);menu.setContentDescription("Tùy chọn lịch sử");
+        com.google.android.material.button.MaterialButton menu=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));menu.setText("⋮");menu.setTextSize(23);menu.setBackgroundColor(android.graphics.Color.TRANSPARENT);menu.setTextColor(io.nmd29.wvttsbridge.shell.UiStyle.accent(a));menu.setInsetTop(0);menu.setInsetBottom(0);menu.setContentDescription("Tùy chọn lịch sử");
         menu.setOnClickListener(this::options);
         bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));view.addView(bar);
         notice=new TextView(a);notice.setTextSize(13);view.addView(notice);

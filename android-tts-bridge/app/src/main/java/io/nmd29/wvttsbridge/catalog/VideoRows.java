@@ -53,6 +53,8 @@ public abstract class VideoRows extends BaseAdapter {
     public abstract void cover(int i,ImageView image);
     boolean hasCoverSlot(int i){return true;}
     int subtitleState(int i){return -1;}
+    protected boolean selected(int i){return false;}
+    protected int watchedPercent(int i){Object data=entry(i);if(data instanceof WatchEntry){WatchEntry w=(WatchEntry)data;return w.duration>0?(int)(100*w.position/w.duration):0;}return 0;}
     public static VideoLayout preference(Activity a,String key){return VideoLayout.parse(a.getSharedPreferences("video_layouts",0).getString(key,EXPLORE.equals(key)?"GRID":"LIST"));}
     public static void save(Activity a,String key,VideoLayout value){a.getSharedPreferences("video_layouts",0).edit().putString(key,value.name()).apply();}
     public static PlayerIconButton chooser(Activity a,String label,java.util.function.Supplier<VideoLayout> selected,java.util.function.Consumer<VideoLayout> apply){
@@ -105,19 +107,17 @@ public abstract class VideoRows extends BaseAdapter {
                 card.title.setOnClickListener(v->{if(index<size())click.accept(index);});
             }
             bindToggle(index,card.toggle);card.updateTitleInsets();Object data=entry(index);
-            if(card.watched!=null&&data instanceof WatchEntry){
-                WatchEntry e=(WatchEntry)data;
-                card.watched.setVisibility(e.duration>0&&e.position>0?View.VISIBLE:View.GONE);
-                card.watched.setProgress(e.duration>0?(int)(100*e.position/e.duration):0);
-            }
-            String duration=data instanceof BiliFeed.Item?((BiliFeed.Item)data).duration:"";
+            int watched=watchedPercent(index);
+            card.watched.setVisibility(watched>0?View.VISIBLE:View.GONE);card.watched.setProgress(watched);
+            card.setBackgroundColor(selected(index)?UiStyle.surface(host):android.graphics.Color.TRANSPARENT);
+            String duration=data instanceof BiliFeed.Item?((BiliFeed.Item)data).duration:data instanceof SeriesInfo.Episode&&((SeriesInfo.Episode)data).seconds>0?BiliFeed.clock(((SeriesInfo.Episode)data).seconds):"";
             boolean badge=!duration.isEmpty()&&hasCoverSlot(index);
             card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE);
             card.durationBadge.setText(duration);
             String metadata=detail(index);
             if(badge&&metadata.endsWith(" · "+duration))metadata=metadata.substring(0,metadata.length()-duration.length()-3);
             else if(badge&&metadata.equals(duration))metadata="";
-            card.detail.setText(metadata);card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index),data);
+            card.detail.setText(metadata);card.detail.setVisibility(metadata.isEmpty()?View.GONE:View.VISIBLE);card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index),data);
             boolean individual=layout==VideoLayout.GRID&&click!=null;
             card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
             card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);
@@ -168,18 +168,18 @@ public abstract class VideoRows extends BaseAdapter {
             durationBadge.setPadding(dp(5),dp(2),dp(5),dp(2));durationBadge.setBackground(UiStyle.rounded(host,0xcc121416,4));
             FrameLayout.LayoutParams durationLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
             durationLayout.setMargins(dp(4),0,dp(5),dp(5));coverFrame.addView(durationBadge,durationLayout);
-            if(history){
+            {
                 watched=new android.widget.ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
                 watched.setProgressTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));
                 watched.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x99ffffff));
                 coverFrame.addView(watched,new FrameLayout.LayoutParams(-1,dp(4),Gravity.BOTTOM));
-            }else watched=null;
+            }
             addView(coverFrame,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
             LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(dp(8),horizontal?0:dp(6),dp(4),0);
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
             title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(1),1f);title.setTextColor(UiStyle.text(host));title.setTextSize(mode==VideoLayout.GRID?14:horizontal?titleSize:16);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);FrameLayout titleRow=new FrameLayout(host);meta.addView(titleRow,new LinearLayout.LayoutParams(-1,-2));titleRow.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.START));
             LinearLayout metaLine=new LinearLayout(host);metaLine.setGravity(Gravity.CENTER_VERTICAL);meta.addView(metaLine,new LinearLayout.LayoutParams(-1,-2));
-            detail=new TextView(host);detail.setTextSize(12);detail.setTextColor(UiStyle.secondary(host));detail.setMaxLines(1);detail.setEllipsize(TextUtils.TruncateAt.END);metaLine.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
+            detail=new TextView(host);detail.setTextSize(12);detail.setTextColor(UiStyle.secondary(host));detail.setMaxLines(horizontal?2:1);detail.setEllipsize(TextUtils.TruncateAt.END);metaLine.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
             toggle=new PlayerIconButton(host,PlayerIconButton.TRANSLATE,"Dịch tiêu đề");toggle.setBackgroundColor(android.graphics.Color.TRANSPARENT);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(dp(6),0,dp(6),0);toggle.setMinWidth(dp(44));toggle.setGravity(Gravity.CENTER);titleRow.addView(toggle,new FrameLayout.LayoutParams(dp(40),dp(40),Gravity.TOP|Gravity.END));
         }
         // Measure the title once at its final width, independently of the icon height.

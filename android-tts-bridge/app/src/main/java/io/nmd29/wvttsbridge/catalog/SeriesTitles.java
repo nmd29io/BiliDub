@@ -22,7 +22,7 @@ public final class SeriesTitles implements AutoCloseable {
     private boolean active,closed;
     public SeriesTitles(Activity host,ListView list,List<SeriesInfo.Episode> rows,BiConsumer<View,SeriesInfo.Episode> bind){
         this.host=host;this.list=list;this.rows=rows;this.bind=bind;
-        events=AppEvents.observe(change->{if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;cancel();values.clear();attempted.clear();manualShown.clear();requested.clear();originals.clear();redraw();visible();});
+        events=AppEvents.observe(change->{if(change==AppEvents.Change.SUBTITLE_CACHE){if(active)redraw();return;}if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;cancel();values.clear();attempted.clear();manualShown.clear();requested.clear();originals.clear();redraw();visible();});
     }
     public String display(SeriesInfo.Episode e){return (TitleRepository.enabled(host,"SERIES")||manualShown.contains(e.route))&&!originals.contains(e.route)?values.getOrDefault(e.route,e.title):e.title;}
     public void bindAction(android.widget.TextView action,SeriesInfo.Episode e){
@@ -35,7 +35,7 @@ public final class SeriesTitles implements AutoCloseable {
     public void settingsChanged(){cancel();attempted.clear();redraw();visible();}
     public void active(boolean value){if(active==value)return;active=value;if(!value){cancel();attempted.clear();}else visible();}
     private void redraw(){
-        for(int i=0;i<list.getChildCount();i++){View child=list.getChildAt(i);if(child.getTag() instanceof SeriesInfo.Episode)bind.accept(child,(SeriesInfo.Episode)child.getTag());}
+        if(list.getAdapter() instanceof android.widget.BaseAdapter)((android.widget.BaseAdapter)list.getAdapter()).notifyDataSetChanged();
     }
     public void visible(){
         if(closed||!active||!list.isShown()||job!=null||(!TitleRepository.enabled(host,"SERIES")&&requested.isEmpty()))return;

@@ -134,7 +134,16 @@ final class XTimeline {
         static Row account(String name,String handle){return new Row(XMetadata.bounded(name,100)+"\n@"+handle,"",handle,"");}
         public String key(){return url.isEmpty()?"@"+handle.toLowerCase(Locale.ROOT):url;}
         public String title(){int n=label.indexOf('\n');return n<0?label:label.substring(0,n);}
-        public String detail(){int n=label.indexOf('\n');return n<0?"":label.substring(n+1);}
+        public String detail(){
+            int n=label.indexOf('\n');String value=n<0?"":label.substring(n+1);
+            if(!cover.isEmpty()&&url.contains("/status/"))try{
+                String id=url.substring(url.indexOf("/status/")+8).split("/")[0];
+                long timestamp=((Long.parseLong(id)>>>22)+1288834974657L)/1000;
+                String date=BiliFeed.relativeDate(timestamp,System.currentTimeMillis()/1000);
+                if(!date.isEmpty())value+=(value.isEmpty()?"":" · ")+date;
+            }catch(NumberFormatException ignored){}
+            return value;
+        }
         public String url(){return url;}
         public String cover(){return cover;}
         public String authorKey(){return authorKey;}public String authorName(){return authorName;}public String authorAvatar(){return authorAvatar;}

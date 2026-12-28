@@ -15,6 +15,9 @@ public interface HistoryMedia {
     String aid();
     String cid();
     String bvid();
+    default long published(){return 0;}
+    default long views(){return -1;}
+    default String author(){return "";}
     String historyScope();
     SessionTrace historyTrace();
 }

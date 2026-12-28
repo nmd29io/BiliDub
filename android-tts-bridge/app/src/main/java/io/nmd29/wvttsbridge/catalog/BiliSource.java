@@ -673,14 +673,21 @@ public final class BiliSource implements AutoCloseable {
         resolveSubtitles(identity,x->{},feedWbiUntil>System.currentTimeMillis()?feedWbi:"");
     }
     /** On-demand catalogue only; no subtitle CDN download or playback restart. */
-    public BiliSubtitle.Availability subtitleTracks(PlayerMediaView media)throws Exception{
+    public BiliSubtitle.Availability subtitleTracks(PlayerMediaView media)throws Exception{return subtitleTracks(media,false);}
+    public BiliSubtitle.Availability subtitleTracks(PlayerMediaView media,boolean force)throws Exception{
         if(media.isX()||media.isWeb())throw new IOException("Chỉ kiểm tra video Bilibili");
         JSONObject meta=emptyMeta(media.bvid(),media.aid(),media.cid(),media.videoId().part,media.duration(),media.title());
         if(media.route().startsWith("/bangumi/play/ep"))meta.put("ep",media.route().substring("/bangumi/play/ep".length()));
         JSONObject identity=subtitleIdentity(media.route(),meta);
+        String scope=BiliAccountStore.feedScope(accountContext);long statusEpoch=FeedCache.epoch();
+        TrackInfo info=new TrackInfo(meta,media.route());
+        SubtitleStatus.Record known=SubtitleStatus.read(accountContext,scope,info.bvid,info.aid,info.cid,info.part);
+        if(!force&&known!=null&&known.state==BiliSubtitle.Availability.NONE)return known.playbackHint();
         subtitleDeadline=android.os.SystemClock.elapsedRealtime()+10000;
         String key;try{key=feedKey();}catch(Exception ignored){key=null;}
-        return BiliSubtitle.availability(identity,this::subtitleJson,key,x->{});
+        BiliSubtitle.Availability availability=BiliSubtitle.availability(identity,this::subtitleJson,key,x->{});
+        if(!closed)SubtitleStatus.save(accountContext,scope,info,availability,statusEpoch);
+        return availability;
     }
     public JSONObject selectSubtitle(PlayerMediaView media,String track)throws Exception{
         if(media.isX()||media.isWeb())throw new IOException("Chỉ hỗ trợ CC Bilibili");
@@ -689,7 +696,8 @@ public final class BiliSource implements AutoCloseable {
         JSONObject identity=subtitleIdentity(media.route(),meta);String scope=BiliAccountStore.feedScope(accountContext);
         SubtitleCache cache=new SubtitleCache(new java.io.File(accountContext.getCacheDir(),"raw-subtitles"));
         int limit=SubtitleCache.limit(new AndroidPreferenceStore(accountContext).get(PreferenceStore.SUBTITLE_CACHE_MB));long epoch=cache.epoch();
-        if(!track.isEmpty()){JSONObject hit=cache.read(identity,scope,limit,track);if(hit!=null)return hit;}
+        if(track.isEmpty())return resolveSubtitles(identity,x->{}, "");
+        JSONObject hit=cache.read(identity,scope,limit,track);if(hit!=null)return hit;
         subtitleDeadline=android.os.SystemClock.elapsedRealtime()+BiliSubtitle.NETWORK_BUDGET_MS;
         String key;try{key=feedKey();}catch(Exception ignored){key=null;}
         JSONObject result=track.isEmpty()?BiliSubtitle.resolve(identity,this::subtitleJson,x->{},key):BiliSubtitle.selected(identity,this::subtitleJson,key,track,x->{});

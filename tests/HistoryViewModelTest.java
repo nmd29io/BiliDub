@@ -12,6 +12,10 @@ class HistoryViewModelTest {
         if(!"789".equals(changed.withMissingIdentityFrom(known).cid)||!changed.withMissingIdentityFrom(known).aid.isEmpty())throw new AssertionError("new CID is not overwritten");
         WatchEntry wrongDuration=new WatchEntry(url,"中文",200,12,2,"","","");
         if(!wrongDuration.withMissingIdentityFrom(known).cid.isEmpty())throw new AssertionError("do not reuse metadata for changed timeline");
+        WatchEntry dated=new WatchEntry(url,"中文",100,1,1,"","123","456",1000,42,"Author");
+        WatchEntry restored=missing.withMissingIdentityFrom(dated);
+        if(restored.published!=1000||restored.views!=42||!"Author".equals(restored.author))throw new AssertionError("retain publication metadata");
+        if(changed.withMissingIdentityFrom(dated).published!=0)throw new AssertionError("no publication copied across changed CID");
         List<WatchEntry> rows=Collections.singletonList(a);
         Map<String,String> titles=Collections.singletonMap(a.url,"Bản dịch");
         if(!HistoryViewModel.sameStructure(rows,Collections.singletonList(b))

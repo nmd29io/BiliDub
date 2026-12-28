@@ -19,14 +19,14 @@ import org.json.*;
 
 /** Account and exact BV/aid/CID/part scope. URLs are short-lived memory hints, never persisted. */
 public final class SubtitleStatus {
-    static final long HAS_TTL=24*60*60*1000L,NONE_TTL=24*60*60*1000L,URL_TTL=2*60*1000L;
+    static final long HAS_TTL=24*60*60*1000L,URL_TTL=2*60*1000L;
     private static final LinkedHashMap<String,Record> MEMORY=new LinkedHashMap<>(16,.75f,true);
     public static final class Record {
         public final String bvid,aid,cid;public final int part,state;public final long time,epoch;
         public final BiliSubtitle.Availability hint;
         public Record(TrackInfo i,BiliSubtitle.Availability a,long epoch){this(i.bvid,i.aid,i.cid,i.part,a.state,System.currentTimeMillis(),epoch,a);}
         public Record(String b,String a,String c,int p,int s,long t,long e,BiliSubtitle.Availability h){bvid=b;aid=a;cid=c;part=p;state=s;time=t;epoch=e;hint=h;}
-        public boolean fresh(long now){return FeedCache.usable(epoch)&&time<=now&&now-time<=(state==BiliSubtitle.Availability.HAS?HAS_TTL:NONE_TTL);}
+        public boolean fresh(long now){return FeedCache.usable(epoch)&&time<=now&&(state==BiliSubtitle.Availability.NONE||now-time<=HAS_TTL);}
         public boolean matches(String a,String c,int p){return part==p&&(a.isEmpty()||aid.equals(a))&&(c.isEmpty()||cid.equals(c));}
         public BiliSubtitle.Availability playbackHint(){
             if(state==BiliSubtitle.Availability.NONE)return new BiliSubtitle.Availability(state,"",Collections.emptyList());
@@ -83,10 +83,10 @@ public final class SubtitleStatus {
         try{BADGES.execute(()->{
             int result=withHint(0,hint);boolean success=false;
             try{
-                VideoId id=ref.id;String cid=ref.cid,aid=ref.aid;if(id.isX()||id.isWeb())result|=NO_CC;
-                if(!id.isX()&&!id.isWeb()&&id.key.startsWith("BV")){
-                    Record record=read(app,ref.account,id.key,ref.aid,cid,id.part);
-                    if(record!=null){result=withHint(result,record.state);cid=record.cid;aid=record.aid;}
+                VideoId id=ref.id;String cid=ref.cid,aid=ref.aid,bv=id.key;if(id.isX()||id.isWeb())result|=NO_CC;
+                if(!id.isX()&&!id.isWeb()){
+                    Record record=id.key.startsWith("BV")?read(app,ref.account,id.key,ref.aid,cid,id.part):cid.isEmpty()?null:readCid(app,ref.account,ref.aid,cid,id.part);
+                    if(record!=null){result=withHint(result,record.state);cid=record.cid;aid=record.aid;bv=record.bvid;}
                 }
                 DiskCache disk=DiskCache.get(app);
                 int translated=disk.mediaBadge(id.route(),cid);
@@ -100,7 +100,7 @@ public final class SubtitleStatus {
                 }
                 if(translated!=0)result|=TRANSLATED;
                 // Validated raw cues can survive a missing/expired catalogue record.
-                if(id.key.startsWith("BV")&&!cid.isEmpty()&&!aid.isEmpty()){
+                if(!id.isX()&&!id.isWeb()&&!cid.isEmpty()&&!aid.isEmpty()){
                     int mb=new io.nmd29.wvttsbridge.settings.AndroidPreferenceStore(app).get(io.nmd29.wvttsbridge.settings.PreferenceStore.SUBTITLE_CACHE_MB);
                     JSONObject raw=new SubtitleCache(new java.io.File(app.getCacheDir(),"raw-subtitles")).badgeTrack(id.route(),aid,cid,id.part,ref.account,mb);
                     if(raw!=null){
@@ -108,7 +108,7 @@ public final class SubtitleStatus {
                         JSONArray cues=raw.getJSONArray("cues");String[] lines=new String[cues.length()];double[] starts=new double[lines.length];
                         for(int i=0;i<lines.length;i++){JSONArray cue=cues.getJSONArray(i);starts[i]=cue.getDouble(0);lines[i]=cue.getString(2);}
                         Settings active=Settings.load(app.getFilesDir());String lang=raw.getString("source");
-                        int count=disk.cachedCueCount(DiskCache.cueScope(active,CueContext.hash("cue-group-v1",id.key,cid,lang)),CueContext.keys(lines,starts));
+                        int count=disk.cachedCueCount(DiskCache.cueScope(active,CueContext.hash("cue-group-v1",bv,cid,lang)),CueContext.keys(lines,starts));
                         int percent=lines.length==0?0:count==lines.length?100:Math.min(99,(int)(100L*count/lines.length));result|=percent<<8;
                     }
                 }
@@ -148,11 +148,21 @@ public final class SubtitleStatus {
             remember(k,r);return r;
         }catch(Exception e){return null;}
     }
+    private static String cidKey(String scope,String cid){return CueContext.hash("subtitle-cid-v1",scope,cid);}
+    private static Record readCid(Context c,String scope,String aid,String cid,int part){
+        if(!cid.matches("[1-9][0-9]{0,19}"))return null;
+        try{
+            byte[] bytes=FeedCache.subtitleStatus(c,cidKey(scope,cid));if(bytes==null)return null;
+            JSONObject j=new JSONObject(new String(bytes,StandardCharsets.UTF_8));
+            Record r=new Record(j.getString("bv"),j.getString("aid"),j.getString("cid"),j.getInt("part"),j.getInt("state"),j.getLong("time"),FeedCache.epoch(),null);
+            return r.matches(aid,cid,part)&&r.fresh(System.currentTimeMillis())&&(r.state==BiliSubtitle.Availability.HAS||r.state==BiliSubtitle.Availability.NONE)?r:null;
+        }catch(Exception ignored){return null;}
+    }
     public static void save(Context c,String scope,TrackInfo i,BiliSubtitle.Availability a,long epoch){
         if(a.state==BiliSubtitle.Availability.UNKNOWN||!FeedCache.usable(epoch)||!scope.equals(BiliAccountStore.feedScope(c)))return;
         Record r=new Record(i,a,epoch);String k=key(scope,i.bvid,i.part);Record previous=memory(k);remember(k,r);
         try{JSONObject j=new JSONObject().put("bv",i.bvid).put("aid",i.aid).put("cid",i.cid).put("part",i.part).put("state",r.state).put("time",r.time);
-            FeedCache.subtitleStatus(c,k,j.toString().getBytes(StandardCharsets.UTF_8),epoch);
+            byte[] encoded=j.toString().getBytes(StandardCharsets.UTF_8);FeedCache.subtitleStatus(c,k,encoded,epoch);FeedCache.subtitleStatus(c,cidKey(scope,i.cid),encoded,epoch);
             if(previous==null||previous.state!=r.state||!previous.matches(i.aid,i.cid,i.part))io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);
         }catch(Exception ignored){}
     }

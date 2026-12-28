@@ -353,6 +353,8 @@ player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.SocialProvider
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.VideoRows
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.WebStreamDialog
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.history_storage.CoverLoader
+player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.history_storage.HistoryRepository
+player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.history_storage.WatchEntry
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.infrastructure.HomePanel

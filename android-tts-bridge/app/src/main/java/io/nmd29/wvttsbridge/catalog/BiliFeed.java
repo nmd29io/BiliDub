@@ -35,17 +35,18 @@ public final class BiliFeed {
         return b.build();
     }
     public static final class Item implements VideoListItem {
-        public final String id,title,author,cover,duration,aid,cid;public final long views;public final String authorMid,avatar;
+        public final String id,title,author,cover,duration,aid,cid;public final long views,published;public final String authorMid,avatar;
         public Item(String id,String title,String author,String cover,String duration){this(id,title,author,cover,duration,"","");}
         public Item(String id,String title,String author,String cover,String duration,String aid,String cid){this(id,title,author,cover,duration,aid,cid,-1);}
         public Item(String id,String title,String author,String cover,String duration,String aid,String cid,long views){this(id,title,author,cover,duration,aid,cid,views,"","");}
-        public Item(String id,String title,String author,String cover,String duration,String aid,String cid,long views,String authorMid,String avatar){this.authorMid=number(authorMid);this.avatar=BiliFeed.cover(avatar);this.views=views;this.id=id;this.title=title;this.author=author;this.cover=cover;this.duration=normalizeDuration(duration);this.aid=number(aid);this.cid=number(cid);}
+        public Item(String id,String title,String author,String cover,String duration,String aid,String cid,long views,String authorMid,String avatar){this(id,title,author,cover,duration,aid,cid,views,authorMid,avatar,0);}
+        public Item(String id,String title,String author,String cover,String duration,String aid,String cid,long views,String authorMid,String avatar,long published){this.published=published;this.authorMid=number(authorMid);this.avatar=BiliFeed.cover(avatar);this.views=views;this.id=id;this.title=title;this.author=author;this.cover=cover;this.duration=normalizeDuration(duration);this.aid=number(aid);this.cid=number(cid);}
         private static String number(String raw){return raw!=null&&raw.matches("[1-9][0-9]{0,19}")?raw:"";}
         public String titleId(){return id;}
         public String originalTitle(){return title;}
         public String key(){return id;}
         public String title(){return title;}
-        public String detail(){return (views<0?"":String.format(Locale.getDefault(),"%,d lượt xem",views)+(author.isEmpty()&&duration.isEmpty()?"":" · "))+author+(duration.isEmpty()?"":(author.isEmpty()?"":" · ")+duration);}
+        public String detail(){return metadata(author,views,published,duration); }
         public String url(){return "https://www.bilibili.com/video/"+id+"/";}
         public String cover(){return cover;}
         public String authorKey(){return authorMid;}public String authorName(){return author;}public String authorAvatar(){return avatar;}
@@ -65,6 +66,25 @@ public final class BiliFeed {
     public static long views(JSONObject row){
         JSONObject stat=row.optJSONObject("stat");
         return stat==null?row.optLong("play",-1):stat.optLong("view",stat.optLong("play",-1));
+    }
+    public static String relativeDate(long published,long now){
+        if(published<=0||published>now)return "";
+        long age=now-published;
+        if(age<60)return "Vừa đăng";
+        if(age<3600)return age/60+" phút trước";
+        if(age<86400)return age/3600+" giờ trước";
+        if(age<30*86400L)return age/86400+" ngày trước";
+        if(age<365*86400L)return age/(30*86400L)+" tháng trước";
+        return age/(365*86400L)+" năm trước";
+    }
+    public static String metadata(String author,long views,long published,String duration){
+        java.util.List<String> parts=new ArrayList<>();
+        if(!author.isEmpty())parts.add(author);
+        if(views>=0)parts.add(String.format(Locale.getDefault(),"%,d lượt xem",views));
+        String date=relativeDate(published,System.currentTimeMillis()/1000);
+        if(!date.isEmpty())parts.add(date);
+        if(!duration.isEmpty())parts.add(duration);
+        return String.join(" · ",parts);
     }
     public static String clock(long seconds){return MediaClock.format(seconds);}
     static String normalizeDuration(String value){
@@ -102,13 +122,13 @@ public final class BiliFeed {
                 JSONObject author=modules.optJSONObject("module_author");String name=author==null?"":clean(author.optString("name"));
                 String duration=archive.optString("duration_text");
                 if(!duration.matches("[0-9]{1,4}:[0-9]{2}(:[0-9]{2})?"))duration="";
-                result.add(new Item(id,title,name,cover(archive.optString("cover")),duration,archive.optString("aid"),archive.optString("cid"),views(archive),author==null?"":author.optString("mid"),author==null?"":author.optString("face")));continue;
+                result.add(new Item(id,title,name,cover(archive.optString("cover")),duration,archive.optString("aid"),archive.optString("cid"),views(archive),author==null?"":author.optString("mid"),author==null?"":author.optString("face"),author==null?0:author.optLong("pub_ts")));continue;
             }
             String id=o.optString("bvid");
             if(!id.matches("BV[0-9A-Za-z]{10}"))continue;
             String title=clean(o.optString("title"));if(title.isEmpty()||!ids.add(id))continue;
             JSONObject owner=o.optJSONObject("owner");String author=clean(owner==null?o.optString("author"):owner.optString("name"));
-            result.add(new Item(id,title,author,cover(o.optString("pic")),duration(o),o.optString("aid",o.optString("id")),o.optString("cid"),views(o),owner==null?o.optString("mid"):owner.optString("mid"),owner==null?"":owner.optString("face")));
+            result.add(new Item(id,title,author,cover(o.optString("pic")),duration(o),o.optString("aid",o.optString("id")),o.optString("cid"),views(o),owner==null?o.optString("mid"):owner.optString("mid"),owner==null?"":owner.optString("face"),o.optLong("pubdate",o.optLong("pub_time"))));
         }
         boolean more=mode!=Mode.RELATED&&page<100&&arr.length()>0;
         if(mode==Mode.POPULAR&&body.optBoolean("no_more"))more=false;

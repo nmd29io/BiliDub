@@ -28,7 +28,7 @@ public final class UiDialogs {
         if(title!=null&&!title.isEmpty()){TextView heading=new TextView(dialog.getContext());heading.setText(title);heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);int p=UiStyle.dp(owner,20);heading.setPadding(p,p/2,p,p/2);root.addView(heading);}
         root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         if(close!=null){MaterialButton b=new MaterialButton(dialog.getContext(),null,android.R.attr.borderlessButtonStyle);b.setText(close);b.setOnClickListener(v->dialog.dismiss());root.addView(b);}
-        int max=(int)(owner.getResources().getDisplayMetrics().heightPixels*.78f);root.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,max));dialog.setContentView(root);dialog.getBehavior().setMaxHeight(max);dialog.getBehavior().setFitToContents(true);dialog.getBehavior().setSkipCollapsed(true);dialog.setOnShowListener(d->dialog.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED));
+        int max=(int)(owner.getResources().getDisplayMetrics().heightPixels*.78f);root.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,max));dialog.setContentView(root);dialog.getBehavior().setMaxHeight(max);dialog.getBehavior().setFitToContents(true);dialog.getBehavior().setSkipCollapsed(true);dialog.getBehavior().setDraggableOnNestedScroll(false);dialog.setOnShowListener(d->dialog.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED));
         return dialog;
     }
     public static Menu menu(Activity owner){return new Menu(owner);}

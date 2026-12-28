@@ -41,6 +41,10 @@ class BiliFeedTest {
         feed.getJSONObject("data").put("offset","");
         check(!BiliFeed.parse(BiliFeed.Mode.FOLLOWING,feed,1).more,"missing cursor stops");
         check(!CrashLog.describe(new IllegalStateException("SECRET-cookie-url")).contains("SECRET"),"private crash message excluded");
+        check(BiliFeed.relativeDate(1000,1000+7200).equals("2 giờ trước"),"relative hours");
+        check(BiliFeed.relativeDate(1000,1000+86400*3).equals("3 ngày trước"),"relative days");
+        check(BiliFeed.relativeDate(0,1000).isEmpty()&&BiliFeed.relativeDate(2000,1000).isEmpty(),"unknown/future publication omitted");
+        check(BiliFeed.metadata("",-1,0,"").isEmpty(),"unknown metadata omitted");
         System.out.println("PASS native feed endpoints, WBI scope, safe video parsing/thumbnail hosts, pagination and errors");
     }
 }
