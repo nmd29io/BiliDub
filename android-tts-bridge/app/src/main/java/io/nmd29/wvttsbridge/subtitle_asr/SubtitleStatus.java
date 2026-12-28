@@ -36,7 +36,7 @@ public final class SubtitleStatus {
     private static String key(String scope,String bvid,int part){return CueContext.hash("subtitle-status-v1",scope,bvid,Integer.toString(part));}
     private static synchronized Record memory(String key){Record r=MEMORY.get(key);if(r!=null&&!r.fresh(System.currentTimeMillis())){MEMORY.remove(key);return null;}if(r!=null&&r.hint!=null&&System.currentTimeMillis()-r.time>URL_TTL){r=new Record(r.bvid,r.aid,r.cid,r.part,r.state,r.time,r.epoch,null);MEMORY.put(key,r);}return r;}
     private static synchronized void remember(String key,Record r){MEMORY.put(key,r);while(MEMORY.size()>512)MEMORY.remove(MEMORY.keySet().iterator().next());}
-    public static final int CC=1,MIC=2,TRANSLATED=4,NO_CC=8;
+    public static final int CC=1,MIC=2,TRANSLATED=4,NO_CC=8,RAW_CC=16;
     public static int progress(int flags){return (flags>>>8)&127;}
     private static final long BADGE_TTL=60_000;
     private static final LinkedHashMap<String,Badge> BADGE_MEMORY=new LinkedHashMap<>(32,.75f,true);
@@ -59,6 +59,7 @@ public final class SubtitleStatus {
         }catch(Exception ignored){return null;}
     }
     private static int withHint(int flags,int hint){
+        if((flags&RAW_CC)!=0)return (flags&~NO_CC)|CC;
         if(hint==BiliSubtitle.Availability.HAS)return (flags&~NO_CC)|CC;
         if(hint==BiliSubtitle.Availability.NONE)return (flags&~CC)|NO_CC;
         return flags;
@@ -94,12 +95,16 @@ public final class SubtitleStatus {
                     for(String lang:new String[]{"zh","vi"})if(disk.hasCueScope(DiskCache.cueScope(settings,CueContext.hash("cue-group-v1",id.key,cid,lang)))){translated|=1;break;}
                 }
                 if((translated&1)!=0&&(result&NO_CC)==0)result|=CC;
-                if(AsrSegmentCache.hasMedia(app,id.route(),ref.account,cid))result|=MIC;
+                if(AsrSegmentCache.hasMedia(app,id.route(),ref.account,cid)){
+                    result|=MIC;
+                }
                 if(translated!=0)result|=TRANSLATED;
-                if((result&CC)!=0&&id.key.startsWith("BV")&&!cid.isEmpty()&&!aid.isEmpty()){
+                // Validated raw cues can survive a missing/expired catalogue record.
+                if(id.key.startsWith("BV")&&!cid.isEmpty()&&!aid.isEmpty()){
                     int mb=new io.nmd29.wvttsbridge.settings.AndroidPreferenceStore(app).get(io.nmd29.wvttsbridge.settings.PreferenceStore.SUBTITLE_CACHE_MB);
                     JSONObject raw=new SubtitleCache(new java.io.File(app.getCacheDir(),"raw-subtitles")).badgeTrack(id.route(),aid,cid,id.part,ref.account,mb);
                     if(raw!=null){
+                        result=(result&~NO_CC)|CC|RAW_CC;
                         JSONArray cues=raw.getJSONArray("cues");String[] lines=new String[cues.length()];double[] starts=new double[lines.length];
                         for(int i=0;i<lines.length;i++){JSONArray cue=cues.getJSONArray(i);starts[i]=cue.getDouble(0);lines[i]=cue.getString(2);}
                         Settings active=Settings.load(app.getFilesDir());String lang=raw.getString("source");
@@ -117,7 +122,7 @@ public final class SubtitleStatus {
                 if(revision!=io.nmd29.wvttsbridge.shell.AppEvents.subtitleRevision()||hint!=entry.wantedHint){
                     for(java.util.function.IntConsumer callback:callbacks)badges(app,ref,entry.wantedHint,callback);return;
                 }
-                if(ok){int original=value&(CC|NO_CC);entry.flags=original==0?value|(entry.flags&(CC|NO_CC)):value;entry.at=System.currentTimeMillis();entry.revision=revision;entry.hint=hint;}
+                if(ok){int original=value&(CC|NO_CC);entry.flags=original==0&&(entry.flags&RAW_CC)==0?value|(entry.flags&(CC|NO_CC)):value;entry.at=System.currentTimeMillis();entry.revision=revision;entry.hint=hint;}
                 int shown=withHint(entry.flags,hint);
                 for(java.util.function.IntConsumer callback:callbacks)callback.accept(shown);
                 trimBadges();

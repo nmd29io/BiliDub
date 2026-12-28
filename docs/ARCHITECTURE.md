@@ -53,7 +53,7 @@ Explore / history / share / paste / browser intent
 | Explore / title / cover | FeedCache, TitleRepository, CoverLoader | Account/mode/query or translator-profile scope; retained scroll, epoch and generation guards. Compressed thumbnail variant with original URL fallback and bounded attached-view retry. |
 | Watch history | HistoryRepository, HistoryRecorder | Scoped by account UID/session plus device history, bounded SQLite rows; optional sync. |
 
-ASR cache: 16 MiB/8192 files/7 days, exact media/account/model/language/window scope. WAV/preview cache lives in cacheDir/tts-cache-v1 with idempotent legacy migration. Model/runtime/history are persistent, not disposable caches.
+ASR cache: 16 MiB/8192 files/7 days, exact media/account/model/language/window scope, in private files (migrated from Android cache; explicitly clearable). WAV/preview cache lives in cacheDir/tts-cache-v1 with idempotent legacy migration. Model/runtime/history are persistent, not disposable caches.
 
 ## UI
 - Build 158: UiDialogs wraps real Material modal sheets and alert dialogs with the existing Activity/PiP lifetime guard. PlayerSheetHost uses a persistent Material behavior; AndroidX owns refresh and page swipes. Native selection ActionMode exposes translation replacement/omission/lookup while retaining transcript follow freeze. AGENTS.md and tools/audit-native-ui.py prohibit restoring the retired custom UI engines. MPV seek/surface, mini and player-only gestures remain special-purpose.

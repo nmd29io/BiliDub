@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.22 · Build 162
+- Migrate existing ASR recognition windows and thumbnails' media markers into bounded private persistent storage, preserving keys and explicit clear behavior.
+- Recover CC badge from validated raw subtitle cache; render saved ASR and CC independently, show saved translation even without native CC, and refresh badge identity on history/tab changes.
+- Preserve missing history identifiers only for compatible video timelines and log recognition-cache restoration after an initial miss.
+
 ## 0.13.21 · Build 161
 - Recover Bilibili timeline mismatch by re-resolving the canonical view and explicit pagelist CID, then retrying one signed WBI request with BV/AV/CID and unchanged account/quality privileges.
 - Keep full API and MPV duration checks; reject truncated responses, conflicting CID, missing recovery duration and unavailable preview/DRM streams.

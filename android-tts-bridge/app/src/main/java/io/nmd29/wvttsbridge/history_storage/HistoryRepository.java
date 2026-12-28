@@ -106,7 +106,7 @@ public final class HistoryRepository {
             Set<String> accepted=new HashSet<>();
             for(WatchEntry e:rows){
                 WatchEntry prev=old.get(e.url);
-                if(!hidden(db,scope,e)&&(prev==null||e.at>prev.at)){upsert(db,scope,e);old.put(e.url,e);accepted.add(e.url);}
+                if(!hidden(db,scope,e)&&(prev==null||e.at>prev.at)){WatchEntry merged=e.withMissingIdentityFrom(prev);upsert(db,scope,merged);old.put(e.url,merged);accepted.add(e.url);}
                 else if(prev!=null)accepted.add(e.url);
             }
             trim(db,scope);

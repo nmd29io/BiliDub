@@ -43,7 +43,8 @@ jobs:
             "$src/history_storage/HistoryCheckpoint.java" tests/HistoryCheckpointTest.java \
             "$src/history_storage/CoverPath.java" tests/CoverPathTest.java \
             "$src/player_ui/VideoLayout.java" tests/VideoLayoutTest.java \
-            "$src/catalog/SocialRepository.java" tests/SocialRepositoryTest.java
+            "$src/catalog/SocialRepository.java" tests/SocialRepositoryTest.java \
+            "$src/subtitle_asr/AsrCacheFiles.java" tests/AsrCacheFilesTest.java
           javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiState.java" "$src/playback/PlayerSessionPort.java" "$src/catalog/CatalogMode.java" "$src/catalog/CatalogPort.java" "$src/catalog/VideoListItem.java" "$src/history_storage/TitleRef.java" tests/ModularBoundaryTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.catalog.ModularBoundaryTest
           javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/settings/PreferenceStore.java" "$src/narration/SpeechRuleSettings.java" tests/PreferenceStoreTest.java
@@ -69,6 +70,7 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.CoverPathTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.player_ui.VideoLayoutTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.catalog.SocialRepositoryTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.AsrCacheFilesTest
           python3 tests/history-restore-test.py
       - name: Verify module boundaries and storage regressions before Android build
         run: |

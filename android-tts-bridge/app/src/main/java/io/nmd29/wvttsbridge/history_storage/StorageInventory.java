@@ -95,12 +95,12 @@ public final class StorageInventory {
             String hash=PiperConfig.read(sha).trim();if(!hash.matches("[a-f0-9]{64}"))continue;
             if(seen.putIfAbsent(CueContext.hash(hash,PiperModels.configKey(model.config)),model.id)!=null)s.duplicateModels++;
         }catch(Exception ignored){}
-        s.put("legacyAudio",bytes(new File(files,AudioCacheMigration.DIRECTORY)));
+        s.put("legacyAudio",bytes(new File(files,AudioCacheMigration.DIRECTORY)));s.put("asr",bytes(new File(files,"asr-segments-v1")));
         s.put("translation",database(c,"translations-v1.db"));s.put("history",database(c,"watch-history-v2.db"));
         s.put("settings",bytes(new File(root,"shared_prefs"))+bytes(new File(files,"settings.json")));
         s.put("log",bytes(new File(files,"bridge-log-v1.txt"))+bytes(new File(files,"previous-java-crash.txt")));
         s.put("webview",bytes(new File(root,"app_webview")));
-        long dataKnown=s.models()+s.runtime()+s.sum("legacyAudio","translation","history","settings","log","webview");
+        long dataKnown=s.models()+s.runtime()+s.sum("legacyAudio","translation","history","settings","log","webview","asr");
         s.put("otherData",Math.max(0,s.data-dataKnown));
 
         File audio=new File(cache,AudioCacheMigration.DIRECTORY),explore=new File(cache,"explore-v1");
@@ -113,8 +113,8 @@ public final class StorageInventory {
         s.put("tts",tts);s.put("samples",samples);s.put("audioOther",Math.max(0,bytes(audio)-tts-samples));
         s.put("biliLists",bytes(new File(explore,"lists"))+bytes(new File(explore,"subtitle-status")));s.put("platformLists",bytes(new File(explore,"platform-lists")));s.put("webLists",bytes(new File(explore,"web-lists")));
         s.put("covers",bytes(new File(explore,"covers")));s.put("titles",bytes(new File(explore,"titles")));
-        s.put("subtitles",bytes(new File(cache,"raw-subtitles")));s.put("asr",bytes(new File(cache,"asr-segments-v1")));s.put("mpvCache",bytes(new File(cache,"mpv")));
-        s.put("otherCache",Math.max(0,s.cache-s.sum("tts","samples","audioOther","biliLists","platformLists","webLists","covers","titles","subtitles","asr","mpvCache")));
+        s.put("subtitles",bytes(new File(cache,"raw-subtitles")));s.put("asrLegacy",bytes(new File(cache,"asr-segments-v1")));s.put("mpvCache",bytes(new File(cache,"mpv")));
+        s.put("otherCache",Math.max(0,s.cache-s.sum("tts","samples","audioOther","biliLists","platformLists","webLists","covers","titles","subtitles","asrLegacy","mpvCache")));
         s.temporary=temporaryBytes(c);
         for(File f:children(root))if(f.isDirectory()&&!Files.isSymbolicLink(f.toPath()))s.directories.put(f.getName()+"/",bytes(f));
         return s;

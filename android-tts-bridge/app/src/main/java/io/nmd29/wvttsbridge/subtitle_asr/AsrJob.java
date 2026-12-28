@@ -88,9 +88,9 @@ public final class AsrJob implements Runnable,AutoCloseable {
             double chunk=vad!=null?AsrWindow.ADAPTIVE:AsrWindow.CHUNK;
             String badgeAccount=AsrSegmentCache.account(app,media);String cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null,filter!=null);long cacheEpoch=AsrSegmentCache.epoch();
             if(!valid())return;
-            long generation=-1;double cursor=0,cost=0;boolean first=true;
+            long generation=-1;double cursor=0,cost=0;boolean first=true,loggedCache=false;
             synchronized(media){if(epoch!=media.asrEpoch||stopped)return;media.subtitleError="";}
-            timeline: while(valid()){
+            timeline: while(valid()&&badgeAccount.equals(AsrSegmentCache.account(app,media))){
                 media.asrWindow(epoch,0,0);
                 long g=playback.asrGeneration(media.id);double position=playback.asrPosition(media.id);
                 if(position<0){Thread.sleep(120);continue;}
@@ -103,7 +103,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
                 if(cached!=null){
                     AsrSegmentCache.noteMedia(app,media,badgeAccount,cacheScope,start,end,cacheEpoch,cached);
                     for(AsrSegmentCache.Segment segment:cached)publish(segment,generation,started);
-                    if(first){BridgeLog.add("ASR · khôi phục đoạn đã lưu");first=false;}
+                    if(!loggedCache){BridgeLog.add("ASR · khôi phục đoạn đã lưu");loggedCache=true;}first=false;
                 }else{
                     if(audio==null){stage="mở audio nguồn";audio=new AsrAudio(media,source->{audioRange=source;if(stopped)source.close();});}
                     media.asrWindow(epoch,start,end);stage="giải mã PCM";media.asrStage(epoch,"ASR · Đang giải mã audio…");float[] samples=audio.read(start,end);
@@ -141,6 +141,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
                     if(!valid()||generation!=playback.asrGeneration(media.id))continue;
                     if(filterMs>0||rejected>0)BridgeLog.add("CED · "+filterMs+" ms · bỏ "+rejected+"/"+windows.size()+" đoạn");
                     if(first){BridgeLog.add("ASR · PCM "+samples.length+" mẫu · "+results.size()+" câu");first=false;}
+                    if(!badgeAccount.equals(AsrSegmentCache.account(app,media)))return;
                     if(!classifierFailed){AsrSegmentCache.save(app,cacheScope,start,end,results,cacheEpoch);AsrSegmentCache.noteMedia(app,media,badgeAccount,cacheScope,start,end,cacheEpoch,results);}
                     else cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null,false);
                 }

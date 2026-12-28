@@ -56,10 +56,11 @@ public final class CacheOptions {
             item(caches,"covers","Ảnh thu nhỏ",null,null);item(caches,"titles","Dịch tiêu đề",null,null);
             action(caches,"Xóa cache Bilibili / X / web",()->confirm("Xóa cache Bilibili / X / web?","Xóa danh sách, vị trí cuộn, ảnh và dịch tiêu đề. Không xóa lịch sử xem.",storage::clearFeeds));
             item(caches,"subtitles","Phụ đề gốc","Xóa",()->confirm("Xóa phụ đề gốc?","Giữ bản dịch, TTS và lịch sử.",storage::clearSubtitles));
-            item(caches,"asr","Kết quả ASR","Xóa",()->confirm("Xóa cache ASR?","Giữ model ASR và TTS.",storage::clearAsr));
+            item(caches,"asrLegacy","ASR cũ chưa chuyển",null,null);
             item(caches,"mpvCache","Bộ đệm MPV",null,null);item(caches,"otherCache","Cache khác",null,null);
             item(caches,"audioOther","File phụ cache audio",null,null);
             LinearLayout persistent=group("data","Dữ liệu khác",false);
+            item(persistent,"asr","Kết quả ASR đã lưu","Xóa",()->confirm("Xóa cache ASR?","Giữ model ASR và TTS.",storage::clearAsr));
             item(persistent,"translation","Database bản dịch","Xóa",()->confirm("Xóa bản dịch đã lưu?","Không xóa lịch sử, model hoặc cài đặt.",storage::clearTranslation));
             action(persistent,"Thu gọn database bản dịch",()->work(()->storage.compactTranslation()?"Đã thu gọn database":"Dừng video hoặc kiểm tra bộ nhớ trống"));
             item(persistent,"history","Lịch sử xem",null,null);item(persistent,"settings","Cài đặt và tài khoản",null,null);

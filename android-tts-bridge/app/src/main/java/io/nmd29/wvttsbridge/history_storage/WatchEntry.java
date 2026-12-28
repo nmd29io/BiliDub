@@ -14,7 +14,7 @@ public final class WatchEntry implements TitleRef {
         this(url,title,duration,position,at,"","","");
     }
     public WatchEntry(String url,String title,double duration,double position,long at,String cover,String aid,String cid){
-        this.videoId=VideoId.parse(url);this.cover=videoId!=null&&videoId.isX()?XMetadata.cover(cover):BiliFeed.cover(cover);this.aid=aid.matches("[0-9]{1,20}")?aid:"";this.cid=cid.matches("[0-9]{1,20}")?cid:"";
+        this.videoId=VideoId.parse(url);this.cover=videoId!=null&&videoId.isX()?XMetadata.cover(cover):BiliFeed.cover(cover);this.aid=aid.matches("[1-9][0-9]{0,19}")?aid:"";this.cid=cid.matches("[1-9][0-9]{0,19}")?cid:"";
         this.url=videoId==null?url:videoId.url();this.title=TitleRef.normalize(title);
         this.duration=Double.isFinite(duration)?Math.max(0,duration):0;
         this.position=Double.isFinite(position)?Math.max(0,Math.min(this.duration,position)):0;this.at=at;
@@ -24,6 +24,13 @@ public final class WatchEntry implements TitleRef {
     public boolean multilingual(){return videoId!=null&&videoId.isX();}
     public boolean matches(String query,String display){
         return (title+" "+display+" "+url).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
+    }
+    /** A history API row may omit identifiers; retain known metadata only for the same timeline. */
+    WatchEntry withMissingIdentityFrom(WatchEntry old){
+        if(old==null||!url.equals(old.url)||duration<=0||old.duration<=0||Math.abs(duration-old.duration)>3||
+            (!aid.isEmpty()&&!old.aid.isEmpty()&&!aid.equals(old.aid))||(!cid.isEmpty()&&!old.cid.isEmpty()&&!cid.equals(old.cid)))return this;
+        if(!aid.isEmpty()&&!cid.isEmpty())return this;
+        return new WatchEntry(url,title,duration,position,at,cover,aid.isEmpty()?old.aid:aid,cid.isEmpty()?old.cid:cid);
     }
     public JSONObject json()throws Exception{return new JSONObject().put("url",url).put("title",title).put("duration",duration).put("position",position).put("at",at).put("cover",cover).put("aid",aid).put("cid",cid);}
     public static WatchEntry parse(JSONObject j){return new WatchEntry(j.optString("url"),j.optString("title"),j.optDouble("duration",0),j.optDouble("position",0),j.optLong("at",0),j.optString("cover",""),j.optString("aid",""),j.optString("cid",""));}

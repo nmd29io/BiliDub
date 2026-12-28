@@ -18,10 +18,21 @@ import java.util.ArrayList;
 /** Bounded, account/model/track-scoped recognition results. PCM and stream URLs are not stored. */
 public final class AsrSegmentCache {
     private static final long QUOTA=16L*1024*1024,TTL=7L*24*60*60*1000;
-    private static final int MAX_BYTES=32*1024,MAX_FILES=8192;
+    private static final int MAX_BYTES=32*1024,MAX_FILES=8192,MAX_REFS=128,MAX_MARKER=16*1024;
     private static long generation;
     public static synchronized long epoch(){return generation;}
-    private static File dir(Context c){return new File(c.getCacheDir(),"asr-segments-v1");}
+    private static File legacy(Context c){return new File(c.getCacheDir(),AsrCacheFiles.DIRECTORY);}
+    private static File persistent(Context c){return new File(c.getFilesDir(),AsrCacheFiles.DIRECTORY);}
+    private static File dir(Context c){return AsrCacheFiles.migrate(legacy(c),persistent(c));}
+    public static synchronized void migrate(Context c){dir(c);}
+    private static File existing(Context c,String key){return existing(dir(c),legacy(c),key);}
+    private static File existing(File directory,File old,String key){
+        File current=new File(directory,key);if(current.isFile())return current;
+        return new File(old,key);
+    }
+    private static byte[] readWindow(Context c,String key,int max){
+        File current=existing(c,key);return FeedCache.readBlob(current.getParentFile(),key,max);
+    }
     public static String scope(Context c,NativeMedia media,AsrConfig cfg,boolean vad)throws Exception{
         String profile;
         if("offline".equals(cfg.mode)){
@@ -41,12 +52,12 @@ public final class AsrSegmentCache {
     public static synchronized void noteMedia(Context c,NativeMedia media,String account,String scope,double start,double end,long epoch,List<Segment> segments){
         if(epoch!=generation||segments.isEmpty()||!account.equals(account(c,media)))return;
         String k=mediaKey(media.route,account),window=key(scope,start,end);boolean had=hasMedia(c,media.route,account,media.cid);
-        if(!new File(dir(c),window).isFile())return;
+        if(!existing(c,window).isFile())return;
         try{
             JSONArray refs=new JSONArray();refs.put(window);
-            byte[] old=FeedCache.readBlob(dir(c),k,4096);
+            byte[] old=readWindow(c,k,MAX_MARKER);
             if(old!=null){JSONObject prev=new JSONObject(new String(old,StandardCharsets.UTF_8));
-                if(media.cid.equals(prev.optString("cid"))){JSONArray saved=prev.optJSONArray("windows");if(saved!=null)for(int i=0;i<saved.length()&&refs.length()<8;i++){String ref=saved.optString(i);if(!window.equals(ref)&&ref.matches("[a-f0-9]{64}"))refs.put(ref);}}
+                if(media.cid.equals(prev.optString("cid"))){JSONArray saved=prev.optJSONArray("windows");if(saved!=null)for(int i=0;i<saved.length()&&refs.length()<MAX_REFS;i++){String ref=saved.optString(i);if(!window.equals(ref)&&ref.matches("[a-f0-9]{64}"))refs.put(ref);}}
             }
             byte[] bytes=new JSONObject().put("cid",media.cid).put("windows",refs).toString().getBytes(StandardCharsets.UTF_8);
             FeedCache.writeBlob(dir(c),k,bytes,QUOTA,MAX_FILES);
@@ -55,14 +66,15 @@ public final class AsrSegmentCache {
     }
     public static synchronized boolean hasMedia(Context c,String route,String account,String cid){
         try{
-            File marker=new File(dir(c),mediaKey(route,account));
-            if(marker.length()<=0||marker.length()>4096)return false;
+            File directory=dir(c),old=legacy(c);
+            File marker=existing(directory,old,mediaKey(route,account));
+            if(marker.length()<=0||marker.length()>MAX_MARKER)return false;
             JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(marker.toPath()),StandardCharsets.UTF_8));
             if(!cid.isEmpty()&&!cid.equals(j.optString("cid")))return false;
             JSONArray refs=j.getJSONArray("windows");long now=System.currentTimeMillis();
-            for(int i=0;i<Math.min(refs.length(),8);i++){
+            for(int i=0;i<Math.min(refs.length(),MAX_REFS);i++){
                 String ref=refs.optString(i);if(!ref.matches("[a-f0-9]{64}"))continue;
-                File f=new File(dir(c),ref);if(f.length()<=0||f.length()>MAX_BYTES)continue;
+                File f=existing(directory,old,ref);if(f.length()<=0||f.length()>MAX_BYTES)continue;
                 JSONObject row=new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()),StandardCharsets.UTF_8));
                 long at=row.optLong("at");JSONArray segments=row.optJSONArray("segments");
                 if(at>0&&at<=now&&now-at<=TTL&&(segments!=null?segments.length()>0:!row.optString("text").isEmpty()))return true;
@@ -77,7 +89,7 @@ public final class AsrSegmentCache {
     }
     public static synchronized List<Segment> read(Context c,String scope,double start,double end,long epoch){
         if(epoch!=generation)return null;
-        byte[] data=FeedCache.readBlob(dir(c),key(scope,start,end),MAX_BYTES);
+        byte[] data=readWindow(c,key(scope,start,end),MAX_BYTES);
         if(data==null)return null;
         try{
             JSONObject j=new JSONObject(new String(data,StandardCharsets.UTF_8));long at=j.getLong("at"),now=System.currentTimeMillis();
@@ -102,6 +114,6 @@ public final class AsrSegmentCache {
             if(data.length<=MAX_BYTES)FeedCache.writeBlob(dir(c),key(scope,start,end),data,QUOTA,MAX_FILES);
         }catch(Exception ignored){}
     }
-    public static synchronized long bytes(Context c){return StorageInventory.bytes(dir(c));}
-    public static synchronized void clear(Context c){generation++;File[] files=dir(c).listFiles();if(files!=null)for(File f:files)if(f.isFile())f.delete();io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);}
+    public static synchronized long bytes(Context c){dir(c);return StorageInventory.bytes(persistent(c))+StorageInventory.bytes(legacy(c));}
+    public static synchronized void clear(Context c){generation++;AsrCacheFiles.clear(persistent(c));AsrCacheFiles.clear(legacy(c));io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);}
 }

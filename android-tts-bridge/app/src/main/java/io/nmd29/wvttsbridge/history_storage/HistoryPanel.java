@@ -128,7 +128,7 @@ public final class HistoryPanel implements AutoCloseable {
             String current=TitleRepository.profile(host);long g=FeedCache.epoch();if(!current.equals(profile)||epoch!=g){titles.clear();attempted.clear();manualShown.clear();requested.clear();}profile=current;epoch=g;
             historyEvents=history.observe(this::historyChanged);
             events=AppEvents.observe(change->{if(change==AppEvents.Change.SUBTITLE_CACHE){if(active&&!closed)adapter.refreshSubtitleBadges(list);return;}if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();manualShown.clear();requested.clear();profile=next;epoch=latestEpoch;render();translate();}});
-            reload();if(history.canSync()&&!localOnly&&lastPull==0)pull(false);
+            reload();adapter.refreshSubtitleBadges(list);if(history.canSync()&&!localOnly&&lastPull==0)pull(false);
         }else{
             pullRefresh.setRefreshing(false);refreshingLocal=false;readGeneration++;AppEvents.forget(historyEvents);historyEvents=null;AppEvents.forget(events);events=null;cancel();
         }
@@ -170,15 +170,16 @@ public final class HistoryPanel implements AutoCloseable {
     private void applyRows(List<WatchEntry> next){
         Map<String,String> previous=new HashMap<>();for(WatchEntry e:all)previous.put(e.url,e.title);
         if(!all.isEmpty()&&HistoryViewModel.sameStructure(all,next)){
-            int offset=0;
+            int offset=0;boolean badgeIdentityChanged=false;
             for(int i=0;i<all.size();i++){
                 WatchEntry old=all.get(i),updated=next.get(i);
                 if(offset>=visible.size()||visible.get(offset)!=old)continue;
                 visible.set(offset,updated);
+                if(!old.cid.equals(updated.cid)||!old.aid.equals(updated.aid))badgeIdentityChanged=true;
                 if(old.position!=updated.position||old.at!=updated.at||old.duration!=updated.duration)adapter.updateDetail(list,offset,HistoryViewModel.summary(updated));
                 offset++;
             }
-            all.clear();all.addAll(next);translate();return;
+            all.clear();all.addAll(next);if(badgeIdentityChanged)adapter.refreshSubtitleBadges(list);translate();return;
         }
         all.clear();all.addAll(next);
         for(WatchEntry e:all)if(previous.containsKey(e.url)&&!Objects.equals(previous.get(e.url),e.title)){titles.remove(e.url);attempted.remove(e.url);}
