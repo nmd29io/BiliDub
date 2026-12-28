@@ -496,8 +496,11 @@ print('PASS isolated web source list/cache, cancellation, public URL policy and 
 web_resolver=(java/'WebStreamResolver.java').read_text()
 web_dialog=(java/'WebStreamDialog.java').read_text()
 web_asr=(java/'AsrAudio.java').read_text()
-assert 'request.header("Referer",safe)' in web_resolver and 'probe(u,referrer)' in web_resolver
+assert 'request.header("Referer",safe)' in web_resolver and 'probe(u,referrer,true,true)' in web_resolver
 assert 'WebPlaybackContext.observed(req.getRequestHeaders())' in web_dialog
+assert 'if(!manifest)request.header("Range","bytes=0-262143")' in web_resolver
+assert 'if(response.code()==401||response.code()==403)throw new IOException(denial(' in web_resolver
+assert 'completeManifest(response.code(),response.header("Content-Range"))' in web_resolver
 assert 'source.fetchFrame(frame.url,b.url)' in web_resolver and '!scope.equals(WebPlaybackContext.origin(url))' in web_source
 assert 'observed.reset()' in web_dialog and 'observed.add(navigation,candidate)' in web_dialog and 'observed.get(navigation,candidates.get(i).url)' in web_dialog
 assert 'requiredOption(m,"referrer",media.webReferrer)' in session and 'requiredOption(m,"cookies","no")' in session

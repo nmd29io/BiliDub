@@ -72,11 +72,11 @@ public final class WebStreamDialog {
         for(int i=0;i<page.candidates.size();i++){String u=page.candidates.get(i);String type=page.kind(u);choices.addView(button("Phát MPV · "+(type.isEmpty()?"media":type)+" "+(i+1)+(page.depth(u)>0?" · iframe":""),()->validate(u)));}
         choices.addView(button("Phát hiện media qua WebView",this::intercept));
     }
-    private void validate(String candidate){validate(candidate,page.referrer(candidate));}
-    private void validate(String candidate,String referrer){
+    private void validate(String candidate){validate(candidate,page.referrer(candidate),page.kind(candidate));}
+    private void validate(String candidate,String referrer,String kind){
         cancel();final long ticket=generation;final WebStreamResolver resolver=new WebStreamResolver();job=resolver;final WebStreamResolver.Page target=page;
         choices.removeAllViews();status.setText("Đang kiểm tra media công khai, VOD và định dạng…");
-        new Thread(()->{try(WebStreamResolver r=resolver){WebStreamResolver.Prepared prepared=r.validate(target,candidate,referrer);ui.post(()->{
+        new Thread(()->{try(WebStreamResolver r=resolver){WebStreamResolver.Prepared prepared=r.validate(target,candidate,referrer,kind);ui.post(()->{
             if(!current(ticket))return;job=null;WebStreamResolver.remember(prepared);dialog.dismiss();open.accept(VideoOpenRequest.open(prepared.page));
         });}catch(Exception e){ui.post(()->{if(current(ticket)){job=null;render("Không mở được media · "+(e instanceof java.io.IOException?e.getMessage():"định dạng không hỗ trợ"));}});}},"web-validate").start();
     }
@@ -140,7 +140,7 @@ public final class WebStreamDialog {
             }
             AlertDialog pick=new AlertDialog.Builder(host).setTitle("Luồng phát hiện được").setItems(labels,(d,i)->{
                 WebMediaResolverV2.Candidate latest=observed.get(navigation,candidates.get(i).url);
-                if(latest!=null&&!done.get()&&current(ticket)){browser.dismiss();validate(latest.url,latest.referrer);}
+                if(latest!=null&&!done.get()&&current(ticket)){browser.dismiss();validate(latest.url,latest.referrer,latest.kind);}
                 else if(!done.get())hint.setText("Trang đã thay đổi · chọn lại luồng");
             }).setNegativeButton("Hủy",null).show();
             if(host instanceof MainActivity)((MainActivity)host).trackUiDialog(pick);

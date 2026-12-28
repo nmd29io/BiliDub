@@ -44,6 +44,14 @@ public final class WebStreamResolverTest {
         check("https://example.com/".equals(request.header("Referer"))&&WebStreamResolver.UA.equals(request.header("User-Agent")),"probe request sends scoped origin and app UA");
         check(request.header("Cookie")==null&&request.header("Authorization")==null&&request.header("Origin")==null,"no credential or fabricated Origin headers");
         check(WebStreamResolver.mediaRequest(video,"").header("Referer")==null,"no referrer on direct input");
+        check("bytes=0-262143".equals(request.header("Range")),"file prefix request remains bounded");
+        check(WebStreamResolver.mediaRequest("https://example.com/m.m3u8","").header("Range")==null,"HLS manifest whole document");
+        check(WebStreamResolver.mediaRequest("https://example.com/m.mpd","").header("Range")==null,"DASH manifest whole document");
+        check(WebStreamResolver.mediaRequest("https://example.com/stream","",true).header("Range")==null,"manifest MIME hint");
+        check(WebStreamResolver.completeManifest(200,null)&&WebStreamResolver.completeManifest(206,"bytes 0-99/100"),"complete manifest only");
+        check(!WebStreamResolver.completeManifest(206,"bytes 0-262143/300000")&&!WebStreamResolver.completeManifest(206,"bytes 0-99/*")&&!WebStreamResolver.completeManifest(403,null),"partial or denied manifest rejected");
+        String denial=WebStreamResolver.denial(403,"https://example.com/private/path?token=secret",true,true,true,1);
+        check(denial.contains("HTTP 403")&&denial.contains("playlist con")&&denial.contains("example.com")&&denial.contains("Referer có")&&!denial.contains("private")&&!denial.contains("secret"),"sanitized stage diagnostics");
         String h="https://example.com/v/master.m3u8";
         check(WebStreamResolver.hls(h,"#EXTM3U\n#EXTINF:5,\nsegment.ts\n#EXT-X-ENDLIST\n").isEmpty(),"plain VOD");
         check(WebStreamResolver.hls(h,"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000\nlow.m3u8\n").equals(Collections.singletonList("https://example.com/v/low.m3u8")),"master playlist");

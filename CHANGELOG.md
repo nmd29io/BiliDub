@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.10
+- Validate full public HLS/DASH manifests rather than treating partial byte ranges as complete documents. Retain file prefix probes and terminal HTTP 401/403; report sanitized stage, host, referrer-presence and redirect count.
+
 ## 0.13.9
 - Web Media Resolver v2: bounded same-origin nested HTML frame discovery, explicit media MIME hints, fragment filtering, per-navigation WebView candidate registry and stale selection rejection. Candidates still require independent public VOD validation; 401/403 are terminal.
 - Optional public web page handoff userscript; no changes to MPV, narration, model runtimes or player layouts.

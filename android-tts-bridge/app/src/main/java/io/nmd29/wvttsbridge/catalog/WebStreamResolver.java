@@ -117,30 +117,56 @@ public final class WebStreamResolver implements AutoCloseable {
         return new Page(p.item,p.episodes,new ArrayList<>(details.keySet()),p.frames,refs,details);
     }
     private static class Probe{final String url,type,text;Probe(String url,String type,String text){this.url=url;this.type=type;this.text=text;}}
-    static Request mediaRequest(String url,String referrer){
+    static boolean manifestHint(String kind){return "HLS".equals(kind)||"DASH".equals(kind);}
+    static Request mediaRequest(String url,String referrer){return mediaRequest(url,referrer,manifestHint(format(url)));}
+    static Request mediaRequest(String url,String referrer,boolean manifest){
         String safe=checkedReferrer(referrer);
-        Request.Builder request=new Request.Builder().url(url).header("User-Agent",UA).header("Accept-Encoding","identity").header("Range","bytes=0-262143");
+        Request.Builder request=new Request.Builder().url(url).header("User-Agent",UA).header("Accept-Encoding","identity");
+        // A manifest is an entire document, not a random-access media prefix.
+        // Both response paths are still bounded below; never retry denials.
+        if(!manifest)request.header("Range","bytes=0-262143");
         if(!safe.isEmpty())request.header("Referer",safe);
         return request.build();
     }
-    private Probe probe(String raw,String referrer)throws IOException{
+    static boolean completeManifest(int code,String range){
+        if(code==200)return true;
+        if(code!=206||range==null)return false;
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("bytes 0-([0-9]+)/([0-9]+)").matcher(range.trim());
+        if(!m.matches())return false;
+        try{long end=Long.parseLong(m.group(1)),total=Long.parseLong(m.group(2));return total>0&&total<=262144L&&end==total-1;}catch(NumberFormatException e){return false;}
+    }
+    static String denial(int code,String url,boolean manifest,boolean child,boolean hasReferrer,int redirects){
+        // Never include a path, query, credential, response body or actual referrer.
+        String host="";try{host=new URI(url).getHost();}catch(Exception ignored){}
+        if(host==null||host.isEmpty())host="không rõ";
+        return "Nguồn từ chối truy cập (HTTP "+code+") · "+(child?"playlist con":manifest?"manifest chính":"media chính")+
+            " · máy chủ "+host+" · Referer "+(hasReferrer?"có":"không")+" · chuyển hướng "+redirects+" · hãy phát trên trang gốc";
+    }
+    private Probe probe(String raw,String referrer,boolean manifest,boolean child)throws IOException{
         String url=clean(raw);for(int n=0;n<=3;n++){
             if(closed||url.isEmpty())throw new IOException("URL công khai không hợp lệ");
-            Call r=WebSource.HTTP.newCall(mediaRequest(url,referrer));call=r;if(closed){r.cancel();throw new IOException("Đã hủy");}
+            boolean document=manifest||manifestHint(format(url));
+            Call r=WebSource.HTTP.newCall(mediaRequest(url,referrer,document));call=r;if(closed){r.cancel();throw new IOException("Đã hủy");}
             try(Response response=r.execute()){
                 if(response.isRedirect()){url=WebSource.next(url,response.header("Location",""));continue;}
-                if(response.code()==401||response.code()==403)throw new IOException("Nguồn từ chối truy cập (HTTP "+response.code()+") · hãy phát trên trang gốc");
+                if(response.code()==401||response.code()==403)throw new IOException(denial(response.code(),url,document,child,!referrer.isEmpty(),n));
                 if(response.code()==404||response.code()==410)throw new IOException("Luồng không còn khả dụng (HTTP "+response.code()+") · chọn lại nguồn");
                 if(response.code()==429)throw new IOException("Nguồn giới hạn yêu cầu (HTTP 429) · thử lại sau");
                 if(!response.isSuccessful()||response.body()==null)throw new IOException("Media không công khai (HTTP "+response.code()+")");
                 String type=response.header("Content-Type","").toLowerCase(Locale.ROOT);
                 okio.BufferedSource buf=response.body().source();String kind=format(url);
-                if(type.contains("mpegurl")||type.contains("dash+xml")||kind.equals("HLS")||kind.equals("DASH")){
-                    if(buf.request(262145L))throw new IOException("Manifest quá lớn");
-                    return new Probe(url,type,buf.readUtf8());
+                boolean declaredManifest=type.contains("mpegurl")||type.contains("dash+xml")||manifestHint(kind);
+                if(!declaredManifest){
+                    buf.request(16);byte[] prefix=buf.buffer().clone().readByteArray(Math.min(16L,buf.buffer().size()));
+                    // A request hint is not proof of a manifest; accept verified file signatures.
+                    if(prefix.length>=8&&prefix[4]=='f'&&prefix[5]=='t'&&prefix[6]=='y'&&prefix[7]=='p'||prefix.length>=4&&(prefix[0]&255)==0x1a&&(prefix[1]&255)==0x45&&(prefix[2]&255)==0xdf&&(prefix[3]&255)==0xa3)return new Probe(url,"file","");
                 }
-                buf.request(16);byte[] prefix=buf.buffer().clone().readByteArray(Math.min(16L,buf.buffer().size()));
-                if(prefix.length>=8&&prefix[4]=='f'&&prefix[5]=='t'&&prefix[6]=='y'&&prefix[7]=='p'||prefix.length>=4&&(prefix[0]&255)==0x1a&&(prefix[1]&255)==0x45&&(prefix[2]&255)==0xdf&&(prefix[3]&255)==0xa3)return new Probe(url,"file","");
+                if(declaredManifest||document){
+                    if(!completeManifest(response.code(),response.header("Content-Range")))throw new IOException("Manifest không đầy đủ");
+                    if(buf.request(262145L))throw new IOException("Manifest quá lớn");
+                    String body=buf.readUtf8();if(body.trim().isEmpty())throw new IOException("Manifest trống");
+                    return new Probe(url,type,body);
+                }
                 throw new IOException("Không phải media video công khai");
             }finally{call=null;}
         }throw new IOException("Quá nhiều chuyển hướng");
@@ -180,12 +206,13 @@ public final class WebStreamResolver implements AutoCloseable {
     }
     private void checkHls(Probe p,int depth,Set<String> visited,String referrer)throws IOException{
         if(depth>2||visited.size()>12||!visited.add(p.url))throw new IOException("HLS quá phức tạp");
-        for(String u:hls(p.url,p.text)){Probe child=probe(u,referrer);if(!sameOrigin(p.url,child.url))throw new IOException("HLS chuyển hướng ngoài nguồn");checkHls(child,depth+1,visited,referrer);}
+        for(String u:hls(p.url,p.text)){Probe child=probe(u,referrer,true,true);if(!sameOrigin(p.url,child.url))throw new IOException("HLS chuyển hướng ngoài nguồn");checkHls(child,depth+1,visited,referrer);}
     }
     public Prepared validate(Page page,String candidate)throws IOException{return validate(page,candidate,page.referrer(candidate));}
-    Prepared validate(Page page,String candidate,String observedReferrer)throws IOException{
+    Prepared validate(Page page,String candidate,String observedReferrer)throws IOException{return validate(page,candidate,observedReferrer,page.kind(candidate));}
+    Prepared validate(Page page,String candidate,String observedReferrer,String hint)throws IOException{
         String referrer=checkedReferrer(observedReferrer);
-        Probe p=probe(candidate,referrer);String kind="file";
+        Probe p=probe(candidate,referrer,manifestHint(hint),false);String kind="file";
         if(p.text.startsWith("#EXTM3U")){checkHls(p,0,new HashSet<>(),referrer);kind="HLS";}
         else if(!p.text.isEmpty()){dash(p.url,p.text);kind="DASH";}
         if(page.item.page.isEmpty()||!clean(page.item.page).equals(page.item.page))throw new IOException("Trang không hợp lệ");
