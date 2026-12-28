@@ -680,7 +680,7 @@ assert 'subtitle-status-v1' in (java/'FeedCache.java').read_text() and 'cidKey(s
 assert 'known.state==BiliSubtitle.Availability.NONE)return known.playbackHint()' in bili
 assert 'if(track.isEmpty())return resolveSubtitles(identity' in bili
 assert 'dy<0&&Math.abs(dy)>Math.abs(dx)&&!target.canScrollVertically(-1)' in sheet
-assert 'direct(parent,event)&&super.onInterceptTouchEvent' in sheet
+assert 'nestedTouch=true;setDraggable(false)' in sheet and 'super.onStopNestedScroll' in sheet
 assert 'text.performClick();return true' in overlay and 'transcriptSelection!=null||transcriptTouch' in overlay
 assert 'new io.nmd29.wvttsbridge.catalog.VideoRows(host,VideoLayout.LIST' in overlay
 assert 'stickyActions' in overlay and 'contentTabs.barVisible(false)' in overlay and 'sheetMode=SheetMode.PAGE' in overlay
