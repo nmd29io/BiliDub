@@ -1,6 +1,8 @@
 package io.nmd29.wvttsbridge.subtitle_asr;
 
 import io.nmd29.wvttsbridge.narration.Playback;
+import io.nmd29.wvttsbridge.narration.AdaptivePlaybackTest;
+import io.nmd29.wvttsbridge.narration.SpeechSyncTest;
 
 import org.json.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -122,3 +124,4 @@ final class AsrPlaybackTest {
         System.out.println("PASS deferred track session/CID/current-position guard; ASR bounded windows, WAV, silence bounds, incremental timeline, late and seek generation guard");
     }
 }
+

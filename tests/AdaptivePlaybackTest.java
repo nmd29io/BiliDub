@@ -4,9 +4,9 @@ import io.nmd29.wvttsbridge.playback.PlaybackTiming;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import org.json.*;
-final class AdaptivePlaybackTest {
-    static final class Output implements Playback.Output {
-        volatile int current=-1,starts,stops,pauses,resumes;volatile double rate;volatile Runnable listener=()->{};
+public final class AdaptivePlaybackTest {
+    public static final class Output implements Playback.Output {
+        volatile int current=-1,starts,pauses,resumes;public volatile int stops;volatile double rate;volatile Runnable listener=()->{};
         public void play(byte[] data,double seconds,double rate){throw new AssertionError("legacy play");}
         public void pause(){pauses++;}
         public void resume(double seconds,double rate){throw new AssertionError("legacy resume");}
@@ -17,7 +17,7 @@ final class AdaptivePlaybackTest {
         public void onCompletion(Runnable value){listener=value;}
         void complete(){current=-1;listener.run();}
     }
-    static void waitFor(java.util.function.BooleanSupplier cond)throws Exception{for(int i=0;i<200&&!cond.getAsBoolean();i++)Thread.sleep(10);SpeechSyncTest.check(cond.getAsBoolean(),"timed out");}
+    public static void waitFor(java.util.function.BooleanSupplier cond)throws Exception{for(int i=0;i<200&&!cond.getAsBoolean();i++)Thread.sleep(10);SpeechSyncTest.check(cond.getAsBoolean(),"timed out");}
     static JSONObject state(String id,long seq,double time,boolean run,boolean seek,boolean end,double rate)throws Exception{
         return new JSONObject().put("id",id).put("seq",seq).put("time",time).put("rate",rate).put("userRate",rate).put("native",true).put("playing",run).put("seek",seek).put("ended",end);
     }
@@ -132,4 +132,5 @@ final class AdaptivePlaybackTest {
         }finally{p.close();}
     }
 }
+
 
