@@ -35,8 +35,11 @@ public final class SocialControls implements AutoCloseable {
         render();
     }
     private Button button(String title,SocialProvider.Kind kind){
-        PlayerIconButton b=new PlayerIconButton(host,kind==SocialProvider.Kind.LIKE?PlayerIconButton.HEART:kind==SocialProvider.Kind.SAVE?PlayerIconButton.BOOKMARK:PlayerIconButton.USER_ADD,title);b.setBackground(UiStyle.ripple(host,android.graphics.Color.TRANSPARENT,12));b.setMinWidth(0);b.setMinimumWidth(0);
+        PlayerIconButton b=new PlayerIconButton(host,kind==SocialProvider.Kind.LIKE?("X".equalsIgnoreCase(provider.platform())?PlayerIconButton.HEART:PlayerIconButton.THUMB_UP):kind==SocialProvider.Kind.SAVE?PlayerIconButton.BOOKMARK:PlayerIconButton.USER_ADD,title);b.setBackground(UiStyle.ripple(host,android.graphics.Color.TRANSPARENT,12));b.setMinWidth(0);b.setMinimumWidth(0);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,UiStyle.dp(host,40),1);bp.setMargins(UiStyle.dp(host,2),0,UiStyle.dp(host,2),0);view.addView(b,bp);b.setOnClickListener(v->click(kind));return b;
+    }
+    public void attachFollow(LinearLayout owner){
+        if(follow!=null&&follow.getParent()==view){view.removeView(follow);owner.addView(follow,new LinearLayout.LayoutParams(UiStyle.dp(host,52),UiStyle.dp(host,48)));}
     }
     private String key(boolean isAuthor){
         String id=isAuthor?author.toLowerCase(Locale.ROOT):post;

@@ -52,9 +52,9 @@ public final class SubtitlePipeline {
                             translation.configure(config,false);
                             playback.attachDeferred(expected.id,language,cues,resolved.getJSONObject("metadata"));
                         }
-                        expected.hasSubtitles=true;
+                        expected.hasSubtitles=true;expected.originalSubtitleState=1;
                         BridgeLog.add("Phụ đề · đã gắn "+cues.length()+" cue vào MPV đang phát");
-                    }else {BridgeLog.add("Phụ đề · không có track khả dụng");startAsr(expected);}
+                    }else {expected.originalSubtitleState=2;BridgeLog.add("Phụ đề · xác nhận không có CC");startAsr(expected);}
                     if(asrJob==null)expected.subtitlePending=false;
                 }
             }catch(Exception e){
@@ -63,8 +63,7 @@ public final class SubtitlePipeline {
                         expected.subtitleError="Lỗi tải phụ đề · video vẫn phát";
                         expected.subtitlePending=false;
                         BridgeLog.add("Phụ đề · "+BiliSubtitle.error(e));
-                        if(running.getAsBoolean()&&job.sameAccount()&&e instanceof BiliSubtitle.Status&&!expected.hasSubtitles)
-                            startAsr(expected);
+                        // An API error is not confirmed absence; do not automatically start ASR.
                     }
                 }
             }finally{
@@ -104,7 +103,7 @@ public final class SubtitlePipeline {
     }
     public void startAsr(NativeMedia expected){
         AsrConfig cfg=AsrConfig.read(app);
-        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles){if(expected.asrRetryable){expected.asrRetryable=false;expected.subtitleError="ASR · đang tắt hoặc ngôn ngữ không hợp lệ";}if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
+        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles||expected.originalSubtitleState==1){if(expected.asrRetryable){expected.asrRetryable=false;expected.subtitleError="ASR · đang tắt hoặc ngôn ngữ không hợp lệ";}if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
         expected.asrRetryable=true;
         if("offline".equals(cfg.mode)&&!AsrRuntime.installed(app)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";BridgeLog.add("ASR · chưa cài runtime");return;}
         try{

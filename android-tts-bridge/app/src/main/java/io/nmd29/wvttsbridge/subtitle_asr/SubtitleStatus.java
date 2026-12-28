@@ -19,7 +19,7 @@ import org.json.*;
 
 /** Account and exact BV/aid/CID/part scope. URLs are short-lived memory hints, never persisted. */
 public final class SubtitleStatus {
-    static final long HAS_TTL=24*60*60*1000L,NONE_TTL=20*60*1000L,URL_TTL=2*60*1000L;
+    static final long HAS_TTL=24*60*60*1000L,NONE_TTL=24*60*60*1000L,URL_TTL=2*60*1000L;
     private static final LinkedHashMap<String,Record> MEMORY=new LinkedHashMap<>(16,.75f,true);
     public static final class Record {
         public final String bvid,aid,cid;public final int part,state;public final long time,epoch;
@@ -59,7 +59,7 @@ public final class SubtitleStatus {
     }
     private static int withHint(int flags,int hint){
         if(hint==BiliSubtitle.Availability.HAS)return (flags&~NO_CC)|CC;
-        if(hint==BiliSubtitle.Availability.NONE&&(flags&CC)==0)return flags|NO_CC;
+        if(hint==BiliSubtitle.Availability.NONE)return (flags&~CC)|NO_CC;
         return flags;
     }
     /** Main-thread projection: keep completed values during a background refresh. */
@@ -81,7 +81,7 @@ public final class SubtitleStatus {
         try{BADGES.execute(()->{
             int result=withHint(0,hint);boolean success=false;
             try{
-                VideoId id=ref.id;String cid=ref.cid;
+                VideoId id=ref.id;String cid=ref.cid;if(id.isX()||id.isWeb())result|=NO_CC;
                 if(!id.isX()&&!id.isWeb()&&id.key.startsWith("BV")){
                     Record record=read(app,ref.account,id.key,ref.aid,cid,id.part);
                     if(record!=null){result=withHint(result,record.state);cid=record.cid;}
@@ -92,7 +92,7 @@ public final class SubtitleStatus {
                     Settings settings=Settings.load(app.getFilesDir());
                     for(String lang:new String[]{"zh","vi"})if(disk.hasCueScope(DiskCache.cueScope(settings,CueContext.hash("cue-group-v1",id.key,cid,lang)))){translated|=1;break;}
                 }
-                if((translated&1)!=0)result=(result&~NO_CC)|CC;
+                if((translated&1)!=0&&(result&NO_CC)==0)result|=CC;
                 if(AsrSegmentCache.hasMedia(app,id.route(),ref.account,cid))result|=MIC;
                 if(translated!=0)result|=TRANSLATED;
                 success=true;
@@ -133,9 +133,10 @@ public final class SubtitleStatus {
     }
     public static void save(Context c,String scope,TrackInfo i,BiliSubtitle.Availability a,long epoch){
         if(a.state==BiliSubtitle.Availability.UNKNOWN||!FeedCache.usable(epoch)||!scope.equals(BiliAccountStore.feedScope(c)))return;
-        Record r=new Record(i,a,epoch);String k=key(scope,i.bvid,i.part);remember(k,r);
+        Record r=new Record(i,a,epoch);String k=key(scope,i.bvid,i.part);Record previous=memory(k);remember(k,r);
         try{JSONObject j=new JSONObject().put("bv",i.bvid).put("aid",i.aid).put("cid",i.cid).put("part",i.part).put("state",r.state).put("time",r.time);
             FeedCache.subtitleStatus(c,k,j.toString().getBytes(StandardCharsets.UTF_8),epoch);
+            if(previous==null||previous.state!=r.state||!previous.matches(i.aid,i.cid,i.part))io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);
         }catch(Exception ignored){}
     }
 }

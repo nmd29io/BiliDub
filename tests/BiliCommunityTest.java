@@ -11,6 +11,10 @@ final class BiliCommunityTest {
             .put("content",new JSONObject().put("message",text)).put("like",3).put("rcount",2);
     }
     public static void main(String[] args)throws Exception{
+        ok(BiliCommunity.replies("123","456",2).queryParameter("root").equals("456"),"reply endpoint root");
+        JSONObject payload=body(new JSONObject().put("root",reply("456","123","root")).put("replies",new JSONArray().put(reply("789","123","child").put("root","456")).put(reply("790","999","wrong").put("root","456"))).put("page",new JSONObject().put("count",2)));
+        ok(BiliCommunity.replyPage(payload,"123","456",1).rows.size()==1,"scope checked replies");
+
         ok("59:59".equals(BiliFeed.clock(3599))&&"1:00:00".equals(BiliFeed.clock(3600)),"hour boundary");
         ok("5:58:15".equals(BiliFeed.normalizeDuration("358:15")),"cached minutes");
         HttpUrl ch=BiliCommunity.channel("123",2);

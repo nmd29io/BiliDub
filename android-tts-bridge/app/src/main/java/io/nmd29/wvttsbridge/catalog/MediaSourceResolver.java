@@ -51,6 +51,11 @@ public final class MediaSourceResolver {
         else if(data==null){data=source.resolveMedia(raw,step->BridgeLog.add("Mở video · "+step),preference,prefetch::start);
             if(!canceled.getAsBoolean()&&scope.equals(BiliAccountStore.feedScope(app))){StreamCache.put(qualityScope,raw,data,System.currentTimeMillis(),generation);trace.inc(SessionTrace.Count.STREAM_WRITE);}
         }else{trace.inc(SessionTrace.Count.STREAM_HIT);BridgeLog.add("Mở video · dùng stream cache");prefetch.start(data,"");}
+        // Read the persisted catalogue status on this worker, independent of cue loading/ASR.
+        if(!x&&!web){JSONObject m=data.getJSONObject("metadata");
+            io.nmd29.wvttsbridge.subtitle_asr.SubtitleStatus.Record status=io.nmd29.wvttsbridge.subtitle_asr.SubtitleStatus.read(app,scope,m.getString("bvid"),m.getString("aid"),m.getString("cid"),m.getInt("part"));
+            data.put("originalSubtitleState",status==null?0:status.state);
+        }
         trace.resolved();BridgeLog.add("Mở video · stream sẵn sàng sau "+(SystemClock.elapsedRealtime()-started)+" ms");
         if(!x&&!web&&!scope.equals(BiliAccountStore.feedScope(app)))throw new java.io.IOException("Tài khoản đã thay đổi");
         if(canceled.getAsBoolean())return null;

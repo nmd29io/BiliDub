@@ -16,7 +16,7 @@ public final class ExplorePanel {
     private final Activity host;private final boolean x;
     private final EditText handle;
     private final Consumer<String> open;
-    private final LinearLayout searchArea;
+    private final LinearLayout searchArea,suggestions;private final ScrollView suggestionScroll;private boolean submitted,restoringSearch;
     private final PlatformVideoPanel[] videos;
     private final CatalogPort.Access catalog;
     private final PlayerContentTabs tabs;
@@ -38,13 +38,16 @@ public final class ExplorePanel {
         handle=new EditText(a);handle.setSingleLine(true);handle.setTextSize(15);UiStyle.field(handle);handle.setHint(x?"Từ khóa hoặc @tài khoản":"Tìm video Bilibili");handle.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(x?300:100)});handle.setImeOptions(EditorInfo.IME_ACTION_SEARCH);row.addView(handle,new LinearLayout.LayoutParams(0,-2,1));
         io.nmd29.wvttsbridge.player_ui.PlayerIconButton go=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.SEARCH,"Tìm");go.setOnClickListener(v->search());row.addView(go,new LinearLayout.LayoutParams(dp(44),dp(44)));searchArea.addView(row);
         handle.setOnEditorActionListener((v,id,e)->{if(id==EditorInfo.IME_ACTION_SEARCH){search();return true;}return false;});
+        suggestions=new LinearLayout(a);suggestions.setOrientation(1);
+        suggestionScroll=new ScrollView(a);suggestionScroll.addView(suggestions);searchArea.addView(suggestionScroll,new LinearLayout.LayoutParams(-1,0,1));
+        handle.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){if(searching&&!restoringSearch){submitted=false;updateSearchVisibility();}}public void afterTextChanged(android.text.Editable e){}});
         searchArea.addView(videos[2].view,new LinearLayout.LayoutParams(-1,0,1));view.addView(searchArea,new LinearLayout.LayoutParams(-1,0,1));searchArea.setVisibility(View.GONE);
     }
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String label,Runnable action){Button b=UiStyle.compactAction(host);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setMinimumWidth(0);b.setMinWidth(0);b.setOnClickListener(v->action.run());return b;}
     private int current(){return searching?2:page;}
-    public void focus(){showSearch();handle.requestFocus();handle.post(()->((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).showSoftInput(handle,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));}
-    private void showSearch(){if(searching)return;tabs.cancel();videos[page].active(false);searching=true;searchChanged.run();rememberNavigation();tabs.setVisibility(View.GONE);searchArea.setVisibility(View.VISIBLE);if(resumed)videos[2].active(true);}
+    public void focus(){showSearch();submitted=false;updateSearchVisibility();handle.requestFocus();handle.post(()->((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).showSoftInput(handle,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));}
+    private void showSearch(){if(searching)return;tabs.cancel();videos[page].active(false);searching=true;searchChanged.run();rememberNavigation();tabs.setVisibility(View.GONE);searchArea.setVisibility(View.VISIBLE);submitted=false;updateSearchVisibility();}
     private void hideKeyboard(){((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(handle.getWindowToken(),0);handle.clearFocus();}
     public void scrollTop(){videos[current()].scrollTop();}
     public void inset(int px){for(PlatformVideoPanel panel:videos)panel.inset(px);}
@@ -72,7 +75,7 @@ public final class ExplorePanel {
             boolean was=resumed;resumed=false;for(PlatformVideoPanel panel:videos)panel.active(false);
             searching=search;tabs.selectPage(saved);page=saved;
             tabs.setVisibility(search?View.GONE:View.VISIBLE);searchArea.setVisibility(search?View.VISIBLE:View.GONE);
-            handle.setText(mode==CatalogMode.PROFILE&&!q.isEmpty()?"@"+q:q);
+            restoringSearch=true;handle.setText(mode==CatalogMode.PROFILE&&!q.isEmpty()?"@"+q:q);restoringSearch=false;submitted=!q.isEmpty();if(search)updateSearchVisibility();
             if(x)videos[2].select(mode,q);else videos[2].selectBiliQuery(q);resumed=was;
             // selectPage may have emitted an intermediate update; persist the restored values.
             rememberNavigation(mode,q);return true;
@@ -86,20 +89,39 @@ public final class ExplorePanel {
     private void rememberNavigation(CatalogMode mode,String query){rememberNavigation();if(restoredScope.equals(scope()))nav().edit().putString(navKey(restoredScope,"mode"),mode.name()).putString(navKey(restoredScope,"query"),query).apply();}
     public void resume(){
         prepareScope();resumed=true;
-        videos[current()].active(true);
+        if(searching)updateSearchVisibility();else videos[current()].active(true);
     }
     public void suspend(){resumed=false;tabs.cancel();for(PlatformVideoPanel panel:videos)panel.active(false);}
     public void close(){suspend();for(PlatformVideoPanel panel:videos)panel.close();}
     private void profile(String name){hideKeyboard();AuthorPanel.show(host,name,open);}
-    private void select(CatalogMode mode,String query){showSearch();videos[2].select(mode,query);rememberNavigation(mode,query);}
+    private void select(CatalogMode mode,String query){showSearch();submitted=true;updateSearchVisibility();videos[2].select(mode,query);rememberNavigation(mode,query);}
+    private java.util.ArrayList<String> searchHistory(){
+        java.util.ArrayList<String> result=new java.util.ArrayList<>();
+        try{org.json.JSONArray a=new org.json.JSONArray(nav().getString(navKey(scope(),"history-v1"),"[]"));for(int i=0;i<Math.min(30,a.length());i++){String q=a.optString(i).trim();if(!q.isEmpty()&&q.length()<=300)result.add(q);}}catch(Exception ignored){}
+        return result;
+    }
+    private void saveSearch(java.util.List<String> items){org.json.JSONArray data=new org.json.JSONArray();for(int i=0;i<Math.min(30,items.size());i++)data.put(items.get(i));nav().edit().putString(navKey(scope(),"history-v1"),data.toString()).apply();}
+    private void rememberSearch(String q){java.util.ArrayList<String> items=searchHistory();items.removeIf(x->x.equalsIgnoreCase(q));items.add(0,q);saveSearch(items);}
+    private void updateSearchVisibility(){
+        if(!searching)return;
+        videos[2].view.setVisibility(submitted?View.VISIBLE:View.GONE);suggestionScroll.setVisibility(submitted?View.GONE:View.VISIBLE);videos[2].active(resumed&&submitted);
+        if(submitted)return;
+        suggestions.removeAllViews();String query=handle.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);java.util.ArrayList<String> history=searchHistory();
+        for(String term:history)if(query.isEmpty()||term.toLowerCase(java.util.Locale.ROOT).contains(query)){
+            LinearLayout row=new LinearLayout(host);row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView t=new TextView(host);t.setText("↺  "+term);t.setTextSize(15);t.setPadding(dp(14),dp(12),dp(8),dp(12));row.addView(t,new LinearLayout.LayoutParams(0,-2,1));t.setOnClickListener(v->{handle.setText(term);search();});
+            Button remove=button("×",()->{java.util.ArrayList<String> list=searchHistory();list.remove(term);saveSearch(list);updateSearchVisibility();});remove.setContentDescription("Xóa lịch sử "+term);row.addView(remove,new LinearLayout.LayoutParams(dp(44),dp(44)));suggestions.addView(row);
+        }
+        if(query.isEmpty()&&!x)suggestions.addView(button("Xem video thịnh hành",()->{back();tabs.selectPage(1);}));
+    }
     private void search(){
         String q=handle.getText().toString().trim();
         if(q.isEmpty()||q.length()>300){handle.setError("Nhập từ khóa hoặc @tài khoản");return;}
-        hideKeyboard();
+        rememberSearch(q);submitted=true;updateSearchVisibility();hideKeyboard();
         if(!x){videos[2].selectBiliQuery(q);rememberNavigation(CatalogMode.VIDEO_SEARCH,q);return;}
         if(q.startsWith("@")&&q.substring(1).matches("[A-Za-z0-9_]{1,15}")){profile(q.substring(1));return;}
         if(!catalog.signedIn()){videos[2].message("Cần đăng nhập X để tìm kiếm.");return;}
-        new AlertDialog.Builder(host).setTitle("Tìm kiếm X").setItems(new String[]{"Video","Tài khoản"},(d,i)->select(i==0?CatalogMode.VIDEO_SEARCH:CatalogMode.PEOPLE_SEARCH,q)).setNegativeButton("Hủy",null).show();
+        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(host).setTitle("Tìm kiếm X").setItems(new String[]{"Video","Tài khoản"},(d,i)->select(i==0?CatalogMode.VIDEO_SEARCH:CatalogMode.PEOPLE_SEARCH,q)).setNegativeButton("Hủy",null).show();
     }
 }
 

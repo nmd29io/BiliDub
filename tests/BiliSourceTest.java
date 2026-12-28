@@ -7,6 +7,14 @@ class BiliSourceTest {
  static void ok(boolean value,String name){if(!value)throw new AssertionError(name);}
  static void rejected(String raw)throws Exception{try{BiliSource.shareUrl(raw);throw new AssertionError(raw);}catch(java.io.IOException expected){}}
  public static void main(String[] args)throws Exception{
+   BiliSource.validateTimeline(new JSONObject().put("timelength",21675000).put("dash",new JSONObject().put("duration",21675)),21675,x->{});
+   boolean mismatch=false;
+   try{BiliSource.validateTimeline(new JSONObject().put("timelength",1665100),21675,x->{});}catch(java.io.IOException expected){mismatch=true;}
+   ok(mismatch,"Reject short playurl for long CID");
+   mismatch=false;
+   try{BiliSource.validateTimeline(new JSONObject().put("dash",new JSONObject().put("duration",1665)),21675,x->{});}catch(java.io.IOException expected){mismatch=true;}
+   ok(mismatch,"Reject short DASH for long CID");
+
    BiliSource.Video v=BiliSource.video(BiliSource.shareUrl("【示例】 https://www.bilibili.com/video/BV1hLUhzVEgE/?p=2&share_source=copy_web"));
    ok(v.id.equals("BV1hLUhzVEgE")&&v.part==2,"share BV/P2");
    ok(BiliSource.video(BiliSource.shareUrl("http://m.bilibili.com/video/av1234/")).id.equals("av1234"),"av");

@@ -14,6 +14,7 @@ interface CatalogPort extends AutoCloseable {
     final class Comment {final String id,user,message;final long time,likes,replies;Comment(String id,String user,String message,long time,long likes,long replies){this.id=id;this.user=user;this.message=message;this.time=time;this.likes=likes;this.replies=replies;}}
     final class Comments {final List<Comment> rows;final String cursor;final boolean more;Comments(List<Comment> rows,String cursor,boolean more){this.rows=Collections.unmodifiableList(new ArrayList<>(rows));this.cursor=cursor;this.more=more;}}
     Page videos(Query query)throws Exception;
+    Comments replies(String id,String root,int page,String cursor)throws Exception;
     Comments comments(String id,int page,String cursor,boolean newest)throws Exception;
     @Override void close();
 }

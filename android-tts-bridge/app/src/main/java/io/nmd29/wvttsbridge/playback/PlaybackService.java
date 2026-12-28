@@ -265,7 +265,7 @@ public final class PlaybackService extends Service {
             try{
                 if(config!=null&&translation.configure(config,false))BridgeLog.add("Bộ dịch · "+config.translationLabel());
                 playback.setTrace(trace);playback.load(id,language,cues,metadata);
-                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.trace=trace;nativeMedia.historyScope=nativeMedia.isWeb?"web-public":HistoryRepository.mediaScope(this,nativeMedia.isX);nativeMedia.subtitlePending=pendingTrack;
+                nativeMedia=new NativeMedia(id,route,metadata,stream);nativeMedia.trace=trace;nativeMedia.historyScope=nativeMedia.isWeb?"web-public":HistoryRepository.mediaScope(this,nativeMedia.isX);nativeMedia.subtitlePending=pendingTrack;if(pendingTrack){int original=body.optInt("originalSubtitleState",0);nativeMedia.originalSubtitleState=original==1||original==2?original:0;}
             }catch(Exception e){
                 nativeMedia=null;playback.source(new JSONObject().put("state","close").put("id",id));throw e;
             }

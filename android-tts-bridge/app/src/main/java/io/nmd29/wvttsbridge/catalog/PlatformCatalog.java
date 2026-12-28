@@ -31,9 +31,14 @@ final class PlatformCatalog implements CatalogPort {
         else result=bili.library(BiliLibrary.Mode.valueOf(q.mode.name()),chosen,page);
         return new Page(result.items,result.more?(q.mode==CatalogMode.FOLLOWING?result.cursor:String.valueOf(page+1)):"",chosen,available);
     }
+    public Comments replies(String id,String root,int page,String cursor)throws Exception{
+        if(x!=null)return comments(root,page,cursor,false);
+        BiliCommunity.Comments result=bili.replies(id,root,page);List<Comment> rows=new ArrayList<>();
+        for(BiliCommunity.Comment row:result.rows)rows.add(new Comment(row.id,row.user,row.message,row.time,row.likes,row.replies));return new Comments(rows,result.cursor,result.more);
+    }
     public Comments comments(String id,int page,String cursor,boolean newest)throws Exception{
         List<Comment> rows=new ArrayList<>();
-        if(x!=null){XTimeline.Page result=x.comments(id,cursor);for(XTimeline.Row row:result.rows)rows.add(new Comment(row.key(),row.title(),row.detail(),0,-1,-1));return new Comments(rows,result.cursor,!result.cursor.isEmpty()&&!result.cursor.equals(cursor));}
+        if(x!=null){XTimeline.Page result=x.comments(id,cursor);for(XTimeline.Row row:result.rows)rows.add(new Comment(row.commentId,row.title(),row.detail(),0,row.commentLikes,row.commentReplies));return new Comments(rows,result.cursor,!result.cursor.isEmpty()&&!result.cursor.equals(cursor));}
         BiliCommunity.Comments result=bili.comments(id,page,cursor,newest);
         for(BiliCommunity.Comment row:result.rows)rows.add(new Comment(row.id,row.user,row.message,row.time,row.likes,row.replies));return new Comments(rows,result.cursor,result.more);
     }

@@ -100,7 +100,7 @@ final class XTimeline {
             JSONObject author=at(user,"core");if(author==null)author=at(user,"legacy");if(author==null)return;
             String text=XMetadata.bounded(legacy.optString("full_text"),4000);if(text.isEmpty())return;
             String label=XMetadata.bounded(author.optString("name"),100)+" · @"+XMetadata.bounded(author.optString("screen_name"),15)+"\n"+text;
-            out.putIfAbsent(reply,new Row(label,"https://x.com/i/status/"+reply,"",""));
+            Row row=new Row(label,"https://x.com/i/status/"+reply,"","");row.commentId=reply;row.commentLikes=legacy.optLong("favorite_count",-1);row.commentReplies=legacy.optLong("reply_count",-1);out.putIfAbsent(reply,row);
         }catch(Exception ignored){}
     }
     private static Request build(String id,String operation,JSONObject vars,String features,JSONObject toggles,boolean post)throws Exception{
@@ -126,15 +126,18 @@ final class XTimeline {
         return id;
     }
     static final class Row implements VideoListItem{
-        final String label,url,handle,cover;
-        Row(String label,String url,String handle,String cover){this.label=label;this.url=url;this.handle=handle;this.cover=cover;}
-        static Row video(XMetadata.Entry e){return new Row(e.label(),e.url,"",e.cover);}
+        String commentId="";long commentLikes=-1,commentReplies=-1;
+        final String label,url,handle,cover,authorKey,authorName,authorAvatar;
+        Row(String label,String url,String handle,String cover){this(label,url,handle,cover,"","","");}
+        Row(String label,String url,String handle,String cover,String authorKey,String authorName,String authorAvatar){this.label=label;this.url=url;this.handle=handle;this.cover=cover;this.authorKey=authorKey.matches("[A-Za-z0-9_]{1,15}")?authorKey.toLowerCase(Locale.ROOT):"";this.authorName=XMetadata.bounded(authorName,100);this.authorAvatar=XMetadata.cover(authorAvatar);}
+        static Row video(XMetadata.Entry e){return new Row(e.label(),e.url,"",e.cover,e.authorHandle,e.author,e.avatar);}
         static Row account(String name,String handle){return new Row(XMetadata.bounded(name,100)+"\n@"+handle,"",handle,"");}
         public String key(){return url.isEmpty()?"@"+handle.toLowerCase(Locale.ROOT):url;}
         public String title(){int n=label.indexOf('\n');return n<0?label:label.substring(0,n);}
         public String detail(){int n=label.indexOf('\n');return n<0?"":label.substring(n+1);}
         public String url(){return url;}
         public String cover(){return cover;}
+        public String authorKey(){return authorKey;}public String authorName(){return authorName;}public String authorAvatar(){return authorAvatar;}
         public String handle(){return handle;}
         public String titleId(){return key();}
         public String originalTitle(){return url.isEmpty()?"":title();}

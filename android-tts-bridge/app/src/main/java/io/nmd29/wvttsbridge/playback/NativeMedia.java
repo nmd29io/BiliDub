@@ -39,6 +39,8 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     public synchronized void asrStage(long epoch,String label){if(epoch==asrEpoch)asrStage=label;}
     public volatile String subtitleError="";
     public String subtitleLabel(){return !subtitleError.isEmpty()?subtitleError:!asrStage.isEmpty()?asrStage:subtitlePending?"Đang tải phụ đề…":hasSubtitles?"":"Không có phụ đề";}
+    public volatile int originalSubtitleState;
+    public int originalSubtitleState(){return originalSubtitleState;}
     public volatile double duration;
     public String historyScope(){return historyScope;}
     public SessionTrace historyTrace(){return trace;}
@@ -69,15 +71,17 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     public String postId(){String[] identity=isX?XSource.identity(videoId.url()):null;return isX?(identity==null?"":identity[0]):aid;}
     public String relatedId(){return isX?postId():bvid;}
     public String fullText(){return xText;}
-    public long likes(){return isX?xLikes:-1;}
-    public long replies(){return isX?xReplies:-1;}
+    private long biliLikes=-1,biliReplies=-1;
+    public long likes(){return isX?xLikes:biliLikes;}
+    public long replies(){return isX?xReplies:biliReplies;}
     public long reposts(){return isX?xReposts:-1;}
     public boolean canRetryAsr(){return asrRetryable&&(!isWeb||"file".equals(webFormat));}
     public NativeMedia(String id,String route,JSONObject metadata,JSONObject stream)throws Exception {
         TrackInfo info=new TrackInfo(metadata,route);
-        this.id=id;this.route=route;isX="x".equals(metadata.optString("platform"));isWeb="web".equals(metadata.optString("platform"));videoId=isWeb?VideoId.web(metadata.getString("page")):VideoId.fromRoute(route);if(isWeb&&!route.equals(videoId.route()))throw new IllegalArgumentException("Web identity mismatch");webFormat=isWeb?stream.optString("format"):"";if(isWeb&&!java.util.Arrays.asList("file","HLS","DASH").contains(webFormat))throw new IllegalArgumentException("Invalid web format");description=isWeb?TrackInfo.bounded(metadata.optString("description"),1800):"";title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);
+        this.id=id;this.route=route;isX="x".equals(metadata.optString("platform"));isWeb="web".equals(metadata.optString("platform"));videoId=isWeb?VideoId.web(metadata.getString("page")):VideoId.fromRoute(route);if(isWeb&&!route.equals(videoId.route()))throw new IllegalArgumentException("Web identity mismatch");webFormat=isWeb?stream.optString("format"):"";if(isWeb&&!java.util.Arrays.asList("file","HLS","DASH").contains(webFormat))throw new IllegalArgumentException("Invalid web format");description=isWeb?TrackInfo.bounded(metadata.optString("description"),1800):"";title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);originalSubtitleState=hasSubtitles?1:isX||isWeb?2:0;
         cover=isWeb?WebStreamResolver.clean(metadata.optString("cover","")):isX?XMetadata.cover(metadata.optString("cover","")):BiliFeed.cover(metadata.optString("cover",""));
         xAvatar=isX?XMetadata.cover(metadata.optString("xAvatar")):"";authorAvatar=isX?xAvatar:BiliFeed.cover(metadata.optString("ownerAvatar"));xHandle=isX?metadata.optString("xHandle"):"";xText=isX?metadata.optString("xText"):"";
+        biliLikes=metadata.optLong("likes",-1);biliReplies=metadata.optLong("replies",-1);
         xLikes=metadata.optLong("xLikes",-1);xReplies=metadata.optLong("xReplies",-1);xReposts=metadata.optLong("xReposts",-1);
         series=new SeriesInfo(metadata);author=metadata.optString("author");
         String mid=metadata.optString("ownerMid");ownerMid=mid.matches("[1-9][0-9]{0,19}")?mid:"";

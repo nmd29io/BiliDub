@@ -162,7 +162,7 @@ assert 'addTab("Tìm kiếm"' not in feed and 'PlayerIconButton.SEARCH' in brows
 sheet=(java/'PlayerSheet.java').read_text();related=(java/'PlatformVideoPanel.java').read_text()
 assert 'new PlayerSheet(host,this::closeSheet)' in overlay and 'linesList=new ListView(host)' in overlay and 'media.series().current' in overlay
 assert 'new StreamList(host,adapter,header,footer,null)' in related and 'relatedPanel=new PlatformVideoPanel(host,media,about,relatedHeading' in overlay
-assert 'sheet.show(' in overlay and 'dispatchTouchEvent' in sheet
+assert 'sheet.show(' in overlay and 'header.setOnTouchListener' in sheet and 'dispatchTouchEvent' not in sheet
 projection=(java/'SessionPlayer.java').read_text()
 assert 'extends SimpleBasePlayer' in projection and 'setArtworkData' in projection and 'handleSeek(' in projection
 assert 'session.seekAbsolute(position/1000.0)' in service and 'CoverLoader.load(this,m.cover' in service
@@ -259,8 +259,8 @@ tabs=(java/'PlayerContentTabs.java').read_text()
 recorder=(java/'HistoryRecorder.java').read_text();sync=(java/'HistorySync.java').read_text();historyApi=(java/'BiliHistoryApi.java').read_text()
 assert 'new TabLayout(' in tabs and 'COMPACT_TAB' in tabs and 'bar.setScrollPosition(' in tabs and 'new SwipePager(' in tabs and 'SwipePager.settle(' in tabs
 assert 'pages[active].setTranslationX(offset)' in tabs and 'underline(active+' in tabs
-assert 'new View[]{info,comments,transcript}' in tabs and 'hasSeries?seriesBody:null' in overlay
-assert 'shell.addView(sheet' in overlay and 'contentTabs.barVisible(inline||fullscreenPanel)' in overlay
+assert 'new View[]{info,comments,transcript}' in tabs and 'new View[]{infoPage}' in overlay
+assert 'shell.addView(sheet' in overlay and 'contentTabs.barVisible(false)' in overlay
 assert 'seriesActive)CoverLoader.bind' in overlay and 'adapter.active(value)' in related
 assert 'historyRecorder.observe(app,position,now,run' in session
 assert 'cadence.due(' in recorder and 'HistoryRepository.syncEnabled' in sync and 'HistoryRepository.isLatest' in sync
@@ -289,7 +289,7 @@ print('PASS review 108 full-width seek, center double tap, constrained popup, se
 # Integration 110: retain native lifecycle and review tabs.
 assert 'portraitFullscreen||host.getResources()' in overlay
 assert 'void enterFullscreen(boolean portrait)' in overlay and 'void exitFullscreen()' in overlay
-assert '"Bình luận"' in tabs and 'commentsPanel.active(visible&&contentPage==1)' in overlay
+assert '"Bình luận"' in tabs and 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay
 assert 'SheetMode.CHANNEL' in overlay and 'media.authorId()' in overlay
 assert 'commentsPanel.close()' in overlay and 'authorPanel.close()' in overlay and 'social.close()' in overlay
 assert 'staleFollowing(updated)' in feed and 'FeedCache.markFollowingChanged' in source
@@ -308,7 +308,7 @@ assert 'player.wordTouch(e)' in main and 'selection.moveLeft(offset)' in popup a
 assert 'PlayerIconButton.FOLLOW' in overlay and 'Switch followBox' not in overlay
 community=(java/'CommunityPanel.java').read_text()
 assert 'community-comment-v1' in community and 'translationAllowed.getAsBoolean()' in community
-assert 'commentsPanel.active(visible&&contentPage==1)' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
+assert 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
 assert 'commentsPanel=new CommunityPanel(host,media)' in overlay and 'source.comments(id,next,offset,latest)' in community and 'x.comments(id,cursor)' in (java/'PlatformCatalog.java').read_text()
 assert 'TitleRepository.needsTranslation(r.message,isX)' in community and 'xComments' not in overlay
 print('PASS fullscreen panel, hold lock, anchored rule toolbar, visible comment translation wiring')
@@ -322,14 +322,14 @@ assert 'a==null||a.relation==-1' in follow_control and 'setNeutralButton("Kiểm
 assert 'relation=on?2:0' in (java/'SocialProvider.java').read_text() and 'e.getClass().getSimpleName()' in follow_control
 print('PASS bottom aligned inline rail, short tap seek, confirmed follow and bounded diagnostics')
 
-# 112: transcript is a retained peer tab, not a nested sheet.
+# 156: transcript is retained but moved to a separate sheet.
 assert 'new View[]{info,comments,transcript,series}' in tabs and 'TRANSCRIPT=2,SERIES=3' in tabs
-assert 'SheetMode.TRANSCRIPT' not in overlay and 'sheet.show("Bản chép lời"' not in overlay
-assert 'contentTabs.selectPage(PlayerContentTabs.TRANSCRIPT)' in overlay
+assert 'sheetMode=SheetMode.PAGE' in overlay and 'page==PlayerContentTabs.TRANSCRIPT?transcriptBody' in overlay
+assert 'openDynamicPage(PlayerContentTabs.TRANSCRIPT)' in overlay
 assert 'contentPage==PlayerContentTabs.TRANSCRIPT' in overlay and 'seriesActive=page==PlayerContentTabs.SERIES' in overlay
 assert 'if(!transcriptActive()||linesAdapter==null' in overlay and 'if(!transcriptActive()||!query.equals(transcriptQuery())' in overlay
 assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in overlay and 'hideTranscriptInput()' in overlay
-print('PASS transcript retained peer tab, active-only work, preserved controls and one fullscreen handle')
+print('PASS retained transcript sheet, active-only work, preserved controls and one fullscreen handle')
 
 # 113: rail is a sibling at the video/tab boundary, not a translated/clipped child.
 assert 'shell.addView(seek,new FrameLayout.LayoutParams(-1,dp(32),Gravity.TOP))' in overlay
@@ -395,13 +395,13 @@ xp=(java/'ExplorePanel.java').read_text()
 x_rows=(java/'PlatformVideoRows.java').read_text()
 x_panel=(java/'PlatformVideoPanel.java').read_text()
 assert 'new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOR_YOU,select)' in xp and 'new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,select)' in xp and 'new PlatformVideoPanel(host,media,about,relatedHeading,' in overlay
-assert 'new PlatformVideoRows(host,rows,related?VideoRows.RELATED:' in x_panel
+assert 'new PlatformVideoRows(host,visibleRows,related?VideoRows.RELATED:' in x_panel
 assert 'new XSource(' not in xp and '.browse(' not in xp
 catalog=(java/'PlatformCatalog.java').read_text()
 assert 'new XSource(' not in x_panel and 'source.videos(' in x_panel and catalog.count('new XSource(')==1 and 'x.browse(XTimeline.Mode.valueOf(q.mode.name()),q.subject,q.cursor)' in catalog
 assert 'job==source&&scope.equals(session)&&session.equals(accountScope())' in x_panel
 assert 'previous=job;job=null;closeSource(previous)' in x_panel
-assert 'boolean prepareScope(){' in x_panel and 'rows.clear();seen.clear();cursor="";loaded=false' in x_panel
+assert 'boolean prepareScope(){' in x_panel and 'rows.clear();visibleRows.clear();selectedAuthor="";seen.clear();updateAuthors();cursor="";loaded=false' in x_panel
 assert 'seen.add(row.key())' in x_panel and 'next.equals(after)' in x_panel
 assert 'if(active&&scope.equals(accountScope())' in x_panel
 assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
@@ -417,7 +417,7 @@ assert 'player.portraitTouch(e)' in main and 'super.dispatchTouchEvent(cancel)' 
 assert 'SCROLL_STATE_TOUCH_SCROLL&&follow' in overlay and 'smoothScrollToPositionFromTop' in overlay
 assert 'Intent.ACTION_PROCESS_TEXT' in (java/'TextActions.java').read_text() and 'TextActions.lookup' in popup
 assert 'int vh=inlineVideoHeight(w,h)' in overlay
-assert 'relatedPanel.active(visible&&contentPage==0)' in overlay and 'commentsPanel.active(visible&&contentPage==1)' in overlay
+assert 'relatedPanel.active(visible&&contentPage==0)' in overlay and 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay
 assert 'animateMini(previous,tabTop)' in overlay and 'transcript.animate().translationY(0)' in overlay
 assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view}' in xp
 assert 'BottomNavigationView' in browse and 'new SwipePager(' not in browse and 'setOnItemSelectedListener' in browse
@@ -576,8 +576,8 @@ for name in ('PlatformVideoPanel','HistoryPanel','CommunityPanel'):
     assert 'new StreamList(' in (java/(name+'.java')).read_text()
 assert 'showSettings()' in general and 'dashboard.addView(shelf)' in general
 assert 'new Slider(' in general and 'new MaterialSwitch(' in general
-assert 'BottomSheetDialog' in browse and 'UiStyle.transition(content)' in browse
-assert 'ChipGroup' in overlay and 'layers.setSingleSelection(false)' in overlay
+assert 'setTitle("Nền tảng").setSingleChoiceItems' in browse and 'UiStyle.transition(content)' in browse
+assert 'transcriptHeader.addView(toggle,k' in overlay and 'transcriptLayers[k]=!transcriptLayers[k]' in overlay
 assert 'NativeMotion.enabled()' in (java/'UiStyle.java').read_text()
 print('PASS recycled streams, separate profile/settings, motion guard and independent transcript chips')
 
@@ -652,3 +652,12 @@ assert 'if(value!=null)e.value=value' in social
 assert 'case "subtitleTracks"' in overlay and 'subtitleTracks(PlayerMediaView media)' in (java/'BiliSource.java').read_text()
 assert 'Theme_Material_Light_Dialog_Alert' in dialogs
 print('PASS build 155 badge cache projection, social refresh retention, vertical selectors and CC track list')
+
+# Build 156: original caption availability distinct from ASR, new player sheets and scoped feed projections.
+assert 'validateTimeline(result,duration,progress)' in bili and 'Timeline API' in bili
+assert 'NONE_TTL=24*60*60*1000L' in status and 'microphone.setVisibility(asr?VISIBLE:GONE)' in badges
+assert 'stickyActions' in overlay and 'contentTabs.barVisible(false)' in overlay and 'sheetMode=SheetMode.PAGE' in overlay
+assert 'source.replies(id,selectedRoot,next,offset)' in (java/'CommunityPanel.java').read_text()
+assert 'authorChip(' in feed and 'selectedAuthor.equals(row.authorKey())' in feed
+assert 'searchHistory()' in xp and 'updateSearchVisibility()' in xp
+print('PASS build 156 API timeline, confirmed CC cache, separate sheets, reply threads and feed projections')

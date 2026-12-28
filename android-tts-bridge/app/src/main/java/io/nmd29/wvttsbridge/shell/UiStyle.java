@@ -80,7 +80,7 @@ public final class UiStyle {
     public static GradientDrawable rounded(Context c,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}
     public static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}
     public static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(ColorStateList.valueOf(dark(c)?0x3382d7ca:0x26146d63),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
-    public static final int COMPACT_GUTTER=8,COMPACT_NAV=64,COMPACT_TAB=40;
+    public static final int COMPACT_GUTTER=8,COMPACT_NAV=76,COMPACT_TAB=40;
     public static int text(Context c){return dark(c)?0xffe7e3e9:0xff24232a;}
     public static int secondary(Context c){return dark(c)?0xffbdb7c2:0xff625e69;}
     public static void avatar(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),100));v.setClipToOutline(true);}

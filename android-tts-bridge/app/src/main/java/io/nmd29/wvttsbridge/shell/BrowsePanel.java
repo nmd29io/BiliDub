@@ -99,13 +99,13 @@ public final class BrowsePanel {
     private void style(){
         gear.setVisibility(page==SETTINGS?View.VISIBLE:View.GONE);
         searchBar.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);
-        title.setText(page==EXPLORE?(webPlatform?"BiliDub · Web ▾":xPlatform?"X ▾":"Bilibili ▾"):page==HISTORY?(xPlatform?"Thư viện · X ▾":"Thư viện · Bilibili ▾"):page==FOLLOWING?(xPlatform?"Theo dõi · X ▾":"Theo dõi · Bilibili ▾"):labels[page]);
+        title.setText(page==EXPLORE&&webPlatform?"Web ▾":page==EXPLORE||page==HISTORY||page==FOLLOWING?(xPlatform?"X ▾":"Bilibili ▾"):"");
         title.setClickable(page==EXPLORE||page==HISTORY||page==FOLLOWING);title.setContentDescription(title.isClickable()?"Chọn nền tảng · "+(page==EXPLORE&&webPlatform?"Web":xPlatform?"X":"Bilibili"):labels[page]);
         syncingNav=true;
         try{navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);}finally{syncingNav=false;}
     }
     private boolean searchOpen(){return page==EXPLORE&&!webPlatform&&(xPlatform?xFeed!=null&&xFeed.searching():feed!=null&&feed.searching());}
-    private void searchChrome(){scrollingHeader.searchMode(searchOpen());if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);}
+    private void searchChrome(){navFrame.setVisibility(searchOpen()?View.GONE:View.VISIBLE);scrollingHeader.searchMode(searchOpen());if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);}
     private void scrollTop(){
         if(!searchOpen())scrollingHeader.reveal();
         if(page==EXPLORE){if(webPlatform&&webFeed!=null)webFeed.scrollTop();else if(xPlatform&&xFeed!=null)xFeed.scrollTop();else if(!xPlatform&&feed!=null)feed.scrollTop();}
@@ -173,21 +173,7 @@ public final class BrowsePanel {
     private void choosePlatform(){
         boolean explore=page==EXPLORE;
         String[] platforms=explore?new String[]{"Bilibili","X · video","Web · RSS / HTML"}:new String[]{"Bilibili","X · video"};
-        Context c=UiStyle.material(a);
-        com.google.android.material.bottomsheet.BottomSheetDialog dialog=new com.google.android.material.bottomsheet.BottomSheetDialog(c);
-        LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20),dp(22),dp(20),dp(24));
-        TextView heading=new TextView(c);heading.setText("Nền tảng");heading.setTextSize(23);heading.setPadding(dp(10),0,0,dp(14));box.addView(heading);
-        int selected=selectedPlatform();
-        for(int i=0;i<platforms.length;i++){
-            final int index=i;
-            com.google.android.material.radiobutton.MaterialRadioButton option=new com.google.android.material.radiobutton.MaterialRadioButton(c);
-            option.setText(platforms[i]);option.setTextSize(17);option.setMinHeight(dp(56));option.setChecked(i==selected);
-            box.addView(option);option.setOnClickListener(v->{
-            dialog.dismiss();applyPlatform(index);
-            });
-        }
-        dialog.setContentView(box);UiStyle.show(a,dialog);
+        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(a).setTitle("Nền tảng").setSingleChoiceItems(platforms,selectedPlatform(),(d,i)->{d.dismiss();applyPlatform(i);}).setNegativeButton("Đóng",null).show();
     }
     private void linkDialog(){
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(20),dp(4),dp(20),0);

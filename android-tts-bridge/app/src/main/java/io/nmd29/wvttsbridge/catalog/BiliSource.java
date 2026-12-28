@@ -250,6 +250,9 @@ public final class BiliSource implements AutoCloseable {
         if(wbiKey.isEmpty())wbiKey=BiliWbi.key(rawJson(BiliLogin.NAV,1024*1024));
         return BiliCommunity.channelPage(rawJson(BiliWbi.sign(url,wbiKey,System.currentTimeMillis()/1000),2*1024*1024),page,mid);
     }
+    public BiliCommunity.Comments replies(String aid,String root,int page)throws Exception{
+        return BiliCommunity.replyPage(rawJson(BiliCommunity.replies(aid,root,page),2*1024*1024),aid,root,page);
+    }
     public BiliCommunity.Comments comments(String aid,int page,String cursor,boolean newest)throws Exception{
         boolean loggedIn=!credential().isEmpty();
         return BiliCommunity.commentPage(rawJson(BiliCommunity.comments(aid,page,cursor,loggedIn,newest),2*1024*1024),aid,page,cursor,loggedIn);
@@ -359,6 +362,19 @@ public final class BiliSource implements AutoCloseable {
     private static JSONObject playData(Fetcher fetch,String path,boolean pgc,int qn)throws Exception{
         return playExact(fetch,path,pgc,qn,false);
     }
+    /** Compare known API timeline fields; absent fields are not evidence of a mismatch. */
+    static void validateTimeline(JSONObject result,double expected,Consumer<String> progress)throws IOException{
+        double play=result.has("timelength")?result.optDouble("timelength",Double.NaN)/1000:Double.NaN;
+        JSONObject dash=result.optJSONObject("dash");double dashSeconds=dash!=null&&dash.has("duration")?dash.optDouble("duration",Double.NaN):Double.NaN;
+        JSONArray durl=result.optJSONArray("durl");double segment=Double.NaN;
+        if(dash==null&&durl!=null&&durl.length()==1&&durl.optJSONObject(0)!=null&&durl.optJSONObject(0).has("length"))
+            segment=durl.optJSONObject(0).optDouble("length",Double.NaN)/1000;
+        progress.accept(String.format(Locale.ROOT,"Timeline API · CID %.2fs · playurl %s · DASH %s · DURL %s",expected,timelineValue(play),timelineValue(dashSeconds),timelineValue(segment)));
+        if(result.has("timelength")&&(!Double.isFinite(play)||play<=0))throw new IOException("Thời lượng playurl không hợp lệ");
+        for(double seconds:new double[]{play,dashSeconds,segment})if(Double.isFinite(seconds)&&seconds>0&&Math.abs(seconds-expected)>3)
+            throw new IOException(String.format(Locale.ROOT,"Luồng API %.2fs không khớp CID %.2fs",seconds,expected));
+    }
+    private static String timelineValue(double seconds){return Double.isFinite(seconds)&&seconds>0?String.format(Locale.ROOT,"%.2fs",seconds):"—";}
     /** User-requested quality menu refresh, never called after a playback failure. */
     public JSONObject refreshMedia(NativeMedia media,int preference)throws Exception{
         int qn=StreamQuality.requestQn(preference);
@@ -366,8 +382,7 @@ public final class BiliSource implements AutoCloseable {
         String path=pgc?"player/web/playurl?ep_id="+media.route.substring("/bangumi/play/ep".length())+"&avid="+media.aid+"&cid="+media.cid:"player/wbi/playurl?bvid="+media.bvid+"&cid="+media.cid;
         JSONObject d=playExact(this::json,path,pgc,qn,false);
         if(d.optBoolean("is_drm")||d.optInt("is_drm",0)==1||d.optBoolean("is_preview")||d.optInt("is_preview",0)==1)throw new IOException("Luồng không khả dụng");
-        double actual=d.optDouble("timelength",media.duration*1000)/1000;
-        if(!media.matches(actual))throw new IOException("Luồng không khớp thời lượng");
+        validateTimeline(d,media.duration,x->{});
         return chooseMedia(d,qn);
     }
     public JSONObject resolve(String share,Consumer<String> progress)throws Exception{
@@ -438,8 +453,7 @@ public final class BiliSource implements AutoCloseable {
         JSONObject result=playData(fetch,"player/web/playurl?ep_id="+ep+"&avid="+aid+"&cid="+cid,true,qn);
         if(result.optBoolean("is_drm")||result.optInt("is_drm",0)==1)throw new IOException("Tập có DRM · không hỗ trợ phát");
         if(result.optBoolean("is_preview")||result.optInt("is_preview",0)==1)throw new IOException("Tập chỉ có bản xem thử hoặc cần quyền xem");
-        double actual=result.optDouble("timelength",duration*1000)/1000.0;
-        if(!Double.isFinite(actual)||Math.abs(actual-duration)>3)throw new IOException("Luồng Bangumi không khớp thời lượng tập (có thể chỉ là bản xem thử)");
+        validateTimeline(result,duration,progress);
         JSONObject media=chooseMedia(result,qn);
         return mediaPayload("/bangumi/play/ep"+ep,meta,media);
     }
@@ -464,12 +478,14 @@ public final class BiliSource implements AutoCloseable {
         JSONObject meta=emptyMeta(bvid,aid,cid,v.part,duration,title).put("cover",BiliFeed.cover(info.optString("pic","")));
         JSONObject dim=page.optJSONObject("dimension");if(dim==null)dim=info.optJSONObject("dimension");
         if(dim!=null){int w=dim.optInt("width"),h=dim.optInt("height");if(w>0&&h>0)meta.put("portraitVideo",h>w);}
-        JSONObject owner=info.optJSONObject("owner");if(owner!=null){String mid=owner.optString("mid");if(mid.matches("[1-9][0-9]{0,19}"))meta.put("ownerMid",mid);meta.put("ownerAvatar",BiliFeed.cover(owner.optString("face")));}
+        JSONObject owner=info.optJSONObject("owner");if(owner!=null){meta.put("author",TitleRef.normalize(owner.optString("name","")));String mid=owner.optString("mid");if(mid.matches("[1-9][0-9]{0,19}"))meta.put("ownerMid",mid);meta.put("ownerAvatar",BiliFeed.cover(owner.optString("face")));}
+        JSONObject stats=info.optJSONObject("stat");if(stats!=null)meta.put("views",stats.optLong("view",-1)).put("likes",stats.optLong("like",-1)).put("replies",stats.optLong("reply",-1));meta.put("published",info.optLong("pubdate",0));
         try{SeriesInfo.video(meta,info,pages,bvid);}catch(org.json.JSONException ignored){}
         early.accept(subtitleIdentity("/video/"+bvid+"/?p="+v.part,meta));
         progress.accept("Đang lấy video/audio · "+bvid+" · P"+v.part);
         JSONObject result=playData(fetch,"player/wbi/playurl?bvid="+bvid+"&cid="+cid,false,qn);
         if(result.optBoolean("is_drm")||result.optInt("is_drm",0)==1||result.optBoolean("is_preview")||result.optInt("is_preview",0)==1)throw new IOException("Luồng không khả dụng");
+        validateTimeline(result,duration,progress);
         JSONObject media=chooseMedia(result,qn);
         return mediaPayload("/video/"+bvid+"/?p="+v.part,meta,media);
     }
@@ -546,16 +562,18 @@ public final class BiliSource implements AutoCloseable {
         String scope=BiliAccountStore.feedScope(accountContext);
         SubtitleCache cache=new SubtitleCache(new java.io.File(accountContext.getCacheDir(),"raw-subtitles"));
         int limit=SubtitleCache.limit(new AndroidPreferenceStore(accountContext).get(PreferenceStore.SUBTITLE_CACHE_MB));
-        long epoch=cache.epoch();
+        long epoch=cache.epoch();long statusEpoch=FeedCache.epoch();
+        TrackInfo info=new TrackInfo(media.getJSONObject("metadata"),media.getString("route"));
+        SubtitleStatus.Record known=SubtitleStatus.read(accountContext,scope,info.bvid,info.aid,info.cid,info.part);
         JSONObject hit=cache.read(media,scope,limit);
-        if(hit!=null){progress.accept("Phụ đề cache · "+hit.getString("source")+" · "+hit.getJSONArray("cues").length()+" cue");return hit;}
+        if(hit!=null){if(!closed&&(known==null||known.state!=BiliSubtitle.Availability.HAS))SubtitleStatus.save(accountContext,scope,info,new BiliSubtitle.Availability(BiliSubtitle.Availability.HAS,"",Collections.emptyList()),statusEpoch);progress.accept("Phụ đề cache · "+hit.getString("source")+" · "+hit.getJSONArray("cues").length()+" cue");return hit;}
         progress.accept("Phụ đề cache · miss");
         subtitleDeadline=android.os.SystemClock.elapsedRealtime()+BiliSubtitle.NETWORK_BUDGET_MS;
-        TrackInfo info=new TrackInfo(media.getJSONObject("metadata"),media.getString("route"));
-        SubtitleStatus.Record known=media.getString("route").startsWith("/video/")?SubtitleStatus.read(accountContext,scope,info.bvid,info.aid,info.cid,info.part):null;
         BiliSubtitle.Availability hint=known==null?null:known.playbackHint();
         JSONObject result=BiliSubtitle.resolve(media,this::subtitleJson,progress,key,hint);
         if(!closed&&scope.equals(BiliAccountStore.feedScope(accountContext))){
+            int state="none".equals(result.getString("source"))?BiliSubtitle.Availability.NONE:BiliSubtitle.Availability.HAS;
+            if(known==null||known.state!=state||state==BiliSubtitle.Availability.HAS&&hint==null)SubtitleStatus.save(accountContext,scope,info,new BiliSubtitle.Availability(state,"",Collections.emptyList()),statusEpoch);
             int current=SubtitleCache.limit(new AndroidPreferenceStore(accountContext).get(PreferenceStore.SUBTITLE_CACHE_MB));
             if(cache.write(result,scope,current,epoch))progress.accept("Phụ đề cache · đã lưu");
         }

@@ -6,7 +6,7 @@ import android.widget.Button;
 
 /** Lightweight, resolution-independent native Android icons without external dependencies. */
 public final class PlayerIconButton extends Button {
-    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19, HEADPHONES=20, HEART=21, BOOKMARK=22, USER_ADD=23, USER_CHECK=24;
+    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19, HEADPHONES=20, HEART=21, BOOKMARK=22, USER_ADD=23, USER_CHECK=24, UP=25, COMMENTS=26, THUMB_UP=27;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private int icon;private boolean crossed,busy,filled;
     public void filled(boolean value){if(filled!=value){filled=value;invalidate();}}
@@ -57,6 +57,9 @@ public final class PlayerIconButton extends Button {
                 path(c,3,9,9,9,9,3);path(c,21,9,15,9,15,3);path(c,15,21,15,15,21,15);path(c,9,21,9,15,3,15);break;
             case TRANSCRIPT:
                 c.drawRoundRect(4,2.5f,20,21.5f,2,2,paint);line(c,8,7,16,7);line(c,8,11,16,11);line(c,8,15,16,15);line(c,8,18,13,18);break;
+            case UP:path(c,5,13,12,6,19,13);line(c,12,6,12,21);break;
+            case COMMENTS:path(c,3,3,21,3,21,17,10,17,5,22,5,17,3,17,3,3);line(c,7,8,17,8);line(c,7,12,15,12);break;
+            case THUMB_UP:if(filled)paint.setStyle(Paint.Style.FILL);path(c,8,10,12,3,15,4,15,10,21,10,22,12,19,21,8,21,8,10);c.drawRoundRect(2,10,6,21,1,1,paint);break;
             case DOWN: path(c,5,9,12,16,19,9);break;
             case SETTINGS:
                 c.drawCircle(12,12,7,paint);c.drawCircle(12,12,2.7f,paint);

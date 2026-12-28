@@ -52,9 +52,9 @@ public final class XMetadata {
             .put("cues",new JSONArray()).put("media",new JSONObject().put("video",mp4(url)).put("qn",0)).put("subtitlePending",false);
     }
     public static final class Entry {
-        public final String url,title,author,cover;public final double duration;
+        public final String url,title,author,cover,authorHandle,avatar;public final double duration;
         public Entry(String id,int part,JSONObject metadata)throws Exception{
-            url="https://x.com/i/status/"+id+"/video/"+part;title=metadata.getString("title");author=metadata.getString("author");duration=metadata.getDouble("duration");cover=XMetadata.cover(metadata.optString("cover"));
+            url="https://x.com/i/status/"+id+"/video/"+part;title=metadata.getString("title");author=metadata.getString("author");duration=metadata.getDouble("duration");cover=XMetadata.cover(metadata.optString("cover"));authorHandle=metadata.optString("xHandle");avatar=XMetadata.cover(metadata.optString("xAvatar"));
         }
         public String label(){long seconds=(long)duration;return title+"\n"+author+" · "+(seconds<3600?String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60):String.format(Locale.ROOT,"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60));}
     }

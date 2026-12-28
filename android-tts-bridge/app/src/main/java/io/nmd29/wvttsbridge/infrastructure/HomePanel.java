@@ -163,7 +163,7 @@ public final class HomePanel {
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(66));row.setPadding(dp(12),dp(10),dp(12),dp(10));
         LinearLayout info=column();TextView name=new TextView(a);name.setText(label);name.setTextSize(17);info.addView(name);
         TextView summary=new TextView(a);summary.setText(description);summary.setTextSize(13);summary.setAlpha(.78f);summary.setPadding(0,dp(3),0,0);summary.setMaxLines(2);info.addView(summary);
-        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));chevron(row);clickable(row,action);row.setBackground(UiStyle.ripple(a,UiStyle.surface(a),16));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);menu.addView(row,lp);return summary;
+        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));chevron(row);clickable(row,action);row.setBackground(UiStyle.ripple(a,android.graphics.Color.TRANSPARENT,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);menu.addView(row,lp);View divider=new View(a);divider.setBackgroundColor(UiStyle.surface(a));menu.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));return summary;
     }
     private TextView group(String name,String description){
         LinearLayout page=column();page.setVisibility(View.GONE);body.addView(page);

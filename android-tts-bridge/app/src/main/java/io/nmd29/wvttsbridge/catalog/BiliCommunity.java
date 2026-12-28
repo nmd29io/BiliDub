@@ -50,6 +50,19 @@ final class BiliCommunity {
         else b.addQueryParameter("mode",newest?"2":"3").addQueryParameter("pagination_str",new JSONObject().put("offset",cursor).toString());
         return b.build();
     }
+    static HttpUrl replies(String aid,String root,int page){
+        if(page<1||page>100)throw new IllegalArgumentException("Trang trả lời không hợp lệ");
+        return api("/x/v2/reply/reply").addQueryParameter("oid",mid(aid)).addQueryParameter("type","1").addQueryParameter("root",mid(root)).addQueryParameter("pn",""+page).addQueryParameter("ps","20").build();
+    }
+    static Comments replyPage(JSONObject response,String aid,String root,int page)throws Exception{
+        JSONObject d=data(response,"Câu trả lời"),parent=d.optJSONObject("root");
+        if(parent==null||!root.equals(parent.optString("rpid"))||!aid.equals(parent.optString("oid",aid)))throw new IOException("Gốc bình luận không khớp");
+        JSONArray a=d.optJSONArray("replies"),valid=new JSONArray();
+        if(a!=null)for(int i=0;i<Math.min(100,a.length());i++){JSONObject o=a.optJSONObject(i);if(o!=null&&root.equals(o.optString("root",root)))valid.put(o);}
+        ArrayList<Comment> result=new ArrayList<>();append(result,new HashSet<>(),valid,aid);
+        JSONObject paging=d.optJSONObject("page");long count=paging==null?-1:paging.optLong("count",-1);
+        return new Comments(result,page<100&&a!=null&&a.length()>0&&(count<0?a.length()>=20:page*20L<count),"");
+    }
     static BiliFeed.Page channelPage(JSONObject root,int page,String owner)throws Exception{
         JSONObject d=data(root,"Video của kênh"),list=d.optJSONObject("list");
         JSONArray a=list==null?null:list.optJSONArray("vlist");

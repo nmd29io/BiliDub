@@ -9,5 +9,8 @@ public interface VideoListItem extends TitleRef {
     String url();
     String cover();
     default boolean webCover(){return false;}
+    default String authorKey(){return "";}
+    default String authorName(){return "";}
+    default String authorAvatar(){return "";}
     default String handle(){return "";}
 }

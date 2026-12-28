@@ -8,9 +8,19 @@ import android.app.AlertDialog;
 /** Track native dialogs owned by the single player Activity without replacing caller listeners. */
 public final class PlayerDialogs {
     public static final class Builder extends AlertDialog.Builder {
-        private final Activity owner;
+        private final Activity owner;private boolean selection;
         public Builder(Activity owner){super(owner,io.nmd29.wvttsbridge.shell.UiStyle.dark(owner)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert);this.owner=owner;}
-        @Override public AlertDialog show(){AlertDialog dialog=create();PlayerDialogs.show(owner,dialog);return dialog;}
+        @Override public Builder setItems(CharSequence[] items,android.content.DialogInterface.OnClickListener listener){selection=true;super.setItems(items,listener);return this;}
+        @Override public Builder setSingleChoiceItems(CharSequence[] items,int checked,android.content.DialogInterface.OnClickListener listener){selection=true;super.setSingleChoiceItems(items,checked,listener);return this;}
+        @Override public Builder setMultiChoiceItems(CharSequence[] items,boolean[] checked,android.content.DialogInterface.OnMultiChoiceClickListener listener){selection=true;super.setMultiChoiceItems(items,checked,listener);return this;}
+        @Override public AlertDialog show(){
+            AlertDialog dialog=create();if(!PlayerDialogs.show(owner,dialog))return dialog;
+            if(selection&&dialog.getWindow()!=null){
+                android.view.Window w=dialog.getWindow();w.setGravity(android.view.Gravity.BOTTOM);w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                w.setBackgroundDrawable(io.nmd29.wvttsbridge.shell.UiStyle.rounded(owner,io.nmd29.wvttsbridge.shell.UiStyle.bg(owner),20));
+            }
+            return dialog;
+        }
     }
     public static void quickSwitch(android.view.View control,java.util.function.IntConsumer switchBy){
         final float threshold=28*control.getResources().getDisplayMetrics().density;

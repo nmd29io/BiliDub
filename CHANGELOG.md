@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.16 (build 156)
+
+- Validate reported Bilibili playurl/DASH/DURL duration against the selected CID; keep the MPV duration guard.
+- Persist confirmed supported caption availability (including NONE for 24h), separate original CC and ASR thumbnail badges, suppress automatic ASR after an unverified caption error.
+- Player information list with separate title-draggable comment, transcript and episode sheets, sticky quick actions, compact transcript toolbar and top control gradient.
+- Reply threads for Bilibili and X, icon list refresh, platform-only header, retained author filters for loaded following-feed items, local search history, and consistent bottom-anchored selection dialogs.
+
 ## 0.13.15 (build 155)
 
 - Retain last confirmed thumbnail subtitle/translation and interaction state during refresh; gray crossed CC for confirmed absence of supported original captions.

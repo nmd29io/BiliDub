@@ -8,14 +8,14 @@ import android.widget.LinearLayout;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 import io.nmd29.wvttsbridge.subtitle_asr.SubtitleStatus;
 
-/** Two independent cache-backed thumbnail status icons, with recycled-view fencing. */
+/** Independent cache-backed thumbnail status icons, with recycled-view fencing. */
 public final class SubtitleBadge extends LinearLayout {
-    private final PlayerIconButton source,translation;
+    private final PlayerIconButton source,microphone,translation;
     private long request;private String key="";
     public SubtitleBadge(Context context){
         super(context);setGravity(Gravity.CENTER_VERTICAL);setBackground(UiStyle.rounded(context,0xc924292e,4));
-        source=icon(PlayerIconButton.CAPTIONS);translation=icon(PlayerIconButton.TRANSLATE);
-        addView(source,new LayoutParams(dp(24),dp(23)));addView(translation,new LayoutParams(dp(24),dp(23)));setVisibility(GONE);
+        source=icon(PlayerIconButton.CAPTIONS);microphone=icon(PlayerIconButton.MIC);translation=icon(PlayerIconButton.TRANSLATE);
+        addView(source,new LayoutParams(dp(24),dp(23)));addView(microphone,new LayoutParams(dp(24),dp(23)));addView(translation,new LayoutParams(dp(24),dp(23)));setVisibility(GONE);
     }
     private int dp(int value){return UiStyle.dp(getContext(),value);}
     private PlayerIconButton icon(int glyph){
@@ -33,9 +33,9 @@ public final class SubtitleBadge extends LinearLayout {
     }
     private void apply(int flags){
         boolean cc=(flags&SubtitleStatus.CC)!=0,asr=(flags&SubtitleStatus.MIC)!=0,translated=(flags&SubtitleStatus.TRANSLATED)!=0;
-        boolean none=(flags&SubtitleStatus.NO_CC)!=0&&!cc&&!asr;
-        source.icon(cc||none?PlayerIconButton.CAPTIONS:PlayerIconButton.MIC);source.crossed(none);source.setTextColor(none?0xffa0a0a0:Color.WHITE);source.setVisibility(cc||asr||none?VISIBLE:GONE);
+        boolean none=(flags&SubtitleStatus.NO_CC)!=0&&!cc;
+        source.icon(PlayerIconButton.CAPTIONS);source.crossed(none);source.setTextColor(none?0xffa0a0a0:Color.WHITE);source.setVisibility(cc||none?VISIBLE:GONE);microphone.setVisibility(asr?VISIBLE:GONE);
         translation.setVisibility(translated?VISIBLE:GONE);setVisibility(flags==0?GONE:VISIBLE);
-        setContentDescription((cc?"Có phụ đề gốc":asr?"Có phụ đề ASR":none?"Không có phụ đề vi/zh":"")+(translated?(cc||asr||none?" · ":"")+"Có bản dịch phụ đề trong cache":""));
+        setContentDescription((cc?"Có phụ đề gốc":none?"Không có phụ đề vi/zh":"")+(asr?(cc||none?" · ":"")+"Có phụ đề ASR":"")+(translated?(cc||asr||none?" · ":"")+"Có bản dịch phụ đề trong cache":""));
     }
 }

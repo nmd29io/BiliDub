@@ -544,3 +544,6 @@ subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.narration.CueContext
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.narration.Settings
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.playback.VideoId
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.shell.AppEvents
+catalog/ExplorePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
+catalog/MediaSourceResolver.java -> io.nmd29.wvttsbridge.subtitle_asr.SubtitleStatus
+catalog/PlatformVideoPanel.java -> io.nmd29.wvttsbridge.history_storage.CoverLoader

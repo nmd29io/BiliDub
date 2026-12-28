@@ -6,7 +6,7 @@ import java.util.Map;
 /** Bounded process-local confirmed state, keyed by platform, account and entity.
  * All callers are on the main thread; begin/finish form a single-flight operation. */
 final class SocialRepository {
-    private static final long TTL=120_000;
+    private static final long TTL=900_000;
     private static final int MAX=512;
     private static final long RETRY=15_000;
     private static final Map<String,Entry> entries=new LinkedHashMap<>(32,.75f,true);

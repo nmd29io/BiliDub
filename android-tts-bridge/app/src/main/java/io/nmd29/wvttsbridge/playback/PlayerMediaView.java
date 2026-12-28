@@ -24,6 +24,8 @@ public interface PlayerMediaView extends TitleRef {
     SeriesInfo series();
     double duration();
     boolean hasSubtitles();
+    /** Original catalogue status: 0 unknown, 1 present, 2 confirmed absent. */
+    default int originalSubtitleState(){return 0;}
     boolean subtitlePending();
     default boolean asrProcessing(){return false;}
     default double[] asrWindow(){return new double[0];}
