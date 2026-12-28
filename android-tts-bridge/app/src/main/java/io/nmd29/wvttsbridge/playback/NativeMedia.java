@@ -52,6 +52,11 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     public volatile String subtitleError="";
     public String subtitleLabel(){return !subtitleError.isEmpty()?subtitleError:!asrStage.isEmpty()?asrStage:subtitlePending?"Đang tải phụ đề…":hasSubtitles?"":originalSubtitleState==0?"Chưa xác minh CC":"Không có phụ đề";}
     public volatile int originalSubtitleState;
+    // A failed lookup permits configured ASR for this session, never a negative CC cache entry.
+    public volatile boolean autoCcLookupFailed;
+    public boolean canFallbackToAsr(){
+        return !isX&&!isWeb&&!hasSubtitles&&!switchingSubtitle&&selectedSubtitleChoice.isEmpty()&&autoCcLookupFailed;
+    }
     public int originalSubtitleState(){return originalSubtitleState;}
     public volatile double duration;
     public String historyScope(){return historyScope;}

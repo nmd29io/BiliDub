@@ -366,7 +366,7 @@ public final class BiliSource implements AutoCloseable {
     }
     static String qualityParams(int q,boolean mp4){
         if(q<1||q>127)throw new IllegalArgumentException("Chất lượng không hợp lệ");
-        return "&qn="+q+"&fnver=0&fnval="+(mp4?0:16)+"&fourk="+(q>=120?1:0);
+        return "&qn="+q+"&fnver=0&fnval="+(mp4?1:16)+"&fourk="+(q>=120?1:0);
     }
     private static JSONObject playExact(Fetcher fetch,String path,boolean pgc,int qn,boolean mp4)throws Exception{
         String params=path+qualityParams(qn,mp4);
@@ -426,7 +426,10 @@ public final class BiliSource implements AutoCloseable {
         return known;
     }
     private static JSONObject playRecovery(Fetcher fetch,String bvid,String aid,String cid,int qn,double duration,Consumer<String> progress)throws Exception{
-        JSONObject result=playExact(fetch,exactVideoPath(bvid,aid,cid),false,qn,false);
+        return playRecovery(fetch,bvid,aid,cid,qn,duration,progress,null,false);
+    }
+    static JSONObject playRecovery(Fetcher fetch,String bvid,String aid,String cid,int qn,double duration,Consumer<String> progress,StreamQuality failed,boolean mp4)throws Exception{
+        JSONObject result=playExact(fetch,exactVideoPath(bvid,aid,cid),false,qn,mp4);
         requirePlayable(result);
         // Some responses also return identifiers; reject a contradictory explicit identity.
         for(String field:new String[]{"bvid","aid","avid","cid"}){
@@ -434,6 +437,22 @@ public final class BiliSource implements AutoCloseable {
             if(result.has(field)&&!result.isNull(field)&&!expected.equals(result.optString(field)))throw new IOException("Luồng API trả về sai ID video");
         }
         if(!validateTimeline(result,duration,progress))throw new IOException("Luồng phục hồi thiếu bằng chứng thời lượng");
+        JSONObject dash=result.optJSONObject("dash");
+        if(failed!=null&&dash!=null){
+            if(mp4)throw new IOException("Không có MP4 thay thế");
+            JSONArray videos=dash.getJSONArray("video"),eligible=new JSONArray();
+            for(int i=0;i<videos.length();i++){
+                JSONObject v=videos.optJSONObject(i);
+                if(v==null||quality(v)==failed.qn&&failed.codec.equals(v.optString("codecs")))continue;
+                try{if(!failed.video.equals(stream(v)))eligible.put(v);}catch(Exception ignored){continue;}
+            }
+            dash.put("video",eligible);
+            try{return chooseMedia(result,qn);}
+            catch(IOException unavailable){
+                if(failed.audio.isEmpty())throw unavailable;
+                return playRecovery(fetch,bvid,aid,cid,qn,duration,progress,failed,true);
+            }
+        }
         return chooseMedia(result,qn);
     }
     private static String timelineValue(double seconds){return Double.isFinite(seconds)&&seconds>0?String.format(Locale.ROOT,"%.2fs",seconds):"—";}
@@ -450,9 +469,9 @@ public final class BiliSource implements AutoCloseable {
         }
     }
     /** MPV startup mismatch: request a fresh stream for the already verified identity. */
-    public JSONObject refreshTimelineMedia(NativeMedia media,int preference)throws Exception{
+    public JSONObject refreshTimelineMedia(NativeMedia media,int preference,StreamQuality failed,boolean mp4)throws Exception{
         if(media.route.startsWith("/bangumi/"))return refreshMedia(media,preference);
-        return playRecovery(this::json,media.bvid,media.aid,media.cid,StreamQuality.requestQn(preference),media.duration,BridgeLog::add);
+        return playRecovery(this::json,media.bvid,media.aid,media.cid,StreamQuality.requestQn(preference),media.duration,BridgeLog::add,failed,mp4);
     }
     public JSONObject resolve(String share,Consumer<String> progress)throws Exception{
         JSONObject media=resolveMedia(share,progress);return resolveSubtitles(media,progress);

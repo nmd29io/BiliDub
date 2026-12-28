@@ -280,7 +280,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     private volatile java.util.List<StreamQuality> qualities;
     private volatile StreamQuality selected;
     private volatile boolean changingQuality,qualityRequest;
-    private boolean timelineRetried,timelineRefreshPending;
+    private boolean timelineRetried,timelineRefreshPending,progressiveTried;
     private volatile int qualityPreference=StreamQuality.AUTO;
     private int apiQuality;
     private StreamQuality rollbackQuality,loadingQuality;
@@ -573,16 +573,19 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         openMpv();if(!loadStartup(selected))fail("MPV · không mở được nguồn");
     }
     private boolean retryTimeline(){
-        if(timelineRetried||media.isWeb||media.isX||started||startupExpired()||accessDenied())return false;
-        timelineRetried=true;timelineRefreshPending=true;
+        boolean pgc=media.route.startsWith("/bangumi/");
+        if(progressiveTried||timelineRetried&&(pgc||selected.audio.isEmpty())||media.isWeb||media.isX||started||startupExpired()||accessDenied())return false;
+        final StreamQuality rejected=selected;
+        final boolean mp4=timelineRetried;
+        progressiveTried=mp4;timelineRetried=true;timelineRefreshPending=true;
         StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);
         final int pref=qualityPreference;
-        BridgeLog.add("MPV · timeline nguồn thiếu · yêu cầu lại playurl một lần");
+        BridgeLog.add("MPV · lệch timeline · "+rejected.label()+" "+rejected.codec+" · "+(mp4?"thử MP4":"tìm luồng thay thế"));
         emit(l->l.loading(playbackLabel(),"Đang lấy lại nguồn video đầy đủ…"));
         try{qualityWorker.execute(()->{
             try(BiliSource source=new BiliSource(app,trace)){
                 qualityRefresh=source;if(closed||closing)return;
-                JSONObject response=source.refreshTimelineMedia(media,pref);List<StreamQuality> fresh=StreamQuality.read(response);
+                JSONObject response=source.refreshTimelineMedia(media,pref,rejected,mp4);List<StreamQuality> fresh=StreamQuality.read(response);
                 StreamQuality candidate=StreamQuality.exact(fresh,response.optInt("qn",0));if(candidate==null)throw new IOException("Nguồn không khả dụng");
                 submit(()->{timelineRefreshPending=false;if(closed||closing||failed)return;qualities=fresh;media.refreshedAudio(candidate);PlaybackService.refreshAsr();if(!loadStartup(candidate))fail("MPV · không mở lại được nguồn đầy đủ");});
             }catch(Exception e){submit(()->{timelineRefreshPending=false;if(!closed&&!closing&&!failed)fail("MPV · không lấy được nguồn đúng timeline");});}
@@ -660,7 +663,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
                     }
                     return;
                 }
-                if(!media.matches(duration)){if(retryTimeline())return;fail(String.format(Locale.ROOT,"MPV · thời lượng luồng %.2fs không khớp metadata %.2fs",duration,media.duration));return;}
+                if(!media.matches(duration)){BridgeLog.add(String.format(Locale.ROOT,"MPV · P%d · CID %s · luồng %.2fs · metadata %.2fs",media.videoId.part,media.cid,duration,media.duration));if(retryTimeline())return;fail(String.format(Locale.ROOT,"MPV · thời lượng luồng %.2fs không khớp metadata %.2fs",duration,media.duration));return;}
                 if(media.isWeb){if(!playback.adoptWebDuration(id,duration)){fail("MPV · timeline web không hợp lệ");return;}PlaybackService.webTimelineReady(media);}
                 // A paused video-only DASH file may expose duration before time-pos. Audio is attached first.
                 verified=true;

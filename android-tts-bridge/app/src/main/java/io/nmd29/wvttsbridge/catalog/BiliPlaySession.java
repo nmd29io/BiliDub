@@ -65,6 +65,7 @@ public final class BiliPlaySession {
         b.setQueryParameter("qn",Integer.toString(qn)).setQueryParameter("fourk",qn>=120?"1":"0");
         if(!pgc){
             webParams(b);
+            if("1".equals(input.queryParameter("fnval")))b.setQueryParameter("fnval","1").setQueryParameter("fourk","0");
             // Exact-identity recovery uses the same signed WBI endpoint and rights,
             // but a normal playback query rather than the preload profile.
             if(input.queryParameter("avid")!=null&&input.queryParameter("bvid")!=null)

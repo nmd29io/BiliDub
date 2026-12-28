@@ -29,6 +29,12 @@ class BiliPlaySessionTest {
             return streams(false);
         },logs::add);
         ok(valid.get(VIDEO,4096).getJSONObject("data").getJSONObject("dash").getJSONArray("video").length()==4,"HD retained");
+        BiliPlaySession mp4=new BiliPlaySession(COOKIE,(u,max,c,ref)->{
+            if(u.equals(BiliLogin.NAV))return nav(true);
+            ok("1".equals(u.queryParameter("fnval"))&&u.queryParameter("w_rid")!=null,"signed MP4 request survives web defaults");
+            return streams(false);
+        },logs::add);
+        mp4.get(VIDEO.newBuilder().setQueryParameter("fnval","1").build(),4096);
         valid.get(VIDEO,4096);ok(navs[0]==1&&plays[0]==2,"one nav per resolution");
         for(String saved:new String[]{"",COOKIE}){
             BiliPlaySession guest=new BiliPlaySession(saved,(u,max,c,ref)->{

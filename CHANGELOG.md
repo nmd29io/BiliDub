@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.23 · Build 163
+- Auto uses configured ASR after CC lookup failure without recording CC absence.
+- Retry mismatched MPV video with an alternate DASH representation and bounded signed MP4 recovery. Preserve CID checks and validate known ASR audio duration.
+
 ## 0.13.22 · Build 162
 - Migrate existing ASR recognition windows and thumbnails' media markers into bounded private persistent storage, preserving keys and explicit clear behavior.
 - Recover CC badge from validated raw subtitle cache; render saved ASR and CC independently, show saved translation even without native CC, and refresh badge identity on history/tab changes.

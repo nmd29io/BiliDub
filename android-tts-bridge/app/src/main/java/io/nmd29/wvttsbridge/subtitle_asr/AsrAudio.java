@@ -15,6 +15,7 @@ final class AsrAudio implements AutoCloseable {
     private MediaExtractor extractor=new MediaExtractor();
     private final NativeMedia media;private final java.util.function.Consumer<AsrHttpDataSource> onRange;private int segmentIndex=-1;
     private final java.util.List<NativeMedia.Segment> segments;
+    private final boolean separateAudio;
     private MediaCodec decoder;
     private AsrHttpDataSource range;
     static final class Failure extends IOException {Failure(String label,Throwable e){super(label,e);}}
@@ -34,6 +35,7 @@ final class AsrAudio implements AutoCloseable {
         this.media=media;this.onRange=onRange;
         io.nmd29.wvttsbridge.playback.StreamQuality refreshed=media.refreshedAudio();segments=refreshed==null?media.segments:refreshed.segments;
         String audio=refreshed==null?media.audio:refreshed.audio,video=refreshed==null?media.video:refreshed.video;
+        separateAudio=!audio.isEmpty();
         if(segments.isEmpty())open(audio.isEmpty()?video:audio);
     }
     private void open(String url)throws Exception{
@@ -45,7 +47,7 @@ final class AsrAudio implements AutoCloseable {
             if(!media.isX&&!media.isWeb){
                 stage="HTTP Range";range=new AsrHttpDataSource(url);onRange.accept(range);range.getSize();
                 stage="MediaExtractor sau HTTP 206";extractor.setDataSource(range);range.check();
-                BridgeLog.add("ASR · Bilibili Range 206 · "+(media.audio.isEmpty()?"audio trong video":"audio riêng"));
+                BridgeLog.add("ASR · Bilibili Range 206 · "+(separateAudio?"audio riêng":"audio trong video"));
             }else extractor.setDataSource(url,headers);
             stage="track audio";
             MediaFormat format=null;
@@ -54,6 +56,13 @@ final class AsrAudio implements AutoCloseable {
                 if(mime!=null&&mime.startsWith("audio/")){extractor.selectTrack(i);format=f;break;}
             }
             if(format==null)throw new Failure("không có luồng âm thanh",null);
+            if(!media.isX&&!media.isWeb&&segments.isEmpty()&&format.containsKey(MediaFormat.KEY_DURATION)){
+                double seconds=format.getLong(MediaFormat.KEY_DURATION)/1000000.0;
+                if(seconds>0){
+                    BridgeLog.add(String.format(java.util.Locale.ROOT,"ASR · audio %.2fs · CID %.2fs",seconds,media.duration));
+                    if(!media.matches(seconds))throw new Failure("thời lượng audio không khớp CID",null);
+                }
+            }
             rate=format.getInteger(MediaFormat.KEY_SAMPLE_RATE);channels=format.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
             stage="MediaCodec";decoder=MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME));
             format.setInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_16BIT);

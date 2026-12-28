@@ -103,6 +103,23 @@ class BiliSourceTest {
  }
  public static void main(String[] args)throws Exception{
    timelineRecovery();
+   String base="https://test.bilivideo.com/";
+   io.nmd29.wvttsbridge.playback.StreamQuality failed=new io.nmd29.wvttsbridge.playback.StreamQuality(
+       new JSONObject().put("video",base+"v").put("audio",base+"a").put("codec","avc1").put("qn",16));
+   for(int mode=0;mode<3;mode++){
+     final int scenario=mode;
+     try{
+       JSONObject recovered=BiliSource.playRecovery((u,max)->{
+         ok("789".equals(u.queryParameter("cid")),"same CID for alternate");
+         if("1".equals(u.queryParameter("fnval")))return play(scenario==2?35088.28:35948,789);
+         JSONArray variants=new JSONArray().put(new JSONObject().put("id",16).put("codecs","avc1").put("baseUrl",base+"v?fresh"));
+         if(scenario==0)variants.put(new JSONObject().put("id",16).put("codecs","hev1").put("baseUrl",base+"other"));
+         return new JSONObject().put("code",0).put("data",new JSONObject().put("quality",16).put("dash",
+             new JSONObject().put("duration",35948).put("video",variants).put("audio",new JSONArray().put(new JSONObject().put("baseUrl",base+"a")))));
+       },"BV1hLUhzVEgE","123","789",32,35948,x->{},failed,false);
+       ok(scenario!=2&&recovered.getString("video").endsWith(scenario==0?"other":"video.mp4"),"alternate codec or verified MP4");
+     }catch(java.io.IOException error){if(scenario!=2||!error.getMessage().contains("35088.28"))throw error;}
+   }
    BiliSource.validateTimeline(new JSONObject().put("timelength",21675000).put("dash",new JSONObject().put("duration",21675)),21675,x->{});
    boolean mismatch=false;
    try{BiliSource.validateTimeline(new JSONObject().put("timelength",1665100),21675,x->{});}catch(java.io.IOException expected){mismatch=true;}
@@ -225,6 +242,13 @@ class BiliSourceTest {
      ok(body.getJSONArray("cues").length()==19,"cue count");
      NativeMedia media=new NativeMedia("test",body.getString("route"),meta,body.getJSONObject("media"));
      ok(media.duration==106&&!media.audio.isEmpty(),"media");
+     media.duration=35948;
+     ok(!media.matches(35088.28)&&media.matches(35947.8),"MPV rejects truncated long rendition");
+     media.hasSubtitles=false;media.originalSubtitleState=0;media.autoCcLookupFailed=true;
+     ok(media.canFallbackToAsr()&&media.originalSubtitleState==0,"unknown CC allows AUTO without recording absence");
+     media.switchingSubtitle=true;ok(!media.canFallbackToAsr(),"pending selection wins");
+     media.switchingSubtitle=false;media.hasSubtitles=true;ok(!media.canFallbackToAsr(),"CC wins");
+     media.hasSubtitles=false;media.selectedSubtitleChoice="zh";ok(!media.canFallbackToAsr(),"explicit CC wins");
      try{BiliSource.resolveVideo(new BiliSource.Video(id,2),fetch,x->{});throw new AssertionError("bad P");}catch(java.io.IOException expected){}
    }
    System.out.println("PASS share parser, host restrictions, part selection, real response fixtures, native payload");
