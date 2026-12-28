@@ -290,7 +290,7 @@ public final class PlayerOverlay {
         return true;
     }
     private PlayerIconButton miniIcon(int glyph,String label,Runnable action){
-        PlayerIconButton b=new PlayerIconButton(host,glyph,label);b.setOnClickListener(v->action.run());b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,24));return b;
+        PlayerIconButton b=new PlayerIconButton(host,glyph,label);b.setOnClickListener(v->action.run());b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setBackground(new android.graphics.drawable.InsetDrawable(UiStyle.ripple(host,0x66000000,24),dp(3)));return b;
     }
     private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     private void buildUi(){
@@ -362,7 +362,7 @@ public final class PlayerOverlay {
         seek.setThumbTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));
         seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff85828c));
         progressRow.addView(new View(host),new LinearLayout.LayoutParams(0,1,1));
-        qualityLabel=new TextView(host);qualityLabel.setTextSize(13);qualityLabel.setTextColor(Color.WHITE);qualityLabel.setGravity(Gravity.CENTER);qualityLabel.setPadding(dp(8),0,dp(8),0);qualityLabel.setText(session.playbackLabel());qualityLabel.setContentDescription("Chất lượng video · "+session.playbackLabel());qualityLabel.setOnClickListener(v->qualityMenu());progressRow.addView(qualityLabel,new LinearLayout.LayoutParams(-2,-1));
+        qualityLabel=new TextView(host);qualityLabel.setTextSize(13);qualityLabel.setTextColor(Color.WHITE);qualityLabel.setGravity(Gravity.CENTER);qualityLabel.setPadding(dp(8),0,dp(8),0);qualityLabel.setBackground(new android.graphics.drawable.InsetDrawable(UiStyle.ripple(host,0x66000000,24),dp(3)));qualityLabel.setText(session.playbackLabel());qualityLabel.setContentDescription("Chất lượng video · "+session.playbackLabel());qualityLabel.setOnClickListener(v->qualityMenu());progressRow.addView(qualityLabel,new LinearLayout.LayoutParams(-2,-1));
         rotate=miniIcon(PlayerIconButton.EXPAND,"Toàn màn hình hoặc xoay màn hình",this::rotateScreen);rotate.setTextColor(Color.WHITE);progressRow.addView(rotate,new LinearLayout.LayoutParams(dp(44),-1));
         rotate.setOnLongClickListener(v->{fullscreenMenu();return true;});
         rotate.setTooltipText("Toàn màn hình · nhấn giữ để chọn dọc/ngang");
@@ -1188,7 +1188,7 @@ public final class PlayerOverlay {
         LinearLayout details=new LinearLayout(host);details.setOrientation(1);details.setPadding(dp(2),dp(8),dp(2),dp(4));about.addView(details);
         detailTitle=new TextView(host);detailTitle.setText(media.displayTitle());detailTitle.setTextSize(17);detailTitle.setTextColor(UiStyle.text(host));detailTitle.setTypeface(null,android.graphics.Typeface.BOLD);detailTitle.setMaxLines(2);detailTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);detailTitle.setOnClickListener(v->openVideoDetails());
         FrameLayout titleRow=new FrameLayout(host);details.addView(titleRow,new LinearLayout.LayoutParams(-1,-2));titleRow.addView(detailTitle,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.START));TextActions.bind(host,detailTitle);
-        titleSwitch=new PlayerIconButton(host,PlayerIconButton.TRANSLATE,"Dịch tiêu đề");titleSwitch.setTextColor(UiStyle.accent(host));titleSwitch.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,12));
+        titleSwitch=new PlayerIconButton(host,PlayerIconButton.TRANSLATE,"Dịch tiêu đề");titleSwitch.setTextColor(UiStyle.accent(host));titleSwitch.setBackground(new android.graphics.drawable.InsetDrawable(UiStyle.ripple(host,UiStyle.surface(host),24),dp(3)));
         titleSwitch.setOnClickListener(v->{if(translatedTitle.isEmpty()||translatedTitle.equals(media.title())){if(playerTitle!=null){originalTitle=false;playerTitle.manual();}}else originalTitle=!originalTitle;showDetailTitle();});titleRow.addView(titleSwitch,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.TOP|Gravity.END));
         translatedTitle=media.displayTitle();showDetailTitle();
         TextView info=new TextView(host);info.setTextSize(12);info.setTextColor(UiStyle.secondary(host));info.setMaxLines(2);info.setEllipsize(android.text.TextUtils.TruncateAt.END);info.setPadding(0,dp(3),0,dp(5));
@@ -1222,16 +1222,16 @@ public final class PlayerOverlay {
         transcriptBody=new LinearLayout(host);transcriptBody.setOrientation(1);transcriptBody.setPadding(dp(4),0,dp(4),dp(4));transcriptBody.setFocusableInTouchMode(true);
         search=new EditText(host);UiStyle.field(search);search.setSingleLine(true);search.setTextSize(14);search.setHint("Tìm lời thoại");LinearLayout transcriptHeader=new LinearLayout(host);transcriptHeader.addView(search,new LinearLayout.LayoutParams(0,dp(48),1));UiStyle.searchToggle(host,transcriptHeader,search);
         followIcon=new PlayerIconButton(host,PlayerIconButton.FOLLOW,"Theo lời đang phát");
-        followIcon.setTextColor(UiStyle.accent(host));followIcon.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,8));followIcon.setOnClickListener(v->setFollow(!follow));
+        followIcon.setTextColor(UiStyle.accent(host));followIcon.setBackground(new android.graphics.drawable.InsetDrawable(UiStyle.ripple(host,UiStyle.surface(host),24),dp(3)));followIcon.setOnClickListener(v->setFollow(!follow));
         transcriptHeader.addView(followIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        PlayerIconButton rules=new PlayerIconButton(host,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");rules.setTextColor(UiStyle.accent(host));rules.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,8));rules.setOnClickListener(v->{if(transcriptSelection!=null)transcriptSelection.finish();SpeechTextOptions.show(host,home::refresh);});
+        PlayerIconButton rules=new PlayerIconButton(host,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");rules.setTextColor(UiStyle.accent(host));rules.setBackground(new android.graphics.drawable.InsetDrawable(UiStyle.ripple(host,UiStyle.surface(host),24),dp(3)));rules.setOnClickListener(v->{if(transcriptSelection!=null)transcriptSelection.finish();SpeechTextOptions.show(host,home::refresh);});
         transcriptHeader.addView(rules,new LinearLayout.LayoutParams(dp(48),dp(48)));transcriptBody.addView(transcriptHeader);
         String[] labels={"Gốc","Dịch","Py"};
         int[] icons={PlayerIconButton.CAPTIONS,PlayerIconButton.TRANSLATE,PlayerIconButton.TEXT_EDIT};
         for(int i=0;i<labels.length;i++){
             final int k=i;PreferenceStore.Key<Boolean> key=PreferenceStore.transcriptLayer(k);
             Button toggle=k==2?new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(host)):new PlayerIconButton(host,icons[k],labels[k]);
-            toggle.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,8));toggle.setMinWidth(0);toggle.setMinimumWidth(0);toggle.setPadding(0,0,0,0);toggle.setAllCaps(false);
+            toggle.setBackground(new android.graphics.drawable.InsetDrawable(UiStyle.ripple(host,UiStyle.surface(host),24),dp(3)));toggle.setMinWidth(0);toggle.setMinimumWidth(0);toggle.setPadding(0,0,0,0);toggle.setAllCaps(false);
             if(k==2){toggle.setText("Py");toggle.setContentDescription("Pinyin");}
             boolean supported=k!=2||Build.VERSION.SDK_INT>=29;
             transcriptLayers[k]=supported&&preferences.get(key);toggle.setEnabled(supported);
@@ -1243,7 +1243,7 @@ public final class PlayerOverlay {
             if(k==0){transcriptSource=(PlayerIconButton)toggle;toggle.setOnLongClickListener(v->runUiAction("subtitleTracks"));}else if(k==1)transcriptTranslation=(PlayerIconButton)toggle;
             transcriptHeader.addView(toggle,k,new LinearLayout.LayoutParams(dp(44),dp(48)));
         }
-        transcriptAsr=new PlayerIconButton(host,PlayerIconButton.MIC,"ASR");transcriptAsr.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,8));
+        transcriptAsr=new PlayerIconButton(host,PlayerIconButton.MIC,"ASR");transcriptAsr.setBackground(new android.graphics.drawable.InsetDrawable(UiStyle.ripple(host,UiStyle.surface(host),24),dp(3)));
         transcriptAsr.setOnClickListener(v->runUiAction("asrToggle"));transcriptAsr.setOnLongClickListener(v->runUiAction("asrOptions"));
         transcriptAsr.setVisibility(View.GONE);transcriptHeader.addView(transcriptAsr,1,new LinearLayout.LayoutParams(dp(44),dp(48)));
         transcriptNotice=new TextView(host);transcriptNotice.setTextSize(13);transcriptBody.addView(transcriptNotice);
@@ -1860,7 +1860,7 @@ public final class PlayerOverlay {
                 if(shell.indexOfChild(transcript)<shell.indexOfChild(videoRoot))bringFrontIfNeeded(transcript);
             }else bringFrontIfNeeded(videoRoot);
             if(inline){layoutInlineRail(vp.height);if(contentExpanded||contentDragTop>=0)bringFrontIfNeeded(transcript);}
-            if(sheetMode!=SheetMode.NONE){sheet.setLowerTop(inline?vp.height:Math.max(0,h/2));bringFrontIfNeeded(sheet);}
+            if(sheetMode!=SheetMode.NONE){sheet.setLowerTop(inline?vp.height+Math.max(dp(6),seek.getThumb()==null?0:(seek.getThumb().getIntrinsicHeight()+1)/2):Math.max(0,h/2));bringFrontIfNeeded(sheet);}
         }
         updateCaptionPosition();
     }
