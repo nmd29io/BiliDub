@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 
 /** Process-local observer; UI subscriptions are explicitly closed with their owner. */
 public final class AppEvents {
-    public enum Change { TITLES, FEED_CACHE, X_LIKE, X_BOOKMARK, X_FOLLOW, BILI_LIKE, BILI_SAVE, SOCIAL_STATE }
+    public enum Change { TITLES, FEED_CACHE, SUBTITLE_CACHE, X_LIKE, X_BOOKMARK, X_FOLLOW, BILI_LIKE, BILI_SAVE, SOCIAL_STATE }
     private static final java.util.concurrent.atomic.AtomicLong revision=new java.util.concurrent.atomic.AtomicLong();
     public static long titleRevision(){return revision.get();}
     private static final CopyOnWriteArrayList<Consumer<Change>> listeners=new CopyOnWriteArrayList<>();

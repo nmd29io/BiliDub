@@ -385,15 +385,35 @@ public final class Playback {
     public synchronized boolean appendAsr(String session,long generation,double a,double b,String raw,String language)throws Exception{
         if(!incrementalAsr||!session.equals(id)||generation!=asrGeneration)return false;
         String text=cleanAsrText(raw);int n=lines.length;
-        if(n>=50000||text.isEmpty()||text.length()>3995||!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||b>limit()+.01||n>0&&a<cueEnds[n-1]-.001)return false;
+        if(n>=50000||text.isEmpty()||text.length()>3995||!Double.isFinite(a)||!Double.isFinite(b)||a<0||b<=a||b>limit()+.01)return false;
         if(seq>=0&&b<=time(clock.getAsLong()))return false;
-        lines=Arrays.copyOf(lines,n+1);lines[n]=text;translated=Arrays.copyOf(translated,n+1);
-        starts=Arrays.copyOf(starts,n+1);starts[n]=a;ends=Arrays.copyOf(ends,n+1);ends[n]=b;
-        // Unlike a complete subtitle track, gaps cannot be extended before the next segment exists.
-        cueEnds=Arrays.copyOf(cueEnds,n+1);cueEnds[n]=b;
-        failed=Arrays.copyOf(failed,n+1);music=Arrays.copyOf(music,n+1);
-        cueKeys=Arrays.copyOf(cueKeys,n+1);cueKeys[n]=CueContext.keys(new String[]{text},new double[]{a})[0];asrLanguages=Arrays.copyOf(asrLanguages,n+1);asrLanguages[n]="auto".equals(source)?language:source;if("auto".equals(source))cueKeys[n]=CueContext.hash("asr-language-v1",language,cueKeys[n]);revision++;
-        sourceStatus="ASR · "+(n+1)+" cue · "+asrLanguages[n];tick();return true;
+        int at=Arrays.binarySearch(starts,a);
+        if(at>=0)return false; // an existing timestamp has already been recognized
+        at=-at-1;
+        if(at>0&&a<cueEnds[at-1]-.001||at<n&&b>starts[at]+.001)return false;
+        if(at<n){
+            // A backward seek may fill a hole before existing future cues. Never let
+            // an in-flight render write into a shifted index; keep active earlier speech.
+            if(activeCue>=at)return false;
+            epoch++;cancelRender();cancelRestore();resetRetry();manualRetryCue=-1;manualRetryStatus="";
+            for(Integer key:new ArrayList<>(audio.keySet()))if(key>=at)discard(key);
+            for(Integer key:new ArrayList<>(cache.keySet()))if(key>=at){byte[] old=cache.remove(key);cacheBytes-=old.length;}
+            index=Math.min(index,at);
+        }
+        lines=insert(lines,at,text);translated=insert(translated,at,null);
+        starts=insert(starts,at,a);ends=insert(ends,at,b);cueEnds=insert(cueEnds,at,b);
+        failed=Arrays.copyOf(failed,n+1);System.arraycopy(failed,at,failed,at+1,n-at);failed[at]=false;
+        music=Arrays.copyOf(music,n+1);System.arraycopy(music,at,music,at+1,n-at);music[at]=MUSIC_UNKNOWN;
+        String key=CueContext.keys(new String[]{text},new double[]{a})[0];
+        cueKeys=insert(cueKeys,at,"auto".equals(source)?CueContext.hash("asr-language-v1",language,key):key);
+        asrLanguages=insert(asrLanguages,at,"auto".equals(source)?language:source);revision++;
+        sourceStatus="ASR · "+(n+1)+" cue · "+asrLanguages[at];tick();return true;
+    }
+    private static String[] insert(String[] input,int at,String value){
+        String[] result=Arrays.copyOf(input,input.length+1);System.arraycopy(input,at,result,at+1,input.length-at);result[at]=value;return result;
+    }
+    private static double[] insert(double[] input,int at,double value){
+        double[] result=Arrays.copyOf(input,input.length+1);System.arraycopy(input,at,result,at+1,input.length-at);result[at]=value;return result;
     }
     public synchronized boolean adoptWebDuration(String session,double duration){
         if(!session.equals(id)||!route.startsWith("/web/")||metadata==null||!Double.isFinite(duration)||duration<=0||duration>86400)return false;
@@ -496,7 +516,7 @@ public final class Playback {
             rate=speed;
             if(manualRetryCue>=0){manualRetryCue=-1;manualRetryStatus="";}
             reset();index=0;
-            if(asrSeek){if(asrSeekListener!=null)asrSeekListener.run();clearCache();lines=translated=new String[0];starts=ends=cueEnds=new double[0];failed=new boolean[0];music=new byte[0];cueKeys=new String[0];asrLanguages=new String[0];sourceStatus="ASR · đang nhận dạng vị trí mới";revision++;}
+            if(asrSeek){if(asrSeekListener!=null)asrSeekListener.run();/* Keep recognized cues and their translations; reset() invalidates only scheduled audio. */}
             while(index<ends.length&&startDeadline(index)<=t)index++;
         }
         // A queued native Pause silences speech immediately, even before browser ACK.
@@ -584,9 +604,9 @@ public final class Playback {
                 int start=i+k;JSONArray suffix=new JSONArray();
                 for(int j=k;j<items.length();j++)suffix.put(items.optString(j));
                 mergeItems[k]=suffix;
-                mergeContexts[k]=CueContext.from(trackKey,metadata==null?"":metadata.title,start,suffix.length(),lines,translated,false,starts,cueEnds).withKeys(cacheGroup,cueKeys,suffix.length()).withTrace(trace);
+                mergeContexts[k]=CueContext.from(trackKey,metadata==null?"":metadata.title,start,suffix.length(),lines,translated,false,starts,cueEnds).withKeys(cacheGroup,cueKeys,suffix.length()).withTrace(trace).withMedia(route,metadata==null?"":metadata.cid,incrementalAsr);
             }
-            final CueContext context=CueContext.from(trackKey,metadata==null?"":metadata.title,i,items.length(),lines,translated,i==manualRetryCue,starts,cueEnds).withKeys(cacheGroup,cueKeys,items.length()).withTrace(trace);
+            final CueContext context=CueContext.from(trackKey,metadata==null?"":metadata.title,i,items.length(),lines,translated,i==manualRetryCue,starts,cueEnds).withKeys(cacheGroup,cueKeys,items.length()).withTrace(trace).withMedia(route,metadata==null?"":metadata.cid,incrementalAsr);
             final int at=i,version=epoch;final boolean skipAtRender=skipMusic;final SpeechTextRules rulesAtRender=textRules;final boolean silent=!voiceEnabled||skipAtRender&&isMusic(at);
             String lang=incrementalAsr?asrLanguages[i]:source;
             if(retryCue!=i){retryCue=i;retryCount=0;}

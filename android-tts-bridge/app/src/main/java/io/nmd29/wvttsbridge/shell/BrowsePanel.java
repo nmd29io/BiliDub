@@ -3,6 +3,7 @@ package io.nmd29.wvttsbridge.shell;
 import io.nmd29.wvttsbridge.catalog.CatalogMode;
 import io.nmd29.wvttsbridge.catalog.ExplorePanel;
 import io.nmd29.wvttsbridge.history_storage.FeedCache;
+import io.nmd29.wvttsbridge.history_storage.TitleRepository;
 import io.nmd29.wvttsbridge.infrastructure.HomePanel;
 import io.nmd29.wvttsbridge.catalog.LibraryPanel;
 import io.nmd29.wvttsbridge.catalog.PlatformVideoPanel;
@@ -34,7 +35,7 @@ public final class BrowsePanel {
     private final Activity a;
     private final HomePanel settings;
     private final Consumer<VideoOpenRequest> open;
-    private final TextView title; private final LinearLayout header; private final Button searchIcon; private final LinearLayout searchBar; private final Button gear;
+    private final TextView title; private final LinearLayout header; private final Button searchIcon; private final LinearLayout searchBar; private final Button gear; private final PlayerIconButton translateIcon;private final AutoCloseable titleEvents;
     private final com.google.android.material.bottomnavigation.BottomNavigationView navFrame;
     private final RecentShelf recent;
     private boolean syncingNav;
@@ -67,6 +68,9 @@ public final class BrowsePanel {
         TextView hint=new TextView(a);hint.setText("Tìm kiếm");hint.setTextSize(15);hint.setSingleLine(true);
         searchBar.addView(hint);searchBar.setOnClickListener(v->searchIcon.performClick());
         header.addView(searchBar,new LinearLayout.LayoutParams(0,dp(48),1.35f));
+        translateIcon=(PlayerIconButton)icon(PlayerIconButton.TRANSLATE,"Tự dịch tiêu đề",()->TitleRepository.setEnabled(a,!TitleRepository.enabled(a)));
+        header.addView(translateIcon,new LinearLayout.LayoutParams(dp(44),dp(48)));
+        titleEvents=AppEvents.observe(change->{if(change==AppEvents.Change.TITLES)refreshTitleIcon();});
         gear=icon(PlayerIconButton.SETTINGS,"Cài đặt",settings::showSettings);
         header.addView(gear,new LinearLayout.LayoutParams(dp(48),dp(48)));
         Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -96,7 +100,13 @@ public final class BrowsePanel {
     private int theme(int attr,int fallback){android.util.TypedValue t=new android.util.TypedValue();return a.getTheme().resolveAttribute(attr,t,true)?t.data:fallback;}
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private Button button(String text,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
+    private void refreshTitleIcon(){
+        boolean enabled=TitleRepository.enabled(a);
+        translateIcon.crossed(!enabled);translateIcon.setTextColor(enabled?UiStyle.accent(a):UiStyle.secondary(a));
+        String label=(enabled?"Tắt":"Bật")+" tự dịch tiêu đề";translateIcon.setContentDescription(label);translateIcon.setTooltipText(label);
+    }
     private void style(){
+        translateIcon.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);refreshTitleIcon();
         gear.setVisibility(page==SETTINGS?View.VISIBLE:View.GONE);
         searchBar.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);
         title.setText(page==EXPLORE?(webPlatform?"BiliDub · Web ▾":xPlatform?"X ▾":"Bilibili ▾"):page==HISTORY?(xPlatform?"Thư viện · X ▾":"Thư viện · Bilibili ▾"):page==FOLLOWING?(xPlatform?"Theo dõi · X ▾":"Theo dõi · Bilibili ▾"):labels[page]);
@@ -152,7 +162,7 @@ public final class BrowsePanel {
     }
  
     private void detach(){recent.hide();View child=content.getChildAt(0);if(child!=null)NativeMotion.reset(child);if(following!=null)following.active(false);if(xFollowing!=null)xFollowing.active(false);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);content.removeAllViews();}
-    public void close(){active(false);if(following!=null){following.close();following=null;}if(xFollowing!=null){xFollowing.close();xFollowing=null;}if(feed!=null){feed.close();feed=null;}if(xFeed!=null){xFeed.close();xFeed=null;}if(webFeed!=null){webFeed.close();webFeed=null;}if(history!=null){history.close();history=null;}if(xHistory!=null){xHistory.close();xHistory=null;}content.removeAllViews();}
+    public void close(){AppEvents.forget(titleEvents);active(false);if(following!=null){following.close();following=null;}if(xFollowing!=null){xFollowing.close();xFollowing=null;}if(feed!=null){feed.close();feed=null;}if(xFeed!=null){xFeed.close();xFeed=null;}if(webFeed!=null){webFeed.close();webFeed=null;}if(history!=null){history.close();history=null;}if(xHistory!=null){xHistory.close();xHistory=null;}content.removeAllViews();}
     private void rememberNavigation(){TtsChoices.prefs(a).edit().putBoolean("browseX",xPlatform).putBoolean("browseWeb",webPlatform).putInt("browsePageV2",page).apply();}
     private void choosePlatform(){
         boolean explore=page==EXPLORE;

@@ -111,6 +111,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     public void retryAsr(){PlaybackService.retryAsr(media);}
     StreamQuality selected(){return selected;}List<StreamQuality> qualities(){return qualities;}public int qualityPreference(){return qualityPreference;}
     public MediaMode mode(){return mode;}
+    public boolean supportsAudioOnly(){return selected!=null&&!selected.audio.isEmpty();}
     public String playbackLabel(){return mode==MediaMode.VIDEO?selected.label():mode.label;}
     private MediaMode outputMode(){return changingQuality?loadingMode:mode;}
     public void requestMode(MediaMode target){submit(()->switchMode(target));}

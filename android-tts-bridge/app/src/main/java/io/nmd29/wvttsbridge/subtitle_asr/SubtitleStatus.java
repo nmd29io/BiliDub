@@ -5,6 +5,12 @@ import io.nmd29.wvttsbridge.catalog.BiliFeed;
 import io.nmd29.wvttsbridge.narration.CueContext;
 import io.nmd29.wvttsbridge.history_storage.FeedCache;
 import io.nmd29.wvttsbridge.catalog.VideoListItem;
+import io.nmd29.wvttsbridge.catalog.SeriesInfo;
+import io.nmd29.wvttsbridge.catalog.XSessionStore;
+import io.nmd29.wvttsbridge.history_storage.WatchEntry;
+import io.nmd29.wvttsbridge.history_storage.DiskCache;
+import io.nmd29.wvttsbridge.narration.Settings;
+import io.nmd29.wvttsbridge.playback.VideoId;
 
 import android.content.Context;
 import java.nio.charset.StandardCharsets;
@@ -30,6 +36,39 @@ public final class SubtitleStatus {
     private static String key(String scope,String bvid,int part){return CueContext.hash("subtitle-status-v1",scope,bvid,Integer.toString(part));}
     private static synchronized Record memory(String key){Record r=MEMORY.get(key);if(r!=null&&!r.fresh(System.currentTimeMillis())){MEMORY.remove(key);return null;}if(r!=null&&r.hint!=null&&System.currentTimeMillis()-r.time>URL_TTL){r=new Record(r.bvid,r.aid,r.cid,r.part,r.state,r.time,r.epoch,null);MEMORY.put(key,r);}return r;}
     private static synchronized void remember(String key,Record r){MEMORY.put(key,r);while(MEMORY.size()>512)MEMORY.remove(MEMORY.keySet().iterator().next());}
+    public static final int CC=1,MIC=2,TRANSLATED=4;
+    private static final java.util.concurrent.Executor BADGES=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(96),r->new Thread(r,"subtitle-badges"),new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
+    public static void badges(Context c,Object entry,int hint,java.util.function.IntConsumer done){
+        Context app=c.getApplicationContext();
+        BADGES.execute(()->{
+            int result=hint==BiliSubtitle.Availability.HAS?CC:0;
+            try{
+                String cid="",aid="";VideoId id=null;
+                if(entry instanceof WatchEntry){WatchEntry e=(WatchEntry)entry;id=e.videoId;cid=e.cid;aid=e.aid;}
+                else if(entry instanceof SeriesInfo.Episode){SeriesInfo.Episode e=(SeriesInfo.Episode)entry;id=VideoId.fromRoute(e.route);cid=e.cid;}
+                else if(entry instanceof VideoListItem){VideoListItem e=(VideoListItem)entry;id=VideoId.parse(e.url());if(e instanceof BiliFeed.Item){cid=((BiliFeed.Item)e).cid;aid=((BiliFeed.Item)e).aid;}}
+                if(id!=null){
+                    String account=id.isX()?XSessionStore.scope(app):id.isWeb()?"web-public":BiliAccountStore.feedScope(app);
+                    if(!id.isX()&&!id.isWeb()&&id.key.startsWith("BV")){
+                        Record record=read(app,account,id.key,aid,cid,id.part);
+                        if(record!=null){if(record.state==BiliSubtitle.Availability.HAS)result|=CC;cid=record.cid;}
+                    }
+                    DiskCache disk=DiskCache.get(app);
+                    int translated=disk.mediaBadge(id.route(),cid);
+                    // Existing pre-index soft-sub caches are still usable under the current translation profile.
+                    if(translated==0&&id.key.startsWith("BV")&&!cid.isEmpty()){
+                        Settings settings=Settings.load(app.getFilesDir());
+                        for(String lang:new String[]{"zh","vi"})if(disk.hasCueScope(DiskCache.cueScope(settings,CueContext.hash("cue-group-v1",id.key,cid,lang)))){translated|=1;break;}
+                    }
+                    if((translated&1)!=0)result|=CC;
+                    if(AsrSegmentCache.hasMedia(app,id.route(),account,cid))result|=MIC;
+                    if(translated!=0)result|=TRANSLATED;
+                }
+            }catch(Exception ignored){}
+            final int value=result;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(()->done.accept(value));
+        });
+    }
     public static int state(String scope,VideoListItem row){return row instanceof BiliFeed.Item?state(scope,(BiliFeed.Item)row):-1;}
     public static int state(String scope,BiliFeed.Item i){Record r=memory(key(scope,i.id,1));return r!=null&&r.matches(i.aid,i.cid,1)?r.state:BiliSubtitle.Availability.UNKNOWN;}
     public static Record read(Context c,String scope,String b,String a,String cid,int part){

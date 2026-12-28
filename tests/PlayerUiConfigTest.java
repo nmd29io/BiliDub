@@ -12,6 +12,7 @@ final class PlayerUiConfigTest {
     public static void main(String[] args)throws Exception{
         PlayerUiConfig d=PlayerUiConfig.defaults();
         check(d.profiles.size()==4&&d.profiles.get("portrait").bottom.equals(Arrays.asList("play","time","space","quality","fullscreen")),"default transport");
+        check(d.profiles.get("portrait").left.contains("background")&&d.binding("background").click.contains("background")&&d.binding("background").hold.contains("mode"),"headphone click/hold");
         check(d.binding("minimize").hold.equals(Arrays.asList("pip"))&&d.gestures.get("doubleCenter").equals(Arrays.asList("play")),"default gesture");
         check(d.binding("ttsMute").hold.contains("ttsVoice")&&d.binding("asrToggle").hold.contains("asrOptions")&&d.binding("translateToggle").hold.contains("translationOptions"),"quick options");
         JSONObject old=fresh();old.getJSONObject("profiles").getJSONObject("portrait").put("left",new JSONArray("[\"minimize\"]")).put("right",new JSONArray("[\"captions\",\"settings\"]"));

@@ -19,6 +19,28 @@ public final class PlayerContentTabs extends LinearLayout {
     private final TabLayout bar;
     private boolean syncing;
     private View handle;
+    private View.OnTouchListener titleTouch;private boolean titleCandidate,titleOwned;private float titleX,titleY;
+    void titleDrag(View.OnTouchListener touch){titleTouch=touch;}
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        if(titleTouch!=null){
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                int[] xy=new int[2];bar.getLocationOnScreen(xy);titleX=e.getRawX();titleY=e.getRawY();
+                titleOwned=false;titleCandidate=bar.isShown()&&titleX>=xy[0]&&titleX<xy[0]+bar.getWidth()&&titleY>=xy[1]&&titleY<xy[1]+bar.getHeight();
+                if(titleCandidate)titleCandidate=titleTouch.onTouch(bar,e);
+            }else if(titleCandidate&&action==MotionEvent.ACTION_MOVE){
+                float dx=Math.abs(e.getRawX()-titleX),dy=Math.abs(e.getRawY()-titleY);
+                if(!titleOwned&&dx>dp(8)&&dx>=dy)titleCandidate=false;
+                if(titleCandidate&&!titleOwned&&dy>dp(8)&&dy>dx*1.5f){
+                    titleOwned=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
+                }
+                if(titleOwned){titleTouch.onTouch(bar,e);return true;}
+            }else if(titleCandidate&&(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN)){
+                boolean owned=titleOwned;titleCandidate=titleOwned=false;titleTouch.onTouch(bar,e);if(owned)return true;
+            }
+        }
+        return super.dispatchTouchEvent(e);
+    }
     private final View[] pages;
     private final Runnable beforeSelect;
     private final IntConsumer selected;
@@ -59,7 +81,7 @@ public final class PlayerContentTabs extends LinearLayout {
         update();
     }
     private int dp(int n){return UiStyle.dp(getContext(),n);}
-    void fullscreenHandle(Runnable dismiss,View.OnTouchListener touch){TextView grip=new TextView(getContext());grip.setText("━━━━");grip.setTextSize(13);grip.setGravity(Gravity.CENTER);grip.setContentDescription("Vuốt để ẩn panel");grip.setOnClickListener(v->dismiss.run());grip.setOnTouchListener(touch);handle=grip;addView(grip,0,new LayoutParams(-1,dp(28)));grip.setVisibility(GONE);}
+    void fullscreenHandle(Runnable dismiss,View.OnTouchListener touch){TextView grip=new TextView(getContext());grip.setText("Nội dung");grip.setTextSize(15);grip.setGravity(Gravity.CENTER);grip.setContentDescription("Vuốt để ẩn panel");grip.setOnClickListener(v->dismiss.run());grip.setOnTouchListener(touch);handle=grip;addView(grip,0,new LayoutParams(-1,dp(28)));grip.setVisibility(GONE);}
     void fullscreenHandleVisible(boolean visible){if(handle!=null)handle.setVisibility(visible?VISIBLE:GONE);}
     void sheetOpen(boolean open){pager.setImportantForAccessibility(open?IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS:IMPORTANT_FOR_ACCESSIBILITY_AUTO);}
     void barVisible(boolean show){int visibility=show?VISIBLE:GONE;if(bar.getVisibility()!=visibility){cancel();bar.setVisibility(visibility);}}

@@ -115,8 +115,8 @@ assert 'emit(l->l.holdSpeed(true))' in session and 'emit(l->l.holdSpeed(false))'
 assert '2× · Nhấn giữ' not in session
 print('PASS compact speed badge independent of ordinary gesture hints')
 
-assert 'titleRow' not in overlay and 'detailTitle.setText(media.displayTitle())' in overlay
-assert 'panel.addView(seek' in overlay and 'tr.topMargin=vh;' in overlay
+assert 'titleRow.addView(titleSwitch' in overlay and 'detailTitle.setText(media.displayTitle())' in overlay
+assert 'panel.addView(seek' in overlay and 'tr.topMargin=contentDragTop>=0?' in overlay
 assert 'progressGroup.getParent()' not in overlay and 'controls.getParent()' not in overlay
 assert 'if(controlsVisible)bottom=Math.max(bottom,panel.getHeight()+dp(5))' in overlay
 assert 'startupRecovery.shouldRefreshVideo' not in session and 'MPV · làm mới API' not in session
@@ -359,7 +359,8 @@ assert 'void modeMenu()' in overlay and 'void playbackMenu()' in overlay
 # General preferences have one owner; quick player actions keep the current session.
 general=(java/'HomePanel.java').read_text()
 quick=overlay.split('private void playbackMenu(){',1)[1].split('private void modeMenu(){',1)[0]
-for label in ('Chế độ phát ·','Tốc độ ·','Chất lượng video ·','Âm lượng video và TTS','Cài đặt chung'):
+assert 'Chế độ phát ·' not in quick and 'Nghe nền' not in quick
+for label in ('Tốc độ ·','Chất lượng video ·','Âm lượng video và TTS','Cài đặt chung'):
     assert label in quick,label
 for label in ('Giải mã video','Gộp câu TTS','Kiểu trình thu nhỏ','Kích thước và vị trí','Giảm tốc video khi TTS chậm','Giảm âm video khi TTS đọc'):
     assert label in general and label not in quick,label
@@ -429,7 +430,7 @@ print('PASS X async cleanup, persistent swipe tabs, refresh and portrait animati
 
 # X platform settings share one account action and affect only subsequent X media opens.
 x_options=(java/'XAccountOptions.java').read_text()
-assert 'XAccountOptions.show(a,this::refresh)' in general and 'XAccountOptions.show(host,this::resume)' in xp
+assert 'XAccountOptions.show(a,this::refresh)' in general and 'this::account' not in xp
 assert 'XSessionStore.clear(host)' in x_options and 'XLoginActivity.class' in x_options
 assert 'prefs.get(PreferenceStore.X_LOW_QUALITY)' in resolution and 'xs.resolve(raw,xLowQuality)' in resolution
 assert 'XMetadata.selectMp4(info.optJSONArray("variants"),low)' in (java/'XGraphql.java').read_text()

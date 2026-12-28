@@ -3,6 +3,7 @@ package io.nmd29.wvttsbridge.catalog;
 import io.nmd29.wvttsbridge.shell.AppEvents;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+import io.nmd29.wvttsbridge.player_ui.PlayerIconButton;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 
 import android.app.Activity;
@@ -34,7 +35,7 @@ public final class SocialControls implements AutoCloseable {
         render();
     }
     private Button button(String title,SocialProvider.Kind kind){
-        Button b=UiStyle.compactAction(host);b.setAllCaps(false);b.setText(title);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);
+        PlayerIconButton b=new PlayerIconButton(host,kind==SocialProvider.Kind.LIKE?PlayerIconButton.HEART:kind==SocialProvider.Kind.SAVE?PlayerIconButton.BOOKMARK:PlayerIconButton.USER_ADD,title);b.setBackground(UiStyle.ripple(host,android.graphics.Color.TRANSPARENT,12));b.setMinWidth(0);b.setMinimumWidth(0);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,UiStyle.dp(host,40),1);bp.setMargins(UiStyle.dp(host,2),0,UiStyle.dp(host,2),0);view.addView(b,bp);b.setOnClickListener(v->click(kind));return b;
     }
     private String key(boolean isAuthor){
@@ -46,7 +47,9 @@ public final class SocialControls implements AutoCloseable {
     private boolean current(){return !closed&&active&&scope.equals(provider.scope());}
     private void display(Button b,Boolean state,String off,String on,boolean busy,boolean allowed){
         if(b==null)return;
-        b.setText(busy?"":Boolean.TRUE.equals(state)?on:off);UiStyle.busy(b,busy,"Đang cập nhật "+off);
+        PlayerIconButton icon=(PlayerIconButton)b;icon.busy(busy);icon.filled(Boolean.TRUE.equals(state));
+        String label=busy?"Đang cập nhật "+off:Boolean.TRUE.equals(state)?on:off;
+        icon.setContentDescription(label);icon.setTooltipText(label);
         b.setEnabled(current()&&!busy&&allowed);
         b.setAlpha(Boolean.TRUE.equals(state)?1f:.85f);
         b.setTextColor(Boolean.TRUE.equals(state)?UiStyle.accent(host):UiStyle.dark(host)?0xffe4e9ea:0xff273138);
@@ -54,14 +57,14 @@ public final class SocialControls implements AutoCloseable {
     private void render(){
         SocialProvider.Post p=current()?post():null;SocialProvider.Author a=current()?author():null;
         boolean postBusy=SocialRepository.pending(key(false)),authorBusy=SocialRepository.pending(key(true));
-        display(like,p==null?null:p.liked,"♡ Thích","♥ Đã thích",postBusy,true);
+        display(like,p==null?null:p.liked,"Thích","Đã thích",postBusy,true);
         display(save,p==null?null:p.saved,"Lưu","Đã lưu",postBusy,true);
         int relation=a==null?-1:a.relation;
         display(follow,relation<0?null:BiliCommunity.followed(relation),"Theo dõi","Đã theo dõi",authorBusy,relation!=-2&&relation!=128&&relation!=1);
         if(follow!=null&&!authorBusy){
-            if(relation==-2)follow.setText("Kênh của bạn");
-            else if(relation==128)follow.setText("Không khả dụng");
-            else if(relation==1)follow.setText("Theo dõi riêng");
+            ((PlayerIconButton)follow).icon(BiliCommunity.followed(relation)?PlayerIconButton.USER_CHECK:PlayerIconButton.USER_ADD);
+            String label=relation==-2?"Kênh của bạn":relation==128?"Không khả dụng":relation==1?"Theo dõi riêng":null;
+            if(label!=null){follow.setContentDescription(label);follow.setTooltipText(label);}
         }
         if(a!=null&&profile!=null&&current()&&a!=displayed){displayed=a;profile.accept(a);}
     }

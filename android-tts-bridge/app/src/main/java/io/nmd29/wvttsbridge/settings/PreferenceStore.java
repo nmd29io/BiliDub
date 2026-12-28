@@ -36,6 +36,7 @@ public interface PreferenceStore {
     Key<Boolean> AUTO_PIP=key("autoPip",true);
     Key<Boolean> BACKGROUND_AUDIO=key("backgroundAudio",true);
     Key<Boolean> FLOATING_MINI=key("floatingMini",true);
+    Key<Integer> LAST_ORIGINAL_VOLUME=key("playerUiLastOriginalVolume",100);
     Key<Integer> LAST_VOICE_VOLUME=key("playerUiLastVoiceVolume",100);
     Key<String> TTS_ENGINE=key("ttsEngine","");
     Key<String> TTS_VOICE=key("ttsVoice","");

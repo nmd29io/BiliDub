@@ -36,6 +36,39 @@ public final class AsrSegmentCache {
         String base=scope(c,m,cfg,vad);
         return filter?CueContext.hash(base,AsrClassifier.PROFILE):base;
     }
+    private static String mediaKey(String route,String account){return CueContext.hash("asr-media-v1",route,account);}
+    static String account(Context c,NativeMedia media){return media.isWeb?"web-public":media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c);}
+    public static synchronized void noteMedia(Context c,NativeMedia media,String account,String scope,double start,double end,long epoch,List<Segment> segments){
+        if(epoch!=generation||segments.isEmpty()||!account.equals(account(c,media)))return;
+        String k=mediaKey(media.route,account),window=key(scope,start,end);boolean had=hasMedia(c,media.route,account,media.cid);
+        if(!new File(dir(c),window).isFile())return;
+        try{
+            JSONArray refs=new JSONArray();refs.put(window);
+            byte[] old=FeedCache.readBlob(dir(c),k,4096);
+            if(old!=null){JSONObject prev=new JSONObject(new String(old,StandardCharsets.UTF_8));
+                if(media.cid.equals(prev.optString("cid"))){JSONArray saved=prev.optJSONArray("windows");if(saved!=null)for(int i=0;i<saved.length()&&refs.length()<8;i++){String ref=saved.optString(i);if(!window.equals(ref)&&ref.matches("[a-f0-9]{64}"))refs.put(ref);}}
+            }
+            byte[] bytes=new JSONObject().put("cid",media.cid).put("windows",refs).toString().getBytes(StandardCharsets.UTF_8);
+            FeedCache.writeBlob(dir(c),k,bytes,QUOTA,MAX_FILES);
+            if(!had)io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);
+        }catch(Exception ignored){}
+    }
+    public static synchronized boolean hasMedia(Context c,String route,String account,String cid){
+        try{
+            File marker=new File(dir(c),mediaKey(route,account));
+            if(marker.length()<=0||marker.length()>4096)return false;
+            JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(marker.toPath()),StandardCharsets.UTF_8));
+            if(!cid.isEmpty()&&!cid.equals(j.optString("cid")))return false;
+            JSONArray refs=j.getJSONArray("windows");long now=System.currentTimeMillis();
+            for(int i=0;i<Math.min(refs.length(),8);i++){
+                String ref=refs.optString(i);if(!ref.matches("[a-f0-9]{64}"))continue;
+                File f=new File(dir(c),ref);if(f.length()<=0||f.length()>MAX_BYTES)continue;
+                JSONObject row=new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()),StandardCharsets.UTF_8));
+                long at=row.optLong("at");JSONArray segments=row.optJSONArray("segments");
+                if(at>0&&at<=now&&now-at<=TTL&&(segments!=null?segments.length()>0:!row.optString("text").isEmpty()))return true;
+            }
+        }catch(Exception ignored){}return false;
+    }
     private static String key(String scope,double start,double end){return CueContext.hash("asr-window-v1",scope,Long.toString(Math.round(start*1000)),Long.toString(Math.round(end*1000)));}
     public static final class Segment {
         public final double a,b;public final String text,language;
@@ -70,5 +103,5 @@ public final class AsrSegmentCache {
         }catch(Exception ignored){}
     }
     public static synchronized long bytes(Context c){return StorageInventory.bytes(dir(c));}
-    public static synchronized void clear(Context c){generation++;File[] files=dir(c).listFiles();if(files!=null)for(File f:files)if(f.isFile())f.delete();}
+    public static synchronized void clear(Context c){generation++;File[] files=dir(c).listFiles();if(files!=null)for(File f:files)if(f.isFile())f.delete();io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);}
 }

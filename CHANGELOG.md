@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.13 (build 153, review)
+- Headphone quick action: listen in background; hold to choose video/original audio/TTS independently. Hold TTS to select engine.
+- Compact title/social icons, cache-backed thumbnail subtitle/translation icons, title-drag overlay content, stronger seek contrast and mini-player fade.
+- Preserve recognized ASR cues and translations across seeks; insert missing earlier cues in timeline order with stale generation rejection.
+
 ## 0.13.12
 - Optional CED-mini INT8 AudioSet filter on the existing Sherpa JNI runtime; separate verified model download and conservative speech-preserving gate.
 - Adaptive Silero speech spans, absolute-window multi-cue ASR cache including silence, deadline-aware translation batches.

@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge.catalog;
 
 import io.nmd29.wvttsbridge.player_ui.PlayerDialogs;
+import io.nmd29.wvttsbridge.player_ui.SubtitleBadge;
 import io.nmd29.wvttsbridge.player_ui.PlayerIconButton;
 import io.nmd29.wvttsbridge.shell.TextActions;
 import io.nmd29.wvttsbridge.shell.UiStyle;
@@ -37,8 +38,8 @@ public abstract class VideoRows extends BaseAdapter {
     protected final void titleAction(TextView link,String key,String original,String translated,boolean eligible,boolean loading,Runnable request){
         boolean show=translated!=null&&!original.equals(translated);
         link.setVisibility(show||eligible?View.VISIBLE:View.GONE);
-        link.setText(loading?"":show?(originals.contains(key)?"Dịch":"Gốc"):"Dịch");
-        UiStyle.busy(link,loading,"Đang dịch tiêu đề");
+        if(link instanceof PlayerIconButton){PlayerIconButton icon=(PlayerIconButton)link;icon.busy(loading);icon.crossed(show&&!originals.contains(key));}
+        else{link.setText(loading?"":show?(originals.contains(key)?"Dịch":"Gốc"):"Dịch");UiStyle.busy(link,loading,"Đang dịch tiêu đề");}
         if(!loading)link.setContentDescription(show?(originals.contains(key)?"Xem bản dịch":"Xem bản gốc"):"Dịch tiêu đề này");
         link.setEnabled(!loading);link.setOnClickListener(v->{if(show){if(!originals.add(key))originals.remove(key);notifyDataSetChanged();}else if(request!=null){originals.remove(key);request.run();}});
     }
@@ -83,7 +84,7 @@ public abstract class VideoRows extends BaseAdapter {
         Row row=old instanceof Row&&((Row)old).mode==layout?(Row)old:new Row(layout);
         for(int c=0;c<layout.columns;c++){
             int index=layout.item(position)+c;Card card=(Card)row.getChildAt(c);
-            if(index>=size()){card.setVisibility(View.INVISIBLE);card.setOnClickListener(null);card.setOnLongClickListener(null);card.image.setImageDrawable(null);card.image.setTag(null);continue;}
+            if(index>=size()){card.subtitleBadge.clear();card.setVisibility(View.INVISIBLE);card.setOnClickListener(null);card.setOnLongClickListener(null);card.image.setImageDrawable(null);card.image.setTag(null);continue;}
             card.setVisibility(View.VISIBLE);card.title.setText(title(index));
             if(click!=null){
                 TextActions.bind(host,card.title);card.title.setFocusable(false);
@@ -102,7 +103,7 @@ public abstract class VideoRows extends BaseAdapter {
             String metadata=detail(index);
             if(badge&&metadata.endsWith(" · "+duration))metadata=metadata.substring(0,metadata.length()-duration.length()-3);
             else if(badge&&metadata.equals(duration))metadata="";
-            card.detail.setText(metadata);card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index));
+            card.detail.setText(metadata);card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index),data);
             boolean individual=layout==VideoLayout.GRID&&click!=null;
             card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
             card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);
@@ -127,7 +128,7 @@ public abstract class VideoRows extends BaseAdapter {
     void refreshSubtitleBadges(StreamList list){
         for(int pos=list.first();pos<=list.last();pos++){
             View row=list.row(pos);if(!(row instanceof Row)||((Row)row).mode!=layout)continue;
-            for(int c=0;c<layout.columns;c++){int i=layout.item(pos)+c;if(i<size())((Card)((Row)row).getChildAt(c)).subtitle(subtitleState(i));}
+            for(int c=0;c<layout.columns;c++){int i=layout.item(pos)+c;if(i<size())((Card)((Row)row).getChildAt(c)).subtitle(subtitleState(i),entry(i));}
         }
     }
     private final class Row extends LinearLayout {
@@ -138,7 +139,7 @@ public abstract class VideoRows extends BaseAdapter {
         }
     }
     private final class Card extends LinearLayout {
-        final ImageView image;final FrameLayout coverFrame;final android.widget.ProgressBar watched;final TextView title,detail,subtitleBadge,toggle,durationBadge;
+        final ImageView image;final FrameLayout coverFrame;final android.widget.ProgressBar watched;final TextView title,detail,toggle,durationBadge;final SubtitleBadge subtitleBadge;
         Card(VideoLayout mode){
             super(host);boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
@@ -148,9 +149,7 @@ public abstract class VideoRows extends BaseAdapter {
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
             coverFrame=new FrameLayout(host);
             coverFrame.addView(image,new FrameLayout.LayoutParams(-1,horizontal?-1:-2));
-            subtitleBadge=new TextView(host);subtitleBadge.setTextSize(10);subtitleBadge.setTypeface(null,android.graphics.Typeface.BOLD);subtitleBadge.setGravity(Gravity.CENTER);
-            subtitleBadge.setPadding(dp(5),dp(2),dp(5),dp(2));subtitleBadge.setBackground(UiStyle.rounded(host,0xc924292e,4));
-            subtitleBadge.setVisibility(View.GONE);FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);badge.setMargins(dp(5),0,dp(5),dp(5));coverFrame.addView(subtitleBadge,badge);
+            subtitleBadge=new SubtitleBadge(host);FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);badge.setMargins(dp(5),0,dp(5),dp(5));coverFrame.addView(subtitleBadge,badge);
             durationBadge=new TextView(host);durationBadge.setTextSize(11);durationBadge.setTextColor(0xffffffff);
             durationBadge.setPadding(dp(5),dp(2),dp(5),dp(2));durationBadge.setBackground(UiStyle.rounded(host,0xcc121416,4));
             FrameLayout.LayoutParams durationLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
@@ -167,14 +166,9 @@ public abstract class VideoRows extends BaseAdapter {
             title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(1),1f);title.setTextColor(UiStyle.text(host));title.setTextSize(mode==VideoLayout.GRID?14:horizontal?titleSize:16);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);meta.addView(title,new LinearLayout.LayoutParams(-1,-2));
             LinearLayout metaLine=new LinearLayout(host);metaLine.setGravity(Gravity.CENTER_VERTICAL);meta.addView(metaLine,new LinearLayout.LayoutParams(-1,dp(40)));
             detail=new TextView(host);detail.setTextSize(12);detail.setTextColor(UiStyle.secondary(host));detail.setMaxLines(1);detail.setEllipsize(TextUtils.TruncateAt.END);metaLine.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
-            toggle=new TextView(host);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(dp(6),0,dp(6),0);toggle.setMinWidth(dp(44));toggle.setGravity(Gravity.CENTER);metaLine.addView(toggle,new LinearLayout.LayoutParams(-2,-1));
+            toggle=new PlayerIconButton(host,PlayerIconButton.TRANSLATE,"Dịch tiêu đề");toggle.setBackgroundColor(android.graphics.Color.TRANSPARENT);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(dp(6),0,dp(6),0);toggle.setMinWidth(dp(44));toggle.setGravity(Gravity.CENTER);metaLine.addView(toggle,new LinearLayout.LayoutParams(-2,-1));
         }
-        void subtitle(int state){
-            subtitleBadge.setVisibility(state<0?View.GONE:View.VISIBLE);
-            subtitleBadge.setText(state==2?"CC ×":"CC");
-            subtitleBadge.setTextColor(state==1?0xffbbfff0:state==2?0xffeeeeee:0xff929ca3);
-            subtitleBadge.setContentDescription(state==1?"Có phụ đề tiếng Trung hoặc tiếng Việt":state==2?"Không có phụ đề khả dụng":"Chưa xác định phụ đề");
-        }
+        void subtitle(int state,Object item){subtitleBadge.bind(item,state);}
     }
     private static final class AspectCover extends ImageView{
         AspectCover(android.content.Context c){super(c);}

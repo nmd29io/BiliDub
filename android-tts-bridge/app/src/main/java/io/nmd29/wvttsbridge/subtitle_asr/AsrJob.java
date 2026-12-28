@@ -86,7 +86,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
                 long t=SystemClock.elapsedRealtime();filter=AsrClassifier.open(app);BridgeLog.add("CED · nạp model "+(SystemClock.elapsedRealtime()-t)+" ms");
             }catch(Exception|LinkageError e){BridgeLog.add("CED · không nạp được · giữ ASR");}
             double chunk=vad!=null?AsrWindow.ADAPTIVE:AsrWindow.CHUNK;
-            String cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null,filter!=null);long cacheEpoch=AsrSegmentCache.epoch();
+            String badgeAccount=AsrSegmentCache.account(app,media);String cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null,filter!=null);long cacheEpoch=AsrSegmentCache.epoch();
             if(!valid())return;
             long generation=-1;double cursor=0,cost=0;boolean first=true;
             synchronized(media){if(epoch!=media.asrEpoch||stopped)return;media.subtitleError="";}
@@ -100,6 +100,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
                 long started=SystemClock.elapsedRealtime();
                 java.util.List<AsrSegmentCache.Segment> cached=AsrSegmentCache.read(app,cacheScope,start,end,cacheEpoch);
                 if(cached!=null){
+                    AsrSegmentCache.noteMedia(app,media,badgeAccount,cacheScope,start,end,cacheEpoch,cached);
                     for(AsrSegmentCache.Segment segment:cached)publish(segment,generation,started);
                     if(first){BridgeLog.add("ASR · khôi phục đoạn đã lưu");first=false;}
                 }else{
@@ -139,7 +140,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
                     if(!valid()||generation!=playback.asrGeneration(media.id))continue;
                     if(filterMs>0||rejected>0)BridgeLog.add("CED · "+filterMs+" ms · bỏ "+rejected+"/"+windows.size()+" đoạn");
                     if(first){BridgeLog.add("ASR · PCM "+samples.length+" mẫu · "+results.size()+" câu");first=false;}
-                    if(!classifierFailed)AsrSegmentCache.save(app,cacheScope,start,end,results,cacheEpoch);
+                    if(!classifierFailed){AsrSegmentCache.save(app,cacheScope,start,end,results,cacheEpoch);AsrSegmentCache.noteMedia(app,media,badgeAccount,cacheScope,start,end,cacheEpoch,results);}
                     else cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null,false);
                 }
                 double elapsed=(SystemClock.elapsedRealtime()-started)/1000.0;cost=cost==0?elapsed:.75*cost+.25*elapsed;

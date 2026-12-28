@@ -49,6 +49,7 @@ public interface PlayerSessionPort<S> {
     boolean intent(); boolean observes(Listener listener); boolean canTranslateComments();
     double position(); double speed(); void speed(double value);
     MediaMode mode(); String playbackLabel();
+    boolean supportsAudioOnly();
     Quality selectedQuality(); List<Quality> qualityChoices(); int qualityPreference();
     void requestMode(MediaMode target); void requestQuality(int pref); void refreshQualityMenu();
     void start(); void togglePlayback(); void setPlaying(boolean value); void relativeSeek(int seconds);

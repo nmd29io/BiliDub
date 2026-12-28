@@ -6,9 +6,10 @@ import android.widget.Button;
 
 /** Lightweight, resolution-independent native Android icons without external dependencies. */
 public final class PlayerIconButton extends Button {
-    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19;
+    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19, HEADPHONES=20, HEART=21, BOOKMARK=22, USER_ADD=23, USER_CHECK=24;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private int icon;private boolean crossed,busy;
+    private int icon;private boolean crossed,busy,filled;
+    public void filled(boolean value){if(filled!=value){filled=value;invalidate();}}
     public void busy(boolean value){if(busy!=value){busy=value;invalidate();}}
     public PlayerIconButton(Context c,int icon,String description){super(c);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
@@ -38,6 +39,15 @@ public final class PlayerIconButton extends Button {
             case CAPTIONS:
                 c.drawRoundRect(2.5f,5,21.5f,19,2,2,paint);path(c,9,9,6,9,6,15,9,15);path(c,17,9,14,9,14,15,17,15);break;
             case MIC:c.drawRoundRect(9,3,15,15,3,3,paint);c.drawArc(5,6,19,20,0,180,false,paint);line(c,12,20,12,23);break;
+            case HEADPHONES:
+                c.drawArc(3,3,21,21,180,180,false,paint);c.drawRoundRect(3,11,7,20,2,2,paint);c.drawRoundRect(17,11,21,20,2,2,paint);break;
+            case HEART:{
+                Path heart=new Path();heart.moveTo(12,21);heart.cubicTo(9,18,2,13,2,8);heart.cubicTo(2,2,9,1,12,6);heart.cubicTo(15,1,22,2,22,8);heart.cubicTo(22,13,15,18,12,21);heart.close();if(filled)paint.setStyle(Paint.Style.FILL);c.drawPath(heart,paint);break;}
+            case BOOKMARK:
+                if(filled)paint.setStyle(Paint.Style.FILL);path(c,6,3,18,3,18,21,12,17,6,21,6,3);break;
+            case USER_ADD:case USER_CHECK:
+                c.drawCircle(9,7,4,paint);c.drawArc(2,13,16,26,180,180,false,paint);
+                if(icon==USER_ADD){line(c,19,8,19,16);line(c,15,12,23,12);}else path(c,15,12,18,15,23,9);break;
             case REFRESH:c.drawArc(4,4,20,20,40,300,false,paint);path(c,20,3,20,10,13,10);break;
             case VOLUME:
                 path(c,3,9,7,9,12,5,12,19,7,15,3,15,3,9);c.drawArc(9,7,19,17,-55,110,false,paint);c.drawArc(7,3,23,21,-53,106,false,paint);break;

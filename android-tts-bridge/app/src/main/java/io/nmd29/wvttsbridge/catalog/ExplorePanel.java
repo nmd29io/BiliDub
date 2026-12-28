@@ -1,7 +1,6 @@
 package io.nmd29.wvttsbridge.catalog;
 
 import io.nmd29.wvttsbridge.player_ui.PlayerContentTabs;
-import io.nmd29.wvttsbridge.history_storage.TitleRepository;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 
 import android.app.Activity;
@@ -16,21 +15,16 @@ public final class ExplorePanel {
     public final LinearLayout view;
     private final Activity host;private final boolean x;
     private final EditText handle;
-    private final Button account;private final Consumer<String> open;
+    private final Consumer<String> open;
     private final LinearLayout searchArea;
     private final PlatformVideoPanel[] videos;
     private final CatalogPort.Access catalog;
     private final PlayerContentTabs tabs;
-    private final android.widget.CompoundButton translateTitles;
-    private boolean syncingTitles,resumed,searching;
+    private boolean resumed,searching;
     private int page;
     private String restoredScope="";
     public ExplorePanel(Activity a,boolean x,Consumer<String> open){
         host=a;this.x=x;this.open=open;this.catalog=PlatformCatalog.access(a,x?CatalogMode.Platform.X:CatalogMode.Platform.BILIBILI);view=new LinearLayout(a);view.setOrientation(1);view.setPadding(0,0,0,dp(4));view.setBackgroundColor(UiStyle.bg(a));
-        LinearLayout options=new LinearLayout(a);options.setGravity(Gravity.CENTER_VERTICAL);options.setPadding(dp(8),0,dp(8),0);
-        translateTitles=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));translateTitles.setText("Tự dịch tiêu đề");translateTitles.setTextSize(12);translateTitles.setChecked(TitleRepository.enabled(a));options.addView(translateTitles,new LinearLayout.LayoutParams(0,dp(40),1));
-        translateTitles.setOnCheckedChangeListener((v,on)->{if(!syncingTitles)TitleRepository.setEnabled(a,on);});
-        account=button("Đăng nhập",this::account);options.addView(account,new LinearLayout.LayoutParams(-2,dp(40)));view.addView(options);
         Consumer<VideoListItem> select=r->{if(!r.url().isEmpty())open.accept(r.url());else profile(r.handle());};
         videos=x?new PlatformVideoPanel[]{new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOR_YOU,select),new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,select),new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.VIDEO_SEARCH,select)}
             :new PlatformVideoPanel[]{new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.RECOMMEND,select),new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.POPULAR,select),new PlatformVideoPanel(a,CatalogMode.Platform.BILIBILI,CatalogMode.SEARCH,select)};
@@ -48,17 +42,13 @@ public final class ExplorePanel {
     private Button button(String label,Runnable action){Button b=UiStyle.compactAction(host);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setMinimumWidth(0);b.setMinWidth(0);b.setOnClickListener(v->action.run());return b;}
     private int current(){return searching?2:page;}
     public void focus(){showSearch();handle.requestFocus();handle.post(()->((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).showSoftInput(handle,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));}
-    private void showSearch(){if(searching)return;tabs.cancel();videos[page].active(false);searching=true;rememberNavigation();tabs.setVisibility(View.GONE);searchArea.setVisibility(View.VISIBLE);style();if(resumed)videos[2].active(true);}
+    private void showSearch(){if(searching)return;tabs.cancel();videos[page].active(false);searching=true;rememberNavigation();tabs.setVisibility(View.GONE);searchArea.setVisibility(View.VISIBLE);if(resumed)videos[2].active(true);}
     private void hideKeyboard(){((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(handle.getWindowToken(),0);handle.clearFocus();}
     public void inset(int px){for(PlatformVideoPanel panel:videos)panel.inset(px);}
     public boolean handlesSwipe(int direction,float x,float y){return !searching&&tabs.handlesSwipe(direction,x,y);}
-    public boolean back(){if(!searching)return false;hideKeyboard();videos[2].active(false);searching=false;rememberNavigation();searchArea.setVisibility(View.GONE);tabs.setVisibility(View.VISIBLE);style();if(resumed)videos[page].active(true);return true;}
-    private void style(){
-        account.setVisibility(View.VISIBLE);account.setText(catalog.signedIn()?"Tài khoản":"Đăng nhập");
-        translateTitles.setVisibility(videos[current()].mode()==CatalogMode.PEOPLE_SEARCH?View.GONE:View.VISIBLE);
-    }
+    public boolean back(){if(!searching)return false;hideKeyboard();videos[2].active(false);searching=false;rememberNavigation();searchArea.setVisibility(View.GONE);tabs.setVisibility(View.VISIBLE);if(resumed)videos[page].active(true);return true;}
     private void selectPage(int index){
-        videos[page].active(false);page=index;rememberNavigation();style();if(resumed&&!searching)videos[page].active(true);
+        videos[page].active(false);page=index;rememberNavigation();if(resumed&&!searching)videos[page].active(true);
     }
     /** Check cached data before a swipe preview; no request starts here. */
     public boolean prepareScope(){
@@ -80,7 +70,7 @@ public final class ExplorePanel {
             searching=search;tabs.selectPage(saved);page=saved;
             tabs.setVisibility(search?View.GONE:View.VISIBLE);searchArea.setVisibility(search?View.VISIBLE:View.GONE);
             handle.setText(mode==CatalogMode.PROFILE&&!q.isEmpty()?"@"+q:q);
-            if(x)videos[2].select(mode,q);else videos[2].selectBiliQuery(q);resumed=was;style();
+            if(x)videos[2].select(mode,q);else videos[2].selectBiliQuery(q);resumed=was;
             // selectPage may have emitted an intermediate update; persist the restored values.
             rememberNavigation(mode,q);return true;
         }
@@ -93,14 +83,12 @@ public final class ExplorePanel {
     private void rememberNavigation(CatalogMode mode,String query){rememberNavigation();if(restoredScope.equals(scope()))nav().edit().putString(navKey(restoredScope,"mode"),mode.name()).putString(navKey(restoredScope,"query"),query).apply();}
     public void resume(){
         prepareScope();resumed=true;
-        syncingTitles=true;translateTitles.setChecked(TitleRepository.enabled(host));syncingTitles=false;
-        style();videos[current()].active(true);
+        videos[current()].active(true);
     }
     public void suspend(){resumed=false;tabs.cancel();for(PlatformVideoPanel panel:videos)panel.active(false);}
     public void close(){suspend();for(PlatformVideoPanel panel:videos)panel.close();}
-    private void account(){if(!x){host.startActivity(new android.content.Intent(host,BiliAccountActivity.class));return;}if(!catalog.signedIn()){XAccountOptions.show(host,this::resume);return;}new AlertDialog.Builder(host).setTitle("Tài khoản X").setItems(new String[]{"Đang theo dõi / Người theo dõi","Quản lý phiên đăng nhập"},(d,i)->{if(i==0)AuthorPanel.show(host,"",open);else XAccountOptions.show(host,this::resume);}).setNegativeButton("Đóng",null).show();}
     private void profile(String name){hideKeyboard();AuthorPanel.show(host,name,open);}
-    private void select(CatalogMode mode,String query){showSearch();videos[2].select(mode,query);rememberNavigation(mode,query);style();}
+    private void select(CatalogMode mode,String query){showSearch();videos[2].select(mode,query);rememberNavigation(mode,query);}
     private void search(){
         String q=handle.getText().toString().trim();
         if(q.isEmpty()||q.length()>300){handle.setError("Nhập từ khóa hoặc @tài khoản");return;}

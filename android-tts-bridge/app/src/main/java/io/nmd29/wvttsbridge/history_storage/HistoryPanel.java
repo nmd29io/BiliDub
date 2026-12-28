@@ -189,7 +189,7 @@ public final class HistoryPanel implements AutoCloseable {
         if(value){
             String current=TitleRepository.profile(host);long g=FeedCache.epoch();if(!current.equals(profile)||epoch!=g){titles.clear();attempted.clear();manualShown.clear();requested.clear();}profile=current;epoch=g;
             historyEvents=history.observe(this::historyChanged);
-            events=AppEvents.observe(change->{if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();manualShown.clear();requested.clear();profile=next;epoch=latestEpoch;render();translate();}});
+            events=AppEvents.observe(change->{if(change==AppEvents.Change.SUBTITLE_CACHE){if(active&&!closed)render();return;}if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(active&&!closed){cancel();String next=TitleRepository.profile(host);long latestEpoch=FeedCache.epoch();if(!next.equals(profile)||latestEpoch!=epoch)titles.clear();attempted.clear();manualShown.clear();requested.clear();profile=next;epoch=latestEpoch;render();translate();}});
             reload();if(history.canSync()&&!localOnly&&lastPull==0)pull(false);
         }else{
             cancelHistorySwipe();pullRefresh.setRefreshing(false);refreshingLocal=false;readGeneration++;AppEvents.forget(historyEvents);historyEvents=null;AppEvents.forget(events);events=null;cancel();

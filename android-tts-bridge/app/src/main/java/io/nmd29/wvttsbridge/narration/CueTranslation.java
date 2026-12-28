@@ -31,7 +31,7 @@ public final class CueTranslation implements AutoCloseable {
     public Snapshot snapshot(){return new Snapshot(active);}
     int batchSize(){Softsub s=active;return s==null?8:s.settings.batch;}
     public Map<Integer,String> restore(String track,String source,String group,String[] keys){
-        Softsub s=active;return s==null||!s.settings.translates(source)?Collections.emptyMap():disk.restoreCues(DiskCache.cueScope(s.settings,group),keys,DiskCache.scope(s.settings,track));
+        Softsub s=active;return s==null||!s.settings.translates(source)?Collections.emptyMap():disk.restoreCues(DiskCache.cueScope(s.settings,group),keys,group.equals(track)?"":DiskCache.scope(s.settings,track));
     }
     public void cancel(){Softsub s=active;if(s!=null)s.cancelPending();}
     public void close(){Softsub s=active;if(s!=null)s.stop();}
@@ -53,11 +53,11 @@ public final class CueTranslation implements AutoCloseable {
                 String legacy=DiskCache.scope(config,ctx.track);
                 String scope=DiskCache.cueScope(config,ctx.group);
                 boolean stable=ctx.keys.length>0&&!ctx.group.isEmpty();
-                String hit=ctx.force?null:ctx.existing!=null?ctx.existing:stable?disk.cueOrLegacy(scope,ctx.keys[0],legacy,ctx.index):disk.translation(legacy,ctx.index);
-                if(hit!=null){trace.inc(SessionTrace.Count.TRANSLATE_HIT);BridgeLog.add("Cache dịch · cue "+(ctx.index+1));return hit;}
+                String hit=ctx.force?null:ctx.existing!=null?ctx.existing:stable?(ctx.group.equals(ctx.track)?disk.cue(scope,ctx.keys[0]):disk.cueOrLegacy(scope,ctx.keys[0],legacy,ctx.index)):disk.translation(legacy,ctx.index);
+                if(hit!=null){if(stable)disk.noteMedia(scope,ctx.mediaRoute,ctx.mediaCid,ctx.asr);trace.inc(SessionTrace.Count.TRANSLATE_HIT);BridgeLog.add("Cache dịch · cue "+(ctx.index+1));return hit;}
                 JSONArray batch=new JSONArray();int remaining=4000;
                 for(int i=0;i<Math.min(ctx.force?1:config.batch,items.length());i++){
-                    if(i>0&&(stable?disk.cueOrLegacy(scope,ctx.keys[i],legacy,ctx.index+i):disk.translation(legacy,ctx.index+i))!=null)break;
+                    if(i>0&&(stable?(ctx.group.equals(ctx.track)?disk.cue(scope,ctx.keys[i]):disk.cueOrLegacy(scope,ctx.keys[i],legacy,ctx.index+i)):disk.translation(legacy,ctx.index+i))!=null)break;
                     String row=items.getString(i).trim();remaining-=row.length()+6;
                     if(remaining<0&&batch.length()>0)break;
                     batch.put(row);
@@ -68,7 +68,7 @@ public final class CueTranslation implements AutoCloseable {
                 CueContext bounded=ctx.withFollowing(CueContext.bounded(following.toString(),1200));
                 trace.inc(SessionTrace.Count.TRANSLATE_REQUEST);JSONArray output;requesting=true;try{output=translator.batchLanguage(language,batch,bounded,ctx.force);}finally{requesting=false;}
                 // A completed translation belongs to this immutable context even if playback was closed.
-                trace.inc(SessionTrace.Count.TRANSLATE_WRITE);if(stable)disk.cues(scope,ctx.keys,output);else disk.translations(legacy,ctx.index,output);
+                trace.inc(SessionTrace.Count.TRANSLATE_WRITE);if(stable){disk.cues(scope,ctx.keys,output);disk.noteMedia(scope,ctx.mediaRoute,ctx.mediaCid,ctx.asr);}else disk.translations(legacy,ctx.index,output);
                 text=output.getString(0);
             }
         }

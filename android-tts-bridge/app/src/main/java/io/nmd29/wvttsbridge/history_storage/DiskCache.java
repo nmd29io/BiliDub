@@ -18,7 +18,7 @@ public final class DiskCache extends SQLiteOpenHelper {
     private static DiskCache instance;
     public static synchronized DiskCache get(Context c){if(instance==null)instance=new DiskCache(c.getApplicationContext());return instance;}
     private final Context c;private final File audioDir,legacyAudioDir;
-    private DiskCache(Context c){super(c,"translations-v1.db",null,2);this.c=c;audioDir=new File(c.getCacheDir(),AudioCacheMigration.DIRECTORY);legacyAudioDir=new File(c.getFilesDir(),AudioCacheMigration.DIRECTORY);}
+    private DiskCache(Context c){super(c,"translations-v1.db",null,3);this.c=c;audioDir=new File(c.getCacheDir(),AudioCacheMigration.DIRECTORY);legacyAudioDir=new File(c.getFilesDir(),AudioCacheMigration.DIRECTORY);}
     public synchronized long migrateAudio(){return AudioCacheMigration.migrate(legacyAudioDir,audioDir);}
     private File audioFile(String key){
         File current=new File(audioDir,key+".wav"),old=new File(legacyAudioDir,key+".wav");
@@ -32,12 +32,32 @@ public final class DiskCache extends SQLiteOpenHelper {
         }
         return result.toArray(new File[0]);
     }
-    @Override public void onCreate(SQLiteDatabase db){db.execSQL("CREATE TABLE cues (scope TEXT NOT NULL, idx INTEGER NOT NULL, text TEXT NOT NULL, size INTEGER NOT NULL, touched INTEGER NOT NULL, PRIMARY KEY(scope,idx))");db.execSQL("CREATE INDEX cue_lru ON cues(touched)");createItems(db);}
+    @Override public void onCreate(SQLiteDatabase db){db.execSQL("CREATE TABLE cues (scope TEXT NOT NULL, idx INTEGER NOT NULL, text TEXT NOT NULL, size INTEGER NOT NULL, touched INTEGER NOT NULL, PRIMARY KEY(scope,idx))");db.execSQL("CREATE INDEX cue_lru ON cues(touched)");createItems(db);createMediaIndex(db);}
     private static void createItems(SQLiteDatabase db){
         db.execSQL("CREATE TABLE IF NOT EXISTS cue_items (scope TEXT NOT NULL, cue_key TEXT NOT NULL, text TEXT NOT NULL, size INTEGER NOT NULL, touched INTEGER NOT NULL, PRIMARY KEY(scope,cue_key))");
         db.execSQL("CREATE INDEX IF NOT EXISTS cue_item_lru ON cue_items(touched)");
     }
-    @Override public void onUpgrade(SQLiteDatabase db,int old,int v){if(old==1&&v==2)createItems(db);else throw new IllegalStateException("Unsupported cache version");}
+    private static void createMediaIndex(SQLiteDatabase db){
+        db.execSQL("CREATE TABLE IF NOT EXISTS cue_media (route TEXT NOT NULL, cid TEXT NOT NULL, scope TEXT NOT NULL, asr INTEGER NOT NULL, PRIMARY KEY(route,cid,scope))");
+    }
+    @Override public void onUpgrade(SQLiteDatabase db,int old,int v){if(old==1)createItems(db);if(old<=2&&v==3)createMediaIndex(db);else throw new IllegalStateException("Unsupported cache version");}
+    public synchronized void noteMedia(String scope,String route,String cid,boolean asr){
+        if(route.isEmpty()||translationLimit()==0)return;
+        try{SQLiteDatabase db=getWritableDatabase();ContentValues values=new ContentValues();values.put("scope",scope);values.put("route",route);values.put("cid",cid);values.put("asr",asr?1:0);
+            if(db.insertWithOnConflict("cue_media",null,values,SQLiteDatabase.CONFLICT_IGNORE)>=0)
+                io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);
+        }catch(Exception ignored){}
+    }
+    public synchronized int mediaBadge(String route,String cid){
+        if(translationLimit()==0)return 0;
+        int result=0;try{SQLiteDatabase db=getReadableDatabase();try(Cursor rows=db.rawQuery("SELECT DISTINCT m.asr FROM cue_media m WHERE m.route=? AND (?='' OR m.cid=?) AND EXISTS (SELECT 1 FROM cue_items i WHERE i.scope=m.scope)",new String[]{route,cid,cid})){
+            while(rows.moveToNext())result|=rows.getInt(0)==0?1:2;
+        }}catch(Exception ignored){}return result;
+    }
+    public synchronized boolean hasCueScope(String scope){
+        if(translationLimit()==0)return false;
+        try(Cursor row=getReadableDatabase().rawQuery("SELECT 1 FROM cue_items WHERE scope=? LIMIT 1",new String[]{scope})){return row.moveToFirst();}catch(Exception ignored){return false;}
+    }
     private long limit(PreferenceStore.Key<Integer> key){return Math.max(0,Math.min(1024,new AndroidPreferenceStore(c).get(key)))*1048576L;}
     private long translationLimit(){return limit(PreferenceStore.TRANSLATION_CACHE_MB);}
     private long audioLimit(){return limit(PreferenceStore.AUDIO_CACHE_MB);}
@@ -146,6 +166,7 @@ public final class DiskCache extends SQLiteOpenHelper {
             }finally{db.endTransaction();}
             long after=translationSize(db);if(after>=size)break;size=after;
         }
+        db.execSQL("DELETE FROM cue_media WHERE NOT EXISTS (SELECT 1 FROM cue_items i WHERE i.scope=cue_media.scope)");
     }
     public synchronized byte[] audio(String key){
         if(wavLimit(key)==0)return null;
@@ -183,7 +204,7 @@ public final class DiskCache extends SQLiteOpenHelper {
             db.execSQL("VACUUM");return true;
         }catch(Exception e){BridgeLog.add("Cache dịch · không thu gọn được");return false;}
     }
-    synchronized void clearTranslation(){try{SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{db.delete("cues",null,null);db.delete("cue_items",null,null);db.setTransactionSuccessful();}finally{db.endTransaction();}db.execSQL("VACUUM");}catch(Exception ignored){}}
+    synchronized void clearTranslation(){try{SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{db.delete("cues",null,null);db.delete("cue_items",null,null);db.delete("cue_media",null,null);db.setTransactionSuccessful();}finally{db.endTransaction();}db.execSQL("VACUUM");}catch(Exception ignored){}io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);}
     synchronized void clearAudio(){for(File f:files())if(!sampleKeyName(f.getName()))f.delete();}
 }
 

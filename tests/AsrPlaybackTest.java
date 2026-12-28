@@ -117,9 +117,14 @@ final class AsrPlaybackTest {
             p.sync(state(id,2,20,false));check(!p.appendAsr(id,gen,8,12,"late"),"reject late result");
             java.util.concurrent.atomic.AtomicInteger seeks=new java.util.concurrent.atomic.AtomicInteger();p.onAsrSeek(id,seeks::incrementAndGet);
             p.sync(state(id,3,30,true));check(seeks.get()==1,"cancel request on seek");
-            check(p.rowCount(id)==0&&!p.appendAsr(id,gen,32,36,"stale"),"seek invalidates old generation immediately");
+            check(p.rowCount(id)==2&&!p.appendAsr(id,gen,32,36,"stale"),"seek retains transcript and rejects old generation");
             long gen2=p.asrGeneration(id);
             check(p.appendAsr(id,gen2,30,34,"new"),"seek accepts new window");
+            p.sync(state(id,4,8,true));long gen3=p.asrGeneration(id);
+            check(p.appendAsr(id,gen3,10,14,"gap"),"backward seek fills previously unrecognized gap");
+            check(p.rowCount(id)==4&&p.row(id,2).original.equals("gap")&&p.row(id,3).original.equals("new"),"keeps both sides in chronological order");
+            check(!p.appendAsr(id,gen3,10,14,"gap"),"deduplicates cached windows");
+            p.sync(state(id,5,30,true));
             check(p.stopAsr(id)&&p.rowCount(id)==0,"stopping ASR clears only fallback cues");
             check(p.beginAsr(id,"auto","local"),"restart ASR in autodetect mode");
             long autoGen=p.asrGeneration(id);

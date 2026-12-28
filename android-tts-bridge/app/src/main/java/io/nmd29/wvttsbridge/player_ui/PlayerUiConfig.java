@@ -14,7 +14,7 @@ final class PlayerUiConfig {
     static final Set<String> CHAIN=set("captions","back10","forward10","ttsMute","controls");
     static final Set<String> CONDITIONS=set("always","ready","playing","paused","video","captions");
     static final Set<String> PROTECTED=set("settings","play","close","time","space","quality");
-    static final String DEFAULT="{\"version\":1,\"profiles\":{\"portrait\":{\"left\":[\"minimize\",\"ttsMute\",\"asrToggle\"],\"right\":[\"translateToggle\",\"captions\",\"settings\"],\"bottom\":[\"play\",\"time\",\"space\",\"quality\",\"fullscreen\"]},\"fullscreen\":{\"left\":[\"minimize\",\"ttsMute\",\"asrToggle\"],\"right\":[\"translateToggle\",\"captions\",\"settings\"],\"bottom\":[\"play\",\"time\",\"space\",\"quality\",\"fullscreen\"]},\"mini\":{\"bottom\":[\"play\",\"close\"]},\"floating\":{\"bottom\":[\"play\",\"close\"]}},\"buttons\":{},\"gesture\":{\"tap\":[\"controls\"],\"doubleLeft\":[\"back10\"],\"doubleRight\":[\"forward10\"],\"doubleCenter\":[\"play\"],\"hold\":true,\"swipe\":true,\"pinch\":true},\"fadeMs\":150,\"hideMs\":4000,\"buttonDp\":44}";
+    static final String DEFAULT="{\"version\":1,\"profiles\":{\"portrait\":{\"left\":[\"minimize\",\"background\",\"ttsMute\",\"asrToggle\"],\"right\":[\"translateToggle\",\"captions\",\"settings\"],\"bottom\":[\"play\",\"time\",\"space\",\"quality\",\"fullscreen\"]},\"fullscreen\":{\"left\":[\"minimize\",\"background\",\"ttsMute\",\"asrToggle\"],\"right\":[\"translateToggle\",\"captions\",\"settings\"],\"bottom\":[\"play\",\"time\",\"space\",\"quality\",\"fullscreen\"]},\"mini\":{\"bottom\":[\"play\",\"close\"]},\"floating\":{\"bottom\":[\"play\",\"close\"]}},\"buttons\":{},\"gesture\":{\"tap\":[\"controls\"],\"doubleLeft\":[\"back10\"],\"doubleRight\":[\"forward10\"],\"doubleCenter\":[\"play\"],\"hold\":true,\"swipe\":true,\"pinch\":true},\"fadeMs\":150,\"hideMs\":4000,\"buttonDp\":44}";
     static final class Profile {
         final List<String> left,right,bottom;
         Profile(List<String> l,List<String> r,List<String> b){left=l;right=r;bottom=b;}
@@ -37,8 +37,8 @@ final class PlayerUiConfig {
         for(String mode:MODES){
             JSONObject v=p.getJSONObject(mode);boolean main=mode.equals("portrait")||mode.equals("fullscreen");
             keys(v,main?set("left","right","bottom"):set("bottom"));
-            List<String> left=main?list(v.getJSONArray("left"),MAIN,3):Collections.emptyList(),right=main?list(v.getJSONArray("right"),MAIN,3):Collections.emptyList(),bottom=list(v.getJSONArray("bottom"),main?MAIN:MINI,main?8:mode.equals("mini")?3:2);
-            if(left.size()+right.size()>6)throw new IllegalArgumentException("top: tối đa 6 nút");
+            List<String> left=main?list(v.getJSONArray("left"),MAIN,4):Collections.emptyList(),right=main?list(v.getJSONArray("right"),MAIN,3):Collections.emptyList(),bottom=list(v.getJSONArray("bottom"),main?MAIN:MINI,main?8:mode.equals("mini")?3:2);
+            if(left.size()+right.size()>7)throw new IllegalArgumentException("top: tối đa 7 nút");
             Set<String> all=new HashSet<>();
             for(List<String> group:Arrays.asList(left,right,bottom))for(String id:group)if(!all.add(id))throw new IllegalArgumentException("Nút trùng: "+id);
             if(!all.contains("play")||!all.contains(main?"settings":"close"))throw new IllegalArgumentException("Thiếu play/settings hoặc play/close: "+mode);
@@ -71,8 +71,10 @@ final class PlayerUiConfig {
         JSONObject root=new JSONObject(raw),profiles=root.getJSONObject("profiles");
         for(String mode:Arrays.asList("portrait","fullscreen")){
             JSONObject p=profiles.getJSONObject(mode);
+            if(p.getJSONArray("left").toString().equals("[\"minimize\",\"ttsMute\",\"asrToggle\"]")&&p.getJSONArray("right").toString().equals("[\"translateToggle\",\"captions\",\"settings\"]")&&p.getJSONArray("bottom").toString().equals("[\"play\",\"time\",\"space\",\"quality\",\"fullscreen\"]"))
+                p.put("left",new JSONArray("[\"minimize\",\"background\",\"ttsMute\",\"asrToggle\"]"));
             if(p.getJSONArray("left").toString().equals("[\"minimize\"]")&&p.getJSONArray("right").toString().equals("[\"captions\",\"settings\"]")&&p.getJSONArray("bottom").toString().equals("[\"play\",\"time\",\"space\",\"quality\",\"fullscreen\"]")){
-                p.put("left",new JSONArray("[\"minimize\",\"ttsMute\",\"asrToggle\"]"));p.put("right",new JSONArray("[\"translateToggle\",\"captions\",\"settings\"]"));
+                p.put("left",new JSONArray("[\"minimize\",\"background\",\"ttsMute\",\"asrToggle\"]"));p.put("right",new JSONArray("[\"translateToggle\",\"captions\",\"settings\"]"));
             }
         }return parse(root.toString());
     }
@@ -81,6 +83,7 @@ final class PlayerUiConfig {
     private static List<String> defaultClick(String id){return Arrays.asList(id);}
     private static List<String> defaultHold(String id){
         if(id.equals("ttsMute"))return Arrays.asList("ttsVoice");
+        if(id.equals("background"))return Arrays.asList("mode");
         if(id.equals("asrToggle"))return Arrays.asList("asrOptions");
         if(id.equals("translateToggle"))return Arrays.asList("translationOptions");
         if(id.equals("minimize"))return Arrays.asList("pip");

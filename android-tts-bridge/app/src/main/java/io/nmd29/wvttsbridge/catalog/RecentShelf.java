@@ -62,7 +62,7 @@ public final class RecentShelf {
         },error->BridgeLog.add("Lịch sử gần đây · "+error.getClass().getSimpleName()));
     }
     private final class Tile extends RecyclerView.ViewHolder{
-        final ImageView image;
+        final ImageView image; final io.nmd29.wvttsbridge.player_ui.SubtitleBadge badge;
         final TextView title;
         final ProgressBar progress;
         Tile(LinearLayout card){
@@ -70,7 +70,8 @@ public final class RecentShelf {
             card.setLayoutParams(new RecyclerView.LayoutParams(dp(168),-2));
             card.setPadding(0,dp(8),dp(10),dp(6));
             image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
-            card.addView(image,new LinearLayout.LayoutParams(-1,dp(89)));
+            FrameLayout cover=new FrameLayout(host);cover.addView(image,new FrameLayout.LayoutParams(-1,-1));
+            badge=new io.nmd29.wvttsbridge.player_ui.SubtitleBadge(host);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,android.view.Gravity.BOTTOM|android.view.Gravity.START);bp.setMargins(dp(4),0,0,dp(4));cover.addView(badge,bp);card.addView(cover,new LinearLayout.LayoutParams(-1,dp(89)));
             progress=new ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
             card.addView(progress,new LinearLayout.LayoutParams(-1,dp(5)));
             title=new TextView(host);title.setTextSize(14);title.setLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -90,7 +91,7 @@ public final class RecentShelf {
                 open.accept(VideoOpenRequest.resume(e.url,e.position));
             };
             tile.itemView.setOnClickListener(play);tile.title.setOnClickListener(play);
-            tile.progress.setProgress(e.duration>0?(int)(100*e.position/e.duration):0);
+            tile.badge.bind(e,-1);tile.progress.setProgress(e.duration>0?(int)(100*e.position/e.duration):0);
             CoverLoader.bind(tile.image,e.cover,FeedCache.epoch());
         }
     }

@@ -10,6 +10,7 @@ import org.json.JSONArray;
 public final class CueContext {
     public final String track,title,previous,following,existing,group;public final String[] keys;
     public final SessionTrace trace;
+    public final String mediaRoute,mediaCid;public final boolean asr;
     public final int index;public final boolean force;final double[] durations;
     public CueContext(String track,String title,int index,String previous,String following,boolean force){
         this(track,title,index,previous,following,force,null);
@@ -24,7 +25,10 @@ public final class CueContext {
         this(track,title,index,previous,following,force,existing,durations,group,keys,SessionTrace.OFF);
     }
     private CueContext(String track,String title,int index,String previous,String following,boolean force,String existing,double[] durations,String group,String[] keys,SessionTrace trace){
-        this.trace=trace;this.track=track;this.title=title;this.index=index;this.previous=previous;this.following=following;this.force=force;this.existing=existing;this.durations=durations.clone();this.group=group;this.keys=keys.clone();
+        this(track,title,index,previous,following,force,existing,durations,group,keys,trace,"","",false);
+    }
+    private CueContext(String track,String title,int index,String previous,String following,boolean force,String existing,double[] durations,String group,String[] keys,SessionTrace trace,String mediaRoute,String mediaCid,boolean asr){
+        this.mediaRoute=mediaRoute;this.mediaCid=mediaCid;this.asr=asr;this.trace=trace;this.track=track;this.title=title;this.index=index;this.previous=previous;this.following=following;this.force=force;this.existing=existing;this.durations=durations.clone();this.group=group;this.keys=keys.clone();
     }
     public String timing(int count){
         StringBuilder b=new StringBuilder();for(int i=0;i<Math.min(count,durations.length);i++)b.append(String.format(java.util.Locale.ROOT,"[%d] %.1fs; ",i,durations[i]));
@@ -53,8 +57,9 @@ public final class CueContext {
         return new CueContext(track,title,index,previous,following,force,existing,durations,group,java.util.Arrays.copyOfRange(all,index,index+count));
     }
     CueContext withTrace(SessionTrace value){return value==SessionTrace.OFF?this:new CueContext(track,title,index,previous,following,force,existing,durations,group,keys,value);}
+    CueContext withMedia(String route,String cid,boolean recognized){return new CueContext(track,title,index,previous,following,force,existing,durations,group,keys,trace,route,cid,recognized);}
     public CueContext withFollowing(String newFollowing){
-        return new CueContext(track,title,index,previous,newFollowing,force,existing,durations,group,keys,trace);
+        return new CueContext(track,title,index,previous,newFollowing,force,existing,durations,group,keys,trace,mediaRoute,mediaCid,asr);
     }
     private static void feed(MessageDigest d,String s){byte[] b=s.getBytes(StandardCharsets.UTF_8);int n=b.length;d.update(new byte[]{(byte)(n>>>24),(byte)(n>>>16),(byte)(n>>>8),(byte)n});d.update(b);}
     private static String hex(byte[] b){char[] out=new char[b.length*2];String digits="0123456789abcdef";for(int i=0;i<b.length;i++){int x=b[i]&255;out[2*i]=digits.charAt(x>>>4);out[2*i+1]=digits.charAt(x&15);}return new String(out);}
