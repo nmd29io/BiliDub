@@ -19,8 +19,8 @@ final class PlayerSheetHost extends CoordinatorLayout {
     PlayerSheetHost(Context c,Runnable dismiss){
         super(UiStyle.material(c));this.dismiss=dismiss;
         Context m=getContext();panel=new LinearLayout(m);panel.setOrientation(LinearLayout.VERTICAL);panel.setClickable(true);
-        panel.setBackground(UiStyle.rounded(m,UiStyle.bg(c),24));
-        LinearLayout header=new LinearLayout(m);header.setOrientation(LinearLayout.VERTICAL);header.setBackground(UiStyle.rounded(m,UiStyle.surface(c),24));
+        panel.setBackground(UiStyle.rounded(m,UiStyle.bg(c),16));panel.setClipToOutline(true);
+        LinearLayout header=new LinearLayout(m);header.setOrientation(LinearLayout.VERTICAL);header.setBackgroundColor(UiStyle.surface(c));
         BottomSheetDragHandleView handle=new BottomSheetDragHandleView(m);header.addView(handle,new LinearLayout.LayoutParams(-1,0));handle.setVisibility(GONE);
         LinearLayout row=new LinearLayout(m);row.setGravity(Gravity.CENTER_VERTICAL);
         title=new TextView(m);title.setTextSize(18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(UiStyle.text(c));title.setPadding(UiStyle.dp(c,16),0,0,0);row.addView(title,new LinearLayout.LayoutParams(0,UiStyle.dp(c,48),1));title.setGravity(Gravity.CENTER_VERTICAL);
