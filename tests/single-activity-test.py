@@ -401,7 +401,12 @@ assert 'session().wbiKey()' in bili and 'prefetch::start' in resolution
 assert 'prefetch.start(data,"")' in resolution and 'trace,source.prefetch())' in opening
 assert 'if(!adopted)source.closePrefetch()' in opening and 'if(sub!=null)sub.close()' in resolution
 assert 'new Thread(task,"bili-subtitles-prefetch").start()' in prefetch and 'task.cancel(true)' in prefetch
-assert 'JSONObject resolved=job.await()' in svc and 'nativeMedia.get()!=expected||subtitleJob!=job' in svc
+assert 'resolved=job.await()' in svc and 'nativeMedia.get()!=expected||subtitleJob!=job' in svc
+lookup_failure=svc.split('try{resolved=job.await();}',1)[1].split('throw lookup;',1)[0]
+assert 'running.getAsBoolean()&&nativeMedia.get()==expected&&subtitleJob==job&&job.sameAccount()' in lookup_failure
+assert 'expected.selectedSubtitleChoice.isEmpty()&&!expected.hasSubtitles' in lookup_failure
+assert 'CancellationException' in lookup_failure and 'fallbackAuto(expected,lookup)' in lookup_failure
+assert 'originalSubtitleState=2' not in lookup_failure
 assert 'job.sameAccount()' in svc and 'expected.cid.equals(track.cid)' in svc
 print("PASS parallel CID-first subtitle handoff, single owner, cache path and cancellation guards")
 
