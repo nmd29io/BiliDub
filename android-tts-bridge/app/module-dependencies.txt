@@ -261,6 +261,7 @@ narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.PiperRuntime
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.settings.AndroidPreferenceStore
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.settings.PreferenceStore
+narration/TtsChoices.java -> io.nmd29.wvttsbridge.shell.UiStyle
 narration/TtsPreview.java -> io.nmd29.wvttsbridge.history_storage.DiskCache
 narration/TtsPreview.java -> io.nmd29.wvttsbridge.runtime.PiperModels
 narration/TtsPreview.java -> io.nmd29.wvttsbridge.runtime.PiperRuntime
@@ -385,6 +386,7 @@ player_ui/PlayerUiRenderer.java -> io.nmd29.wvttsbridge.shell.UiStyle
 player_ui/SubtitleApiDialog.java -> io.nmd29.wvttsbridge.catalog.BiliSource
 player_ui/SubtitleApiDialog.java -> io.nmd29.wvttsbridge.playback.PlayerMediaView
 player_ui/SubtitleApiDialog.java -> io.nmd29.wvttsbridge.subtitle_asr.BiliSubtitle
+player_ui/SubtitleApiDialog.java -> io.nmd29.wvttsbridge.shell.UiStyle
 player_ui/SubtitleBadge.java -> io.nmd29.wvttsbridge.shell.UiStyle
 player_ui/SubtitleBadge.java -> io.nmd29.wvttsbridge.subtitle_asr.SubtitleStatus
 player_ui/TranscriptPinyin.java -> io.nmd29.wvttsbridge.history_storage.TitleRef
