@@ -19,8 +19,29 @@ public final class WebStreamResolverTest {
         WebStreamResolver.Page page=WebStreamResolver.parse(html,base,item);
         check(page.episodes.size()==3,"episode links, watch link, dedup and unrelated link");
         check(page.candidates.size()==2&&page.frames.size()==1,"direct candidates / iframe");
+        String video="https://example.com/video.mp4";
+        check("https://example.com/".equals(page.referrer(video)),"HTML media uses actual public document origin");
+        WebStreamResolver.Page privacy=WebStreamResolver.parse(html,base,item,"no-referrer");
+        check(privacy.referrer(video).isEmpty(),"HTTP Referrer-Policy respected");
+        check(WebStreamResolver.parse("<meta name='referrer' content='same-origin'>"+html,base,item).referrer(video).isEmpty(),"no widening same-origin policy");
+        check(WebStreamResolver.parse(html.replace("<source src='/video.mp4'>","<source referrerpolicy='no-referrer' src='/video.mp4'>"),base,item).referrer(video).isEmpty(),"restrictive duplicate declaration wins");
+        check(WebStreamResolver.parse(html,base+"?id=123",item).referrer(video).equals("https://example.com/"),"no URL path or query in referrer");
+        WebVideoMetadata.Item feedOnly=new WebVideoMetadata.Item(base,"Demo","","","","Web",video);
+        check(WebStreamResolver.parse("<title>Demo</title>",base,feedOnly).referrer(video).isEmpty(),"feed-only URL has no proven referrer");
+        check(new WebStreamResolver.Page(item,Collections.emptyList(),Collections.singletonList(video),Collections.emptyList()).referrer(video).isEmpty(),"no referrer synthesized for direct URL");
+        Map<String,String> observed=new LinkedHashMap<>();observed.put("Cookie","private");observed.put("Authorization","private");observed.put("rEfErEr","https://frame.example.net/player?secret=private#fragment");
+        check(WebPlaybackContext.observed(observed).equals("https://frame.example.net/"),"WebView retains only observed origin");
+        observed.remove("rEfErEr");check(WebPlaybackContext.observed(observed).isEmpty(),"missing referrer stays missing");
+        rejects(()->WebStreamResolver.checkedReferrer("https://example.com/path?secret=private"),"no raw header");
+        rejects(()->WebStreamResolver.checkedReferrer("https://127.0.0.1/"),"no local referrer");
+        rejects(()->WebStreamResolver.checkedReferrer("https://example.com/\r\nCookie: private"),"no header injection");
+
         check(WebStreamResolver.clean("https://127.0.0.1/test.mp4").isEmpty(),"private URL");
         check(WebStreamResolver.clean("https://example.com/video.mp4?token=secret").isEmpty(),"credential URL");
+        okhttp3.Request request=WebStreamResolver.mediaRequest(video,page.referrer(video));
+        check("https://example.com/".equals(request.header("Referer"))&&WebStreamResolver.UA.equals(request.header("User-Agent")),"probe request sends scoped origin and app UA");
+        check(request.header("Cookie")==null&&request.header("Authorization")==null&&request.header("Origin")==null,"no credential or fabricated Origin headers");
+        check(WebStreamResolver.mediaRequest(video,"").header("Referer")==null,"no referrer on direct input");
         String h="https://example.com/v/master.m3u8";
         check(WebStreamResolver.hls(h,"#EXTM3U\n#EXTINF:5,\nsegment.ts\n#EXT-X-ENDLIST\n").isEmpty(),"plain VOD");
         check(WebStreamResolver.hls(h,"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000\nlow.m3u8\n").equals(Collections.singletonList("https://example.com/v/low.m3u8")),"master playlist");
@@ -38,9 +59,16 @@ public final class WebStreamResolverTest {
         NativeMedia n=new NativeMedia("test",payload.getString("route"),meta,media);
         check(n.isWeb&&!n.isX&&n.duration==0&&n.matches(123.4)&&n.duration==123.4&&!n.matches(200),"MPV timeline adoption");
         check(n.videoId.url().equals(base)&&n.series.episodes.size()==3,"page identity and series");
+        check(n.webReferrer.equals("https://example.com/"),"public context retained through payload");
+        media.put("webReferrer","https://example.com/path?token=secret");
+        rejects(()->new NativeMedia("test",payload.getString("route"),meta,media),"unsafe referrer rejected at playback boundary");
+        media.remove("webReferrer");
+        check(new NativeMedia("test",payload.getString("route"),meta,media).webReferrer.isEmpty(),"legacy payload without context");
+
         rejects(()->new NativeMedia("test",WebStreamResolver.route("https://example.com/other"),meta,media),"wrong route");
         media.put("video","https://example.com/other.mp4");
         rejects(()->new NativeMedia("test",payload.getString("route"),meta,media),"wrong stream revision");
         System.out.println("PASS web direct metadata, episodes, iframe, URL guards, public VOD HLS/DASH, stream identity and timeline");
     }
 }
+

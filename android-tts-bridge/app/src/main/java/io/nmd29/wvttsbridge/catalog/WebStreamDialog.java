@@ -52,7 +52,7 @@ public final class WebStreamDialog {
         LinkedHashMap<String,WebStreamResolver.Episode> map=new LinkedHashMap<>();
         for(WebStreamResolver.Episode e:inherited)if(map.size()<WebStreamResolver.MAX_EPISODES)map.put(e.page,e);
         for(WebStreamResolver.Episode e:p.episodes)if(map.size()<WebStreamResolver.MAX_EPISODES)map.put(e.page,e);
-        inherited.clear();inherited.addAll(map.values());return new WebStreamResolver.Page(p.item,new ArrayList<>(inherited),p.candidates,p.frames);
+        inherited.clear();inherited.addAll(map.values());return new WebStreamResolver.Page(p.item,new ArrayList<>(inherited),p.candidates,p.frames,p.referrers);
     }
     private void discover(WebVideoMetadata.Item next){
         cancel();item=next;dialog.setTitle(next.title);choices.removeAllViews();status.setText(next.detail()+"\n"+next.description+"\n\nĐang tìm danh sách tập và media…");
@@ -72,10 +72,11 @@ public final class WebStreamDialog {
         for(int i=0;i<page.candidates.size();i++){String u=page.candidates.get(i);String type=WebStreamResolver.format(u);choices.addView(button("Phát MPV · "+(type.isEmpty()?"media":type)+" "+(i+1),()->validate(u)));}
         choices.addView(button("Phát hiện media qua WebView",this::intercept));
     }
-    private void validate(String candidate){
+    private void validate(String candidate){validate(candidate,page.referrer(candidate));}
+    private void validate(String candidate,String referrer){
         cancel();final long ticket=generation;final WebStreamResolver resolver=new WebStreamResolver();job=resolver;final WebStreamResolver.Page target=page;
         choices.removeAllViews();status.setText("Đang kiểm tra media công khai, VOD và định dạng…");
-        new Thread(()->{try(WebStreamResolver r=resolver){WebStreamResolver.Prepared prepared=r.validate(target,candidate);ui.post(()->{
+        new Thread(()->{try(WebStreamResolver r=resolver){WebStreamResolver.Prepared prepared=r.validate(target,candidate,referrer);ui.post(()->{
             if(!current(ticket))return;job=null;WebStreamResolver.remember(prepared);dialog.dismiss();open.accept(VideoOpenRequest.open(prepared.page));
         });}catch(Exception e){ui.post(()->{if(current(ticket)){job=null;render("Không mở được media · "+(e instanceof java.io.IOException?e.getMessage():"định dạng không hỗ trợ"));}});}},"web-validate").start();
     }
@@ -94,19 +95,22 @@ public final class WebStreamDialog {
         WebView web=new WebView(host);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         WebSettings cfg=web.getSettings();cfg.setJavaScriptEnabled(true);cfg.setDomStorageEnabled(false);cfg.setAllowFileAccess(false);cfg.setAllowContentAccess(false);cfg.setAllowFileAccessFromFileURLs(false);cfg.setAllowUniversalAccessFromFileURLs(false);cfg.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);cfg.setMediaPlaybackRequiresUserGesture(true);cfg.setSupportMultipleWindows(false);cfg.setJavaScriptCanOpenWindowsAutomatically(false);cfg.setSaveFormData(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
-        LinkedHashSet<String> observed=new LinkedHashSet<>();Map<String,Boolean> hosts=new java.util.concurrent.ConcurrentHashMap<>();java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean();
+        LinkedHashMap<String,String> observed=new LinkedHashMap<>();Map<String,Boolean> hosts=new java.util.concurrent.ConcurrentHashMap<>();java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean();
         AlertDialog browser=new AlertDialog.Builder(host).setTitle("Phát hiện media công khai").setView(layout).setNegativeButton("Đóng",null).create();
-        Consumer<String> observe=u->{if(done.get()||!current(ticket)||WebStreamResolver.format(u).isEmpty())return;String clean=WebStreamResolver.clean(u);if(clean.isEmpty())return;if(observed.size()<WebStreamResolver.MAX_CANDIDATES&&observed.add(clean)){hint.setText("Đã phát hiện "+observed.size()+" luồng · chọn để kiểm tra");select.setEnabled(true);}};
+        java.util.function.BiConsumer<String,String> observe=(u,referrer)->{if(done.get()||!current(ticket)||WebStreamResolver.format(u).isEmpty())return;String clean=WebStreamResolver.clean(u);if(clean.isEmpty())return;if(observed.size()<WebStreamResolver.MAX_CANDIDATES&&!observed.containsKey(clean)){observed.put(clean,referrer);hint.setText("Đã phát hiện "+observed.size()+" luồng · chọn để kiểm tra");select.setEnabled(true);}};
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){String u=req.getUrl().toString();return WebStreamResolver.clean(u).isEmpty()||req.isForMainFrame()&&!WebStreamResolver.sameOrigin(webPage,u);}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 String u=req.getUrl().toString();String clean=WebStreamResolver.clean(u);
-                // DNS validation runs on the request worker, not UI. Never inspect headers or response bodies.
+                // DNS validation runs on the request worker, not UI. Only the public referrer origin may be retained; no cookies, auth or response bodies.
                 if(clean.isEmpty()||hosts.size()>128)return blocked();
                 String h=req.getUrl().getHost();if(h==null)return blocked();
                 Boolean allowed=hosts.get(h);if(allowed==null){allowed=WebStreamResolver.publicHost(clean);hosts.put(h,allowed);}
                 if(!allowed||done.get())return blocked();
-                if("GET".equals(req.getMethod())&&!WebStreamResolver.format(clean).isEmpty())ui.post(()->observe.accept(clean));
+                if("GET".equals(req.getMethod())&&!WebStreamResolver.format(clean).isEmpty()){
+                    String referrer=WebPlaybackContext.observed(req.getRequestHeaders());
+                    ui.post(()->observe.accept(clean,referrer));
+                }
                 return null;
             }
             @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){browser.dismiss();return true;}
@@ -116,8 +120,8 @@ public final class WebStreamDialog {
         });
         web.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest request){request.deny();}@Override public boolean onShowFileChooser(WebView v,android.webkit.ValueCallback<android.net.Uri[]> cb,FileChooserParams p){cb.onReceiveValue(null);return true;}});
         detector=browser;browser.setOnDismissListener(d->{detector=null;if(done.compareAndSet(false,true)){web.stopLoading();web.onPause();web.setWebViewClient(null);layout.removeView(web);web.destroy();}});
-        select.setOnClickListener(v->{String[] urls=observed.toArray(new String[0]);String[] labels=new String[urls.length];for(int i=0;i<urls.length;i++)labels[i]=WebStreamResolver.format(urls[i])+" · "+NativeMedia.cdnHost(urls[i])+" · "+(i+1);
-            AlertDialog pick=new AlertDialog.Builder(host).setTitle("Luồng phát hiện được").setItems(labels,(d,i)->{browser.dismiss();if(current(ticket))validate(urls[i]);}).setNegativeButton("Hủy",null).show();
+        select.setOnClickListener(v->{String[] urls=observed.keySet().toArray(new String[0]);String[] labels=new String[urls.length];for(int i=0;i<urls.length;i++)labels[i]=WebStreamResolver.format(urls[i])+" · "+NativeMedia.cdnHost(urls[i])+" · "+(i+1);
+            AlertDialog pick=new AlertDialog.Builder(host).setTitle("Luồng phát hiện được").setItems(labels,(d,i)->{browser.dismiss();if(current(ticket))validate(urls[i],observed.get(urls[i]));}).setNegativeButton("Hủy",null).show();
             if(host instanceof MainActivity)((MainActivity)host).trackUiDialog(pick);
         });
         browser.show();if(host instanceof MainActivity)((MainActivity)host).trackUiDialog(browser);
@@ -126,3 +130,4 @@ public final class WebStreamDialog {
     }
     private static WebResourceResponse blocked(){return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
 }
+

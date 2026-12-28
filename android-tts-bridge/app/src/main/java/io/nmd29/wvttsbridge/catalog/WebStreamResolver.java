@@ -21,16 +21,20 @@ public final class WebStreamResolver implements AutoCloseable {
     }
     public static final class Page {
         public final WebVideoMetadata.Item item;public final List<Episode> episodes;public final List<String> candidates,frames;
-        public Page(WebVideoMetadata.Item item,List<Episode> episodes,List<String> candidates,List<String> frames){this.item=item;this.episodes=episodes;this.candidates=candidates;this.frames=frames;}
+        final Map<String,String> referrers;
+        public Page(WebVideoMetadata.Item item,List<Episode> episodes,List<String> candidates,List<String> frames){this(item,episodes,candidates,frames,Collections.emptyMap());}
+        Page(WebVideoMetadata.Item item,List<Episode> episodes,List<String> candidates,List<String> frames,Map<String,String> referrers){this.item=item;this.episodes=episodes;this.candidates=candidates;this.frames=frames;this.referrers=Collections.unmodifiableMap(new LinkedHashMap<>(referrers));}
+        String referrer(String candidate){return referrers.getOrDefault(candidate,"");}
     }
     public static final class Prepared {
-        public final String page,media,title,cover,description,format;public final List<Episode> episodes;public final long at=System.currentTimeMillis();
-        public Prepared(Page p,String media,String format){page=p.item.page;this.media=media;title=p.item.title;cover=p.item.cover;description=p.item.description;episodes=new ArrayList<>(p.episodes);this.format=format;}
+        public final String page,media,title,cover,description,format,referrer;public final List<Episode> episodes;public final long at=System.currentTimeMillis();
+        public Prepared(Page p,String media,String format){this(p,media,format,p.referrer(media));}
+        private Prepared(Page p,String media,String format,String referrer){page=p.item.page;this.media=media;title=p.item.title;cover=p.item.cover;description=p.item.description;episodes=new ArrayList<>(p.episodes);this.format=format;this.referrer=checkedReferrer(referrer);}
         public JSONObject payload()throws Exception{
             JSONArray eps=new JSONArray();for(Episode e:episodes)eps.put(new JSONObject().put("route",route(e.page)).put("page",e.page).put("title",e.title).put("cover","").put("cid","").put("seconds",0));
             JSONObject meta=new JSONObject().put("platform","web").put("webRevision",CueContext.hash("web-stream-v1",media)).put("page",page).put("title",title).put("cover",cover).put("description",description).put("author",new URI(page).getHost()).put("duration",0).put("expected",0).put("part",1).put("method","none").put("verification","none").put("track","");
             if(eps.length()>0)meta.put("series",new JSONObject().put("title",title).put("episodes",eps));
-            return new JSONObject().put("route",route(page)).put("source","none").put("metadata",meta).put("media",new JSONObject().put("video",media).put("audio","").put("qn",0).put("format",format)).put("cues",new JSONArray());
+            return new JSONObject().put("route",route(page)).put("source","none").put("metadata",meta).put("media",new JSONObject().put("video",media).put("audio","").put("qn",0).put("format",format).put("webReferrer",referrer)).put("cues",new JSONArray());
         }
     }
     private static final Map<String,Prepared> pending=new LinkedHashMap<>();
@@ -38,17 +42,27 @@ public final class WebStreamResolver implements AutoCloseable {
     public static synchronized Prepared prepared(String raw){Prepared p=pending.get(raw);if(p!=null&&System.currentTimeMillis()-p.at>10*60*1000){pending.remove(raw);return null;}return p;}
     public static String route(String page){return "/web/"+CueContext.hash("web-page-v1",page);}
     public static String clean(String raw){return WebVideoMetadata.publicLink(raw,raw);}
+    public static String checkedReferrer(String raw){return WebPlaybackContext.checked(raw);}
     static boolean sameOrigin(String a,String b){try{return new URI(a).getHost().equalsIgnoreCase(new URI(b).getHost());}catch(Exception e){return false;}}
     static boolean publicHost(String raw){try{String u=clean(raw);if(u.isEmpty())return false;for(InetAddress ip:InetAddress.getAllByName(new URI(u).getHost()))if(!WebSource.publicAddress(ip))return false;return true;}catch(Exception e){return false;}}
     public static String format(String u){try{String p=new URI(u).getPath().toLowerCase(Locale.ROOT);if(p.endsWith(".m3u8"))return "HLS";if(p.endsWith(".mpd"))return "DASH";if(p.matches(".*\\.(?:mp4|webm|m4v|mov|mkv|ogv)$"))return "file";}catch(Exception ignored){}return "";}
     private final WebSource source=new WebSource();private volatile Call call;private volatile boolean closed;
     public static void candidate(Set<String> set,String base,String raw){if(set.size()>=MAX_CANDIDATES)return;String url=WebVideoMetadata.publicLink(base,raw);if(!url.isEmpty())set.add(url);}
-    public static Page parse(String html,String base,WebVideoMetadata.Item fallback){
+    public static Page parse(String html,String base,WebVideoMetadata.Item fallback){return parse(html,base,fallback,"");}
+    static Page parse(String html,String base,WebVideoMetadata.Item fallback,String responsePolicy){
         Document d=Jsoup.parse(html,base);WebVideoMetadata.Item meta=WebVideoMetadata.detail(html,base);
+        ArrayList<String> policies=new ArrayList<>();policies.add(responsePolicy);
+        for(Element e:d.select("meta[name]"))if("referrer".equalsIgnoreCase(e.attr("name")))policies.add(e.attr("content"));
+        String referrer=WebPlaybackContext.document(base,policies.toArray(new String[0]));
         // The chosen episode URL is the identity, not a canonical series page.
         WebVideoMetadata.Item item=new WebVideoMetadata.Item(base,meta.title.isEmpty()?fallback.title:meta.title,meta.cover.isEmpty()?fallback.cover:meta.cover,meta.description.isEmpty()?fallback.description:meta.description,meta.duration,meta.kind,meta.media);
-        LinkedHashSet<String> c=new LinkedHashSet<>(),f=new LinkedHashSet<>();candidate(c,base,meta.media);candidate(c,base,fallback.media);
-        for(Element e:d.select("video[src],video source[src],source[type^=video/][src]"))candidate(c,base,e.attr("src"));
+        LinkedHashSet<String> c=new LinkedHashSet<>(),f=new LinkedHashSet<>();Map<String,String> refs=new LinkedHashMap<>();
+        candidate(c,base,meta.media);for(String u:c)refs.put(u,referrer);
+        candidate(c,base,fallback.media); // Feed-only fallback has no proven document context.
+        for(Element e:d.select("video[src],video source[src],source[type^=video/][src]")){
+            String u=WebVideoMetadata.publicLink(base,e.attr("src"));candidate(c,base,u);
+            if(c.contains(u))refs.merge(u,referrer.isEmpty()?"":WebPlaybackContext.document(base,e.attr("referrerpolicy")),(old,next)->old.isEmpty()||next.isEmpty()?"":old);
+        }
         for(Element e:d.select("iframe[src],iframe[data-src]")){String u=WebVideoMetadata.publicLink(base,e.hasAttr("src")?e.attr("src"):e.attr("data-src"));if(!u.isEmpty()&&f.size()<4)f.add(u);}
         LinkedHashMap<String,Episode> episodes=new LinkedHashMap<>();
         for(Element a:d.select("a[href]")){
@@ -62,23 +76,33 @@ public final class WebStreamResolver implements AutoCloseable {
         }
         for(WebVideoMetadata.Item e:WebVideoMetadata.parse(html,base,new WebVideoMetadata.Selectors("","","","")).rows)
             if("TVEpisode".equals(e.kind)&&sameOrigin(base,e.page)&&episodes.size()<MAX_EPISODES)episodes.putIfAbsent(e.page,new Episode(e.page,e.title));
-        return new Page(item,new ArrayList<>(episodes.values()),new ArrayList<>(c),new ArrayList<>(f));
+        return new Page(item,new ArrayList<>(episodes.values()),new ArrayList<>(c),new ArrayList<>(f),refs);
     }
     public Page discover(WebVideoMetadata.Item item)throws Exception{
         if(!format(item.page).isEmpty())return new Page(item,Collections.emptyList(),Collections.singletonList(item.page),Collections.emptyList());
-        WebSource.Body b=source.fetch(item.page);Page p=parse(b.content,b.url,item);
+        WebSource.Body b=source.fetch(item.page);Page p=parse(b.content,b.url,item,b.referrerPolicy);
         // Inspect a small number of same-origin embedded HTML players, never recursively crawl or execute scripts.
-        LinkedHashSet<String> candidates=new LinkedHashSet<>(p.candidates);int tried=0;
-        for(String frame:p.frames)if(!closed&&sameOrigin(b.url,frame)&&tried++<2)try{WebSource.Body child=source.fetch(frame);Page q=parse(child.content,child.url,item);for(String u:q.candidates)candidate(candidates,child.url,u);}catch(Exception ignored){}
-        return new Page(p.item,p.episodes,new ArrayList<>(candidates),p.frames);
+        LinkedHashSet<String> candidates=new LinkedHashSet<>(p.candidates);Map<String,String> refs=new LinkedHashMap<>(p.referrers);int tried=0;
+        for(String frame:p.frames)if(!closed&&sameOrigin(b.url,frame)&&tried++<2)try{
+            WebSource.Body child=source.fetch(frame);Page q=parse(child.content,child.url,item,child.referrerPolicy);
+            for(String u:q.candidates){boolean known=candidates.contains(u);candidate(candidates,child.url,u);if(!known&&candidates.contains(u))refs.put(u,q.referrer(u));}
+        }catch(Exception ignored){}
+        return new Page(p.item,p.episodes,new ArrayList<>(candidates),p.frames,refs);
     }
     private static class Probe{final String url,type,text;Probe(String url,String type,String text){this.url=url;this.type=type;this.text=text;}}
-    private Probe probe(String raw)throws IOException{
+    static Request mediaRequest(String url,String referrer){
+        String safe=checkedReferrer(referrer);
+        Request.Builder request=new Request.Builder().url(url).header("User-Agent",UA).header("Accept-Encoding","identity").header("Range","bytes=0-262143");
+        if(!safe.isEmpty())request.header("Referer",safe);
+        return request.build();
+    }
+    private Probe probe(String raw,String referrer)throws IOException{
         String url=clean(raw);for(int n=0;n<=3;n++){
             if(closed||url.isEmpty())throw new IOException("URL công khai không hợp lệ");
-            Call r=WebSource.HTTP.newCall(new Request.Builder().url(url).header("User-Agent",UA).header("Accept-Encoding","identity").header("Range","bytes=0-262143").build());call=r;if(closed){r.cancel();throw new IOException("Đã hủy");}
+            Call r=WebSource.HTTP.newCall(mediaRequest(url,referrer));call=r;if(closed){r.cancel();throw new IOException("Đã hủy");}
             try(Response response=r.execute()){
                 if(response.isRedirect()){url=WebSource.next(url,response.header("Location",""));continue;}
+                if(response.code()==401||response.code()==403)throw new IOException("Nguồn từ chối truy cập (HTTP "+response.code()+") · hãy phát trên trang gốc");
                 if(!response.isSuccessful()||response.body()==null)throw new IOException("Media không công khai (HTTP "+response.code()+")");
                 String type=response.header("Content-Type","").toLowerCase(Locale.ROOT);
                 okio.BufferedSource buf=response.body().source();String kind=format(url);
@@ -125,16 +149,19 @@ public final class WebStreamResolver implements AutoCloseable {
             }
         }
     }
-    private void checkHls(Probe p,int depth,Set<String> visited)throws IOException{
+    private void checkHls(Probe p,int depth,Set<String> visited,String referrer)throws IOException{
         if(depth>2||visited.size()>12||!visited.add(p.url))throw new IOException("HLS quá phức tạp");
-        for(String u:hls(p.url,p.text)){Probe child=probe(u);if(!sameOrigin(p.url,child.url))throw new IOException("HLS chuyển hướng ngoài nguồn");checkHls(child,depth+1,visited);}
+        for(String u:hls(p.url,p.text)){Probe child=probe(u,referrer);if(!sameOrigin(p.url,child.url))throw new IOException("HLS chuyển hướng ngoài nguồn");checkHls(child,depth+1,visited,referrer);}
     }
-    public Prepared validate(Page page,String candidate)throws IOException{
-        Probe p=probe(candidate);String kind="file";
-        if(p.text.startsWith("#EXTM3U")){checkHls(p,0,new HashSet<>());kind="HLS";}
+    public Prepared validate(Page page,String candidate)throws IOException{return validate(page,candidate,page.referrer(candidate));}
+    Prepared validate(Page page,String candidate,String observedReferrer)throws IOException{
+        String referrer=checkedReferrer(observedReferrer);
+        Probe p=probe(candidate,referrer);String kind="file";
+        if(p.text.startsWith("#EXTM3U")){checkHls(p,0,new HashSet<>(),referrer);kind="HLS";}
         else if(!p.text.isEmpty()){dash(p.url,p.text);kind="DASH";}
         if(page.item.page.isEmpty()||!clean(page.item.page).equals(page.item.page))throw new IOException("Trang không hợp lệ");
-        return new Prepared(page,p.url,kind);
+        return new Prepared(page,p.url,kind,referrer);
     }
     public void close(){closed=true;source.close();Call c=call;if(c!=null)c.cancel();}
 }
+

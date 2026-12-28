@@ -6,8 +6,8 @@ android {
         applicationId 'io.nmd29.bilidub'
         minSdk 26
         targetSdk 34
-        versionCode 147
-        versionName '0.13.7'
+        versionCode 148
+        versionName '0.13.8'
         ndk { abiFilters 'arm64-v8a' }
     }
     sourceSets.main {
@@ -60,3 +60,4 @@ tasks.withType(Test).configureEach {
 }
 
 apply from: 'module-boundaries.gradle'
+

@@ -33,6 +33,7 @@ Explore / history / share / paste / browser intent
 - BiliSubtitle starts independently when identity is known; cache first, WBI then DM if unresolved. Validate, sort and clamp cues. Legacy player API is diagnostic only. ASR only on confirmed absence, not login/network/download errors; verify current code for fallback policy.
 - Visible feed CC probes: two concurrent metadata requests; account/part scope, 512 KiB status cache, positive 24 h/negative 20 min; preload up to two validated tracks. Subtitle fetch: three CDN candidates, 22 s overall, HTTPS redirects bounded. Never forward credentials to CDN or log signed URLs.
 - XSource/XTimeline/XSessionStore handle X; WebSourcePanel/WebStreamResolver handle public web sources. See [ASR/X](ASR-X.md). Explicit account mutations require verified state and readback; no automatic POST retry.
+- Public web playback carries only a validated document origin (HTML or explicitly observed WebView Referer) in the in-memory prepared stream; restrictive policies and direct URLs can yield no referrer. Probe, HLS sub-playlists, MPV and direct-file ASR use the same origin and app media UA. Never forward cookies, authorization, URL paths/queries, or synthesize an origin for an unobserved browser header. Respect HTTP 401/403; no access-restriction bypass.
 
 ## Narration and models
 - Raw cues → profile/context-scoped translation → display replacements or speech rules → WAV synthesis/cache → AdaptiveDubScheduler. Raw translations remain immutable.
@@ -100,3 +101,4 @@ current-session guard from their caller instead of querying playback. StoreHisto
 is the composition adapter for deletion. MediaClock is shared formatting;
 CoverLoader owns cached-only series previews; PiP audio-only keeps the existing
 action value in PlayerSessionPort. See MODULAR-REFACTOR.md for remaining integration seams.
+

@@ -21,7 +21,7 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     public SessionTrace trace=SessionTrace.OFF;
     public final VideoId videoId;
     public final boolean isX,isWeb;
-    public final String webFormat,description;
+    public final String webFormat,webReferrer,description;
     public final String xHandle,xText,xAvatar,authorAvatar;public final long xLikes,xReplies,xReposts;
     public final SeriesInfo series; public final String author,ownerMid; public final boolean portraitVideo; public final long views,published;
     public volatile String displayTitle;
@@ -80,6 +80,7 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
         String mid=metadata.optString("ownerMid");ownerMid=mid.matches("[1-9][0-9]{0,19}")?mid:"";
         portraitVideo=metadata.optBoolean("portraitVideo",false);views=metadata.optLong("views",-1);published=metadata.optLong("published");
         video=isWeb?webCdn(stream.getString("video")):isX?xCdn(stream.getString("video")):cdn(stream.getString("video"));
+        webReferrer=isWeb?WebStreamResolver.checkedReferrer(stream.optString("webReferrer","")):"";
         if(isWeb&&!cid.equals(CueContext.hash("web-stream-v1",video)))throw new IllegalArgumentException("Web stream identity mismatch");
         String a=stream.optString("audio","");
         if(isWeb&&!a.isEmpty())throw new IllegalArgumentException("Unsupported web audio");
@@ -105,3 +106,4 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     public static String cdnHost(String url){try{return new URI(url).getHost();}catch(Exception e){return "CDN";}}
     public boolean matches(double actual){if(isWeb&&duration==0){if(!Double.isFinite(actual)||actual<=0||actual>86400)return false;duration=actual;return true;}return Double.isFinite(actual)&&actual>0&&Math.abs(actual-duration)<=3;}
 }
+

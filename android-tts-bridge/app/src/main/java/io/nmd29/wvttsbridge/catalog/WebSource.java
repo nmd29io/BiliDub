@@ -33,7 +33,7 @@ public final class WebSource implements AutoCloseable {
         public JSONObject json()throws JSONException{return new JSONObject().put("id",id).put("name",name).put("url",url).put("item",selectors.item).put("title",selectors.title).put("link",selectors.link).put("image",selectors.image);}
         public static Config read(JSONObject j)throws JSONException{return new Config(j.getString("id"),j.getString("name"),j.getString("url"),new WebVideoMetadata.Selectors(j.optString("item"),j.optString("title"),j.optString("link"),j.optString("image")));}
     }
-    public static final class Body{public final String url,content;public Body(String url,String content){this.url=url;this.content=content;}}
+    public static final class Body{public final String url,content,referrerPolicy;public Body(String url,String content){this(url,content,"");}Body(String url,String content,String referrerPolicy){this.url=url;this.content=content;this.referrerPolicy=referrerPolicy;}}
     private volatile Call call;
     private volatile boolean closed;
     public static String next(String base,String location){return WebVideoMetadata.publicLink(base,location);}
@@ -49,7 +49,7 @@ public final class WebSource implements AutoCloseable {
                 ResponseBody b=r.body();MediaType type=b.contentType();
                 if(type!=null&&(type.type().equals("video")||type.type().equals("audio")||type.type().equals("image")))throw new IOException("Không phải trang metadata");
                 if(b.source().request(WebVideoMetadata.MAX_BODY+1L))throw new IOException("Trang quá lớn");
-                return new Body(url,b.string());
+                return new Body(url,b.string(),String.join(",",r.headers("Referrer-Policy")));
             }finally{call=null;}
         }
         throw new IOException("Quá nhiều chuyển hướng");
@@ -63,3 +63,4 @@ public final class WebSource implements AutoCloseable {
     public WebVideoMetadata.Item detail(String raw)throws IOException{Body body=fetch(raw);return WebVideoMetadata.detail(body.content,body.url);}
     public void close(){closed=true;Call c=call;if(c!=null)c.cancel();}
 }
+

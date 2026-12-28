@@ -493,6 +493,15 @@ assert 'WebVideoMetadata.mediaLink(r.page)' in web_cache and '.put(r.media)' not
 assert 'if(!web&&XMetadata.cover(key).isEmpty())' in covers and 'CoverLoader.bindWeb' in (java/'PlatformVideoRows.java').read_text()
 assert 'WebSource' not in (java/'MediaOpenCoordinator.java').read_text()
 print('PASS isolated web source list/cache, cancellation, public URL policy and unchanged media resolution')
+web_resolver=(java/'WebStreamResolver.java').read_text()
+web_dialog=(java/'WebStreamDialog.java').read_text()
+web_asr=(java/'AsrAudio.java').read_text()
+assert 'request.header("Referer",safe)' in web_resolver and 'probe(u,referrer)' in web_resolver
+assert 'WebPlaybackContext.observed(req.getRequestHeaders())' in web_dialog
+assert 'requiredOption(m,"referrer",media.webReferrer)' in session and 'requiredOption(m,"cookies","no")' in session
+assert 'headers.put("Referer",media.webReferrer)' in web_asr
+print('PASS public web referrer propagation through probe, MPV and direct audio ASR; cookies remain disabled')
+
 
 # X profile and explicit social actions: separate account scope and playback.
 x_actions=(java/'XActions.java').read_text()
@@ -612,3 +621,4 @@ assert opening.index('HistoryRecorder.afterPending') < opening.index('source.che
 assert 'resolvedX?XSessionStore.scope(app):BiliAccountStore.feedScope(app)' in resolution
 assert 'if(PreferenceStore.VOICE_VOLUME.matches(key))refreshDynamicState();' in overlay
 print('PASS P8 final account fence and live voice state')
+

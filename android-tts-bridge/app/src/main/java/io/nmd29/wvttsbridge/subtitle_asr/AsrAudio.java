@@ -33,7 +33,7 @@ final class AsrAudio implements AutoCloseable {
         try{
             Map<String,String> headers=new HashMap<>();
             if(media.isX||media.isWeb)headers.put("android-allow-cross-domain-redirect","0");
-            headers.put("User-Agent",media.isWeb?WebStreamResolver.UA:BiliPlaySession.PLAYBACK_UA);if(!media.isWeb)headers.put("Referer",media.isX?"https://x.com/":BiliPlaySession.REFERER);
+            headers.put("User-Agent",media.isWeb?WebStreamResolver.UA:BiliPlaySession.PLAYBACK_UA);if(media.isWeb){if(!media.webReferrer.isEmpty())headers.put("Referer",media.webReferrer);}else headers.put("Referer",media.isX?"https://x.com/":BiliPlaySession.REFERER);
             String url=media.audio.isEmpty()?media.video:media.audio;
             if(!media.isX&&!media.isWeb){
                 stage="HTTP Range";range=new AsrHttpDataSource(url);onRange.accept(range);range.getSize();
@@ -110,3 +110,4 @@ final class AsrAudio implements AutoCloseable {
     }
     public void close(){if(decoder!=null){try{decoder.stop();}catch(Exception ignored){}try{decoder.release();}catch(Exception ignored){}}if(range!=null)range.close();extractor.release();}
 }
+

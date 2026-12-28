@@ -632,14 +632,14 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         option(m,"volume",Integer.toString(new AndroidPreferenceStore(app).get(PreferenceStore.ORIGINAL_VOLUME)));option(m,"audio-display","no");option(m,"ytdl","no");option(m,"load-scripts","no");option(m,"autoload-files","no");
         option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","5");
         // Leave cache and demuxer buffer options unset: libmpv chooses its own defaults.
-        if(media.isWeb){requiredOption(m,"user-agent",WebStreamResolver.UA);option(m,"demuxer-lavf-o","protocol_whitelist=https,tls,tcp,crypto");}
+        if(media.isWeb){requiredOption(m,"user-agent",WebStreamResolver.UA);requiredOption(m,"referrer",media.webReferrer);option(m,"demuxer-lavf-o","protocol_whitelist=https,tls,tcp,crypto");}
         else {requiredOption(m,"user-agent",BiliPlaySession.PLAYBACK_UA);if(media.isX)requiredOption(m,"referrer","https://x.com/");else requiredOption(m,"referrer",BiliPlaySession.REFERER);}requiredOption(m,"cookies","no");
         // The pinned Android AAR has FFmpeg 9.0.2 with bounded HTTP requests.
         // Select one backend deterministically; never set a fixed Range header (seeks must change the offset).
         requiredOption(m,"curl-enabled","no");
         requiredOption(m,"stream-lavf-o","initial_request_size=1048576,request_size=1048576,multiple_requests=1,short_seek_size=1048576,reconnect=0");
         requiredOption(m,"http-header-fields","Accept-Encoding: identity");
-        BridgeLog.add(media.isWeb?"MPV · Web công khai · không cookie/referer":"MPV · FFmpeg trực tiếp · Safari UA · Referer trang chủ");
+        BridgeLog.add(media.isWeb?"MPV · Web công khai · không cookie · Referer "+(media.webReferrer.isEmpty()?"không có":"origin công khai"):"MPV · FFmpeg trực tiếp · Safari UA · Referer trang chủ");
         BridgeLog.add("MPV · cache mặc định · tùy chọn Range hữu hạn 1 MiB đã nhận");
         if(m.setOptionString("tls-verify","yes")<0||m.setOptionString("tls-ca-file",caFile().getAbsolutePath())<0)throw new IOException("Không cấu hình được TLS MPV");
         m.setPropertyBoolean("pause",true);
@@ -712,7 +712,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
             }
             if(!verified){
                 Double duration=m.getPropertyDouble("duration");
-                if(mpvEndError||accessDenied()){fail("MPV · không mở được nguồn video");return;}
+                if(mpvEndError||accessDenied()){fail(media.isWeb&&(lastMpvHttp==401||lastMpvHttp==403)?"Web · nguồn từ chối truy cập (HTTP "+lastMpvHttp+") · hãy phát trên trang gốc":"MPV · không mở được nguồn video");return;}
                 if(!mpvFileLoaded||duration==null||duration<=0||!(mode==MediaMode.AUDIO?selected.audio:selected.video).equals(m.getPropertyString("path"))){
                     if(StartupDeadline.expired(SystemClock.elapsedRealtime(),loadStarted,StartupDeadline.VIDEO_MS)){
                         lastMpvIssue="Timeout video";fail("MPV · video quá hạn");
@@ -832,4 +832,5 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     public void saveHistory(){if(everReady&&historyRecorder!=null)historyRecorder.enqueue(app,position,SystemClock.elapsedRealtime(),true);}
 
 }
+
 
