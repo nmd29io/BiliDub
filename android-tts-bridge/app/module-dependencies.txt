@@ -75,14 +75,17 @@ catalog/RecentShelf.java -> io.nmd29.wvttsbridge.history_storage.StoreHistoryAcc
 catalog/RecentShelf.java -> io.nmd29.wvttsbridge.history_storage.WatchEntry
 catalog/RecentShelf.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 catalog/RecentShelf.java -> io.nmd29.wvttsbridge.playback.VideoOpenRequest
+catalog/RecentShelf.java -> io.nmd29.wvttsbridge.player_ui.SubtitleBadge
 catalog/RecentShelf.java -> io.nmd29.wvttsbridge.shell.TextActions
 catalog/RecentShelf.java -> io.nmd29.wvttsbridge.shell.UiStyle
 catalog/SeriesInfo.java -> io.nmd29.wvttsbridge.history_storage.TitleRef
 catalog/SeriesTitles.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
+catalog/SeriesTitles.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 catalog/SeriesTitles.java -> io.nmd29.wvttsbridge.shell.AppEvents
 catalog/SeriesTitles.java -> io.nmd29.wvttsbridge.shell.UiStyle
 catalog/SocialControls.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 catalog/SocialControls.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
+catalog/SocialControls.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 catalog/SocialControls.java -> io.nmd29.wvttsbridge.shell.AppEvents
 catalog/SocialControls.java -> io.nmd29.wvttsbridge.shell.UiStyle
 catalog/SocialProvider.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
@@ -92,6 +95,7 @@ catalog/VideoListItem.java -> io.nmd29.wvttsbridge.history_storage.TitleRef
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.history_storage.WatchEntry
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
+catalog/VideoRows.java -> io.nmd29.wvttsbridge.player_ui.SubtitleBadge
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.player_ui.VideoLayout
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.shell.TextActions
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.shell.UiStyle
@@ -131,6 +135,7 @@ history_storage/DiskCache.java -> io.nmd29.wvttsbridge.playback.PlaybackService
 history_storage/DiskCache.java -> io.nmd29.wvttsbridge.runtime.PiperCatalog
 history_storage/DiskCache.java -> io.nmd29.wvttsbridge.settings.AndroidPreferenceStore
 history_storage/DiskCache.java -> io.nmd29.wvttsbridge.settings.PreferenceStore
+history_storage/DiskCache.java -> io.nmd29.wvttsbridge.shell.AppEvents
 history_storage/FeedCache.java -> io.nmd29.wvttsbridge.catalog.BiliAccountStore
 history_storage/FeedCache.java -> io.nmd29.wvttsbridge.catalog.BiliFeed
 history_storage/FeedCache.java -> io.nmd29.wvttsbridge.catalog.CatalogMode
@@ -372,6 +377,8 @@ player_ui/PlayerUiRenderer.java -> io.nmd29.wvttsbridge.shell.UiStyle
 player_ui/SubtitleApiDialog.java -> io.nmd29.wvttsbridge.catalog.BiliSource
 player_ui/SubtitleApiDialog.java -> io.nmd29.wvttsbridge.playback.PlayerMediaView
 player_ui/SubtitleApiDialog.java -> io.nmd29.wvttsbridge.subtitle_asr.BiliSubtitle
+player_ui/SubtitleBadge.java -> io.nmd29.wvttsbridge.shell.UiStyle
+player_ui/SubtitleBadge.java -> io.nmd29.wvttsbridge.subtitle_asr.SubtitleStatus
 player_ui/TranscriptPinyin.java -> io.nmd29.wvttsbridge.history_storage.TitleRef
 player_ui/TranscriptPinyin.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 player_ui/TranscriptWordPopup.java -> io.nmd29.wvttsbridge.narration.SpeechTextOptions
@@ -428,6 +435,7 @@ shell/BrowsePanel.java -> io.nmd29.wvttsbridge.catalog.VideoLink
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.catalog.VideoListItem
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.catalog.WebSourcePanel
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
+shell/BrowsePanel.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.infrastructure.HomePanel
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 shell/BrowsePanel.java -> io.nmd29.wvttsbridge.playback.VideoOpenRequest
@@ -493,6 +501,7 @@ subtitle_asr/AsrSegmentCache.java -> io.nmd29.wvttsbridge.history_storage.FeedCa
 subtitle_asr/AsrSegmentCache.java -> io.nmd29.wvttsbridge.history_storage.StorageInventory
 subtitle_asr/AsrSegmentCache.java -> io.nmd29.wvttsbridge.narration.CueContext
 subtitle_asr/AsrSegmentCache.java -> io.nmd29.wvttsbridge.playback.NativeMedia
+subtitle_asr/AsrSegmentCache.java -> io.nmd29.wvttsbridge.shell.AppEvents
 subtitle_asr/AsrVad.java -> io.nmd29.wvttsbridge.SherpaLoader
 subtitle_asr/AsrVad.java -> io.nmd29.wvttsbridge.runtime.PiperCatalog
 subtitle_asr/AsrVad.java -> io.nmd29.wvttsbridge.runtime.PiperModels
@@ -514,6 +523,12 @@ subtitle_asr/SubtitlePrefetch.java -> io.nmd29.wvttsbridge.infrastructure.Bridge
 subtitle_asr/SubtitlePrefetch.java -> io.nmd29.wvttsbridge.infrastructure.SessionTrace
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.catalog.BiliAccountStore
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.catalog.BiliFeed
+subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.catalog.SeriesInfo
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.catalog.VideoListItem
+subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.catalog.XSessionStore
+subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.history_storage.DiskCache
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
+subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.history_storage.WatchEntry
 subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.narration.CueContext
+subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.narration.Settings
+subtitle_asr/SubtitleStatus.java -> io.nmd29.wvttsbridge.playback.VideoId
