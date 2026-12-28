@@ -288,7 +288,7 @@ assert 'dispatchUi(binding)' in doubleTap and 'doubleCenter' in doubleTap and 's
 assert 'relativeSeek(action.equals("back10")?-10:10)' in overlay and 'togglePlayback();break;' in overlay
 assert 'setCustomSelectionActionModeCallback' in popup and 'text.setTextIsSelectable(true)' in popup
 assert 'getSelectionStart()' in popup and 'getSelectionEnd()' in popup and 'onDestroyActionMode' in popup
-assert 'duration.setText(e.seconds>0?stamp(e.seconds):"")' in overlay
+assert 'return e.detail();' in overlay and 'data instanceof SeriesInfo.Episode' in videoRows
 assert 'TitleRepository.Job' in seriesTitles and '!active||!list.isShown()' in seriesTitles
 assert 'seriesTitles.active(seriesActive)' in overlay and 'seriesTitles.close()' in overlay
 assert 'pull(true)' in history and 'pull(false)' in history and 'scope=? AND at<?' in historyRepo
@@ -637,7 +637,7 @@ assert 'HistoryMedia current=active.get()' in historyRepo and 'HistoryScopePolic
 assert 'new HistoryRecorder(m,()->PlaybackService.currentMedia()==m)' in session and '!current.getAsBoolean()' in recorder
 assert 'HistoryRepository.opened(app,current,position,()->PlaybackService.currentMedia()==current)' in opening
 assert 'PlaybackService::currentMedia' in (java/'StoreHistoryAccess.java').read_text()
-assert 'CoverLoader.bindCachedBili(image,e.cover)' in overlay and 'v.setImageBitmap(FeedCovers.get(BiliFeed.cover(raw)))' in covers
+assert 'CoverLoader.bindCachedBili(image,cover)' in overlay and 'v.setImageBitmap(FeedCovers.get(BiliFeed.cover(raw)))' in covers
 assert 'WebStreamDialog.showEpisode(host,media,e,host::openLink)' in overlay
 assert 'PlayerSessionPort.AUDIO_ONLY' in picture and 'PlayerSessionPort.AUDIO_ONLY' in service
 print('PASS P7 live history identity, cached previews and stable PiP action protocol')
