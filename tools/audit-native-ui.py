@@ -10,6 +10,8 @@ for name,source in sources.items():
     assert name not in legacy, f'Removed UI engine restored: {name}'
     assert not re.search(r'\b(?:'+ '|'.join(sorted(legacy))+r')\b',source), f'Legacy UI reference: {name}'
     assert not re.search(r'new\s+(?:android\.app\.)?AlertDialog\.Builder\s*\(',source), f'Platform alert builder: {name}'
+    assert not re.search(r'\bProgressDialog\b',source), f'Legacy platform progress dialog: {name}'
+    assert 'com.google.android.material.R.attr.colorPrimary' not in source, f'colorPrimary belongs to AppCompat resources: {name}'
     assert 'Theme_Material_Dialog_Alert' not in source and 'Theme_Material_Light_Dialog_Alert' not in source, name
     assert not re.search(r'(?s)setGravity\(android\.view\.Gravity\.BOTTOM\).*?setLayout\(android\.view\.ViewGroup\.LayoutParams\.MATCH_PARENT',source), f'Fake bottom sheet: {name}'
 required={
