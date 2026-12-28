@@ -392,7 +392,11 @@ resolution=(java/'MediaSourceResolver.java').read_text()
 prefetch=(java/'SubtitlePrefetch.java').read_text()
 svc=(java/'SubtitlePipeline.java').read_text()
 assert bili.index('early.accept(subtitleIdentity("/bangumi/') < bili.index('JSONObject media=playComplete(fetch,"player/web/playurl')
-assert bili.index('early.accept(subtitleIdentity("/video/') < bili.index('JSONObject media=playComplete(fetch,"player/wbi/playurl')
+# Check the UGC method in isolation, including both early and confirmed-retry handoffs.
+ugc=bili.split('public static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress,int qn,Consumer<JSONObject> early)',1)[1].split('private static String exactVideoPath',1)[0]
+assert ugc.index('String route="/video/"') < ugc.index('early.accept(subtitleIdentity(route,meta))') < ugc.index('JSONObject media=playComplete(fetch,"player/wbi/playurl')
+assert ugc.index('JSONObject media=playRecovery(fetch,') < ugc.index('early.accept(subtitleIdentity(route,confirmed))') < ugc.index('return mediaPayload(route,confirmed,media)')
+assert 'next.equals(identityKey)' in prefetch and prefetch.index('task.cancel(true)') < prefetch.index('identityKey=next') < prefetch.index('source=request')
 assert 'session().wbiKey()' in bili and 'prefetch::start' in resolution
 assert 'prefetch.start(data,"")' in resolution and 'trace,source.prefetch())' in opening
 assert 'if(!adopted)source.closePrefetch()' in opening and 'if(sub!=null)sub.close()' in resolution
