@@ -488,7 +488,7 @@ public final class PlayerOverlay {
             case "related":openDynamicPage(PlayerContentTabs.INFO);break;
             case "series":if(media.series().episodes.isEmpty())return false;openDynamicPage(PlayerContentTabs.SERIES);break;
             case "author":if(media.isWeb()||(media.authorId()).isEmpty())return false;openAuthor();break;
-            case "subtitleTracks":if(allowsDialogs()){ui.removeCallbacks(autoHide);SubtitleApiDialog.tracks(host,media,track->{if("ASR".equals(track))AsrModelsActivity.enableForSelection(host);session.selectSubtitle(track);refreshDynamicState();});}break;
+            case "subtitleTracks":if(allowsDialogs()){ui.removeCallbacks(autoHide);SubtitleApiDialog.tracks(host,media,AsrModelsActivity.enabled(host),track->{if("ASR".equals(track))AsrModelsActivity.enableForSelection(host);session.selectSubtitle(track);refreshDynamicState();});}break;
             case "subtitleApi":if(media.isWeb()||media.isX())return false;SubtitleApiDialog.show(host,media);break;
             case "textRules":if(transcriptSelection!=null)transcriptSelection.finish();SpeechTextOptions.show(host,home::refresh);break;
             case "ttsVoice":if(allowsDialogs())audioMenu();break;

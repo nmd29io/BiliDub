@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** On-demand read-only check with the user's existing Bilibili session. */
 final class SubtitleApiDialog {
-    static void tracks(Activity activity,PlayerMediaView media,java.util.function.Consumer<String> selected){
+    static void tracks(Activity activity,PlayerMediaView media,boolean asrEnabled,java.util.function.Consumer<String> selected){
         Context context=io.nmd29.wvttsbridge.shell.UiStyle.material(activity);
         android.widget.LinearLayout box=new android.widget.LinearLayout(context);box.setOrientation(1);
         int pad=io.nmd29.wvttsbridge.shell.UiStyle.dp(activity,20);box.setPadding(pad,0,pad,0);
@@ -32,7 +32,7 @@ final class SubtitleApiDialog {
             button.setOnClickListener(v->{dialog.dismiss();selected.accept(key);});
         };
         if(!media.isX()&&!media.isWeb())option.accept("Tự động · ưu tiên CC","");
-        option.accept(io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity.enabled(activity)?"Nhận dạng ASR":"Bật ASR và nhận dạng","ASR");
+        option.accept(asrEnabled?"Nhận dạng ASR":"Bật ASR và nhận dạng","ASR");
         TextView active=new TextView(context);
         active.setText(media.subtitleSwitching()?"Đang đổi nguồn…":media.asrSelected()?"Nguồn hiện tại: ASR":!media.subtitleTrack().isEmpty()?"Nguồn hiện tại: "+media.subtitleTrack():media.subtitleLabel());
         if(active.length()>0)box.addView(active);
@@ -48,7 +48,7 @@ final class SubtitleApiDialog {
                     status.setText(availability.state==BiliSubtitle.Availability.NONE?"Không có CC":availability.state==BiliSubtitle.Availability.UNKNOWN?"Chưa xác minh CC":"Phụ đề video");
                     java.util.Set<String> names=new java.util.LinkedHashSet<>();
                     for(BiliSubtitle.Track track:availability.tracks)if(names.add(track.name))option.accept(track.name,track.name);
-                    add.accept("Tải lại danh sách",()->tracks(activity,media,selected));add.accept("Kiểm tra API",()->show(activity,media));
+                    add.accept("Tải lại danh sách",()->tracks(activity,media,asrEnabled,selected));add.accept("Kiểm tra API",()->show(activity,media));
                 });
             }catch(Exception e){activity.runOnUiThread(()->{if(!closed.get())status.setText("Không lấy được danh sách · "+BiliSubtitle.error(e));});}
             finally{source.close();}

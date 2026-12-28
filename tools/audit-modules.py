@@ -86,3 +86,15 @@ for p in java.rglob('*.java'):
 print('PASS physical package ownership')
 
 
+
+# Match the Gradle project's exact fully-qualified dependency allowlist before CI reaches javac.
+allowed={line for line in (java.parents[5]/"module-dependencies.txt").read_text().splitlines() if line and not line.startswith("#")}
+violations=set()
+for path in java.rglob("*.java"):
+    code=strip(path.read_text())
+    relative=path.relative_to(java).as_posix()
+    for ref in re.findall(r"\bio\.nmd29\.wvttsbridge\.(?:[a-z_]+\.)?[A-Z][A-Za-z0-9_]*",code):
+        edge=relative+" -> "+ref
+        if ref!="io.nmd29.wvttsbridge.R" and edge not in allowed:violations.add(edge)
+if violations:raise SystemExit("New Gradle module dependencies:\n"+"\n".join(sorted(violations)))
+print("PASS exact Gradle dependency allowlist")
