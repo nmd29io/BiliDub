@@ -46,7 +46,7 @@ public final class BiliSubtitle {
         for(int i=0;i<tracks.length();i++){
             JSONObject t=tracks.optJSONObject(i);if(t==null)continue;
             String name=t.optString("lan"),language=lang(name);
-            if(!language.matches("[a-z]{2,8}"))continue;
+            if("none".equals(language)||!language.matches("[a-z]{2,8}"))continue;
             for(String field:new String[]{"subtitle_url","subtitle_url_v2"}){
             String raw=t.optString(field);if(raw.isEmpty())continue;
             HttpUrl u=HttpUrl.parse(raw.startsWith("//")?"https:"+raw:raw);
@@ -189,8 +189,8 @@ public final class BiliSubtitle {
         boolean login=player.optBoolean("need_login_subtitle",false)||player.optInt("need_login_subtitle",0)==1;
         List<Track> candidates=tracks(catalog,info.aid,info.cid);
         if(!candidates.isEmpty())return new Availability(Availability.HAS,method,candidates);
-        boolean invalid=false;
-        for(int i=0;i<catalog.length();i++){JSONObject t=catalog.optJSONObject(i);if(t==null||t.optString("lan").isEmpty()||lang(t.optString("lan")).matches("[a-z]{2,8}"))invalid=true;}
+        // Nonempty but unusable catalogue is not proof that the video has no CC.
+        boolean invalid=catalog.length()>0;
         return new Availability(present&&!login&&!invalid?Availability.NONE:Availability.UNKNOWN,method,Collections.emptyList());
     }
     /** Only catalogue metadata, no CDN requests. Both APIs must explicitly confirm absence. */

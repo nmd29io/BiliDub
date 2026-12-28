@@ -33,7 +33,7 @@ final class PlayerUiConfigTest {
         reject(duplicate);
         JSONObject merged=fresh();merged.getJSONObject("profiles").getJSONObject("portrait").put("left",new JSONArray().put("minimize").put("background").put("ttsMute"));
         check(PlayerUiConfig.migrated(merged.toString()).profiles.get("portrait").left.contains("asrToggle"),"restore separate context-aware ASR control");
-        check(!PlayerUiState.showAsr(0,false)&&!PlayerUiState.showAsr(1,false)&&PlayerUiState.showAsr(2,false)&&PlayerUiState.showAsr(1,true),"ASR only when missing CC or explicitly selected");
+        check(PlayerUiState.showAsr(0,false)&&!PlayerUiState.showAsr(1,false)&&PlayerUiState.showAsr(2,false)&&PlayerUiState.showAsr(1,true),"ASR visible when CC is unknown, absent or ASR is selected");
         JSONObject valid=fresh();valid.getJSONObject("profiles").getJSONObject("portrait").put("left",new JSONArray("[\"minimize\"]"));valid.getJSONObject("profiles").getJSONObject("portrait").put("bottom",new JSONArray("[\"play\",\"time\",\"volume\",\"ttsMute\",\"fullscreen\"]"));
         valid.getJSONObject("buttons").put("volume",new JSONObject().put("click",new JSONArray("[\"captions\",\"volume\"]")).put("when","ready"));
         PlayerUiConfig c=PlayerUiConfig.parse(valid.toString());

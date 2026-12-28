@@ -22,7 +22,7 @@ public interface PlayerSessionPort<S> {
         void message(String text);
     }
     public static final class Frame {
-        public final double position; public final boolean running,stopped,ended,buffering,seeking,ready; public final String caption,retry,error; public final int active; public final long revision;public final boolean translating,synthesizing;public final int[] translatingRange;
+        public final double position; public final boolean running,stopped,ended,buffering,seeking,ready; public final String caption,retry,error; public final int active; public final long revision;public final boolean translating,synthesizing;public final int[] translatingRange;public final int cueCount;
         public Frame(double p,boolean run,boolean stop,boolean end,boolean buf,boolean seek,String text,boolean ready,String retry,String error,int active,long revision){
             this(p,run,stop,end,buf,seek,text,ready,retry,error,active,revision,false,false);
         }
@@ -30,7 +30,10 @@ public interface PlayerSessionPort<S> {
             this(p,run,stop,end,buf,seek,text,ready,retry,error,active,revision,translating,synthesizing,new int[0]);
         }
         public Frame(double p,boolean run,boolean stop,boolean end,boolean buf,boolean seek,String text,boolean ready,String retry,String error,int active,long revision,boolean translating,boolean synthesizing,int[] range){
-            this.translatingRange=range.clone();this.translating=translating;this.synthesizing=synthesizing;position=p;running=run;stopped=stop;ended=end;buffering=buf;seeking=seek;caption=text;this.ready=ready;this.retry=retry;this.error=error;this.active=active;this.revision=revision;
+            this(p,run,stop,end,buf,seek,text,ready,retry,error,active,revision,translating,synthesizing,range,-1);
+        }
+        public Frame(double p,boolean run,boolean stop,boolean end,boolean buf,boolean seek,String text,boolean ready,String retry,String error,int active,long revision,boolean translating,boolean synthesizing,int[] range,int cueCount){
+            this.cueCount=cueCount;this.translatingRange=range.clone();this.translating=translating;this.synthesizing=synthesizing;position=p;running=run;stopped=stop;ended=end;buffering=buf;seeking=seek;caption=text;this.ready=ready;this.retry=retry;this.error=error;this.active=active;this.revision=revision;
         }
     }
     public final class Quality {

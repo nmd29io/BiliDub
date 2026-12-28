@@ -161,6 +161,10 @@ final class SubtitleResolverTest {
             return catalogue(false);
         },"",x->{});
         ok(unknown.state==BiliSubtitle.Availability.UNKNOWN,"login restriction is unknown");
+        BiliSubtitle.Availability malformed=BiliSubtitle.availability(initial,(u,max)->u.encodedPath().endsWith("/nav")?nav():catalogue(false,track("?", "")),"",x->{});
+        ok(malformed.state==BiliSubtitle.Availability.UNKNOWN,"nonempty malformed catalogue is not confirmed absence");
+        JSONObject spanish=BiliSubtitle.selected(initial,(u,max)->u.encodedPath().endsWith("/nav")?nav():u.host().equals("api.bilibili.com")?catalogue(false,track("ai-es","https://aisubtitle.hdslb.com/fixture.json")):body(),"","ai-es",x->{});
+        ok("es".equals(spanish.getString("source"))&&spanish.getJSONArray("cues").length()==1,"select actual non-default caption language");
         fails(initial,(u,max)->{if(u.encodedPath().endsWith("/nav"))return nav();if(u.encodedPath().contains("/wbi/"))return catalogue(false);throw new SocketTimeoutException();},"empty WBI plus failed DM is unknown");
         System.out.println("PASS metadata-only precheck, direct CDN hint, confirmed absence and unknown");
     }

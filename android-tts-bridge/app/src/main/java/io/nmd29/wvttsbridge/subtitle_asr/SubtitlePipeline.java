@@ -75,7 +75,7 @@ public final class SubtitlePipeline {
     }
     public void selectTrack(NativeMedia media,String choice){
         final long token;final String account=BiliAccountStore.feedScope(app);
-        synchronized(nativeLock){if(!running.getAsBoolean()||nativeMedia.get()!=media)return;token=++trackGeneration;media.switchingSubtitle=true;media.subtitleError="";}
+        synchronized(nativeLock){if(!running.getAsBoolean()||nativeMedia.get()!=media)return;token=++trackGeneration;media.switchingSubtitleChoice=choice;media.switchingSubtitle=true;media.subtitleError="";}
         new Thread(()->{
             try{
                 if("ASR".equals(choice)&&media.isWeb&&(!"file".equals(media.webFormat)||media.duration<=0))throw new IOException("Nguồn web này chưa hỗ trợ ASR");
@@ -92,9 +92,11 @@ public final class SubtitlePipeline {
                     String lang=data.getString("source");JSONArray cues=data.getJSONArray("cues");
                     TrackInfo track=new TrackInfo(data.getJSONObject("metadata"),media.route);
                     if(!media.cid.equals(track.cid)||!media.aid.equals(track.aid)||!media.bvid.equals(track.bvid)||media.videoId.part!=track.part||Math.abs(media.duration-track.duration)>.01)throw new IOException("Phụ đề không khớp CID");
-                    Settings config=Settings.load(app.getFilesDir());config.language(lang);
+                    Settings config=Settings.load(app.getFilesDir());
+                    // "none" represents a valid empty timeline, not a speech language.
+                    if(!"none".equals(lang))config.language(lang);
                     cancelJobs();media.switchingSubtitle=false;
-                    synchronized(playback){playback.replaceSubtitle(media.id,lang,cues,data.getJSONObject("metadata"));translation.configure(config,false);}
+                    synchronized(playback){playback.replaceSubtitle(media.id,lang,cues,data.getJSONObject("metadata"));if(!"none".equals(lang))translation.configure(config,false); }
                     media.hasSubtitles=cues.length()>0;media.subtitlePending=false;media.asrStage="";media.subtitleError="";media.asrRetryable=false;
                     media.selectedSubtitleChoice=choice;media.activeSubtitleTrack=track.track;media.selectedAsr="ASR".equals(choice);
                     if(media.hasSubtitles){media.originalSubtitleState=1;media.selectedAsr=false;}
@@ -129,13 +131,15 @@ public final class SubtitlePipeline {
         if(asrJob!=null){asrJob.close();asrJob=null;}
         if(playback.stopAsr(media.id))media.hasSubtitles=false;
         if(media.hasSubtitles)return;
-        media.subtitlePending=false;media.asrRetryable=false;media.asrStage="";media.subtitleError="";
+        media.subtitlePending=false;media.asrRetryable=false;media.asrStage="";
         media.selectedAsr="ASR".equals(media.selectedSubtitleChoice);
+        if(media.originalSubtitleState==0&&!media.selectedAsr)return;
+        media.subtitleError="";
         startAsr(media);
     }
     public void startAsr(NativeMedia expected){
         AsrConfig cfg=AsrConfig.read(app);
-        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles||expected.originalSubtitleState==1&&!expected.selectedAsr){if(expected.asrRetryable){expected.asrRetryable=false;expected.subtitleError="ASR · đang tắt hoặc ngôn ngữ không hợp lệ";}if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
+        if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles||expected.originalSubtitleState!=2&&!expected.selectedAsr){if(expected.asrRetryable){expected.asrRetryable=false;expected.subtitleError="ASR · đang tắt hoặc ngôn ngữ không hợp lệ";}if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
         expected.selectedAsr=true;expected.activeSubtitleTrack="";expected.asrRetryable=true;
         if("offline".equals(cfg.mode)&&!AsrRuntime.installed(app)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";BridgeLog.add("ASR · chưa cài runtime");return;}
         try{

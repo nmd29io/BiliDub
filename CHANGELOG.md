@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.20 · Build 160
+- Fix empty subtitle source validation and allow manual ASR when original CC is unknown; preserve exclusive CC/ASR selection and distinguish API failure from confirmed absence.
+- Support selectable CC language codes beyond the original six, with multilingual API translation where configured.
+- Player summary uses two complete title lines, compact author/view/relative-date metadata, round avatar and one action row; title opens a full Material details sheet.
+- Show actual comment, transcript cue and series counts; unknown values remain unknown.
+- Preserve native MPV, TTS runtime, cache formats, app ID and signing.
+
 ## 0.13.19 · Build 159
 - Fix clipped titles by measuring wrapping text at its final width, separate from the translation action.
 - Remove the redundant manual playback modes and synthetic TTS media clock; retain MPV, background audio, PiP and independent audio/TTS controls.

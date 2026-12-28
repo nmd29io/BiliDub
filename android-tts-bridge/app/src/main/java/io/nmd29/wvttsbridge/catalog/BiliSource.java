@@ -474,7 +474,7 @@ public final class BiliSource implements AutoCloseable {
         if(!Double.isFinite(duration)||duration<=0)throw new IOException("Thời lượng Bangumi không hợp lệ");
         String title=season.optString("title","Bangumi")+" · "+e.optString("title","")+" "+e.optString("long_title","");
         title=TitleRef.normalize(title);
-        JSONObject meta=emptyMeta(bvid,aid,cid,1,duration,title).put("ep",ep).put("cover",BiliFeed.cover(e.optString("cover",season.optString("cover",""))));
+        JSONObject meta=emptyMeta(bvid,aid,cid,1,duration,title).put("ep",ep).put("cover",BiliFeed.cover(e.optString("cover",season.optString("cover","")))).put("description",description(season.optString("evaluate","")));
         try{SeriesInfo.bangumi(meta,season);}catch(org.json.JSONException ignored){}
         early.accept(subtitleIdentity("/bangumi/play/ep"+ep,meta));
         progress.accept("Đang lấy luồng Bangumi · ep"+ep);
@@ -499,7 +499,7 @@ public final class BiliSource implements AutoCloseable {
         String cid=id(page.get("cid"));double duration=page.getDouble("duration");
         if(!Double.isFinite(duration)||duration<=0)throw new IOException("Thời lượng không hợp lệ");
         String title=TitleRef.normalize(info.optString("title",bvid));
-        JSONObject meta=emptyMeta(bvid,aid,cid,v.part,duration,title).put("cover",BiliFeed.cover(info.optString("pic","")));
+        JSONObject meta=emptyMeta(bvid,aid,cid,v.part,duration,title).put("cover",BiliFeed.cover(info.optString("pic",""))).put("description",description(info.optString("desc","")));
         JSONObject dim=page.optJSONObject("dimension");if(dim==null)dim=info.optJSONObject("dimension");
         if(dim!=null){int w=dim.optInt("width"),h=dim.optInt("height");if(w>0&&h>0)meta.put("portraitVideo",h>w);}
         JSONObject owner=info.optJSONObject("owner");if(owner!=null){meta.put("author",TitleRef.normalize(owner.optString("name","")));String mid=owner.optString("mid");if(mid.matches("[1-9][0-9]{0,19}"))meta.put("ownerMid",mid);meta.put("ownerAvatar",BiliFeed.cover(owner.optString("face")));}
@@ -510,6 +510,7 @@ public final class BiliSource implements AutoCloseable {
         JSONObject media=playComplete(fetch,"player/wbi/playurl?bvid="+bvid+"&cid="+cid,false,qn,duration,progress);
         return mediaPayload("/video/"+bvid+"/?p="+v.part,meta,media);
     }
+    private static String description(String text){if(text.length()<=16000)return text;return text.substring(0,Character.isHighSurrogate(text.charAt(15999))?15999:16000);}
     private static JSONObject emptyMeta(String bvid,String aid,String cid,int part,double duration,String title)throws Exception{
         return new JSONObject().put("bvid",bvid).put("aid",aid).put("cid",cid).put("part",part)
             .put("duration",duration).put("expected",duration).put("title",title).put("track","").put("method","none").put("verification","none").put("objectPath","");

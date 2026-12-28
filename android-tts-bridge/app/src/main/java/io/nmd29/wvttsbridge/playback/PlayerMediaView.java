@@ -8,6 +8,7 @@ public interface PlayerMediaView extends TitleRef {
     default String subtitleChoice(){return "";}
     default String subtitleTrack(){return "";}
     default boolean subtitleSwitching(){return false;}
+    default boolean asrSelectionPending(){return false;}
     String id();
     String route();
     String title();

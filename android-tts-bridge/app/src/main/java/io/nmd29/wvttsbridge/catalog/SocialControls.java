@@ -26,6 +26,8 @@ public final class SocialControls implements AutoCloseable {
     private String scope="";
     private boolean closed,active;
     private SocialProvider.Author displayed;
+    private TextView followLabel,likeLabel;
+    private long likeCount=-1;private Boolean observedLike;
     public SocialControls(Activity host,SocialProvider provider,String post,String author,Consumer<SocialProvider.Author> profile){
         this.host=host;this.provider=provider;this.post=post;this.author=author;this.profile=profile;
         view=new LinearLayout(host);view.setGravity(Gravity.CENTER_VERTICAL);
@@ -41,6 +43,23 @@ public final class SocialControls implements AutoCloseable {
     }
     public void attachFollow(LinearLayout owner){
         if(follow!=null&&follow.getParent()==view){view.removeView(follow);owner.addView(follow,new LinearLayout.LayoutParams(UiStyle.dp(host,52),UiStyle.dp(host,48)));}
+    }
+    /** Player-only compact action row; preserve the shared confirmed-state buttons. */
+    public void compact(View avatar,View share,long likes){
+        view.removeAllViews();likeCount=likes;
+        if(avatar!=null){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(UiStyle.dp(host,40),UiStyle.dp(host,40));lp.setMarginEnd(UiStyle.dp(host,4));view.addView(avatar,lp);}
+        if(follow!=null)followLabel=compactGroup(follow,"Theo dõi");
+        if(like!=null)likeLabel=compactGroup(like,count(likeCount));
+        if(save!=null)view.addView(save,new LinearLayout.LayoutParams(UiStyle.dp(host,44),UiStyle.dp(host,48)));
+        if(share!=null)view.addView(share,new LinearLayout.LayoutParams(UiStyle.dp(host,44),UiStyle.dp(host,48)));
+        render();
+    }
+    private String count(long value){return value<0?"—":value<10000?java.text.NumberFormat.getIntegerInstance().format(value):value<1000000?String.format(Locale.ROOT,"%.1fK",value/1000.0):String.format(Locale.ROOT,"%.1fM",value/1000000.0);}
+    private TextView compactGroup(Button button,String label){
+        LinearLayout group=new LinearLayout(host);group.setGravity(Gravity.CENTER_VERTICAL);
+        group.addView(button,new LinearLayout.LayoutParams(UiStyle.dp(host,38),UiStyle.dp(host,48)));
+        TextView caption=new TextView(host);caption.setTextSize(12);caption.setSingleLine(true);caption.setTextColor(UiStyle.text(host));caption.setText(label);caption.setPadding(0,0,UiStyle.dp(host,6),0);caption.setOnClickListener(v->button.performClick());
+        group.addView(caption,new LinearLayout.LayoutParams(-2,-2));view.addView(group,new LinearLayout.LayoutParams(-2,UiStyle.dp(host,48)));return caption;
     }
     private String key(boolean isAuthor){
         String id=isAuthor?author.toLowerCase(Locale.ROOT):post;
@@ -72,12 +91,18 @@ public final class SocialControls implements AutoCloseable {
             String label=relation==-2?"Kênh của bạn":relation==128?"Không khả dụng":relation==1?"Theo dõi riêng":null;
             if(label!=null){follow.setContentDescription(label);follow.setTooltipText(label);}
         }
+        if(followLabel!=null)followLabel.setText(BiliCommunity.followed(relation)?"Đã theo dõi":"Theo dõi");
+        if(likeLabel!=null){
+            Boolean confirmed=p==null?null:p.liked;
+            if(confirmed!=null){if(observedLike!=null&&!observedLike.equals(confirmed)&&likeCount>=0)likeCount=Math.max(0,likeCount+(confirmed?1:-1));observedLike=confirmed;}
+            likeLabel.setText(count(likeCount));
+        }
         if(a!=null&&profile!=null&&current()&&a!=displayed){displayed=a;profile.accept(a);}
     }
     public void active(boolean value){
         if(closed)return;
         String next=provider.scope();boolean changed=!next.equals(scope)||active!=value;
-        if(!next.equals(scope))displayed=null;scope=next;active=value;
+        if(!next.equals(scope)){displayed=null;observedLike=null;}scope=next;active=value;
         if(value&&changed){
             if(!author.isEmpty())request(true,false,null);
             if(!post.isEmpty()&&provider.signed())request(false,false,null);

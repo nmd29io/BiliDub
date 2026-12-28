@@ -756,7 +756,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
             running=run;if(!presentation.showsVideo())return;
             Playback.Row row=playback.currentRow(id);
             final String text=row==null?"":MusicCue.display(row.original,row.text,row.music)+(row.failed?" · Lỗi dịch/TTS":"");
-            Frame next=new Frame(position,run,paused||eof,eof,Boolean.TRUE.equals(buffering),waiting&&timing.requested(),text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id),playback.translating(),playback.synthesizing(),playback.translatingRange());
+            Frame next=new Frame(position,run,paused||eof,eof,Boolean.TRUE.equals(buffering),waiting&&timing.requested(),text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id),playback.translating(),playback.synthesizing(),playback.translatingRange(),playback.rowCount(id));
             latestFrame=next;postFrame();
         }catch(Throwable e){fail("MPV · "+e.getClass().getSimpleName()+": "+safe(e.getMessage()));}finally{if(trace.enabled())diagnostics.workerEnd(SystemClock.elapsedRealtime()-tickStart);}
     }

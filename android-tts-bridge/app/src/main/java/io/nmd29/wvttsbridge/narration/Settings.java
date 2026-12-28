@@ -159,7 +159,7 @@ public final class Settings {
             default:return "Infer genre and relationships from context; keep Vietnamese pronouns, character names and terminology consistent.";
         }
     }
-    public boolean translates(String source){return translate&&!targetLanguage().equals(source)&&("zh".equals(source)||isApi()&&java.util.Arrays.asList("en","ja","ko","yue","vi","auto").contains(source));}
+    public boolean translates(String source){return translate&&!targetLanguage().equals(source)&&("zh".equals(source)||isApi()&&source!=null&&!"none".equals(source)&&source.matches("[a-z]{2,8}"));}
     public String language(String source){
         if(translates(source))source=targetLanguage();
         if("auto".equals(source))source=targetLanguage();
@@ -169,6 +169,8 @@ public final class Settings {
         if("ja".equals(source))return "ja-JP";
         if("ko".equals(source))return "ko-KR";
         if("yue".equals(source))return "yue-HK";
+        // Bilibili may supply other valid language codes; do not reject their raw CC.
+        if(source!=null&&!"none".equals(source)&&source.matches("[a-z]{2,8}"))return source;
         throw new IllegalArgumentException("Ngôn ngữ phụ đề không hỗ trợ");
     }
 }

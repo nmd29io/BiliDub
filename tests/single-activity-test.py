@@ -526,7 +526,7 @@ x_controls=(java/'SocialControls.java').read_text()
 social_provider=(java/'SocialProvider.java').read_text()
 x_account=(java/'AuthorPanel.java').read_text()
 x_social=(java/'XSocialRefresh.java').read_text()
-assert 'new AuthorPanel(host,media.isX()?SocialProvider.x(host):SocialProvider.bili(host)' in overlay and 'new SocialControls(host,provider,post,authorId,null)' in overlay
+assert 'new AuthorPanel(host,media.isX()?SocialProvider.x(host):SocialProvider.bili(host)' in overlay and 'new SocialControls(host,provider,media.postId(),authorId,null)' in overlay
 assert 'CatalogMode.FOLLOWED_USERS' in x_account and 'CatalogMode.FOLLOWERS' in x_account
 assert 'changeTweetState(action,id,on)' in social_provider and 'changeFollowProfile(id,before.id,on)' in social_provider
 assert 'original.value(kind)' in x_source and 'result.value(kind)' in x_source and 'XActions.accepted' in x_source
@@ -681,3 +681,14 @@ assert 'media.selectedSubtitleChoice=choice;media.activeSubtitleTrack=track.trac
 assert 'key.equals(choice)' in (java/'SubtitleApiDialog.java').read_text()
 assert 'android.widget.RadioGroup choices' in (java/'SubtitleApiDialog.java').read_text()
 print('PASS conditional separate CC and ASR controls, independent loading, source choice')
+
+# Build 160: valid empty source, unknown availability, actual counts and details sheet.
+pipeline=(java/'SubtitlePipeline.java').read_text()
+assert 'if(!"none".equals(lang))config.language(lang)' in pipeline
+assert 'expected.originalSubtitleState!=2&&!expected.selectedAsr' in pipeline
+assert 'media.originalSubtitleState()==0&&!media.asrSelected()' in overlay
+assert 'detailTitle.setMaxLines(2)' in overlay and 'SheetMode.DETAILS' in overlay
+assert 'social.compact(avatar,share,media.likes())' in overlay
+assert 'playback.translatingRange(),playback.rowCount(id)' in session
+assert 'cueCountText(f)' in overlay and 'countText(media.replies())' in overlay
+print('PASS build 160 subtitle source sentinel, manual ASR, compact details and actual counts')
