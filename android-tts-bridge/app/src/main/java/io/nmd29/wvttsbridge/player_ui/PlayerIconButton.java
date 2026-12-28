@@ -8,7 +8,8 @@ import android.widget.Button;
 public final class PlayerIconButton extends Button {
     public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private int icon;private boolean crossed;
+    private int icon;private boolean crossed,busy;
+    public void busy(boolean value){if(busy!=value){busy=value;invalidate();}}
     public PlayerIconButton(Context c,int icon,String description){super(c);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
     public void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
@@ -17,7 +18,15 @@ public final class PlayerIconButton extends Button {
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);float size=Math.min(Math.min(getWidth(),getHeight())*.58f,24*getResources().getDisplayMetrics().density);
         if(size<=0)return;
-        c.save();c.translate((getWidth()-size)/2,(getHeight()-size)/2);c.scale(size/24,size/24);
+        c.save();
+        if(busy&&!crossed){
+            float ring=size*.72f,cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(getCurrentTextColor());paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(1f,size*.07f));
+            paint.setAlpha(54);c.drawCircle(cx,cy,ring,paint);paint.setAlpha(255);
+            float angle=(android.os.SystemClock.uptimeMillis()%1000)*.36f;c.drawArc(cx-ring,cy-ring,cx+ring,cy+ring,angle,105,false,paint);
+            if(isShown()&&getWindowVisibility()==VISIBLE&&getAlpha()>0f&&android.animation.ValueAnimator.areAnimatorsEnabled())postInvalidateOnAnimation();
+            size*=.78f;
+        }
+        c.translate((getWidth()-size)/2,(getHeight()-size)/2);c.scale(size/24,size/24);
         paint.setColor(getCurrentTextColor());paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(1.9f);paint.setStyle(Paint.Style.STROKE);
         switch(icon){
             case PLAY: paint.setStyle(Paint.Style.FILL);Path p=new Path();p.moveTo(8,4.5f);p.lineTo(20,12);p.lineTo(8,19.5f);p.close();c.drawPath(p,paint);break;

@@ -50,7 +50,12 @@ public final class TtsChoices {
     public static void piperModels(Activity a){a.startActivity(new Intent(a,PiperModelsActivity.class));}
     public static void voices(Activity a,Runnable changed){
         String pkg=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE);
-        if(PiperModels.ENGINE.equals(pkg)){piperModels(a);return;}
+        if(PiperModels.ENGINE.equals(pkg)){
+            List<PiperModels.Model> models=PiperModels.list(a);if(models.isEmpty()){piperModels(a);return;}
+            String[] labels=new String[models.size()];int selected=-1;String current=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_VOICE);
+            for(int k=0;k<labels.length;k++){labels[k]=models.get(k).label;if(models.get(k).id.equals(current))selected=k;}
+            new PlayerDialogs.Builder(a).setTitle("Giọng Piper đã cài").setSingleChoiceItems(labels,selected,(d,k)->{PiperModels.Model m=models.get(k);new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_VOICE,m.id).put(PreferenceStore.PIPER_SPEAKER,0).apply();d.dismiss();changed.run();if(m.info.speakers>1){String[] speakers=new String[Math.min(1000,m.info.speakers)];for(int i=0;i<speakers.length;i++)speakers[i]="Speaker "+i;new PlayerDialogs.Builder(a).setTitle("Speaker").setSingleChoiceItems(speakers,0,(dialog,i)->{new AndroidPreferenceStore(a).edit().put(PreferenceStore.PIPER_SPEAKER,i).apply();dialog.dismiss();changed.run();}).setNegativeButton("Đóng",null).show();}}).setNeutralButton("Quản lý model",(d,i)->piperModels(a)).setNegativeButton("Đóng",null).show();return;
+        }
         Handler main=new Handler(Looper.getMainLooper());TextToSpeech[] probe={null};boolean[] done={false};
         AlertDialog wait=new PlayerDialogs.Builder(a).setMessage("Đang đọc danh sách giọng…").setNegativeButton("Hủy",null).create();
         Runnable release=()->{done[0]=true;if(probe[0]!=null){probe[0].shutdown();probe[0]=null;}};

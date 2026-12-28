@@ -23,6 +23,8 @@ public final class Playback {
         default Map<Integer,String> restore(String track,String source,String group,String[] keys){return restore(track,source);}
         default boolean deferRestore(){return false;}
         default int batchSize(){return 8;}
+        default boolean translating(){return false;}
+        default boolean synthesizing(){return false;}
         default boolean supportsMergedSpeech(){return false;}
         default byte[] synthesizeSpoken(String source,String spoken,CueContext ctx)throws Exception{throw new UnsupportedOperationException();}
         default void cancel(){}
@@ -233,6 +235,8 @@ public final class Playback {
     public synchronized int rowCount(String session){return id!=null&&id.equals(session)&&lines!=null?lines.length:0;}
     public synchronized int activeRow(String session){return id!=null&&id.equals(session)?captionRow:-1;}
     public synchronized long transcriptRevision(String session){return id!=null&&id.equals(session)?revision:-1;}
+    public synchronized boolean translating(){return busy&&renderer.translating();}
+    public synchronized boolean synthesizing(){return busy&&renderer.synthesizing();}
     public synchronized boolean canTranslateComments(){return !busy&&(lines==null||!playing||index>=lines.length||audio.containsKey(index));}
     public synchronized boolean speechActive(){return playing&&activeCue>=0&&output.hasCue(activeCue);}
     private int activeCue=-1;
@@ -569,9 +573,11 @@ public final class Playback {
             for(int j=i+1;j<i+candidate&&starts[j]<=t+horizon&&!audio.containsKey(j)&&!cache.containsKey(j);j++)count++;
             // Do not delay a due first cue to wait for extra untranslated rows.
             if(starts[i]<=t+.35)for(int j=i+1;j<i+count;j++)if(translated[j]==null){count=j-i;break;}
+            int adaptiveBatch=SpeechSync.adaptiveBatch(renderer.batchSize(),starts[i]-t,translated[i]==null);
+            if(translated[i]==null)count=Math.min(count,adaptiveBatch);
             final int merged=count,mergeVersion=mergeGeneration;
             JSONArray items=new JSONArray();
-            for(int j=i;j<lines.length&&j<i+Math.max(merged,Math.max(1,Math.min(32,renderer.batchSize())))&&starts[j]<=t+horizon&&(!incrementalAsr||Objects.equals(asrLanguages[i],asrLanguages[j]));j++)items.put(lines[j]);
+            for(int j=i;j<lines.length&&j<i+Math.max(merged,adaptiveBatch)&&starts[j]<=t+horizon&&(!incrementalAsr||Objects.equals(asrLanguages[i],asrLanguages[j]));j++)items.put(lines[j]);
             final CueContext[] mergeContexts=new CueContext[merged];
             final JSONArray[] mergeItems=new JSONArray[merged];
             if(merged>1)for(int k=0;k<merged;k++){

@@ -13,7 +13,8 @@ import java.util.*;
 public final class CueTranslation implements AutoCloseable {
     private final Context app;
     private final DiskCache disk;
-    private volatile Softsub active;
+    private volatile Softsub active;private volatile boolean requesting;
+    boolean requesting(){return requesting;}
     public CueTranslation(Context context,DiskCache disk){app=context.getApplicationContext();this.disk=disk;}
     // Configuration calls are serialized by the caller's playback lock.
     public boolean configure(Settings config,boolean force){
@@ -47,7 +48,7 @@ public final class CueTranslation implements AutoCloseable {
         try{
             String original=items.getString(0);
             if(MusicCue.onlyNotes(original)||!config.translates(language))text=original;
-            else if(ctx==null)text=translator.first(language,items);
+            else if(ctx==null){requesting=true;try{text=translator.first(language,items);}finally{requesting=false;}}
             else {
                 String legacy=DiskCache.scope(config,ctx.track);
                 String scope=DiskCache.cueScope(config,ctx.group);
@@ -65,7 +66,7 @@ public final class CueTranslation implements AutoCloseable {
                 for(int i=batch.length();i<Math.min(items.length(),batch.length()+4);i++)following.append(CueContext.bounded(items.getString(i),300)).append('\n');
                 following.append(ctx.following);
                 CueContext bounded=ctx.withFollowing(CueContext.bounded(following.toString(),1200));
-                trace.inc(SessionTrace.Count.TRANSLATE_REQUEST);JSONArray output=translator.batchLanguage(language,batch,bounded,ctx.force);
+                trace.inc(SessionTrace.Count.TRANSLATE_REQUEST);JSONArray output;requesting=true;try{output=translator.batchLanguage(language,batch,bounded,ctx.force);}finally{requesting=false;}
                 // A completed translation belongs to this immutable context even if playback was closed.
                 trace.inc(SessionTrace.Count.TRANSLATE_WRITE);if(stable)disk.cues(scope,ctx.keys,output);else disk.translations(legacy,ctx.index,output);
                 text=output.getString(0);

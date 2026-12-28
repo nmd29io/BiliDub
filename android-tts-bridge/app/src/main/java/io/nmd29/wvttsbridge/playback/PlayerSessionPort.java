@@ -22,9 +22,12 @@ public interface PlayerSessionPort<S> {
         void message(String text);
     }
     public static final class Frame {
-        public final double position; public final boolean running,stopped,ended,buffering,seeking,ready; public final String caption,retry,error; public final int active; public final long revision;
+        public final double position; public final boolean running,stopped,ended,buffering,seeking,ready; public final String caption,retry,error; public final int active; public final long revision;public final boolean translating,synthesizing;
         public Frame(double p,boolean run,boolean stop,boolean end,boolean buf,boolean seek,String text,boolean ready,String retry,String error,int active,long revision){
-            position=p;running=run;stopped=stop;ended=end;buffering=buf;seeking=seek;caption=text;this.ready=ready;this.retry=retry;this.error=error;this.active=active;this.revision=revision;
+            this(p,run,stop,end,buf,seek,text,ready,retry,error,active,revision,false,false);
+        }
+        public Frame(double p,boolean run,boolean stop,boolean end,boolean buf,boolean seek,String text,boolean ready,String retry,String error,int active,long revision,boolean translating,boolean synthesizing){
+            this.translating=translating;this.synthesizing=synthesizing;position=p;running=run;stopped=stop;ended=end;buffering=buf;seeking=seek;caption=text;this.ready=ready;this.retry=retry;this.error=error;this.active=active;this.revision=revision;
         }
     }
     public final class Quality {

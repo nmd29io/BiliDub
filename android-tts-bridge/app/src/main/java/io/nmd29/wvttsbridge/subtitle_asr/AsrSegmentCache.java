@@ -11,6 +11,9 @@ import android.content.Context;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
+import org.json.JSONArray;
+import java.util.List;
+import java.util.ArrayList;
 
 /** Bounded, account/model/track-scoped recognition results. PCM and stream URLs are not stored. */
 public final class AsrSegmentCache {
@@ -29,27 +32,40 @@ public final class AsrSegmentCache {
             media.isWeb?"web-public":media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c),cfg.mode,profile,cfg.language);
         return vad?CueContext.hash(base,AsrVad.PROFILE):base;
     }
+    public static String scope(Context c,NativeMedia m,AsrConfig cfg,boolean vad,boolean filter)throws Exception{
+        String base=scope(c,m,cfg,vad);
+        return filter?CueContext.hash(base,AsrClassifier.PROFILE):base;
+    }
     private static String key(String scope,double start,double end){return CueContext.hash("asr-window-v1",scope,Long.toString(Math.round(start*1000)),Long.toString(Math.round(end*1000)));}
     public static final class Segment {
         public final double a,b;public final String text,language;
         public Segment(double a,double b,String text){this(a,b,text,"auto");}
         public Segment(double a,double b,String text,String language){this.a=a;this.b=b;this.text=text;this.language=AsrConfig.detected(language);}
     }
-    public static synchronized Segment read(Context c,String scope,double start,double end,long epoch){
+    public static synchronized List<Segment> read(Context c,String scope,double start,double end,long epoch){
         if(epoch!=generation)return null;
         byte[] data=FeedCache.readBlob(dir(c),key(scope,start,end),MAX_BYTES);
         if(data==null)return null;
         try{
             JSONObject j=new JSONObject(new String(data,StandardCharsets.UTF_8));long at=j.getLong("at"),now=System.currentTimeMillis();
-            double a=j.getDouble("a"),b=j.getDouble("b");String t=j.getString("text");
-            if(at<=0||at>now+60000||now-at>TTL||!Double.isFinite(a)||!Double.isFinite(b)||a<start-.001||b>end+.001||a<0||b<=a||t.length()>3995)return null;
-            return new Segment(Math.max(start,a),Math.min(end,b),t,j.optString("language","auto"));
+            if(at<=0||at>now+60000||now-at>TTL)return null;
+            JSONArray rows=j.optJSONArray("segments");if(rows==null)rows=new JSONArray().put(j);
+            if(rows.length()>64)return null;
+            List<Segment> result=new ArrayList<>();double last=start;
+            for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i);double a=row.getDouble("a"),b=row.getDouble("b");String t=row.getString("text");
+            if(at<=0||at>now+60000||now-at>TTL||!Double.isFinite(a)||!Double.isFinite(b)||a<last-.001||b>end+.001||a<0||b<=a||t.length()>3995)return null;
+            if(!t.isEmpty())result.add(new Segment(Math.max(start,a),Math.min(end,b),t,row.optString("language","auto")));
+            last=b;}
+            return result;
         }catch(Exception ignored){return null;}
     }
-    public static synchronized void save(Context c,String scope,double start,double end,Segment segment,long epoch){
-        if(epoch!=generation||segment.text.length()>3995)return;
+    public static synchronized void save(Context c,String scope,double start,double end,List<Segment> segments,long epoch){
+        if(epoch!=generation||segments.size()>64)return;
         try{
-            byte[] data=new JSONObject().put("at",System.currentTimeMillis()).put("a",segment.a).put("b",segment.b).put("text",segment.text).put("language",segment.language).toString().getBytes(StandardCharsets.UTF_8);
+            JSONArray rows=new JSONArray();
+            for(Segment segment:segments){if(segment.text.length()>3995)return;rows.put(new JSONObject().put("a",segment.a).put("b",segment.b).put("text",segment.text).put("language",segment.language));}
+            byte[] data=new JSONObject().put("at",System.currentTimeMillis()).put("segments",rows).toString().getBytes(StandardCharsets.UTF_8);
             if(data.length<=MAX_BYTES)FeedCache.writeBlob(dir(c),key(scope,start,end),data,QUOTA,MAX_FILES);
         }catch(Exception ignored){}
     }

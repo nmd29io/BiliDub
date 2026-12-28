@@ -433,7 +433,7 @@ assert 'XAccountOptions.show(a,this::refresh)' in general and 'XAccountOptions.s
 assert 'XSessionStore.clear(host)' in x_options and 'XLoginActivity.class' in x_options
 assert 'prefs.get(PreferenceStore.X_LOW_QUALITY)' in resolution and 'xs.resolve(raw,xLowQuality)' in resolution
 assert 'XMetadata.selectMp4(info.optJSONArray("variants"),low)' in (java/'XGraphql.java').read_text()
-assert 'Playback.cleanAsrText(engine.recognize(window.audio(samples)))' in (java/'AsrJob.java').read_text()
+assert 'Playback.cleanAsrText(engine.recognize(pcm))' in (java/'AsrJob.java').read_text()
 assert 'String text=cleanAsrText(raw);int n=lines.length;' in (java/'Playback.java').read_text()
 print('PASS X shared settings routing and ASR non-speech cue gate')
 
@@ -524,9 +524,9 @@ print('PASS native X profile/interaction UI, account-scope refresh and confirmed
 
 # VAD changes only ASR input and preserves existing cache identities when unavailable/off.
 vad_job=(java/'AsrJob.java').read_text();vad_runtime=(java/'AsrVad.java').read_text();vad_cache=(java/'AsrSegmentCache.java').read_text()
-assert 'vad.select(samples)' in vad_job and 'boolean skip=quiet||window.silent()' in vad_job and 'if(skip){text=""' in vad_job
-assert vad_job.index('boolean skip=quiet||window.silent()') < vad_job.index('engine.recognize(window.audio(samples))')
-assert 'AsrSegmentCache.scope(app,media,config,false)' in vad_job and 'return vad?CueContext.hash(base,AsrVad.PROFILE):base;' in vad_cache
+assert 'vad.select(samples)' in vad_job and 'quiet?java.util.Collections.emptyList()' in vad_job and 'filter.reject(pcm)' in vad_job
+assert vad_job.index('filter.reject(pcm)') < vad_job.index('engine.recognize(pcm)')
+assert 'AsrSegmentCache.scope(app,media,config,false,filter!=null)' in vad_job and 'return vad?CueContext.hash(base,AsrVad.PROFILE):base;' in vad_cache
 assert 'SherpaLoader.prepare(AsrRuntime.file(c))' in vad_runtime and 'config.setNumThreads(1)' in vad_runtime
 assert 'vad.reset()' in vad_runtime and 'vad.flush()' in vad_runtime and 'SHA.equals(PiperModels.sha(model))' in vad_runtime
 assert '"OnlineStream", "Vad", "OfflineTts"' in (root/'tools/prepare-sherpa.py').read_text()
@@ -541,7 +541,7 @@ assert 'PiperRuntime.afterWork' in memory and 'AsrJob.preload' in memory
 assert 'RuntimeAccess.beginMutation(PlaybackService.playbackInUse())' in memory
 assert 'ResidentModel<AsrRecognizer>' in vad_job and 'ResidentModel<AsrVad>' in vad_job
 assert 'if(engine!=null&&!"offline".equals(config.mode))engine.close()' in vad_job
-assert 'catch(InterruptedException e){throw e;} // A canceled stream' in vad_job
+assert 'catch(InterruptedException e){throw e;}' in vad_job
 assert 'release("thủ công")' in piper and 'Giải phóng tất cả' in memory
 print('PASS model startup warmup, serial retention, idle manual unload and playback gate')
 
@@ -592,7 +592,7 @@ assert 'nativeMedia.get()!=expected||subtitleJob!=job' in subtitle and 'expected
 assert 'running.getAsBoolean()&&nativeMedia.get()==media&&asrJob==null' in subtitle
 assert 'nativeMedia.get()!=media||subtitleJob!=null||media.subtitlePending' in subtitle
 assert 'new NarrationRenderer(translation,speech,()->speechRules)' in service
-assert 'translated.accept(text);' in narration and narration.index('translated.accept(text);')<narration.index('rules.apply(text)')<narration.index('synthesis.synthesize(language,text,ctx,config)')
+assert 'translated.accept(text);' in narration and narration.index('translated.accept(text);')<narration.index('rules.apply(text)')<narration.index('synthesize(language,text,ctx,config)')
 assert 'ctx.keys' in translation and 'disk.cues(scope,ctx.keys,output)' in translation and 'disk.translations(legacy,ctx.index,output)' in translation
 assert 'gen!=engineGeneration' in synthesis and 'p.id.equals(id)' in synthesis and 't!=engine' in synthesis
 assert 'sherpa-piper-v1' in synthesis and 'AndroidTtsFiles.cacheKey' in synthesis

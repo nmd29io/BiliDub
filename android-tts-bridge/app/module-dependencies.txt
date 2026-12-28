@@ -456,6 +456,9 @@ subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.catalog.BiliPlaySession
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.catalog.WebStreamResolver
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.playback.NativeMedia
+subtitle_asr/AsrClassifier.java -> io.nmd29.wvttsbridge.SherpaLoader
+subtitle_asr/AsrClassifier.java -> io.nmd29.wvttsbridge.runtime.PiperCatalog
+subtitle_asr/AsrClassifier.java -> io.nmd29.wvttsbridge.runtime.PiperModels
 subtitle_asr/AsrConfig.java -> io.nmd29.wvttsbridge.narration.Settings
 subtitle_asr/AsrConfig.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 subtitle_asr/AsrHttpDataSource.java -> io.nmd29.wvttsbridge.catalog.BiliPlaySession

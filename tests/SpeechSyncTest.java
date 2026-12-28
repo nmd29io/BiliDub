@@ -31,6 +31,7 @@ public final class SpeechSyncTest {
         music[2]=true;check(new CueMergePolicy(CueMergePolicy.FAST,400,6).count(0,a,b,lines,j->music[j])==2,"music boundary");
         lines[1]="— speaker";check(new CueMergePolicy(CueMergePolicy.FAST,400,6).count(0,a,b,lines,j->music[j])==1,"speaker boundary");
         check(CueMergePolicy.waitingVideo(2,2,true,true)==.85&&CueMergePolicy.waitingVideo(7,2,true,true)==1&&CueMergePolicy.waitingVideo(2,2,true,false)==1,"bounded pending slowdown");
+        check(SpeechSync.adaptiveBatch(8,0,true)==1&&SpeechSync.adaptiveBatch(8,2,true)==2&&SpeechSync.adaptiveBatch(8,5,true)==4&&SpeechSync.adaptiveBatch(8,10,true)==8,"deadline adaptive translation");
         System.out.println("PASS adaptive dubbing: WAV, gaps, recovery, saturation, speed limits");
     }
 }

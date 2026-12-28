@@ -25,6 +25,7 @@ public interface PlayerMediaView extends TitleRef {
     double duration();
     boolean hasSubtitles();
     boolean subtitlePending();
+    default boolean asrProcessing(){return false;}
     boolean asrRetryable();
     String authorId();String postId();String relatedId();String fullText();long likes();long replies();long reposts();boolean canRetryAsr();String subtitleLabel();
 }

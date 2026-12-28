@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.12
+- Optional CED-mini INT8 AudioSet filter on the existing Sherpa JNI runtime; separate verified model download and conservative speech-preserving gate.
+- Adaptive Silero speech spans, absolute-window multi-cue ASR cache including silence, deadline-aware translation batches.
+- Activity rings on ASR/TTS/translation icons, no transcript loading label, quick voice and live independent video/TTS volume sliders.
+
 ## 0.13.11
 - Material 3 Compact catalogue and player detail layout, reusable per-item translation actions, loading indicators, axis-locked sheet gestures.
 - Player TTS/ASR/translation icon toggles and long-press settings; ASR absolute time windows, multilingual auto language, current-session fallback reconfiguration.

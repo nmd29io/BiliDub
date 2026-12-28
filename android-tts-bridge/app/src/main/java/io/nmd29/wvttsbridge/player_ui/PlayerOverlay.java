@@ -434,13 +434,13 @@ public final class PlayerOverlay {
         renderer().refresh(new PlayerUiState(session.ready(),videoPlaying,session.mode()==MediaMode.VIDEO,showCaptions,
             preferences.get(PreferenceStore.VOICE_VOLUME)==0,commentsPanel!=null,!media.series().episodes.isEmpty(),
             !media.isWeb()&&!(media.authorId()).isEmpty(),!media.isWeb()&&!media.isX()));
-        quickState("ttsMute",preferences.get(PreferenceStore.VOICE_VOLUME)>0,"TTS","giọng đọc");
-        quickState("asrToggle",AsrModelsActivity.enabled(host),"ASR","ngôn ngữ / model ASR");
-        quickState("translateToggle",translationEnabled,"Dịch","bộ dịch / ngôn ngữ đích");
+        quickState("ttsMute",preferences.get(PreferenceStore.VOICE_VOLUME)>0,latestFrame!=null&&latestFrame.synthesizing,"TTS","giọng đọc và âm lượng");
+        quickState("asrToggle",AsrModelsActivity.enabled(host),media.asrProcessing(),"ASR","ngôn ngữ / model ASR");
+        quickState("translateToggle",translationEnabled,latestFrame!=null&&latestFrame.translating,"Dịch","bộ dịch / ngôn ngữ đích");
     }
-    private void quickState(String key,boolean enabled,String label,String option){
+    private void quickState(String key,boolean enabled,boolean busy,String label,String option){
         View view=mainUi.get(key);if(!(view instanceof PlayerIconButton))return;PlayerIconButton icon=(PlayerIconButton)view;
-        icon.crossed(!enabled);icon.setTextColor(enabled?Color.WHITE:0xffa0a0a0);String desc=(enabled?"Tắt ":"Bật ")+label+" · giữ để chỉnh "+option;icon.setContentDescription(desc);icon.setTooltipText(desc);
+        icon.crossed(!enabled);icon.busy(enabled&&busy);int color=enabled?Color.WHITE:0xffa0a0a0;if(icon.getCurrentTextColor()!=color)icon.setTextColor(color);String desc=(busy&&enabled?"Đang xử lý "+label+" · ":"")+(enabled?"Tắt ":"Bật ")+label+" · giữ để chỉnh "+option;if(!desc.contentEquals(icon.getContentDescription()==null?"":icon.getContentDescription())){icon.setContentDescription(desc);icon.setTooltipText(desc);}
     }
     private void fadeUi(View v,boolean show,boolean immediate){if(v!=null)NativeMotion.fade(v,show,immediate,playerUi.fadeMs);}
     private void dispatchUi(List<String> actions){PlayerUiConfig.dispatch(actions,this::runUiAction);}
@@ -472,7 +472,7 @@ public final class PlayerOverlay {
             case "author":if(media.isWeb()||(media.authorId()).isEmpty())return false;openAuthor();break;
             case "subtitleApi":if(media.isWeb()||media.isX())return false;SubtitleApiDialog.show(host,media);break;
             case "textRules":if(transcriptSelection!=null)transcriptSelection.dismiss();SpeechTextOptions.show(host,home::refresh);break;
-            case "ttsVoice":if(allowsDialogs())TtsChoices.voices(host,this::refreshQuickSettings);break;
+            case "ttsVoice":if(allowsDialogs())audioMenu();break;
             case "asrToggle":AsrModelsActivity.toggle(host,this::refreshQuickSettings);break;
             case "asrOptions":if(allowsDialogs())AsrModelsActivity.quick(host,this::refreshQuickSettings);break;
             case "translateToggle":TtsChoices.toggleTranslation(host,this::refreshQuickSettings);break;
@@ -991,7 +991,9 @@ public final class PlayerOverlay {
         LinearLayout box=new LinearLayout(host);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(20),dp(8),dp(20),0);
         settingSlider(box,"Âm video gốc",PreferenceStore.ORIGINAL_VOLUME,0,100,v->{});
         settingSlider(box,"Giọng đọc",PreferenceStore.VOICE_VOLUME,0,100,v->{});
-        ui.removeCallbacks(autoHide);new PlayerDialogs.Builder(host).setTitle("Âm lượng").setView(box).setPositiveButton("Xong",null).setOnDismissListener(d->showControls(true)).show();
+        Button voice=UiStyle.action(host);voice.setText("Giọng đọc · "+TtsChoices.voiceLabel(host));box.addView(voice);
+        ui.removeCallbacks(autoHide);android.app.AlertDialog dialog=new PlayerDialogs.Builder(host).setTitle("TTS và âm lượng").setView(box).setPositiveButton("Xong",null).setOnDismissListener(d->showControls(true)).show();
+        voice.setOnClickListener(v->{dialog.dismiss();TtsChoices.voices(host,this::refreshQuickSettings);});
     }
     private void settingSlider(LinearLayout box,String label,PreferenceStore.Key<Integer> key,int min,int max,java.util.function.IntConsumer change){
         PreferenceStore prefs=new AndroidPreferenceStore(host);
@@ -1425,7 +1427,8 @@ public final class PlayerOverlay {
     private void updateTranscript(){
         if(!transcriptActive()||linesAdapter==null||latestFrame==null)return;
         String notice=media.subtitleLabel();
-        if(!media.subtitlePending()&&media.canRetryAsr())notice+=" · Chạm để thử lại ASR";
+        if(media.asrProcessing()||media.subtitlePending()||notice.startsWith("Đang ")||notice.startsWith("ASR · Đang "))notice="";
+        if(!notice.isEmpty()&&!media.subtitlePending()&&media.canRetryAsr())notice+=" · Chạm để thử lại ASR";
         UiStyle.status(transcriptNotice,notice);
         transcriptNotice.setVisibility(notice.isEmpty()?View.GONE:View.VISIBLE);
         int active=latestFrame.active;long rev=latestFrame.revision;

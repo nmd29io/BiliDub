@@ -173,7 +173,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
             if(historyRecorder!=null)historyRecorder.observe(app,position,now,run,paused);
             running=run;if(!presentation.showsVideo())return;Playback.Row row=playback.currentRow(id);
             String text=row==null?"":MusicCue.display(row.original,row.text,row.music)+(row.failed?" · Lỗi dịch/TTS":"");
-            latestFrame=new Frame(position,run,paused,eof,!paused&&!media.hasSubtitles,false,text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id));postFrame();
+            latestFrame=new Frame(position,run,paused,eof,!paused&&!media.hasSubtitles,false,text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id),playback.translating(),playback.synthesizing());postFrame();
         }catch(Exception e){fail("TTS · "+e.getClass().getSimpleName());}
     }
     private void configureOutput(MediaMode target){
@@ -815,7 +815,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
             running=run;if(!presentation.showsVideo())return;
             Playback.Row row=playback.currentRow(id);
             final String text=row==null?"":MusicCue.display(row.original,row.text,row.music)+(row.failed?" · Lỗi dịch/TTS":"");
-            Frame next=new Frame(position,run,paused||eof,eof,Boolean.TRUE.equals(buffering),waiting&&timing.requested(),text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id));
+            Frame next=new Frame(position,run,paused||eof,eof,Boolean.TRUE.equals(buffering),waiting&&timing.requested(),text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id),playback.translating(),playback.synthesizing());
             latestFrame=next;postFrame();
         }catch(Throwable e){fail("MPV · "+e.getClass().getSimpleName()+": "+safe(e.getMessage()));}finally{if(trace.enabled())diagnostics.workerEnd(SystemClock.elapsedRealtime()-tickStart);}
     }

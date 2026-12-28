@@ -145,7 +145,7 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.narration.TextRulePlaybackTest
       - name: Test VAD window envelope and timeline
         run: |
-          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/subtitle_asr/VadWindow.java tests/VadWindowTest.java
+          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/subtitle_asr/VadWindow.java android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/subtitle_asr/AsrWindow.java tests/VadWindowTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.VadWindowTest
       - name: Test bounded ASR timeline and seek cancellation
         run: |

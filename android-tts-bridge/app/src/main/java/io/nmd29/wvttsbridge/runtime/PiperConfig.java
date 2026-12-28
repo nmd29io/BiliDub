@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets;
 /** Original Piper configuration. Sherpa metadata is generated only when loading. */
 public final class PiperConfig {
     public final String name,language,phonemeVoice;
-    final int sampleRate,speakers;
+    final int sampleRate;public final int speakers;
     private PiperConfig(String name,String language,String phonemeVoice,int sampleRate,int speakers){
         this.name=name;this.language=language;this.phonemeVoice=phonemeVoice;this.sampleRate=sampleRate;this.speakers=speakers;
     }

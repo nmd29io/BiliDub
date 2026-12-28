@@ -60,6 +60,7 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     public SeriesInfo series(){return series;}
     public double duration(){return duration;}
     public boolean hasSubtitles(){return hasSubtitles;}
+    public boolean asrProcessing(){return !asrStage.isEmpty();}
     public boolean subtitlePending(){return subtitlePending;}
     public boolean asrRetryable(){return asrRetryable;}
     public String authorId(){return isX?xHandle:ownerMid;}

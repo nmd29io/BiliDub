@@ -8,7 +8,9 @@ import java.util.function.Supplier;
 /** Translation -> immutable translated text -> speech rules -> synthesis. Scheduler unchanged. */
 public final class NarrationRenderer implements Playback.Renderer {
     public interface Synthesis {byte[] synthesize(String language,String text,CueContext ctx,Settings config)throws Exception;}
-    private final CueTranslation translation;
+    private final CueTranslation translation;private volatile boolean producing;
+    public boolean translating(){return translation.requesting();}
+    public boolean synthesizing(){return producing;}
     private final Synthesis synthesis;
     private final Supplier<SpeechTextRules> rules;
     public NarrationRenderer(CueTranslation translation,Synthesis synthesis,Supplier<SpeechTextRules> rules){this.translation=translation;this.synthesis=synthesis;this.rules=rules;}
@@ -19,7 +21,7 @@ public final class NarrationRenderer implements Playback.Renderer {
         String text=translator.translate(language,items,ctx);
         translated.accept(text);
         text=rules.apply(text);
-        return synthesis.synthesize(language,text,ctx,config);
+        return synthesize(language,text,ctx,config);
     }
     public byte[] renderContext(String source,JSONArray items,CueContext ctx,Consumer<String> translated)throws Exception{return renderContext(source,items,ctx,translated,rules.get());}
     public void translateOnly(String source,JSONArray items,Consumer<String> translated)throws Exception{translated.accept(translation.snapshot().translate(source,items,null));}
@@ -27,7 +29,8 @@ public final class NarrationRenderer implements Playback.Renderer {
     public boolean deferRestore(){return true;}
     public int batchSize(){return translation.batchSize();}
     public boolean supportsMergedSpeech(){return true;}
-    public byte[] synthesizeSpoken(String source,String spoken,CueContext ctx)throws Exception{return synthesis.synthesize(source,spoken,ctx,translation.snapshot().settings);}
+    public byte[] synthesizeSpoken(String source,String spoken,CueContext ctx)throws Exception{return synthesize(source,spoken,ctx,translation.snapshot().settings);}
+    private byte[] synthesize(String source,String spoken,CueContext ctx,Settings cfg)throws Exception{if(spoken.trim().isEmpty())return Playback.SILENT_AUDIO;producing=true;try{return synthesis.synthesize(source,spoken,ctx,cfg);}finally{producing=false;}}
     public Map<Integer,String> restore(String track,String source,String group,String[] keys){return translation.restore(track,source,group,keys);}
     public void cancel(){translation.cancel();}
 }

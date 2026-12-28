@@ -2,20 +2,25 @@ package io.nmd29.wvttsbridge.subtitle_asr;
 
 /** Fixed bounded windows, absolute media timestamps. Never process an unlimited queue. */
 final class AsrWindow {
-    static final double CHUNK=4, AHEAD=18, LATE=0.75;
-    static double grid(double position){return Math.floor(Math.max(0,position)/CHUNK)*CHUNK;}
+    static final double CHUNK=4, ADAPTIVE=8, AHEAD=18, LATE=0.75;
+    static double grid(double position){return grid(position,CHUNK);}
+    static double grid(double position,double chunk){return Math.floor(Math.max(0,position)/chunk)*chunk;}
     static double next(double cursor,double playback,double duration,double costSeconds){
+        return next(cursor,playback,duration,costSeconds,CHUNK);}
+    static double next(double cursor,double playback,double duration,double costSeconds,double chunk){
         if(cursor>=duration-.02)return cursor;
-        if(cursor+CHUNK>playback-LATE)return grid(cursor);
+        if(cursor+chunk>playback-LATE)return grid(cursor,chunk);
         // If the worker falls behind, reserve enough lead for inference and TTS,
         // rather than repeatedly recognizing already-expired dialogue.
         double lead=Math.max(2,Math.min(8,costSeconds+1.5));
-        return Math.max(grid(playback),Math.min(Math.ceil((playback+lead)/CHUNK)*CHUNK,grid(Math.max(0,duration-.02))));
+        return Math.max(grid(playback,chunk),Math.min(Math.ceil((playback+lead)/chunk)*chunk,grid(Math.max(0,duration-.02),chunk)));
     }
     static boolean ready(double start,double playback,double duration){
-        return start<duration-.02&&Math.min(duration,start+CHUNK)<=playback+AHEAD;
+        return ready(start,playback,duration,CHUNK);}
+    static boolean ready(double start,double playback,double duration,double chunk){return start<duration-.02&&Math.min(duration,start+chunk)<=playback+AHEAD;
     }
-    static double end(double start,double duration){return Math.min(duration,start+CHUNK);}
+    static double end(double start,double duration){return end(start,duration,CHUNK);}
+    static double end(double start,double duration,double chunk){return Math.min(duration,start+chunk);}
     static boolean publish(double end,double playback){return end>playback;}
     static byte[] wave(float[] samples){
         java.nio.ByteBuffer b=java.nio.ByteBuffer.allocate(44+samples.length*2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
