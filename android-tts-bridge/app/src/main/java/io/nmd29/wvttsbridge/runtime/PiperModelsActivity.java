@@ -122,7 +122,7 @@ public final class PiperModelsActivity extends Activity {
                     new AlertDialog.Builder(this).setTitle("Đổi tên model").setView(name).setPositiveButton("Lưu",(dd,j)->{try{PiperModels.rename(m,name.getText().toString());render();}catch(Exception e){message.setText(e.getMessage());}}).setNegativeButton("Hủy",null).show();break;
                 case "Chọn speaker":
                     int count=Math.min(m.info.speakers,1000);String[] speakers=new String[count];for(int k=0;k<count;k++)speakers[k]="Speaker "+k;
-                    new AlertDialog.Builder(this).setTitle("Speaker").setSingleChoiceItems(speakers,-1,(dialog,k)->{
+                    new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(this).setTitle("Speaker").setSingleChoiceItems(speakers,-1,(dialog,k)->{
                         PiperModels.select(this,m);TtsChoices.prefs(this).edit().putInt("piperSpeaker",k).apply();dialog.dismiss();render();
                     }).setNegativeButton("Hủy",null).show();break;
                 default:

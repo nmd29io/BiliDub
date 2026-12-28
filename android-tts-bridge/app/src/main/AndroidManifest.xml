@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
     <application android:name="io.nmd29.wvttsbridge.shell.BiliApplication" android:networkSecurityConfig="@xml/network_security_config" android:label="BiliDub" android:icon="@android:drawable/ic_btn_speak_now" android:allowBackup="false" android:extractNativeLibs="true" android:theme="@style/BiliTheme">
-        <activity android:name="io.nmd29.wvttsbridge.shell.MainActivity" android:exported="false" android:launchMode="singleTask" android:supportsPictureInPicture="true" android:resizeableActivity="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"></activity>
+        <activity android:name="io.nmd29.wvttsbridge.shell.MainActivity" android:exported="false" android:launchMode="singleTask" android:supportsPictureInPicture="true" android:resizeableActivity="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"></activity>
         <activity-alias android:name="io.nmd29.wvttsbridge.MainActivity" android:targetActivity="io.nmd29.wvttsbridge.shell.MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
             <intent-filter>

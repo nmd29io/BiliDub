@@ -20,7 +20,9 @@ public final class ExplorePanel {
     private final PlatformVideoPanel[] videos;
     private final CatalogPort.Access catalog;
     private final PlayerContentTabs tabs;
-    private boolean resumed,searching;
+    private boolean resumed,searching;private Runnable searchChanged=()->{};
+    public void onSearchChanged(Runnable changed){searchChanged=changed;}
+    public boolean searching(){return searching;}
     private int page;
     private String restoredScope="";
     public ExplorePanel(Activity a,boolean x,Consumer<String> open){
@@ -34,7 +36,7 @@ public final class ExplorePanel {
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
         Button back=button("‹",()->back());back.setContentDescription("Quay lại khám phá");row.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));
         handle=new EditText(a);handle.setSingleLine(true);handle.setTextSize(15);UiStyle.field(handle);handle.setHint(x?"Từ khóa hoặc @tài khoản":"Tìm video Bilibili");handle.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(x?300:100)});handle.setImeOptions(EditorInfo.IME_ACTION_SEARCH);row.addView(handle,new LinearLayout.LayoutParams(0,-2,1));
-        row.addView(button("Tìm",this::search));searchArea.addView(row);
+        io.nmd29.wvttsbridge.player_ui.PlayerIconButton go=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.SEARCH,"Tìm");go.setOnClickListener(v->search());row.addView(go,new LinearLayout.LayoutParams(dp(44),dp(44)));searchArea.addView(row);
         handle.setOnEditorActionListener((v,id,e)->{if(id==EditorInfo.IME_ACTION_SEARCH){search();return true;}return false;});
         searchArea.addView(videos[2].view,new LinearLayout.LayoutParams(-1,0,1));view.addView(searchArea,new LinearLayout.LayoutParams(-1,0,1));searchArea.setVisibility(View.GONE);
     }
@@ -42,11 +44,12 @@ public final class ExplorePanel {
     private Button button(String label,Runnable action){Button b=UiStyle.compactAction(host);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setMinimumWidth(0);b.setMinWidth(0);b.setOnClickListener(v->action.run());return b;}
     private int current(){return searching?2:page;}
     public void focus(){showSearch();handle.requestFocus();handle.post(()->((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).showSoftInput(handle,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));}
-    private void showSearch(){if(searching)return;tabs.cancel();videos[page].active(false);searching=true;rememberNavigation();tabs.setVisibility(View.GONE);searchArea.setVisibility(View.VISIBLE);if(resumed)videos[2].active(true);}
+    private void showSearch(){if(searching)return;tabs.cancel();videos[page].active(false);searching=true;searchChanged.run();rememberNavigation();tabs.setVisibility(View.GONE);searchArea.setVisibility(View.VISIBLE);if(resumed)videos[2].active(true);}
     private void hideKeyboard(){((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(handle.getWindowToken(),0);handle.clearFocus();}
+    public void scrollTop(){videos[current()].scrollTop();}
     public void inset(int px){for(PlatformVideoPanel panel:videos)panel.inset(px);}
     public boolean handlesSwipe(int direction,float x,float y){return !searching&&tabs.handlesSwipe(direction,x,y);}
-    public boolean back(){if(!searching)return false;hideKeyboard();videos[2].active(false);searching=false;rememberNavigation();searchArea.setVisibility(View.GONE);tabs.setVisibility(View.VISIBLE);if(resumed)videos[page].active(true);return true;}
+    public boolean back(){if(!searching)return false;hideKeyboard();videos[2].active(false);searching=false;searchChanged.run();rememberNavigation();searchArea.setVisibility(View.GONE);tabs.setVisibility(View.VISIBLE);if(resumed)videos[page].active(true);return true;}
     private void selectPage(int index){
         videos[page].active(false);page=index;rememberNavigation();if(resumed&&!searching)videos[page].active(true);
     }

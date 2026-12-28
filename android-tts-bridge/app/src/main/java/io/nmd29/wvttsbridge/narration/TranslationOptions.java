@@ -44,7 +44,7 @@ public final class TranslationOptions {
                 new Thread(()->{
                     List<String> models=null;
                     String message="";
-                    OkHttpClient client=ApiModels.client();Call call=null;
+                    OkHttpClient client=ApiModels.client(u,s.apiDoh);Call call=null;
                     try{
                         String token=noKey?"":k.isEmpty()?ApiSecret.read(a,preset,u):k;
                         call=client.newCall(ApiModels.request(u,token));active.set(call);

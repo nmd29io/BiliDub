@@ -116,9 +116,10 @@ public final class MainActivity extends Activity {
         root.post(()->ModelMemory.startup(getApplicationContext()));
         String retained=playerSessions.retainedId();
         lifecycleTrace("create restored="+(state!=null)+" retained="+(retained!=null));
-        if(retained!=null)openPlayer(new Intent().putExtra("session",retained));
+        if(retained!=null){openPlayer(new Intent().putExtra("session",retained));if(player!=null&&state!=null)player.restorePresentation(state.getBoolean("playerMini"),state.getInt("playerContent",0));}
         if(state==null)receiveShare(getIntent());
     }
+    @Override protected void onSaveInstanceState(Bundle state){if(player!=null){state.putBoolean("playerMini",player.isMini());state.putInt("playerContent",player.currentContentPage());}super.onSaveInstanceState(state);}
     private TtsPreview voicePreview;
     public void stopVoicePreview(){if(voicePreview!=null)voicePreview.cancel();}
     public void runVoicePreview(java.util.function.BiConsumer<String,Boolean> message){if(voicePreview!=null)voicePreview.start(message);}

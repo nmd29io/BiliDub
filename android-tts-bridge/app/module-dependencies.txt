@@ -40,6 +40,7 @@ catalog/CommunityPanel.java -> io.nmd29.wvttsbridge.shell.TextActions
 catalog/CommunityPanel.java -> io.nmd29.wvttsbridge.shell.UiStyle
 catalog/ExplorePanel.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
 catalog/ExplorePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerContentTabs
+catalog/ExplorePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 catalog/ExplorePanel.java -> io.nmd29.wvttsbridge.shell.UiStyle
 catalog/LibraryPanel.java -> io.nmd29.wvttsbridge.history_storage.HistoryPanel
 catalog/LibraryPanel.java -> io.nmd29.wvttsbridge.playback.VideoOpenRequest
@@ -92,17 +93,21 @@ catalog/SocialProvider.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
 catalog/SocialProvider.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 catalog/SocialProvider.java -> io.nmd29.wvttsbridge.shell.AppEvents
 catalog/VideoListItem.java -> io.nmd29.wvttsbridge.history_storage.TitleRef
+catalog/VideoRows.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.history_storage.WatchEntry
+catalog/VideoRows.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.player_ui.SubtitleBadge
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.player_ui.VideoLayout
+catalog/VideoRows.java -> io.nmd29.wvttsbridge.shell.AppEvents
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.shell.TextActions
 catalog/VideoRows.java -> io.nmd29.wvttsbridge.shell.UiStyle
 catalog/WebCatalogAccess.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
 catalog/WebSource.java -> io.nmd29.wvttsbridge.narration.CueContext
 catalog/WebSourcePanel.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
 catalog/WebSourcePanel.java -> io.nmd29.wvttsbridge.playback.VideoOpenRequest
+catalog/WebSourcePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
 catalog/WebSourcePanel.java -> io.nmd29.wvttsbridge.shell.AppEvents
 catalog/WebSourcePanel.java -> io.nmd29.wvttsbridge.shell.PullRefreshLayout
 catalog/WebSourcePanel.java -> io.nmd29.wvttsbridge.shell.UiStyle
@@ -217,6 +222,7 @@ infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrConfig
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity
 infrastructure/StvDns.java -> io.nmd29.wvttsbridge.narration.Softsub
 narration/AndroidTtsFiles.java -> io.nmd29.wvttsbridge.history_storage.DiskCache
+narration/ApiModels.java -> io.nmd29.wvttsbridge.infrastructure.StvDns
 narration/ApiSecret.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrConfig
 narration/AudioOutput.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 narration/CueContext.java -> io.nmd29.wvttsbridge.infrastructure.SessionTrace
@@ -341,6 +347,7 @@ player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.SeriesInfo
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.SeriesTitles
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.SocialControls
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.SocialProvider
+player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.VideoRows
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.catalog.WebStreamDialog
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.history_storage.CoverLoader
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
@@ -398,6 +405,7 @@ runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.history_storage.DiskCac
 runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.narration.AudioOutput
 runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.narration.TtsChoices
+runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
 runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.shell.UiStyle
 runtime/PiperNativePack.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 runtime/PiperNativePack.java -> io.nmd29.wvttsbridge.narration.VoiceCommit
@@ -460,6 +468,7 @@ shell/MainActivity.java -> io.nmd29.wvttsbridge.settings.PreferenceStore
 shell/SwipePager.java -> io.nmd29.wvttsbridge.player_ui.PageSwipePolicy
 shell/TextActions.java -> io.nmd29.wvttsbridge.player_ui.PlayerDialogs
 shell/UiStyle.java -> io.nmd29.wvttsbridge.narration.TtsChoices
+shell/UiStyle.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.catalog.BiliPlaySession
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.catalog.WebStreamResolver
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog

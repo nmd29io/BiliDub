@@ -58,7 +58,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
     private volatile AsrHttpDataSource audioRange;
     private volatile java.util.concurrent.Future<?> future;
     public AsrJob(Context c,NativeMedia m,Playback p,AsrConfig cfg){app=c.getApplicationContext();media=m;playback=p;config=cfg;epoch=m.nextAsrEpoch();}
-    public void start(){playback.onAsrSeek(media.id,()->{AsrRecognizer r=recognizer;if(r!=null)r.cancelRequest();});future=WORK.submit(this);}
+    public void start(){playback.onAsrSeek(media.id,()->{media.asrWindow(epoch,0,0);AsrRecognizer r=recognizer;if(r!=null)r.cancelRequest();});future=WORK.submit(this);}
     public void close(){stopped=true;synchronized(media){if(epoch==media.asrEpoch){media.nextAsrEpoch();media.asrStage="";}}AsrHttpDataSource source=audioRange;if(source!=null)source.close();AsrRecognizer r=recognizer;if(r!=null)r.cancel();java.util.concurrent.Future<?> f=future;if(f!=null)f.cancel(true);}
     private boolean valid(){return !stopped&&epoch==media.asrEpoch&&!Thread.currentThread().isInterrupted()&&playback.asrGeneration(media.id)>=0;}
     private void publish(AsrSegmentCache.Segment segment,long generation,long started)throws Exception{
@@ -91,6 +91,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
             long generation=-1;double cursor=0,cost=0;boolean first=true;
             synchronized(media){if(epoch!=media.asrEpoch||stopped)return;media.subtitleError="";}
             timeline: while(valid()){
+                media.asrWindow(epoch,0,0);
                 long g=playback.asrGeneration(media.id);double position=playback.asrPosition(media.id);
                 if(position<0){Thread.sleep(120);continue;}
                 if(g!=generation){generation=g;cursor=AsrWindow.grid(position,chunk);if(audio!=null)audio.invalidate();}
@@ -105,7 +106,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
                     if(first){BridgeLog.add("ASR · khôi phục đoạn đã lưu");first=false;}
                 }else{
                     if(audio==null){stage="mở audio nguồn";audio=new AsrAudio(media,source->{audioRange=source;if(stopped)source.close();});}
-                    stage="giải mã PCM";media.asrStage(epoch,"ASR · Đang giải mã audio…");float[] samples=audio.read(start,end);
+                    media.asrWindow(epoch,start,end);stage="giải mã PCM";media.asrStage(epoch,"ASR · Đang giải mã audio…");float[] samples=audio.read(start,end);
                     if(!valid()||generation!=playback.asrGeneration(media.id))continue;
                     boolean quiet=AsrWindow.quiet(samples);
                     java.util.List<VadWindow> windows=quiet?java.util.Collections.emptyList():java.util.Collections.singletonList(VadWindow.whole(samples.length));
@@ -126,7 +127,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
                             filterMs+=SystemClock.elapsedRealtime()-t;
                         }
                         if(engine==null){stage="nạp runtime/model";media.asrStage(epoch,"ASR · Đang chuẩn bị model/engine…");engine="offline".equals(config.mode)?local(app,config):AsrRecognizer.open(app,config);recognizer=engine;if(!valid())return;BridgeLog.add("ASR · model/engine sẵn sàng");}
-                        stage="nhận dạng";media.asrStage(epoch,"Đang nhận dạng giọng nói (ASR)…");
+                        double[] working=window.bounds(start,end);media.asrWindow(epoch,working[0],working[1]);stage="nhận dạng";media.asrStage(epoch,"Đang nhận dạng giọng nói (ASR)…");
                         String value,detected=config.language;
                         try{value=Playback.cleanAsrText(engine.recognize(pcm));if("auto".equals(detected))detected=engine.detectedLanguage();}
                         catch(InterruptedException e){throw e;}
@@ -144,12 +145,12 @@ public final class AsrJob implements Runnable,AutoCloseable {
                     else cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null,false);
                 }
                 double elapsed=(SystemClock.elapsedRealtime()-started)/1000.0;cost=cost==0?elapsed:.75*cost+.25*elapsed;
-                synchronized(media){if(epoch==media.asrEpoch&&!stopped){media.asrStage="";media.subtitlePending=false;}}cursor=end;
+                media.asrWindow(epoch,0,0);synchronized(media){if(epoch==media.asrEpoch&&!stopped){media.asrStage="";media.subtitlePending=false;}}cursor=end;
             }
         }catch(InterruptedException e){if(valid())fail(stage,e);Thread.currentThread().interrupt();}
         catch(Exception|LinkageError e){if(e instanceof LinkageError&&"offline".equals(config.mode))LOCAL.clear();if(valid()){
             fail(stage,e);
-        }}finally{recognizer=null;audioRange=null;try{if(audio!=null)audio.close();}finally{try{if(engine!=null&&!"offline".equals(config.mode))engine.close();}finally{if(filter!=null)filter.close();}}}
+        }}finally{media.asrWindow(epoch,0,0);recognizer=null;audioRange=null;try{if(audio!=null)audio.close();}finally{try{if(engine!=null&&!"offline".equals(config.mode))engine.close();}finally{if(filter!=null)filter.close();}}}
     }
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.14 (build 154)
+
+- Per-list title translation controls beside layout; shared translator/language preview and long press.
+- Related/author Bilibili cards reuse visible subtitle checks; compact search, speed control, swipe choices, immediate theme refresh and tab reselection to top.
+- API translation DoH enabled by default with separate opt-out; transcript shows current ASR window and exact in-flight translation batch.
+
 ## 0.13.13 (build 153, review)
 - Headphone quick action: listen in background; hold to choose video/original audio/TTS independently. Hold TTS to select engine.
 - Compact title/social icons, cache-backed thumbnail subtitle/translation icons, title-drag overlay content, stronger seek contrast and mini-player fade.

@@ -50,7 +50,27 @@ public final class UiStyle {
         Context c=field.getContext();field.setTextSize(15);field.setMinHeight(dp(c,48));
         field.setBackground(rounded(c,surface(c),24));field.setPadding(dp(c,16),dp(c,6),dp(c,14),dp(c,6));
     }
-    public static boolean dark(Context c){return (c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
+    public static boolean scrollTop(View root){
+        if(root==null||root.getVisibility()!=View.VISIBLE)return false;
+        if(root instanceof androidx.recyclerview.widget.RecyclerView){((androidx.recyclerview.widget.RecyclerView)root).scrollToPosition(0);return true;}
+        if(root instanceof AbsListView){((AbsListView)root).setSelection(0);return true;}
+        if(root instanceof ScrollView){((ScrollView)root).smoothScrollTo(0,0);return true;}
+        if(root instanceof androidx.core.widget.NestedScrollView){((androidx.core.widget.NestedScrollView)root).smoothScrollTo(0,0);return true;}
+        if(root instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)root;for(int i=0;i<group.getChildCount();i++)if(scrollTop(group.getChildAt(i)))return true;}
+        return false;
+    }
+    public static void searchToggle(android.app.Activity a,LinearLayout row,EditText field){
+        field.setVisibility(View.GONE);View spacer=new View(a);row.addView(spacer,new LinearLayout.LayoutParams(0,1,1));
+        io.nmd29.wvttsbridge.player_ui.PlayerIconButton icon=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.SEARCH,"Tìm kiếm");
+        icon.setBackgroundColor(android.graphics.Color.TRANSPARENT);row.addView(icon,new LinearLayout.LayoutParams(dp(a,44),dp(a,48)));
+        icon.setOnClickListener(v->{boolean open=field.getVisibility()!=View.VISIBLE;field.setVisibility(open?View.VISIBLE:View.GONE);spacer.setVisibility(open?View.GONE:View.VISIBLE);
+            icon.icon(open?io.nmd29.wvttsbridge.player_ui.PlayerIconButton.CLOSE:io.nmd29.wvttsbridge.player_ui.PlayerIconButton.SEARCH);icon.setContentDescription(open?"Đóng tìm kiếm":"Tìm kiếm");
+            android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if(open){field.requestFocus();field.post(()->ime.showSoftInput(field,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));}
+            else{field.setText("");field.clearFocus();ime.hideSoftInputFromWindow(field.getWindowToken(),0);}
+        });
+    }
+    public static boolean dark(Context c){int mode=theme(c);if(mode!=0)return mode!=1;return (c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
     public static int bg(Context c){return dark(c)?(theme(c)==3?0xff000000:0xff141318):0xfffffbff;}
     public static int surface(Context c){return dark(c)?0xff28262f:0xffefedf5;}
     public static int accent(Context c){

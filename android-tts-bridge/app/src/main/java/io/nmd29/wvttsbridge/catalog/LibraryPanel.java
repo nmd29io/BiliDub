@@ -40,6 +40,7 @@ public final class LibraryPanel implements AutoCloseable {
         else {active=false;view.cancel();deactivate();}
     }
     public boolean handlesSwipe(int direction,float x,float y){return view.handlesSwipe(direction,x,y)||page==0&&history.handlesSwipe(direction,x,y);}
+    public void scrollTop(){if(page==0)history.scrollTop();else if(page==1)likes.scrollTop();else saved.scrollTop();}
     public void inset(int px){history.inset(px);likes.inset(px);saved.inset(px);}
     public boolean back(){if(page==0)return false;view.selectPage(0);return true;}
     public void close(){if(closed)return;active(false);closed=true;history.close();likes.close();saved.close();}

@@ -18,6 +18,9 @@ final class ApiModels {
         return new OkHttpClient.Builder().callTimeout(12,TimeUnit.SECONDS)
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
     }
+    static OkHttpClient client(String raw,boolean doh){
+        OkHttpClient client=client();return doh?client.newBuilder().dns(new io.nmd29.wvttsbridge.infrastructure.StvDns(HttpUrl.parse(Settings.modelsEndpoint(raw)).host())).build():client;
+    }
     static Request request(String raw,String key){
         Request.Builder r=new Request.Builder().url(Settings.modelsEndpoint(raw)).get().header("Accept","application/json");
         if(!key.isEmpty()){

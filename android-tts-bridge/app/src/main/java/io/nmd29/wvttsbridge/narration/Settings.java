@@ -12,7 +12,7 @@ public final class Settings {
     public final String model, prompt, provider, customName, customUrl, customModel, indexName, indexUrl, indexModel, style, stylePrompt, glossary;
     final int indexBatch,customBatch;
     public final boolean context;
-    public final boolean translate,stvDoh;
+    public final boolean translate,stvDoh,apiDoh;
     public final String target;
     public final int batch;
 
@@ -46,7 +46,7 @@ public final class Settings {
             throw new IllegalArgumentException("Invalid translation settings");
         translate=j.getBoolean("translate");
         target=j.optString("targetLanguage","vi");if(!java.util.Arrays.asList(TARGETS).contains(target))throw new IllegalArgumentException("Ngôn ngữ đích không hợp lệ");
-        stvDoh=j.optBoolean("stvDoh",true);
+        stvDoh=j.optBoolean("stvDoh",true);apiDoh=j.optBoolean("apiDoh",true);
         provider=j.optString("provider","index");
         if(!"index".equals(provider)&&!"stv".equals(provider)&&!"custom".equals(provider))throw new IllegalArgumentException("Invalid translation provider");
         customName=j.optString("customName","API tùy chỉnh").trim();
@@ -98,6 +98,7 @@ public final class Settings {
         write(dir,j);
     }
     public static synchronized void setStvDoh(File dir,boolean enabled)throws Exception{JSONObject j=read(dir);j.put("stvDoh",enabled);new Settings(j);write(dir,j);}
+    public static synchronized void setApiDoh(File dir,boolean enabled)throws Exception{JSONObject j=read(dir).put("apiDoh",enabled);new Settings(j);write(dir,j);}
     private static void write(File dir,JSONObject j)throws Exception{
         File tmp=new File(dir,"settings.tmp");
         Files.write(tmp.toPath(),j.toString(2).getBytes(StandardCharsets.UTF_8));
@@ -111,7 +112,7 @@ public final class Settings {
     }
     public String translationLabel(){return translate&&isApi()?profileName(isIndex())+" · "+apiModel():TRANSLATORS[selection()];}
     public boolean same(Settings other){
-        return other!=null&&translate==other.translate&&stvDoh==other.stvDoh&&batch==other.batch
+        return other!=null&&translate==other.translate&&stvDoh==other.stvDoh&&apiDoh==other.apiDoh&&batch==other.batch
             &&cacheProfile().equals(other.cacheProfile());
     }
     public static String endpoint(String raw){

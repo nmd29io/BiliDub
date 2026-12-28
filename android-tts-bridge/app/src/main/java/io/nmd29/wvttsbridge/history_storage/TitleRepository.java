@@ -19,6 +19,8 @@ public final class TitleRepository {
     public static final String PREF="feedTranslateTitles";
     public static boolean enabled(Context c){return TtsChoices.prefs(c).getBoolean(PREF,true);}
     public static void setEnabled(Context c,boolean value){TtsChoices.prefs(c).edit().putBoolean(PREF,value).apply();AppEvents.publish(AppEvents.Change.TITLES);}
+    public static boolean enabled(Context c,String list){return list.isEmpty()?enabled(c):TtsChoices.prefs(c).getBoolean(PREF+"."+list,enabled(c));}
+    public static void setEnabled(Context c,String list,boolean value){TtsChoices.prefs(c).edit().putBoolean(PREF+"."+list,value).apply();AppEvents.publish(AppEvents.Change.TITLE_LIST);}
     public static String profile(Context c){try{return Settings.manual(c.getFilesDir()).cacheProfile();}catch(Exception e){return "";}}
     public interface Result {void batch(Map<String,String> translated);void done(String error);}
     private static final LinkedHashMap<String,String> cache=new LinkedHashMap<>(128,.75f,true);
@@ -41,14 +43,14 @@ public final class TitleRepository {
     }
     public static final class Job {
         private volatile boolean canceled;
-        private final boolean manual;public Job(){this(false);}public Job(boolean manual){this.manual=manual;}
+        private final boolean manual;private final String list;public Job(){this(false);}public Job(boolean manual){this(manual,"");}public Job(boolean manual,String list){this.manual=manual;this.list=list;}
         public void cancel(){canceled=true;}
-        private boolean valid(Context c,long epoch,long revision){return !canceled&&FeedCache.usable(epoch)&&(manual||enabled(c))&&revision==AppEvents.titleRevision();}
+        private boolean valid(Context c,long epoch,long revision){return !canceled&&FeedCache.usable(epoch)&&(manual||enabled(c,list))&&revision==AppEvents.titleRevision();}
         public void run(Context c,List<? extends TitleRef> rows,Result result){
             final long epoch=FeedCache.epoch(),revision=AppEvents.titleRevision();
             Softsub source=null;String failure="";try{
-                Settings config=manual?Settings.manual(c.getFilesDir()):Settings.load(c.getFilesDir());
-                if(!manual&&!enabled(c))return;if(!config.translate)throw new IOException("Bộ dịch đang tắt");
+                Settings config=manual||!list.isEmpty()?Settings.manual(c.getFilesDir()):Settings.load(c.getFilesDir());
+                if(!manual&&!enabled(c,list))return;if(!config.translate)throw new IOException("Bộ dịch đang tắt");
                 int size=Math.max(1,Math.min(6,config.batch));
                 for(int start=0;start<rows.size()&&valid(c,epoch,revision);start+=size){
                     List<Pending> claims=new ArrayList<>(),misses=new ArrayList<>();

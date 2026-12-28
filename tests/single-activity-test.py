@@ -629,3 +629,14 @@ assert 'if(PreferenceStore.VOICE_VOLUME.matches(key))refreshDynamicState();' in 
 print('PASS P8 final account fence and live voice state')
 
 
+
+# Build 154: list-specific translation prefs, shared probing and navigation gestures.
+titles=(java/'TitleRepository.java').read_text();rows=(java/'PlatformVideoRows.java').read_text()
+assert 'PREF+"."+list' in titles and 'enabled(c,list)' in titles and 'Change.TITLE_LIST' in titles
+assert 'TitleRepository.enabled(host,titleScope)' in rows and 'new TitleRepository.Job(manual,titleScope)' in rows
+assert 'if(!xSource())subtitleChecks=new SubtitleFeedChecks' in feed and 'if(feedMode==null||subtitleChecks==null' not in feed
+assert 'media.asrWindow()' in overlay and 'latestFrame.translatingRange' in overlay and 'actual=rows;linesAdapter.project()' in overlay
+assert 'onTabReselected' in (java/'PlayerContentTabs.java').read_text() and 'UiStyle.scrollTop(pages[active])' in (java/'PlayerContentTabs.java').read_text()
+assert 'setOnItemReselectedListener' in (java/'BrowsePanel.java').read_text()
+assert 'a.recreate()' in (java/'HomePanel.java').read_text()
+print('PASS build 154 list-specific translation controls, shared subtitle checks, transcript activity and tab reselection')

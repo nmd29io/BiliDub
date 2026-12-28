@@ -32,8 +32,10 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     final int apiQuality;
     public volatile boolean hasSubtitles,subtitlePending,asrRetryable;
     public volatile String asrStage="";
-    public volatile long asrEpoch;
-    public synchronized long nextAsrEpoch(){return ++asrEpoch;}
+    public volatile long asrEpoch;private volatile double[] activeAsrWindow=new double[0];
+    public double[] asrWindow(){return activeAsrWindow.clone();}
+    public synchronized void asrWindow(long epoch,double start,double end){if(epoch==asrEpoch)activeAsrWindow=end>start?new double[]{start,end}:new double[0];}
+    public synchronized long nextAsrEpoch(){activeAsrWindow=new double[0];return ++asrEpoch;}
     public synchronized void asrStage(long epoch,String label){if(epoch==asrEpoch)asrStage=label;}
     public volatile String subtitleError="";
     public String subtitleLabel(){return !subtitleError.isEmpty()?subtitleError:!asrStage.isEmpty()?asrStage:subtitlePending?"Đang tải phụ đề…":hasSubtitles?"":"Không có phụ đề";}

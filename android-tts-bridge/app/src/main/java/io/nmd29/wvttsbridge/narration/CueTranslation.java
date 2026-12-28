@@ -13,7 +13,8 @@ import java.util.*;
 public final class CueTranslation implements AutoCloseable {
     private final Context app;
     private final DiskCache disk;
-    private volatile Softsub active;private volatile boolean requesting;
+    private volatile Softsub active;private volatile boolean requesting;private volatile int[] requestRange=new int[0];
+    int[] requestRange(){return requestRange;}
     boolean requesting(){return requesting;}
     public CueTranslation(Context context,DiskCache disk){app=context.getApplicationContext();this.disk=disk;}
     // Configuration calls are serialized by the caller's playback lock.
@@ -66,7 +67,7 @@ public final class CueTranslation implements AutoCloseable {
                 for(int i=batch.length();i<Math.min(items.length(),batch.length()+4);i++)following.append(CueContext.bounded(items.getString(i),300)).append('\n');
                 following.append(ctx.following);
                 CueContext bounded=ctx.withFollowing(CueContext.bounded(following.toString(),1200));
-                trace.inc(SessionTrace.Count.TRANSLATE_REQUEST);JSONArray output;requesting=true;try{output=translator.batchLanguage(language,batch,bounded,ctx.force);}finally{requesting=false;}
+                trace.inc(SessionTrace.Count.TRANSLATE_REQUEST);JSONArray output;requestRange=new int[]{ctx.index,ctx.index+batch.length()};requesting=true;try{output=translator.batchLanguage(language,batch,bounded,ctx.force);}finally{requesting=false;requestRange=new int[0];}
                 // A completed translation belongs to this immutable context even if playback was closed.
                 trace.inc(SessionTrace.Count.TRANSLATE_WRITE);if(stable){disk.cues(scope,ctx.keys,output);disk.noteMedia(scope,ctx.mediaRoute,ctx.mediaCid,ctx.asr);}else disk.translations(legacy,ctx.index,output);
                 text=output.getString(0);

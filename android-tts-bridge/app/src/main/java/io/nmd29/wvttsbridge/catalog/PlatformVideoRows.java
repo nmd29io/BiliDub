@@ -18,7 +18,7 @@ import java.util.function.*;
 final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     private final List<VideoListItem> rows;
     private ListView list;private StreamList stream;
-    private final String preference;
+    private final String preference,titleScope;
     private final Supplier<String> accountScope;
     private final AutoCloseable events;
     private final Map<String,String> translated=new HashMap<>();
@@ -26,15 +26,15 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     private TitleRepository.Job job;
     private String profile="",scope="";
     private long epoch=-1;
-    private boolean active,accounts,closed;
-    PlatformVideoRows(Activity host,ListView list,List<VideoListItem> rows,String preference,Supplier<String> accountScope,IntConsumer click){
-        this(host,rows,preference,accountScope,click,null);
+    private boolean active,accounts,closed,lastAuto;
+    PlatformVideoRows(Activity host,ListView list,List<VideoListItem> rows,String preference,String titleScope,Supplier<String> accountScope,IntConsumer click){
+        this(host,rows,preference,titleScope,accountScope,click,null);
         this.list=list;list.setAdapter(this);list.setOnItemClickListener((p,v,i,id)->activate(i-list.getHeaderViewsCount(),false));
     }
-    PlatformVideoRows(Activity host,List<VideoListItem> rows,String preference,Supplier<String> accountScope,IntConsumer click,IntConsumer longClick){
+    PlatformVideoRows(Activity host,List<VideoListItem> rows,String preference,String titleScope,Supplier<String> accountScope,IntConsumer click,IntConsumer longClick){
         super(host,VideoRows.preference(host,preference),144,81,3,15,false,click,longClick);
-        this.rows=rows;this.preference=preference;this.accountScope=accountScope;
-        events=AppEvents.observe(change->{if(change==AppEvents.Change.SUBTITLE_CACHE){if(active&&!closed)notifyDataSetChanged();return;}if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(closed)return;cancel();attempted.clear();if(validScope())sync();notifyDataSetChanged();translate();});
+        this.rows=rows;this.preference=preference;this.titleScope=titleScope;this.accountScope=accountScope;lastAuto=TitleRepository.enabled(host,titleScope);
+        events=AppEvents.observe(change->{if(change==AppEvents.Change.TITLE_LIST){boolean enabled=TitleRepository.enabled(host,titleScope);if(enabled==lastAuto)return;lastAuto=enabled;if(!closed){cancel();attempted.clear();notifyDataSetChanged();translate();}return;}if(change==AppEvents.Change.SUBTITLE_CACHE){if(active&&!closed)notifyDataSetChanged();return;}if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(closed)return;cancel();attempted.clear();if(validScope())sync();notifyDataSetChanged();translate();});
     }
     void attach(StreamList stream){this.stream=stream;}
     private void changeLayout(VideoLayout next){if(stream!=null)change(stream,next);else if(list!=null)change(list,next);}
@@ -43,7 +43,7 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     @Override public boolean hasStableIds(){return false;}
     public long stableId(int i){return rows.get(i).key().hashCode();}
     public String title(int i){VideoListItem r=rows.get(i);return shownTitle(r,translation(i));}
-    private String translation(int i){String key=rows.get(i).titleId();return TitleRepository.enabled(host)||manualShown.contains(key)?translated.get(key):null;}
+    private String translation(int i){String key=rows.get(i).titleId();return TitleRepository.enabled(host,titleScope)||manualShown.contains(key)?translated.get(key):null;}
     protected void bindToggle(int i,TextView link){VideoListItem row=rows.get(i);String key=row.titleId();titleAction(link,row,translation(i),TitleRepository.needsTranslation(row),requested.contains(key),()->{manualShown.add(key);if(!translated.containsKey(key)){requested.add(key);attempted.remove(key);}notifyDataSetChanged();translate();});}
     int subtitleState(int i){return SubtitleStatus.state(accountScope.get(),rows.get(i));}
     public String detail(int i){return rows.get(i).detail();}
@@ -51,6 +51,7 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     public void cover(int i,ImageView target){String url=rows.get(i).cover();if(active&&validScope()){if(rows.get(i).webCover())CoverLoader.bindWeb(target,url,FeedCache.epoch());else CoverLoader.bind(target,url,FeedCache.epoch());}else{target.setTag(null);target.setImageBitmap(FeedCovers.get(url));}}
     boolean validScope(){return scope.equals(accountScope.get());}
     PlayerIconButton chooser(String text){return VideoRows.chooser(host,text,()->layout,next->{if(!accounts&&!closed){VideoRows.save(host,preference,next);changeLayout(next);}});}
+    PlayerIconButton autoTranslate(){return VideoRows.autoTranslate(host,titleScope,()->{});}
     void accounts(boolean value){accounts=value;changeLayout(value?VideoLayout.LIST:VideoRows.preference(host,preference));}
     void active(boolean value){
         if(closed)return;
@@ -66,12 +67,12 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     void rowsChanged(){Set<String> keys=new HashSet<>();for(VideoListItem row:rows)keys.add(row.titleId());requested.retainAll(keys);manualShown.retainAll(keys);notifyDataSetChanged();translate();}
     private void cancel(){if(job!=null){job.cancel();job=null;}}
     private void translate(){
-        if(closed||!active||!validScope()||job!=null||(!TitleRepository.enabled(host)&&requested.isEmpty()))return;
+        if(closed||!active||!validScope()||job!=null||(!TitleRepository.enabled(host,titleScope)&&requested.isEmpty()))return;
         List<VideoListItem> pending=new ArrayList<>();
         boolean manual=!requested.isEmpty();
         for(VideoListItem row:rows)if(TitleRepository.needsTranslation(row)&&!translated.containsKey(row.titleId())&&(manual?requested.contains(row.titleId()):!attempted.contains(row.titleId())))pending.add(row);
         if(pending.isEmpty())return;
-        final TitleRepository.Job task=new TitleRepository.Job(manual);job=task;
+        final TitleRepository.Job task=new TitleRepository.Job(manual,titleScope);job=task;
         new Thread(()->task.run(host.getApplicationContext(),pending,new TitleRepository.Result(){
             public void batch(Map<String,String> values){host.runOnUiThread(()->{if(!closed&&active&&job==task&&validScope()){translated.putAll(values);notifyDataSetChanged();}});}
             public void done(String error){host.runOnUiThread(()->{if(closed||!active||job!=task||!validScope())return;job=null;for(VideoListItem row:pending){attempted.add(row.titleId());requested.remove(row.titleId());}notifyDataSetChanged();if(error.isEmpty()||!requested.isEmpty())translate();});}

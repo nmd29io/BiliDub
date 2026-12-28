@@ -44,7 +44,7 @@ final class PlayerUiRenderer {
         for(String name:names){
             View v=dynamicButton(registry,name);detachUi(v);bindUi(v,name);
             LinearLayout.LayoutParams p=name.equals("space")?new LinearLayout.LayoutParams(0,1,1):
-                new LinearLayout.LayoutParams(name.equals("time")||name.equals("quality")?-2:dp(playerUi.buttonDp),name.equals("time")?-2:registry==miniUi?dp(48):-1);
+                new LinearLayout.LayoutParams(name.equals("time")||name.equals("quality")||name.equals("speed")?-2:dp(playerUi.buttonDp),name.equals("time")?-2:registry==miniUi?dp(48):-1);
             row.addView(v,p);
         }
     }

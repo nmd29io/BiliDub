@@ -43,7 +43,8 @@ public final class PlayerContentTabs extends LinearLayout {
     }
     private final View[] pages;
     private final Runnable beforeSelect;
-    private final IntConsumer selected;
+    private final IntConsumer selected;private IntConsumer reselected=i->{};
+    public void onReselected(IntConsumer callback){reselected=callback;}
     private int active, target=-1;
     private float offset;
     private ValueAnimator motion;
@@ -75,7 +76,7 @@ public final class PlayerContentTabs extends LinearLayout {
         pager.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)cancel();});
         bar.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener(){
             public void onTabSelected(TabLayout.Tab tab){if(!syncing){beforeSelect.run();select(tab.getPosition());}}
-            public void onTabReselected(TabLayout.Tab tab){if(!syncing){beforeSelect.run();select(tab.getPosition());}}
+            public void onTabReselected(TabLayout.Tab tab){if(!syncing){cancel();reselected.accept(active);UiStyle.scrollTop(pages[active]);}}
             public void onTabUnselected(TabLayout.Tab tab){}
         });
         update();

@@ -40,7 +40,7 @@ public final class PlatformVideoPanel {
     private final StreamList list;
     private final TextView status;
     private final Button more,refresh;
-    private final PlayerIconButton layout;
+    private final PlayerIconButton layout,autoTranslate;
     private final PlatformVideoRows adapter;
     private final List<VideoListItem> rows=new ArrayList<>();
     private final Set<String> seen=new HashSet<>();
@@ -72,9 +72,9 @@ public final class PlatformVideoPanel {
         LinearLayout buttons=new LinearLayout(host);
         refresh=button("Làm mới",()->load(true));more=button("Tải thêm",()->load(retry?retryReset:false));more.setVisibility(View.GONE);
         buttons.addView(refresh);buttons.addView(more);footer.addView(buttons);
-        adapter=new PlatformVideoRows(host,rows,related?VideoRows.RELATED:biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?VideoRows.HISTORY:VideoRows.EXPLORE,this::accountScope,i->{if(active&&scope.equals(accountScope())&&i>=0&&i<rows.size())select.accept(rows.get(i));},this::rowOptions);
+        adapter=new PlatformVideoRows(host,rows,related?VideoRows.RELATED:biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?VideoRows.HISTORY:VideoRows.EXPLORE,platform.name()+"."+initial.name(),this::accountScope,i->{if(active&&scope.equals(accountScope())&&i>=0&&i<rows.size())select.accept(rows.get(i));},this::rowOptions);
         list=new StreamList(host,adapter,header,footer,null);list.setNestedScrollingEnabled(true);list.setPadding(dp(UiStyle.COMPACT_GUTTER),0,dp(UiStyle.COMPACT_GUTTER),0);list.setClipToPadding(false);adapter.attach(list);
-        layout=adapter.chooser(related?"Video liên quan":biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?"Thư viện":"Khám phá");heading.addView(layout,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        layout=adapter.chooser(related?"Video liên quan":biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?"Thư viện":"Khám phá");autoTranslate=adapter.autoTranslate();heading.addView(autoTranslate,new LinearLayout.LayoutParams(dp(44),dp(44)));heading.addView(layout,new LinearLayout.LayoutParams(dp(44),dp(44)));
         folderButton=biliMode==CatalogMode.SAVED?button("Thư mục ▾",this::chooseFolder):null;
         if(folderButton!=null){folderButton.setEnabled(false);view.addView(folderButton);}
         pull=related?null:new PullRefreshLayout(host,list,()->active&&!closed&&job==null,()->load(true));
@@ -104,7 +104,7 @@ public final class PlatformVideoPanel {
         }).show();
     }
     private void checkVisibleSubtitles(){
-        if(feedMode==null||subtitleChecks==null||!active||!scope.equals(accountScope())||!FeedCache.usable(cacheEpoch)||!list.isShown())return;
+        if(subtitleChecks==null||!active||!scope.equals(accountScope())||!FeedCache.usable(cacheEpoch)||!list.isShown())return;
         List<VideoListItem> visible=new ArrayList<>();
         int from=adapter.layout.item(list.first()),to=adapter.layout.item(Math.max(0,list.last()))+adapter.layout.columns;
         for(int i=from;i<Math.min(rows.size(),to);i++)visible.add(rows.get(i));
@@ -121,7 +121,7 @@ public final class PlatformVideoPanel {
         String[] names=new String[folders.size()];int selected=-1;
         for(int i=0;i<names.length;i++){names[i]=folders.get(i).title;if(folders.get(i).id.equals(folder))selected=i;}
         final List<CatalogPort.Folder> choices=folders;final String session=scope;
-        new android.app.AlertDialog.Builder(host).setTitle("Đã lưu").setSingleChoiceItems(names,selected,(dialog,i)->{
+        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(host).setTitle("Đã lưu").setSingleChoiceItems(names,selected,(dialog,i)->{
             dialog.dismiss();if(active&&session.equals(accountScope())&&choices==folders&&!folder.equals(choices.get(i).id)){
                 remember();folder=choices.get(i).id;rememberFolder();clear();restoreOrLoad();
             }
@@ -142,14 +142,14 @@ public final class PlatformVideoPanel {
     }
     private void updateLayout(){
         boolean accounts=CatalogMode.accounts(mode);
-        layout.setVisibility(accounts?View.GONE:View.VISIBLE);adapter.accounts(accounts);
+        layout.setVisibility(accounts?View.GONE:View.VISIBLE);autoTranslate.setVisibility(accounts?View.GONE:View.VISIBLE);adapter.accounts(accounts);
     }
     public boolean prepareScope(){
         String next=accountScope();
         long epoch=FeedCache.epoch();boolean changed=!next.equals(scope);
         if(!changed&&cacheEpoch==epoch)return false;
         if(subtitleChecks!=null)subtitleChecks.suspend();scope=next;cacheEpoch=epoch;clear();message("");
-        if(feedMode!=null)subtitleChecks=new SubtitleFeedChecks(host,()->adapter.refreshSubtitleBadges(list));
+        if(!xSource())subtitleChecks=new SubtitleFeedChecks(host,()->adapter.refreshSubtitleBadges(list));
         if(changed&&!related){mode=initialMode;query="";folders=Collections.emptyList();folder=folderButton==null?"":nav().getString(folderKey(),"");updateLayout();updateFolder();}
         return changed;
     }
@@ -214,7 +214,7 @@ public final class PlatformVideoPanel {
                 if(snap!=null&&snap.folder.equals(folder)){
                     rows.clear();seen.clear();for(VideoListItem row:snap.rows)if(seen.add(row.key()))rows.add(row);
                     cursor=snap.cursor;folders=snap.folders;folder=snap.folder;updated=snap.updated;loaded=true;
-                    message(rows.size()+" mục · đã lưu");adapter.rowsChanged();adapter.restore(list,snap.first,snap.top);finish();return;
+                    message(rows.size()+" mục · đã lưu");adapter.rowsChanged();adapter.restore(list,snap.first,snap.top);finish();list.post(this::checkVisibleSubtitles);return;
                 }
             }catch(Exception ignored){}
             load(true);
@@ -229,11 +229,11 @@ public final class PlatformVideoPanel {
     private void load(boolean reset){
         if(closed||!active||!reset&&(job!=null||cursor.isEmpty()&&!retry))return;
         if(related&&!xSource()&&!relatedMedia.bvid().matches("BV[0-9A-Za-z]{10}")){loaded=true;message("Không có định danh video liên quan");finish();refresh.setVisibility(View.GONE);return;}
-        if(related&&!platform.supports(CatalogMode.RELATED)){loaded=true;message("X · chưa có API video liên quan được xác minh");finish();refresh.setVisibility(View.GONE);layout.setVisibility(View.GONE);return;}
+        if(related&&!platform.supports(CatalogMode.RELATED)){loaded=true;message("X · chưa có API video liên quan được xác minh");finish();refresh.setVisibility(View.GONE);layout.setVisibility(View.GONE);autoTranslate.setVisibility(View.GONE);return;}
         if(prepareScope()){reset=true;adapter.active(true);}
-        if(reset){stopRestore();cancel();}retry=false;refresh.setVisibility(View.VISIBLE);layout.setVisibility(CatalogMode.accounts(mode)?View.GONE:View.VISIBLE);
+        if(reset){stopRestore();cancel();}retry=false;refresh.setVisibility(View.VISIBLE);layout.setVisibility(CatalogMode.accounts(mode)?View.GONE:View.VISIBLE);autoTranslate.setVisibility(layout.getVisibility());
         if(!related&&(feedMode==CatalogMode.SEARCH||mode==CatalogMode.VIDEO_SEARCH||mode==CatalogMode.PEOPLE_SEARCH)&&query.isEmpty()){
-            loaded=true;message("");finish();refresh.setVisibility(View.GONE);layout.setVisibility(View.GONE);return;
+            loaded=true;message("");finish();refresh.setVisibility(View.GONE);layout.setVisibility(View.GONE);autoTranslate.setVisibility(View.GONE);return;
         }
         if(!related&&channelId.isEmpty()&&(feedMode==CatalogMode.FOLLOWING||feedMode==null&&(biliMode!=null||mode!=CatalogMode.PROFILE))&&!signedIn()){
             loaded=true;message(!xSource()?"Đăng nhập Bilibili trong Cài đặt.":"Đăng nhập X trong Cài đặt để xem mục này.");finish();return;
@@ -281,6 +281,7 @@ public final class PlatformVideoPanel {
     }
     /** The list keeps ownership of scrolling; one size change per vertical gesture. */
     public View contentList(){return list;}
+    public void scrollTop(){list.restore(0,0);}
     private int dp(int n){return UiStyle.dp(host,n);}
     private Button button(String label,Runnable run){Button b=UiStyle.action(host);b.setText(label);b.setAllCaps(false);b.setTextSize(13);b.setOnClickListener(v->run.run());return b;}
     public void close(){if(closed)return;if(subtitleChecks!=null)subtitleChecks.suspend();remember();closed=true;AppEvents.forget(cacheEvents);stopRestore();ui.removeCallbacks(saveScroll);cancel();rows.clear();seen.clear();adapter.reset();adapter.close();finish();}

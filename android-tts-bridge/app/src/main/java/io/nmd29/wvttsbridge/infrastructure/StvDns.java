@@ -6,30 +6,35 @@ import java.net.*;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import okhttp3.*;
 import org.json.*;
 
-/** Scoped DNS-over-HTTPS for only the two STV endpoint hostnames.
+/** Scoped DNS-over-HTTPS for the selected translation endpoint(s).
  * The HTTPS connection retains its original host, SNI and certificate verification.
  */
 public final class StvDns implements Dns {
     static final String RESOLVER_HOST="cloudflare-dns.com";
     static final String ENDPOINT="https://"+RESOLVER_HOST+"/dns-query";
-    private final OkHttpClient resolver;
+    private final OkHttpClient resolver;private final Predicate<String> allowed;
     private volatile Call activeCall;
-    private static final Map<String,Entry> cache=new HashMap<>();
+    private static final Map<String,Entry> cache=new LinkedHashMap<>();
     private static final class Entry {
         final List<InetAddress> addresses;final long until;
         Entry(List<InetAddress> addresses,long seconds){this.addresses=Collections.unmodifiableList(new ArrayList<>(addresses));until=System.nanoTime()+TimeUnit.SECONDS.toNanos(seconds);}
     }
-    public StvDns(){this(new OkHttpClient.Builder().dns(StvDns::bootstrap).callTimeout(6,TimeUnit.SECONDS).connectTimeout(4,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build());}
+    public StvDns(){this(StvDns::stv);}
+    public StvDns(String hostname){this(host->hostname.equalsIgnoreCase(host)&&publicName(host));}
+    private StvDns(Predicate<String> allowed){this(new OkHttpClient.Builder().dns(StvDns::bootstrap).callTimeout(6,TimeUnit.SECONDS).connectTimeout(4,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build(),allowed);}
+    static boolean publicName(String host){return host.contains(".")&&!host.matches("[0-9.]+")&&!host.contains(":")&&!host.endsWith(".local")&&!host.endsWith(".localhost")&&!host.endsWith(".internal")&&!host.endsWith(".lan")&&!host.endsWith(".home.arpa");}
     /** Avoid depending on system DNS to locate the resolver itself, retaining its TLS hostname. */
     static List<InetAddress> bootstrap(String hostname)throws UnknownHostException{
         if(!RESOLVER_HOST.equalsIgnoreCase(hostname))throw new UnknownHostException(hostname);
         return Arrays.asList(InetAddress.getByAddress(new byte[]{1,1,1,1}),
                              InetAddress.getByAddress(new byte[]{1,0,0,1}));
     }
-    public StvDns(OkHttpClient resolver){this.resolver=resolver;}
+    public StvDns(OkHttpClient resolver){this(resolver,StvDns::stv);}
+    private StvDns(OkHttpClient resolver,Predicate<String> allowed){this.resolver=resolver;this.allowed=allowed;}
     public void cancel(){NetworkCleanup.cancelSnapshot(resolver,activeCall);}
     public static boolean stv(String host){return Softsub.STV_PRIMARY.equals(host)||Softsub.STV_BACKUP.equals(host);}
     // Parse an IPv4 literal without ever doing a secondary name resolution.
@@ -42,8 +47,8 @@ public final class StvDns implements Dns {
         return InetAddress.getByAddress(address);
     }
     @Override public List<InetAddress> lookup(String hostname)throws UnknownHostException {
-        if(!stv(hostname))return Dns.SYSTEM.lookup(hostname);
-        if(Thread.currentThread().isInterrupted())throw new UnknownHostException("STV DoH cancelled");
+        if(!allowed.test(hostname))return Dns.SYSTEM.lookup(hostname);
+        if(Thread.currentThread().isInterrupted())throw new UnknownHostException("DoH cancelled");
         synchronized(cache){Entry e=cache.get(hostname);if(e!=null&&System.nanoTime()<e.until)return e.addresses;}
         try{
             HttpUrl url=HttpUrl.parse(ENDPOINT).newBuilder().addQueryParameter("name",hostname).addQueryParameter("type","A").build();
@@ -65,12 +70,12 @@ public final class StvDns implements Dns {
                 }
                 if(addresses.isEmpty())throw new IOException("Không có địa chỉ IPv4 công cộng");
                 Entry entry=new Entry(addresses,ttl);
-                synchronized(cache){cache.put(hostname,entry);}
-                BridgeLog.add("STV · DNS Cloudflare · "+hostname+" → "+addresses.get(0).getHostAddress());
+                synchronized(cache){cache.put(hostname,entry);while(cache.size()>64)cache.remove(cache.keySet().iterator().next());}
+                BridgeLog.add("Dịch · DNS Cloudflare · "+hostname+" → "+addresses.get(0).getHostAddress());
                 return entry.addresses;
             }finally{if(activeCall==call)activeCall=null;}
         }catch(Exception e){
-            UnknownHostException failure=new UnknownHostException("STV DNS Cloudflare · "+hostname+" · "+Softsub.reason(e));failure.initCause(e);throw failure;
+            UnknownHostException failure=new UnknownHostException("DNS Cloudflare · "+hostname+" · "+Softsub.reason(e));failure.initCause(e);throw failure;
         }
     }
 }

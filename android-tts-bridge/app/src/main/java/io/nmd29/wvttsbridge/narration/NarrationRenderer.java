@@ -9,6 +9,7 @@ import java.util.function.Supplier;
 public final class NarrationRenderer implements Playback.Renderer {
     public interface Synthesis {byte[] synthesize(String language,String text,CueContext ctx,Settings config)throws Exception;}
     private final CueTranslation translation;private volatile boolean producing;
+    public int[] translatingRange(){return translation.requestRange();}
     public boolean translating(){return translation.requesting();}
     public boolean synthesizing(){return producing;}
     private final Synthesis synthesis;

@@ -23,6 +23,8 @@ final class CollapsingHeaderLayout extends FrameLayout {
         header.setImportantForAccessibility(offset==height?View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS:View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
     private void stop(){if(snap!=null){snap.cancel();snap=null;}}
+    void searchMode(boolean search){stop();header.setVisibility(search?View.INVISIBLE:View.VISIBLE);apply(search?height:0);allowed=!search;}
+    void reveal(){stop();apply(0);}
     void allow(boolean value){allowed=value;if(!value){stop();apply(0);}}
     @Override public boolean onStartNestedScroll(View child,View target,int axes){
         return allowed&&(axes&View.SCROLL_AXIS_VERTICAL)!=0;

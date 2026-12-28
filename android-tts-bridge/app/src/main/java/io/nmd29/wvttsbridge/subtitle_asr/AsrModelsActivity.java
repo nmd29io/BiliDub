@@ -103,13 +103,13 @@ public final class AsrModelsActivity extends Activity {
     private void configure(){
         AsrConfig c=AsrConfig.read(this);
         String[] labels={"Sherpa-ONNX offline (ưu tiên)","API tương thích OpenAI","Tắt ASR"},values={"offline","api","off"};
-        new AlertDialog.Builder(this).setTitle("Nguồn ASR").setSingleChoiceItems(labels,java.util.Arrays.asList(values).indexOf(c.mode),(d,i)->{
+        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(this).setTitle("Nguồn ASR").setSingleChoiceItems(labels,java.util.Arrays.asList(values).indexOf(c.mode),(d,i)->{
             d.dismiss();if(i==1){editApi();return;}TtsChoices.prefs(this).edit().putString("asrMode",values[i]).apply();changed(this);render("");
         }).setNegativeButton("Đóng",null).show();
     }
     private void chooseLanguage(){
         String[] langs=AsrConfig.LANGUAGES;
-        new AlertDialog.Builder(this).setTitle("Ngôn ngữ âm thanh").setSingleChoiceItems(AsrConfig.LANGUAGE_LABELS,java.util.Arrays.asList(langs).indexOf(AsrConfig.read(this).language),(d,i)->{
+        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(this).setTitle("Ngôn ngữ âm thanh").setSingleChoiceItems(AsrConfig.LANGUAGE_LABELS,java.util.Arrays.asList(langs).indexOf(AsrConfig.read(this).language),(d,i)->{
             TtsChoices.prefs(this).edit().putString("asrLanguage",langs[i]).apply();changed(this);d.dismiss();render("");
         }).setNegativeButton("Đóng",null).show();
     }

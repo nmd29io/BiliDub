@@ -47,7 +47,8 @@ public final class WebSourcePanel {
         status=new TextView(host);status.setTextSize(13);status.setPadding(dp(8),dp(5),dp(4),dp(5));controls.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         refresh=button("Làm mới",this::load);controls.addView(refresh);
         list=new ListView(host);list.setDividerHeight(dp(1));list.setNestedScrollingEnabled(true);
-        adapter=new PlatformVideoRows(host,list,rows,VideoRows.EXPLORE,this::scope,i->{if(active&&i>=0&&i<rows.size())inspect((WebVideoMetadata.Item)rows.get(i));});
+        adapter=new PlatformVideoRows(host,list,rows,VideoRows.EXPLORE,"WEB",this::scope,i->{if(active&&i>=0&&i<rows.size())inspect((WebVideoMetadata.Item)rows.get(i));});
+        controls.addView(adapter.autoTranslate(),new LinearLayout.LayoutParams(dp(44),dp(44)));
         controls.addView(adapter.chooser("Khám phá web"),new LinearLayout.LayoutParams(dp(44),dp(44)));
         pull=new PullRefreshLayout(host,list,()->active&&!closed&&selected!=null&&job==null&&!restoring,this::load);
         view.addView(pull,new LinearLayout.LayoutParams(-1,0,1));
@@ -59,6 +60,7 @@ public final class WebSourcePanel {
     private Button button(String title,Runnable click){Button b=new Button(host);b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->{if(active&&!closed)click.run();});return b;}
     private String scope(){return selected==null?"web:none":selected.key();}
     private void label(){picker.setText(selected==null?"Nguồn web ▾":selected.name+" ▾");refresh.setEnabled(selected!=null&&job==null&&!restoring);if(selected==null)UiStyle.status(status,"Thêm website hoặc RSS video (HTTPS)");}
+    public void scrollTop(){list.setSelection(0);}
     public void inset(int px){list.setClipToPadding(false);list.setPadding(0,0,0,px);}
     public void active(boolean value){
         if(closed)return;
@@ -100,7 +102,7 @@ public final class WebSourcePanel {
     public void choose(){
         if(sources.isEmpty()){edit(null);return;}
         String[] names=new String[sources.size()];for(int i=0;i<names.length;i++)names[i]=sources.get(i).name;
-        new AlertDialog.Builder(host).setTitle("Nguồn web").setSingleChoiceItems(names,sources.indexOf(selected),(d,i)->{d.dismiss();if(i<sources.size()&&sources.get(i)!=selected)select(sources.get(i));}).setNegativeButton("Đóng",null).setPositiveButton("Thêm nguồn",(d,i)->edit(null)).show();
+        new io.nmd29.wvttsbridge.player_ui.PlayerDialogs.Builder(host).setTitle("Nguồn web").setSingleChoiceItems(names,sources.indexOf(selected),(d,i)->{d.dismiss();if(i<sources.size()&&sources.get(i)!=selected)select(sources.get(i));}).setNegativeButton("Đóng",null).setPositiveButton("Thêm nguồn",(d,i)->edit(null)).show();
     }
     private void manage(){
         if(sources.isEmpty()){edit(null);return;}

@@ -91,7 +91,8 @@ public final class TtsChoices {
         try{Settings.setTranslateEnabled(a.getFilesDir(),!translationEnabled(a));PlaybackService.refreshSettings(a);changed.run();}catch(Exception e){Toast.makeText(a,"Không lưu được bộ dịch",Toast.LENGTH_SHORT).show();}
     }
     public static void quickTranslation(Activity a,Runnable changed){
-        new PlayerDialogs.Builder(a).setTitle("Dịch").setItems(new String[]{"Bộ dịch / model","Ngôn ngữ đích"},(d,i)->{
+        String provider="Chưa cấu hình",target="Tiếng Việt";try{Settings cfg=Settings.manual(a.getFilesDir());provider=cfg.translationLabel();target=Settings.TARGET_LABELS[Arrays.asList(Settings.TARGETS).indexOf(cfg.targetLanguage())];}catch(Exception ignored){}
+        new PlayerDialogs.Builder(a).setTitle("Dịch").setItems(new String[]{"Bộ dịch / model · "+provider,"Ngôn ngữ đích · "+target},(d,i)->{
             if(i==0){translation(a,changed);return;}
             try{Settings cfg=Settings.load(a.getFilesDir());if(!cfg.isApi()){Toast.makeText(a,"STV chỉ dịch sang tiếng Việt",Toast.LENGTH_SHORT).show();return;}
                 new PlayerDialogs.Builder(a).setTitle("Ngôn ngữ dịch").setSingleChoiceItems(Settings.TARGET_LABELS,Arrays.asList(Settings.TARGETS).indexOf(cfg.target),(dialog,k)->{try{Settings.setTarget(a.getFilesDir(),Settings.TARGETS[k]);PlaybackService.refreshSettings(a);changed.run();dialog.dismiss();}catch(Exception e){Toast.makeText(a,"Không lưu được ngôn ngữ",Toast.LENGTH_SHORT).show();}}).setNegativeButton("Đóng",null).show();
@@ -103,15 +104,15 @@ public final class TtsChoices {
             if(i==Settings.INDEX||i==Settings.CUSTOM){d.dismiss();TranslationOptions.api(a,i==Settings.INDEX,changed);return;}
             try{Settings.select(a.getFilesDir(),i);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
             catch(Exception e){Toast.makeText(a,"Không lưu được bộ dịch",Toast.LENGTH_SHORT).show();}
-        }).setNeutralButton("DNS STV", (d,i)->stvDns(a,changed)).setNegativeButton("Đóng",null).show();}catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
+        }).setNeutralButton("DNS", (d,i)->stvDns(a,changed)).setNegativeButton("Đóng",null).show();}catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
     }
     static void stvDns(Activity a,Runnable changed){
         try{
             Settings c=Settings.load(a.getFilesDir());
-            new PlayerDialogs.Builder(a).setTitle("DNS Sáng Tác Việt")
-                .setSingleChoiceItems(new String[]{"DNS hệ thống","Cloudflare DNS qua HTTPS (chỉ STV)"},c.stvDoh?1:0,(d,i)->{
-                    try{Settings.setStvDoh(a.getFilesDir(),i==1);PlaybackService.refreshSettings(a);changed.run();d.dismiss();Toast.makeText(a,i==1?"Đã bật Cloudflare DNS riêng STV":"Đã dùng DNS hệ thống",Toast.LENGTH_SHORT).show();}
-                    catch(Exception e){Toast.makeText(a,"Lỗi lưu DNS STV",Toast.LENGTH_SHORT).show();}
+            boolean api=c.isApi();new PlayerDialogs.Builder(a).setTitle(api?"DNS API dịch":"DNS Sáng Tác Việt")
+                .setSingleChoiceItems(new String[]{"DNS hệ thống","Cloudflare DNS qua HTTPS"},(api?c.apiDoh:c.stvDoh)?1:0,(d,i)->{
+                    try{if(api)Settings.setApiDoh(a.getFilesDir(),i==1);else Settings.setStvDoh(a.getFilesDir(),i==1);PlaybackService.refreshSettings(a);changed.run();d.dismiss();Toast.makeText(a,i==1?"Đã bật Cloudflare DNS cho bộ dịch":"Đã dùng DNS hệ thống",Toast.LENGTH_SHORT).show();}
+                    catch(Exception e){Toast.makeText(a,"Lỗi lưu DNS",Toast.LENGTH_SHORT).show();}
                 }).setNegativeButton("Hủy",null).show();
         }catch(Exception e){Toast.makeText(a,"Lỗi cài đặt DNS",Toast.LENGTH_SHORT).show();}
     }

@@ -173,7 +173,7 @@ public final class PlayerOverlay {
     private PlayerIconButton openingBack,openingClose;
     private boolean automaticResume,openingFailed;
     private PlayerIconButton play,rotate,subIcon,settingsIcon;
-    private LinearLayout progressRow;private TextView qualityLabel;
+    private LinearLayout progressRow;private TextView qualityLabel,rateLabel;
     private PlayerUiConfig playerUi=PlayerUiConfig.defaults();
     private final Map<String,View> mainUi=new LinkedHashMap<>(),miniUi=new LinkedHashMap<>(),floatingUi=new LinkedHashMap<>();
     private LinearLayout topLeft,topRight;
@@ -210,6 +210,9 @@ public final class PlayerOverlay {
             openStarted=opening.started();opening.start(raw,automaticResume?-1:resumeAt);
         }else if(!initializePlayer(intent.getStringExtra("session")))returnHome();
     }
+    public boolean isMini(){return mini;}
+    public int currentContentPage(){return contentPage;}
+    public void restorePresentation(boolean minimized,int page){if(playerInitialized){if(page>=0&&page<4&&contentTabs!=null){contentTabs.selectPage(page);}if(minimized)setMini(true);}}
     public boolean matches(String incoming){return incoming!=null&&incoming.equals(id);}
     public boolean matches(VideoOpenRequest request){return playerInitialized?!session.failed()&&request.same(media.videoId(),media.aid()):!openingFailed&&raw!=null&&raw.equals(request.raw)&&request.action==VideoOpenRequest.Action.OPEN;}
     public void reveal(Intent intent){if(intent.getBooleanExtra("seekCurrent",false))seekAbsolute(intent.getDoubleExtra("resumeAt",0));if(mini)setMini(false);}
@@ -405,6 +408,7 @@ public final class PlayerOverlay {
             PlayerIconButton icon=miniIcon(glyph,id,()->{});icon.setTextColor(Color.WHITE);mainUi.put(id,icon);if(id.equals("background")){icon.setContentDescription("Nghe nền");icon.setTooltipText("Nghe nền · giữ để chỉnh video, audio, TTS");}
         }
         translationEnabled=TtsChoices.translationEnabled(host);
+        rateLabel=new TextView(host);rateLabel.setTextColor(Color.WHITE);rateLabel.setTextSize(13);rateLabel.setGravity(Gravity.CENTER);rateLabel.setPadding(dp(4),0,dp(4),0);rateLabel.setText(rateText());rateLabel.setContentDescription("Tốc độ phát");PlayerDialogs.quickSwitch(rateLabel,delta->{double[] rates={.5,.75,1,1.25,1.5,1.75,2};int at=0;for(int i=1;i<rates.length;i++)if(Math.abs(session.speed()-rates[i])<Math.abs(session.speed()-rates[at]))at=i;session.speed(rates[Math.max(0,Math.min(rates.length-1,at+delta))]);rateLabel.setText(rateText());});mainUi.put("speed",rateLabel);
         mainUi.put("play",play);mainUi.put("time",time);mainUi.put("quality",qualityLabel);mainUi.put("fullscreen",rotate);mainUi.put("space",new View(host));
         topLeft=new LinearLayout(host);topRight=new LinearLayout(host);
         videoRoot.addView(topLeft,new FrameLayout.LayoutParams(-2,dp(44),Gravity.TOP|Gravity.LEFT));
@@ -997,10 +1001,11 @@ public final class PlayerOverlay {
         openingSpinner.setVisibility(loading||!session.ready()&&!session.failed()?View.VISIBLE:View.GONE);openingSpinner.setContentDescription(label);
         if(!text.contentEquals(status.getText()))status.setText(text);int vis=text.isEmpty()?View.GONE:View.VISIBLE;if(status.getVisibility()!=vis)status.setVisibility(vis);
     }
+    private String rateText(){return java.math.BigDecimal.valueOf(session.speed()).stripTrailingZeros().toPlainString()+"×";}
     private void speedMenu(){
         String[] names={"0.5×","0.75×","1× (Bình thường)","1.25×","1.5×","1.75×","2×"};
         double[] values={.5,.75,1,1.25,1.5,1.75,2};int checked=-1;for(int i=0;i<values.length;i++)if(Math.abs(session.speed()-values[i])<.01)checked=i;
-        ui.removeCallbacks(autoHide);new PlayerDialogs.Builder(host).setTitle("Tốc độ phát").setSingleChoiceItems(names,checked,(d,i)->{session.speed(values[i]);d.dismiss();}).setOnDismissListener(d->showControls(true)).show();
+        ui.removeCallbacks(autoHide);new PlayerDialogs.Builder(host).setTitle("Tốc độ phát").setSingleChoiceItems(names,checked,(d,i)->{session.speed(values[i]);rateLabel.setText(rateText());d.dismiss();}).setOnDismissListener(d->showControls(true)).show();
     }
     private void audioMenu(){
         LinearLayout box=new LinearLayout(host);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(20),dp(8),dp(20),0);
@@ -1217,7 +1222,7 @@ public final class PlayerOverlay {
         String seriesLabel="Tập "+(current<0?"":(current+1)+"/")+media.series().episodes.size();
         if(commentsPanel!=null)commentsPanel.setTranslationAllowed(()->session.canTranslateComments());
         transcriptBody=new LinearLayout(host);transcriptBody.setOrientation(1);transcriptBody.setPadding(dp(4),0,dp(4),dp(4));transcriptBody.setFocusableInTouchMode(true);
-        search=new EditText(host);UiStyle.field(search);search.setSingleLine(true);search.setTextSize(14);search.setHint("Tìm lời thoại");LinearLayout transcriptHeader=new LinearLayout(host);transcriptHeader.addView(search,new LinearLayout.LayoutParams(0,dp(48),1));
+        search=new EditText(host);UiStyle.field(search);search.setSingleLine(true);search.setTextSize(14);search.setHint("Tìm lời thoại");LinearLayout transcriptHeader=new LinearLayout(host);transcriptHeader.addView(search,new LinearLayout.LayoutParams(0,dp(48),1));UiStyle.searchToggle(host,transcriptHeader,search);
         followIcon=new PlayerIconButton(host,PlayerIconButton.FOLLOW,"Theo lời đang phát");
         followIcon.setTextColor(UiStyle.accent(host));followIcon.setOnClickListener(v->setFollow(!follow));
         transcriptHeader.addView(followIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -1257,6 +1262,7 @@ public final class PlayerOverlay {
         TextView noComments=new TextView(host);noComments.setText("Nguồn web không có bình luận riêng.");noComments.setGravity(Gravity.CENTER);
         contentTabs=new PlayerContentTabs(host,media.isWeb()?about:relatedPanel.view,media.isWeb()?noComments:commentsPanel.view,transcriptBody,hasSeries?seriesBody:null,seriesLabel,
             ()->{if(sheetMode!=SheetMode.NONE)closeSheet();},this::selectContentPage);
+        contentTabs.onReselected(page->{if(page==PlayerContentTabs.TRANSCRIPT)setFollow(false);});
         transcript.addView(contentTabs,new FrameLayout.LayoutParams(-1,-1));
         contentTabs.fullscreenHandle(this::closeFullscreenPanel,fullscreenPanelTouch());
         contentTabs.titleDrag(contentTitleTouch());
@@ -1278,19 +1284,38 @@ public final class PlayerOverlay {
         sheet.show("Tác giả",authorPanel.view);authorPanel.active(true);layoutMode();
     }
     private final class TranscriptAdapter extends BaseAdapter {
-        java.util.List<PlayerSessionPort.TranscriptItem> items=java.util.Collections.emptyList();
+        java.util.List<PlayerSessionPort.TranscriptItem> items=java.util.Collections.emptyList(),actual=java.util.Collections.emptyList();
+        double[] asrWindow=new double[0];int[] translatingRange=new int[0];int asrIndex=-1;
+        void activity(double[] asr,int[] range){
+            if(java.util.Arrays.equals(asrWindow,asr)&&java.util.Arrays.equals(translatingRange,range))return;
+            asrWindow=asr;translatingRange=range;project();notifyDataSetChanged();
+        }
+        void project(){
+            asrIndex=-1;items=actual;
+            if(asrWindow.length!=2||!transcriptQuery().isEmpty())return;
+            int lo=0,hi=actual.size();while(lo<hi){int mid=(lo+hi)/2;PlayerSessionPort.TranscriptRow r=actual.get(mid).row;if(r==null||r.start<asrWindow[0])lo=mid+1;else hi=mid;}
+            final int insert=lo;asrIndex=insert;final double start=asrWindow[0];
+            final PlayerSessionPort.TranscriptItem marker=new PlayerSessionPort.TranscriptItem(-1,new PlayerSessionPort.TranscriptRow(start,"",null,false,false,java.util.Collections.emptyList()),null);
+            final java.util.List<PlayerSessionPort.TranscriptItem> source=actual;
+            items=new java.util.AbstractList<PlayerSessionPort.TranscriptItem>(){public int size(){return source.size()+1;}public PlayerSessionPort.TranscriptItem get(int i){return i==insert?marker:source.get(i<insert?i:i-1);}};
+        }
         int current=-1;
         public int getCount(){return items.size();}
         public Object getItem(int i){return items.get(i);}
         public long getItemId(int i){return i;}
         public View getView(int i,View view,android.view.ViewGroup parent){
             LinearLayout row;if(view==null){row=new LinearLayout(host);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(12),dp(7),dp(12));
-                TextView at=new TextView(host);at.setTextSize(12);at.setTextColor(UiStyle.accent(host));at.setGravity(Gravity.CENTER_VERTICAL);at.setMinHeight(dp(48));row.addView(at,new LinearLayout.LayoutParams(dp(68),-2));
+                TextView at=new TextView(host);at.setTextSize(12);at.setTextColor(UiStyle.accent(host));at.setGravity(Gravity.CENTER_VERTICAL);at.setMinHeight(dp(30));LinearLayout timestamp=new LinearLayout(host);timestamp.setOrientation(LinearLayout.VERTICAL);timestamp.addView(at,new LinearLayout.LayoutParams(-1,-2));
+                PlayerIconButton activity=new PlayerIconButton(host,PlayerIconButton.MIC,"Đang xử lý");activity.setBackgroundColor(Color.TRANSPARENT);activity.setTextColor(UiStyle.accent(host));activity.setClickable(false);activity.setFocusable(false);activity.setVisibility(View.GONE);timestamp.addView(activity,new LinearLayout.LayoutParams(dp(24),dp(24)));row.addView(timestamp,new LinearLayout.LayoutParams(dp(68),-2));
                 TextView text=new TextView(host);text.setTextSize(16);text.setLineSpacing(dp(4),1f);configureTranscriptSelection(text);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
             }else row=(LinearLayout)view;
             PlayerSessionPort.TranscriptItem entry=items.get(i);int index=entry.index;PlayerSessionPort.TranscriptRow item=entry.row;
-            TextView at=(TextView)row.getChildAt(0),text=(TextView)row.getChildAt(1);
+            LinearLayout timeBox=(LinearLayout)row.getChildAt(0);TextView at=(TextView)timeBox.getChildAt(0),text=(TextView)row.getChildAt(1);
+            PlayerIconButton indicator=(PlayerIconButton)timeBox.getChildAt(1);
+            boolean asr=index<0,tr=translatingRange.length==2&&index>=translatingRange[0]&&index<translatingRange[1];
+            indicator.icon(asr?PlayerIconButton.MIC:PlayerIconButton.TRANSLATE);indicator.busy(asr||tr);indicator.setVisibility(asr||tr?View.VISIBLE:View.GONE);indicator.setContentDescription(asr?"Đang ASR":"Đang dịch");
             at.setText(item==null?"":stamp(item.start)+(item.failed?"\nLỗi":""));at.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);});
+            if(asr&&asrWindow.length==2)at.setText(stamp(asrWindow[0])+" –\n"+stamp(asrWindow[1]));
             boolean music=item!=null&&(session!=null?session.transcriptMusic(entry):item.music||MusicCue.isMusic(item.original));StringBuilder lines=new StringBuilder();
             if(item!=null&&transcriptLayers[0])lines.append(item.original);
             int pyStart=-1,pyEnd=-1;
@@ -1308,7 +1333,7 @@ public final class PlayerOverlay {
                 lines.append(shown);
             }
             if(item!=null&&prefix<0&&transcriptLayers[0]&&item.text==null)prefix=0;
-            String value=lines.toString();android.text.SpannableString rich=new android.text.SpannableString(value);
+            String value=asr?"Đang nhận dạng":lines.toString();android.text.SpannableString rich=new android.text.SpannableString(value);
             if(pyStart>=0&&pyEnd>pyStart){
                 rich.setSpan(new android.text.style.RelativeSizeSpan(.88f),pyStart,pyEnd,33);
                 rich.setSpan(new android.text.style.ForegroundColorSpan(UiStyle.accent(host)),pyStart,pyEnd,33);
@@ -1318,9 +1343,9 @@ public final class PlayerOverlay {
                 for(SpeechTextRules.Mark m:item.marks){SpeechTextRules.Mark shifted=new SpeechTextRules.Mark(m.start+prefix,m.end+prefix,m.key,m.value,m.omission);
                     if(shifted.start>=0&&shifted.end<=rich.length()&&shifted.start<shifted.end){marks.add(shifted);rich.setSpan(new android.text.style.BackgroundColorSpan(m.omission?0x55E5AD42:0x5551C5AD),shifted.start,shifted.end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}}}
             text.setTag(marks);text.setText(rich);text.setOnClickListener(v->{if(item!=null)seekAbsolute(item.start);});text.setContentDescription(item!=null&&item.failed?value+" · Lỗi":null);
-            at.setTypeface(null,index==current?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
+            at.setTypeface(null,index>=0&&index==current?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
             text.setAlpha(index==current?1f:.85f);
-            row.setBackground(index==current?UiStyle.rounded(host,UiStyle.surface(host),20):null);
+            row.setBackground(index>=0&&index==current?UiStyle.rounded(host,UiStyle.surface(host),20):null);
             return row;
         }
     }
@@ -1367,7 +1392,7 @@ public final class PlayerOverlay {
     }
     private void makeSeries(){
         seriesBody=new LinearLayout(host);seriesBody.setOrientation(1);seriesBody.setPadding(dp(8),0,dp(8),0);
-        Button sort=new Button(host);sort.setAllCaps(false);sort.setTextSize(13);sort.setBackgroundColor(Color.TRANSPARENT);sort.setTextColor(UiStyle.accent(host));sort.setOnClickListener(v->{ascending=!ascending;refreshEpisodes();});seriesBody.addView(sort,new LinearLayout.LayoutParams(-1,dp(40)));seriesOrder=sort;
+        Button sort=new Button(host);sort.setAllCaps(false);sort.setTextSize(13);sort.setBackgroundColor(Color.TRANSPARENT);sort.setTextColor(UiStyle.accent(host));sort.setOnClickListener(v->{ascending=!ascending;refreshEpisodes();});LinearLayout seriesActions=new LinearLayout(host);seriesActions.addView(sort,new LinearLayout.LayoutParams(0,dp(40),1));seriesActions.addView(io.nmd29.wvttsbridge.catalog.VideoRows.autoTranslate(host,"SERIES",()->{if(seriesTitles!=null)seriesTitles.settingsChanged();}),new LinearLayout.LayoutParams(dp(44),dp(40)));seriesBody.addView(seriesActions);seriesOrder=sort;
         episodeList=new ListView(host);episodeList.setBackgroundColor(UiStyle.bg(host));episodeList.setVerticalFadingEdgeEnabled(false);episodeList.setOverScrollMode(View.OVER_SCROLL_NEVER);episodeList.setDividerHeight(dp(1));seriesBody.addView(episodeList,new LinearLayout.LayoutParams(-1,0,1));
         episodeList.setOnItemClickListener((p,v,i,id)->{if(i>=0&&i<episodeRows.size()){SeriesInfo.Episode e=episodeRows.get(i);if(!e.route.equals(media.route())&&(media.cid().isEmpty()||!media.cid().equals(e.cid))){if(media.isWeb())WebStreamDialog.showEpisode(host,media,e,host::openLink);
                     else openOther(VideoOpenRequest.open("https://www.bilibili.com"+e.route));}}});
@@ -1450,19 +1475,20 @@ public final class PlayerOverlay {
         transcriptNotice.setVisibility(notice.isEmpty()?View.GONE:View.VISIBLE);
         int active=latestFrame.active;long rev=latestFrame.revision;
         if(transcriptSelection!=null)return;
+        linesAdapter.activity(media.asrWindow(),latestFrame.translatingRange);
         if(rev!=lastRevision&&!transcriptPending){
             transcriptPending=true;String query=transcriptQuery();
             session.transcript(query,rows->{
                 transcriptPending=false;
                 if(!transcriptActive()||!query.equals(transcriptQuery())||transcriptSelection!=null)return;
-                linesAdapter.items=rows;lastRevision=rev;lastActive=-2;updateTranscript();linesAdapter.notifyDataSetChanged();
+                linesAdapter.actual=rows;linesAdapter.project();lastRevision=rev;lastActive=-2;updateTranscript();linesAdapter.notifyDataSetChanged();
             });
         }
         if(active!=lastActive){
             linesAdapter.current=active;
-            for(int i=0;i<linesList.getChildCount();i++){int row=linesList.getFirstVisiblePosition()+i;if(row>=0&&row<linesAdapter.items.size())linesList.getChildAt(i).setBackground(linesAdapter.items.get(row).index==active?UiStyle.rounded(host,UiStyle.surface(host),14):null);}
+            for(int i=0;i<linesList.getChildCount();i++){int row=linesList.getFirstVisiblePosition()+i;if(row>=0&&row<linesAdapter.items.size())linesList.getChildAt(i).setBackground(active>=0&&linesAdapter.items.get(row).index==active?UiStyle.rounded(host,UiStyle.surface(host),14):null);}
             if(active>=0&&follow&&transcriptQuery().isEmpty()){
-                int offset=active; // unfiltered rows retain original order
+                int offset=active+(linesAdapter.asrIndex>=0&&active>=linesAdapter.asrIndex?1:0); // transient ASR row is not a cue
                 if(offset<linesAdapter.items.size()){int middle=(linesList.getFirstVisiblePosition()+linesList.getLastVisiblePosition())/2;
                     if(Math.abs(offset-middle)>1){
                         int y=Math.max(0,linesList.getHeight()/3);
@@ -1808,6 +1834,7 @@ public final class PlayerOverlay {
         }
         if(!foreground)return;
         refreshDynamicState();
+        if(rateLabel!=null&&!rateText().contentEquals(rateLabel.getText()))rateLabel.setText(rateText());
         refreshPipParams();
         if(was!=f.running&&!mini)showControls(true);
         String clock=stamp(f.position)+" / "+stamp(media.duration());

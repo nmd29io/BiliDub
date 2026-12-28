@@ -61,7 +61,7 @@ public final class HistoryPanel implements AutoCloseable {
         int pad=(int)(12*a.getResources().getDisplayMetrics().density);view.setPadding(pad,0,pad,pad);
         LinearLayout bar=new LinearLayout(a);
         search=new EditText(a);UiStyle.field(search);search.setSingleLine(true);search.setHint("Tìm video đã xem");
-        bar.addView(search,new LinearLayout.LayoutParams(0,-2,1));
+        bar.addView(search,new LinearLayout.LayoutParams(0,-2,1));UiStyle.searchToggle(a,bar,search);
         Button menu=new Button(a);menu.setText("⋮");menu.setTextSize(23);menu.setContentDescription("Tùy chọn lịch sử");
         NativeTabs.style(menu,false);menu.setOnClickListener(this::options);
         bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));view.addView(bar);
@@ -69,7 +69,7 @@ public final class HistoryPanel implements AutoCloseable {
         account=new Button(a);device=new Button(a);
         account.setText(x?"Tài khoản · trên máy":"Tài khoản");device.setText("Thiết bị");
         for(Button tab:new Button[]{account,device}){
-            tab.setAllCaps(false);tab.setOnClickListener(v->select(v==device));
+            tab.setAllCaps(false);tab.setOnClickListener(v->{if(localOnly==(v==device))scrollTop();else select(v==device);});
             strip.addView(tab,new LinearLayout.LayoutParams(0,pad*4,1));
         }
         view.addView(strip);
@@ -90,6 +90,7 @@ public final class HistoryPanel implements AutoCloseable {
                 else history.delete(scope,e);
             }).show();};
         adapter=rows(visible,titles,VideoRows.preference(a,VideoRows.HISTORY),false,openItem,longItem);
+        bar.addView(VideoRows.autoTranslate(a,titleScope(),()->{cancel();attempted.clear();render();translate();}),new LinearLayout.LayoutParams(pad*4,pad*4));
         bar.addView(VideoRows.chooser(a,"Lịch sử",()->adapter.layout,this::changeLayout),new LinearLayout.LayoutParams(pad*4,pad*4));bar.removeView(menu);bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));
         pullRefresh.setBackgroundColor(UiStyle.bg(a));
         list=new StreamList(a,adapter,null,null);list.setClipToPadding(false);
@@ -98,6 +99,8 @@ public final class HistoryPanel implements AutoCloseable {
         pullRefresh.setOnRefreshListener(()->{if(active&&!closed&&!pulling&&!refreshingLocal)gestureRefresh();else pullRefresh.setRefreshing(false);});
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){render();}public void afterTextChanged(Editable e){}});
     }
+    private String titleScope(){return x?"X.HISTORY":"BILIBILI.HISTORY";}
+    public void scrollTop(){list.restore(0,0);}
     private void changeLayout(VideoLayout next){
         if(closed||next==adapter.layout)return;
         cancelHistorySwipe();VideoRows.save(host,VideoRows.HISTORY,next);adapter.change(list,next);
@@ -107,8 +110,8 @@ public final class HistoryPanel implements AutoCloseable {
             public int size(){return data.size();}
             public Object entry(int i){return data.get(i);}
             public long stableId(int i){return data.get(i).url.hashCode();}
-            public String title(int i){WatchEntry e=data.get(i);return shownTitle(e.url,e.title,TitleRepository.enabled(host)||!cachedOnly&&manualShown.contains(e.url)?saved.get(e.url):null);}
-            protected void bindToggle(int i,TextView link){if(cachedOnly){link.setVisibility(View.GONE);return;}WatchEntry e=data.get(i);String value=TitleRepository.enabled(host)||manualShown.contains(e.url)?saved.get(e.url):null;titleAction(link,e.url,e.title,value,TitleRepository.needsTranslation(e),requested.contains(e.url),()->{manualShown.add(e.url);if(!saved.containsKey(e.url)){requested.add(e.url);attempted.remove(e.url);}notifyDataSetChanged();translate();});}
+            public String title(int i){WatchEntry e=data.get(i);return shownTitle(e.url,e.title,TitleRepository.enabled(host,titleScope())||!cachedOnly&&manualShown.contains(e.url)?saved.get(e.url):null);}
+            protected void bindToggle(int i,TextView link){if(cachedOnly){link.setVisibility(View.GONE);return;}WatchEntry e=data.get(i);String value=TitleRepository.enabled(host,titleScope())||manualShown.contains(e.url)?saved.get(e.url):null;titleAction(link,e.url,e.title,value,TitleRepository.needsTranslation(e),requested.contains(e.url),()->{manualShown.add(e.url);if(!saved.containsKey(e.url)){requested.add(e.url);attempted.remove(e.url);}notifyDataSetChanged();translate();});}
             public String detail(int i){return HistoryViewModel.summary(data.get(i));}
             public void cover(int i,ImageView image){String url=data.get(i).cover;if(cachedOnly)image.setImageBitmap(FeedCovers.get(url));else CoverLoader.bind(image,url,FeedCache.epoch());}
         };
@@ -183,7 +186,7 @@ public final class HistoryPanel implements AutoCloseable {
             return true;
         });menu.show();
     }
-    private String display(WatchEntry entry){return TitleRepository.enabled(host)?titles.getOrDefault(entry.url,entry.title):entry.title;}
+    private String display(WatchEntry entry){return TitleRepository.enabled(host,titleScope())?titles.getOrDefault(entry.url,entry.title):entry.title;}
     public void active(boolean value){
         if(closed)return;if(value)prepareScope();if(active==value)return;active=value;
         if(value){
@@ -265,11 +268,11 @@ public final class HistoryPanel implements AutoCloseable {
     }
     private void cancel(){if(job!=null){job.cancel();job=null;}}
     private void translate(){
-        if(!active||closed||job!=null||(!TitleRepository.enabled(host)&&requested.isEmpty()))return;
+        if(!active||closed||job!=null||(!TitleRepository.enabled(host,titleScope())&&requested.isEmpty()))return;
         List<WatchEntry> pending=new ArrayList<>();
         boolean manual=!requested.isEmpty();for(WatchEntry entry:all)if(TitleRepository.needsTranslation(entry)&&!titles.containsKey(entry.url)&&(manual?requested.contains(entry.url):!attempted.contains(entry.url)))pending.add(entry);
         if(pending.isEmpty())return;
-        TitleRepository.Job t=new TitleRepository.Job(manual);job=t;
+        TitleRepository.Job t=new TitleRepository.Job(manual,titleScope());job=t;
         new Thread(()->t.run(host.getApplicationContext(),pending,new TitleRepository.Result(){
             public void batch(Map<String,String> values){host.runOnUiThread(()->{if(active&&!closed&&job==t){titles.putAll(values);render();}});}
             public void done(String error){host.runOnUiThread(()->{if(active&&!closed&&job==t){job=null;for(WatchEntry e:pending){attempted.add(e.url);requested.remove(e.url);}adapter.notifyDataSetChanged();if(!error.isEmpty())BridgeLog.add("Lịch sử · "+error);translate();}});}

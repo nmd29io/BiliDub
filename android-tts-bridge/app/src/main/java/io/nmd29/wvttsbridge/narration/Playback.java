@@ -24,6 +24,7 @@ public final class Playback {
         default boolean deferRestore(){return false;}
         default int batchSize(){return 8;}
         default boolean translating(){return false;}
+        default int[] translatingRange(){return new int[0];}
         default boolean synthesizing(){return false;}
         default boolean supportsMergedSpeech(){return false;}
         default byte[] synthesizeSpoken(String source,String spoken,CueContext ctx)throws Exception{throw new UnsupportedOperationException();}
@@ -235,6 +236,7 @@ public final class Playback {
     public synchronized int rowCount(String session){return id!=null&&id.equals(session)&&lines!=null?lines.length:0;}
     public synchronized int activeRow(String session){return id!=null&&id.equals(session)?captionRow:-1;}
     public synchronized long transcriptRevision(String session){return id!=null&&id.equals(session)?revision:-1;}
+    public synchronized int[] translatingRange(){return busy&&renderer.translating()?renderer.translatingRange():new int[0];}
     public synchronized boolean translating(){return busy&&renderer.translating();}
     public synchronized boolean synthesizing(){return busy&&renderer.synthesizing();}
     public synchronized boolean canTranslateComments(){return !busy&&(lines==null||!playing||index>=lines.length||audio.containsKey(index));}

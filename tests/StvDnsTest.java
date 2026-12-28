@@ -21,12 +21,12 @@ class StvDnsTest {
   try{StvDns.bootstrap("unrelated.example");throw new AssertionError("bootstrap scope");}catch(UnknownHostException expected){}
   StvDns dns=new StvDns(fixture);
   if(dns.lookup("sangtacviet.com").size()!=1||!"103.82.20.93".equals(dns.lookup("sangtacviet.com").get(0).getHostAddress())||count.get()!=1)throw new AssertionError("cache/public address");
-  dns.lookup("localhost");if(count.get()!=1)throw new AssertionError("DNS scope");
+  dns.lookup("localhost");if(StvDns.publicName("192.168.1.2")||StvDns.publicName("foo.local")||StvDns.publicName("localhost")||!StvDns.publicName("index-translate.bilibili.com"))throw new AssertionError("public API DNS scope");if(count.get()!=1)throw new AssertionError("DNS scope");
   for(String ip:Arrays.asList("127.0.0.1","0.0.0.0","192.168.1.2","10.0.0.1","169.254.169.254","::1","evil.example","256.0.0.1")){
    boolean refused=false;try{StvDns.publicIpv4(ip);}catch(Exception e){refused=true;}if(!refused)throw new AssertionError(ip);
   }
   java.io.File dir=Files.createTempDirectory("stv-settings").toFile();
-  try{if(!Settings.load(dir).stvDoh)throw new AssertionError("Cloudflare by default");Settings.setStvDoh(dir,false);if(Settings.load(dir).stvDoh)throw new AssertionError("system DNS preference lost");Settings.setStvDoh(dir,true);Settings.select(dir,Settings.STV);if(!Settings.load(dir).stvDoh)throw new AssertionError("DNS option lost");Settings.select(dir,Settings.INDEX);if(!Settings.load(dir).stvDoh)throw new AssertionError("DNS option lost");}
+  try{if(!Settings.load(dir).stvDoh||!Settings.load(dir).apiDoh)throw new AssertionError("Cloudflare by default");Settings.setApiDoh(dir,false);if(Settings.load(dir).apiDoh||!Settings.load(dir).stvDoh)throw new AssertionError("independent DNS settings");Settings.setStvDoh(dir,false);if(Settings.load(dir).stvDoh)throw new AssertionError("system DNS preference lost");Settings.setStvDoh(dir,true);Settings.select(dir,Settings.STV);if(!Settings.load(dir).stvDoh)throw new AssertionError("DNS option lost");Settings.select(dir,Settings.INDEX);if(!Settings.load(dir).stvDoh)throw new AssertionError("DNS option lost");}
   finally{Files.deleteIfExists(new java.io.File(dir,"settings.json").toPath());Files.deleteIfExists(dir.toPath());}
   System.out.println("PASS STV scoped DoH, public addresses only, TTL cache, default and explicit preference persistence");
  }

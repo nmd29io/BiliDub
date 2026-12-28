@@ -72,6 +72,7 @@ public final class Softsub {
         OkHttpClient.Builder b=new OkHttpClient.Builder().callTimeout(settings.isApi()&&(!settings.isIndex()||!Settings.endpoint(Settings.INDEX_URL).equals(Settings.endpoint(settings.apiUrl())))?25:15,TimeUnit.SECONDS)
           .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure("stv".equals(settings.provider));
         if("stv".equals(settings.provider)&&settings.stvDoh)b.dns(new StvDns());
+        else if(settings.isApi()&&settings.apiDoh)b.dns(new StvDns(HttpUrl.parse(Settings.endpoint(settings.apiUrl())).host()));
         return b.build();
     }
     public Softsub(Settings settings,OkHttpClient client){this(settings,client,"");}

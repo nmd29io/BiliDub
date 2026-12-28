@@ -35,7 +35,7 @@ public final class BrowsePanel {
     private final Activity a;
     private final HomePanel settings;
     private final Consumer<VideoOpenRequest> open;
-    private final TextView title; private final LinearLayout header; private final Button searchIcon; private final LinearLayout searchBar; private final Button gear; private final PlayerIconButton translateIcon;private final AutoCloseable titleEvents;
+    private final TextView title; private final LinearLayout header; private final Button searchIcon; private final LinearLayout searchBar; private final Button gear;
     private final com.google.android.material.bottomnavigation.BottomNavigationView navFrame;
     private final RecentShelf recent;
     private boolean syncingNav;
@@ -63,14 +63,8 @@ public final class BrowsePanel {
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(12),0,dp(8),0);
         title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{if(page==EXPLORE||page==HISTORY||page==FOLLOWING)choosePlatform();});
         searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.focus();});searchBar=new LinearLayout(a);searchBar.setGravity(Gravity.CENTER_VERTICAL);
-        searchBar.setBackground(UiStyle.ripple(a,UiStyle.surface(a),26));
         searchBar.addView(searchIcon,new LinearLayout.LayoutParams(dp(44),dp(48)));
-        TextView hint=new TextView(a);hint.setText("Tìm kiếm");hint.setTextSize(15);hint.setSingleLine(true);
-        searchBar.addView(hint);searchBar.setOnClickListener(v->searchIcon.performClick());
-        header.addView(searchBar,new LinearLayout.LayoutParams(0,dp(48),1.35f));
-        translateIcon=(PlayerIconButton)icon(PlayerIconButton.TRANSLATE,"Tự dịch tiêu đề",()->TitleRepository.setEnabled(a,!TitleRepository.enabled(a)));
-        header.addView(translateIcon,new LinearLayout.LayoutParams(dp(44),dp(48)));
-        titleEvents=AppEvents.observe(change->{if(change==AppEvents.Change.TITLES)refreshTitleIcon();});
+        header.addView(searchBar,new LinearLayout.LayoutParams(dp(44),dp(48)));
         gear=icon(PlayerIconButton.SETTINGS,"Cài đặt",settings::showSettings);
         header.addView(gear,new LinearLayout.LayoutParams(dp(48),dp(48)));
         Button link=icon(PlayerIconButton.LINK,"Mở link",this::linkDialog);header.addView(link,new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -82,6 +76,7 @@ public final class BrowsePanel {
         navFrame.setItemHorizontalTranslationEnabled(false);
         navFrame.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
         for(int i=0;i<labels.length;i++)if(i!=HISTORY)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(new BottomTabIcon(a,i,UiStyle.accent(a)));
+        navFrame.setOnItemReselectedListener(item->{if(!syncingNav)scrollTop();});
         navFrame.setOnItemSelectedListener(item->{if(!syncingNav)select(item.getItemId()-1);return true;});
         view.addView(navFrame,new LinearLayout.LayoutParams(-1,dp(UiStyle.COMPACT_NAV)));
         recent=new RecentShelf(a,open,this::libraryPage);
@@ -100,19 +95,22 @@ public final class BrowsePanel {
     private int theme(int attr,int fallback){android.util.TypedValue t=new android.util.TypedValue();return a.getTheme().resolveAttribute(attr,t,true)?t.data:fallback;}
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private Button button(String text,Runnable action){Button b=new Button(a);b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
-    private void refreshTitleIcon(){
-        boolean enabled=TitleRepository.enabled(a);
-        translateIcon.crossed(!enabled);translateIcon.setTextColor(enabled?UiStyle.accent(a):UiStyle.secondary(a));
-        String label=(enabled?"Tắt":"Bật")+" tự dịch tiêu đề";translateIcon.setContentDescription(label);translateIcon.setTooltipText(label);
-    }
     private void style(){
-        translateIcon.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);refreshTitleIcon();
         gear.setVisibility(page==SETTINGS?View.VISIBLE:View.GONE);
         searchBar.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);
         title.setText(page==EXPLORE?(webPlatform?"BiliDub · Web ▾":xPlatform?"X ▾":"Bilibili ▾"):page==HISTORY?(xPlatform?"Thư viện · X ▾":"Thư viện · Bilibili ▾"):page==FOLLOWING?(xPlatform?"Theo dõi · X ▾":"Theo dõi · Bilibili ▾"):labels[page]);
         title.setClickable(page==EXPLORE||page==HISTORY||page==FOLLOWING);title.setContentDescription(title.isClickable()?"Chọn nền tảng · "+(page==EXPLORE&&webPlatform?"Web":xPlatform?"X":"Bilibili"):labels[page]);
         syncingNav=true;
         try{navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);}finally{syncingNav=false;}
+    }
+    private boolean searchOpen(){return page==EXPLORE&&!webPlatform&&(xPlatform?xFeed!=null&&xFeed.searching():feed!=null&&feed.searching());}
+    private void searchChrome(){scrollingHeader.searchMode(searchOpen());if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);}
+    private void scrollTop(){
+        if(!searchOpen())scrollingHeader.reveal();
+        if(page==EXPLORE){if(webPlatform&&webFeed!=null)webFeed.scrollTop();else if(xPlatform&&xFeed!=null)xFeed.scrollTop();else if(!xPlatform&&feed!=null)feed.scrollTop();}
+        else if(page==FOLLOWING){PlatformVideoPanel panel=xPlatform?xFollowing:following;if(panel!=null)panel.scrollTop();}
+        else if(page==HISTORY){if(library()!=null)library().scrollTop();}
+        else settings.view.smoothScrollTo(0,0);
     }
     public void select(int target){
         if(target<EXPLORE||target>SETTINGS||target==page)return;
@@ -127,7 +125,7 @@ public final class BrowsePanel {
         else {recent.hide();if(following!=null)following.active(false);if(xFollowing!=null)xFollowing.active(false);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);}
     }
     private void attach(){
-        scrollingHeader.allow(page!=SETTINGS);settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+bottomInset+dp(56));
+        searchChrome();settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+bottomInset+dp(56));
         if(page==FOLLOWING){
             Consumer<VideoListItem> play=row->open.accept(VideoOpenRequest.open(row.url()));
             if(xPlatform){if(xFollowing==null)xFollowing=new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,play);}
@@ -144,12 +142,12 @@ public final class BrowsePanel {
                 return;
             }
             if(xPlatform){
-                if(xFeed==null)xFeed=new ExplorePanel(a,true,raw->open.accept(VideoOpenRequest.open(raw)));
-                xFeed.resume();xFeed.inset(bottomInset+dp(56));
+                if(xFeed==null){xFeed=new ExplorePanel(a,true,raw->open.accept(VideoOpenRequest.open(raw)));xFeed.onSearchChanged(this::searchChrome);}
+                xFeed.resume();searchChrome();xFeed.inset(bottomInset+dp(56));
                 if(xFeed.view.getParent()!=content){content.removeAllViews();content.addView(xFeed.view,new FrameLayout.LayoutParams(-1,-1));}
                 return;
             }
-            if(feed==null)feed=new ExplorePanel(a,false,raw->open.accept(VideoOpenRequest.open(raw)));feed.resume();feed.inset(bottomInset+dp(56));
+            if(feed==null){feed=new ExplorePanel(a,false,raw->open.accept(VideoOpenRequest.open(raw)));feed.onSearchChanged(this::searchChrome);}feed.resume();searchChrome();feed.inset(bottomInset+dp(56));
             if(feed.view.getParent()!=content){content.removeAllViews();content.addView(feed.view,new FrameLayout.LayoutParams(-1,-1));}
         }else{
             if(page==HISTORY){
@@ -160,9 +158,9 @@ public final class BrowsePanel {
             else {settings.refresh();recent.show(xPlatform);if(settings.view.getParent()!=content){content.removeAllViews();content.addView(settings.view,new FrameLayout.LayoutParams(-1,-1));}}
         }
     }
- 
+
     private void detach(){recent.hide();View child=content.getChildAt(0);if(child!=null)NativeMotion.reset(child);if(following!=null)following.active(false);if(xFollowing!=null)xFollowing.active(false);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);content.removeAllViews();}
-    public void close(){AppEvents.forget(titleEvents);active(false);if(following!=null){following.close();following=null;}if(xFollowing!=null){xFollowing.close();xFollowing=null;}if(feed!=null){feed.close();feed=null;}if(xFeed!=null){xFeed.close();xFeed=null;}if(webFeed!=null){webFeed.close();webFeed=null;}if(history!=null){history.close();history=null;}if(xHistory!=null){xHistory.close();xHistory=null;}content.removeAllViews();}
+    public void close(){active(false);if(following!=null){following.close();following=null;}if(xFollowing!=null){xFollowing.close();xFollowing=null;}if(feed!=null){feed.close();feed=null;}if(xFeed!=null){xFeed.close();xFeed=null;}if(webFeed!=null){webFeed.close();webFeed=null;}if(history!=null){history.close();history=null;}if(xHistory!=null){xHistory.close();xHistory=null;}content.removeAllViews();}
     private void rememberNavigation(){TtsChoices.prefs(a).edit().putBoolean("browseX",xPlatform).putBoolean("browseWeb",webPlatform).putInt("browsePageV2",page).apply();}
     private void choosePlatform(){
         boolean explore=page==EXPLORE;
