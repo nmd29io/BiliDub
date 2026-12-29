@@ -24,7 +24,7 @@ public final class PlayerIconButton extends MaterialButton {
     private String key(){String[] keys={"","play","pause","translate","captions","volume","fullscreen","collapse","transcript","down","close","settings","search","link","share","text_edit","series","sync","asr","refresh","audio_only","favorite","bookmark","user_add","user_check","up","comments","thumb_up","back",""};return appearanceId!=null?appearanceId:icon>=0&&icon<keys.length?keys[icon]:"";}
     private int resource(){switch(icon){
         case MORE: return io.nmd29.wvttsbridge.R.drawable.glyph_more_vertical;
-        case BACK: return 0;
+        case BACK: return io.nmd29.wvttsbridge.R.drawable.glyph_back;
         case PLAY: return io.nmd29.wvttsbridge.R.drawable.glyph_play;
         case PAUSE: return io.nmd29.wvttsbridge.R.drawable.glyph_pause;
         case TRANSLATE: return io.nmd29.wvttsbridge.R.drawable.glyph_translate;

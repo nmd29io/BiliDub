@@ -42,7 +42,7 @@ public final class BrowsePanel {
     private final Activity a;
     private final HomePanel settings;
     private final Consumer<VideoOpenRequest> open;
-    private final TextView title; private final LinearLayout header; private final Button searchIcon; private final LinearLayout searchBar; private final Button gear;
+    private final TextView title; private final LinearLayout header; private final Button searchIcon; private final LinearLayout searchBar; private final Button gear; private final Button libraryBack;
     private final com.google.android.material.bottomnavigation.BottomNavigationView navFrame;
     private final RecentShelf recent;
     private boolean syncingNav;
@@ -50,7 +50,7 @@ public final class BrowsePanel {
     private final String[] labels={"Khám phá","Theo dõi","Thư viện","Cá nhân"};
     private int page=EXPLORE;
     private int bottomInset;
-    public void inset(int px){bottomInset=px;if(following!=null)following.inset(px+dp(56));if(xFollowing!=null)xFollowing.inset(px+dp(56));if(feed!=null)feed.inset(px+dp(56));if(xFeed!=null)xFeed.inset(px+dp(56));if(webFeed!=null)webFeed.inset(px+dp(56));if(history!=null)history.inset(px+dp(56));if(xHistory!=null)xHistory.inset(px+dp(56));settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+px+dp(56));}
+    public void inset(int px){bottomInset=px;if(following!=null)following.inset(px+dp(56));if(xFollowing!=null)xFollowing.inset(px+dp(56));if(feed!=null)feed.inset(px+dp(56));if(xFeed!=null)xFeed.inset(px+dp(56));if(webFeed!=null)webFeed.inset(px+dp(56));if(history!=null)history.inset(px+dp(56));if(xHistory!=null)xHistory.inset(px+dp(56));settings.body.setPadding(dp(16),dp(12),dp(16),dp(18)+px+(page==SETTINGS&&settings.settingsOpen()?0:dp(56)));}
     private boolean active;
     private ExplorePanel feed,xFeed;private PlatformVideoPanel following,xFollowing;private boolean xPlatform;
     private WebSourcePanel webFeed;private boolean webPlatform;
@@ -68,6 +68,7 @@ public final class BrowsePanel {
         view=new LinearLayout(a);view.setOrientation(1);
         view.setBackgroundColor(UiStyle.bg(a));
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(12),0,dp(8),0);
+        libraryBack=icon(PlayerIconButton.BACK,"Quay lại Cá nhân",()->select(SETTINGS));header.addView(libraryBack,new LinearLayout.LayoutParams(dp(44),dp(48)));
         title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{choosePlatform();});
         UiDialogs.quickSwitch(title,delta->{applyPlatform(Math.floorMod(selectedPlatform()+delta,page==EXPLORE||page==SETTINGS?3:2));});
         searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.focus();});searchBar=new LinearLayout(a);searchBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -89,7 +90,7 @@ public final class BrowsePanel {
         view.addView(navFrame,new LinearLayout.LayoutParams(-1,dp(UiStyle.COMPACT_NAV)));
         recent=new RecentShelf(a,open,this::libraryPage);
         LinearLayout personalLibrary=new LinearLayout(a);personalLibrary.setOrientation(LinearLayout.VERTICAL);
-        TextView libraryHeading=new TextView(a);libraryHeading.setText("Thư viện  ›");libraryHeading.setTextSize(19);libraryHeading.setTypeface(null,Typeface.BOLD);libraryHeading.setGravity(Gravity.CENTER_VERTICAL);libraryHeading.setOnClickListener(v->select(HISTORY));personalLibrary.addView(libraryHeading,new LinearLayout.LayoutParams(-1,dp(48)));
+        TextView libraryHeading=new TextView(a);libraryHeading.setText("Thư viện");libraryHeading.setTextSize(19);libraryHeading.setTypeface(null,Typeface.BOLD);libraryHeading.setGravity(Gravity.CENTER_VERTICAL);personalLibrary.addView(libraryHeading,new LinearLayout.LayoutParams(-1,dp(48)));
         personalLibrary.addView(recent.view);settings.addShelf(personalLibrary);settings.onNavigationChanged(this::searchChrome);refreshAppearance();
         style();
     }
@@ -104,15 +105,15 @@ public final class BrowsePanel {
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private Button button(String text,Runnable action){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
     private void style(){
-        gear.setVisibility(page==SETTINGS?View.VISIBLE:View.GONE);
+        gear.setVisibility(page==SETTINGS?View.VISIBLE:View.GONE);libraryBack.setVisibility(page==HISTORY?View.VISIBLE:View.GONE);
         searchBar.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);
-        title.setText((page==EXPLORE||page==SETTINGS)&&webPlatform?"Web ▾":(xPlatform?"X ▾":"Bilibili ▾"));
+        String platform=(page==EXPLORE||page==SETTINGS)&&webPlatform?"Web":xPlatform?"X":"Bilibili";title.setText(page==SETTINGS?"Cá nhân · "+platform+" ▾":page==HISTORY?"Thư viện · "+platform+" ▾":platform+" ▾");
         title.setClickable(true);title.setContentDescription(title.isClickable()?"Chọn nền tảng · "+(page==EXPLORE&&webPlatform?"Web":xPlatform?"X":"Bilibili"):labels[page]);
         syncingNav=true;
         try{navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);}finally{syncingNav=false;}
     }
     private boolean searchOpen(){return page==EXPLORE&&!webPlatform&&(xPlatform?xFeed!=null&&xFeed.searching():feed!=null&&feed.searching());}
-    private void searchChrome(){navFrame.setVisibility(searchOpen()?View.GONE:View.VISIBLE);scrollingHeader.searchMode(searchOpen()||page==SETTINGS&&settings.settingsOpen());if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);}
+    private void searchChrome(){boolean inSettings=page==SETTINGS&&settings.settingsOpen();navFrame.setVisibility(searchOpen()||inSettings?View.GONE:View.VISIBLE);scrollingHeader.searchMode(searchOpen()||inSettings);if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);settings.body.setPadding(dp(16),dp(12),dp(16),dp(18)+bottomInset+(inSettings?0:dp(56)));if(inSettings||page==SETTINGS&&webPlatform)recent.hide();else if(active&&page==SETTINGS)recent.show(xPlatform);}
     private void scrollTop(){
         if(!searchOpen())scrollingHeader.reveal();
         if(page==EXPLORE){if(webPlatform&&webFeed!=null)webFeed.scrollTop();else if(xPlatform&&xFeed!=null)xFeed.scrollTop();else if(!xPlatform&&feed!=null)feed.scrollTop();}
@@ -126,14 +127,14 @@ public final class BrowsePanel {
         UiStyle.transition(content);detach();page=target;rememberNavigation();style();
         if(active)attach();
     }
-    public boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==HISTORY){if(library()!=null&&library().back())return true;select(SETTINGS);return true;}if(page==EXPLORE)return !webPlatform&&(xPlatform?xFeed!=null&&xFeed.back():feed!=null&&feed.back());select(EXPLORE);return true;}
+    public boolean back(){if(page==SETTINGS&&settings.back())return true;if(page==HISTORY){select(SETTINGS);return true;}if(page==EXPLORE)return !webPlatform&&(xPlatform?xFeed!=null&&xFeed.back():feed!=null&&feed.back());select(EXPLORE);return true;}
     public void active(boolean visible){
         if(active==visible)return;active=visible;
         if(visible){attach();}
         else {recent.hide();if(following!=null)following.active(false);if(xFollowing!=null)xFollowing.active(false);if(feed!=null)feed.suspend();if(xFeed!=null)xFeed.suspend();if(webFeed!=null)webFeed.active(false);if(library()!=null)library().active(false);}
     }
     private void attach(){
-        searchChrome();settings.body.setPadding(dp(16),dp(18),dp(16),dp(18)+bottomInset+dp(56));
+        searchChrome();
         if(page==FOLLOWING){
             Consumer<VideoListItem> play=row->open.accept(VideoOpenRequest.open(row.url()));
             if(xPlatform){if(xFollowing==null)xFollowing=new PlatformVideoPanel(a,CatalogMode.Platform.X,CatalogMode.FOLLOWING,play);}
@@ -163,7 +164,7 @@ public final class BrowsePanel {
                 if(!xPlatform&&history==null)history=new LibraryPanel(a,open,false);
                 LibraryPanel current=library();if(current.view.getParent()!=content){content.removeAllViews();content.addView(current.view,new FrameLayout.LayoutParams(-1,-1));}current.inset(bottomInset+dp(56));current.active(true);
             }
-            else {settings.platform(xPlatform,webPlatform);settings.refresh();recent.show(xPlatform);if(settings.view.getParent()!=content){content.removeAllViews();content.addView(settings.view,new FrameLayout.LayoutParams(-1,-1));}}
+            else {settings.platform(xPlatform,webPlatform);settings.refresh();if(settings.root.getParent()!=content){content.removeAllViews();content.addView(settings.root,new FrameLayout.LayoutParams(-1,-1));}}
         }
     }
 

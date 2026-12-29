@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge.catalog;
 
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+import io.nmd29.wvttsbridge.settings.SettingsUi;
 import android.app.Activity;
 import androidx.appcompat.app.AlertDialog;
 import android.os.*;
@@ -27,16 +28,15 @@ public final class BiliAccountActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         ScrollView scroll=new ScrollView(this);LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(20),dp(24),dp(20),dp(24));scroll.addView(body);
-        TextView title=new TextView(this);title.setText("Tài khoản Bilibili");title.setTextSize(24);title.setTypeface(null,android.graphics.Typeface.BOLD);body.addView(title);
+        LinearLayout root=body;SettingsUi.section(root,"Phiên đăng nhập");body=SettingsUi.card(root);
         status=new TextView(this);status.setTextSize(15);status.setPadding(0,dp(12),0,dp(12));body.addView(status);
         qrImage=new ImageView(this);qrImage.setAdjustViewBounds(true);qrImage.setScaleType(ImageView.ScaleType.FIT_CENTER);qrImage.setContentDescription("Mã QR đăng nhập Bilibili");qrImage.setVisibility(View.GONE);
         LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(dp(260),dp(260));q.gravity=Gravity.CENTER_HORIZONTAL;body.addView(qrImage,q);
-        qrButton=button(body,"Đăng nhập QR",this::startQr);
+        SettingsUi.section(root,"Đăng nhập và quản lý");body=SettingsUi.card(root);qrButton=button(body,"Đăng nhập QR",this::startQr);
         manualButton=button(body,"Nhập cookie thủ công",this::manual);
         verifyButton=button(body,"Kiểm tra phiên đăng nhập",this::verifySaved);
         logoutButton=button(body,"Đăng xuất khỏi BiliDub",this::logout);
-        button(body,"Quay lại",this::finish);
-        setContentView(scroll);idle();if(BiliAccountStore.exists(this))verifySaved();
+        SettingsUi.screen(this,scroll,"Tài khoản Bilibili");idle();if(BiliAccountStore.exists(this))verifySaved();
     }
     private Button button(LinearLayout body,String text,Runnable action){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(this));b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());body.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));return b;}
     private void idle(){

@@ -2,6 +2,7 @@ package io.nmd29.wvttsbridge.subtitle_asr;
 
 import androidx.appcompat.app.AlertDialog;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+import io.nmd29.wvttsbridge.settings.SettingsUi;
 import io.nmd29.wvttsbridge.narration.ApiSecret;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.runtime.ModelMemory;
@@ -64,17 +65,18 @@ public final class AsrModelsActivity extends Activity {
     private Button button(String s,Runnable r){Button b=UiStyle.action(this);b.setAllCaps(false);b.setMinHeight(dp(48));b.setText(s);b.setOnClickListener(v->r.run());return b;}
     @Override protected void onCreate(Bundle b){super.onCreate(b);UiStyle.window(this);render("");}
     private void render(String note){
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(16),dp(18),dp(16),dp(16));scroll.addView(body);setContentView(scroll);
-        LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=text("Nhận dạng âm thanh",24);title.setTypeface(null,android.graphics.Typeface.BOLD);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));head.addView(button("Đóng",this::finish));body.addView(head);
-        body.addView(text("Tự nhận dạng khi video không có phụ đề · áp dụng cho video đang phát nếu không có phụ đề",14));
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout screenRoot=SettingsUi.column(this);screenRoot.setPadding(dp(16),dp(12),dp(16),dp(16));scroll.addView(screenRoot);SettingsUi.screen(this,scroll,"Nhận dạng âm thanh");
         AsrConfig config=AsrConfig.read(this);
+        SettingsUi.section(screenRoot,"Nguồn và ngôn ngữ");LinearLayout body=SettingsUi.card(screenRoot);
+        body.addView(text(config.summary(this),15));
         body.addView(button("ASR · "+("api".equals(config.mode)?"API tùy chỉnh":"offline".equals(config.mode)?"Sherpa-ONNX offline":"Tắt"),this::configure));
         body.addView(button("Ngôn ngữ · "+config.languageLabel(),this::chooseLanguage));
-        body.addView(text(config.summary(this),14));
+        body.addView(text("Tự nhận dạng khi video không có phụ đề",13));
+        SettingsUi.section(screenRoot,"Runtime");body=SettingsUi.card(screenRoot);
         boolean runtime=AsrRuntime.installed(this);
         body.addView(button( "Sherpa TTS / ASR / VAD "+AsrRuntime.VERSION+" · "+(runtime?"Đã cài":"Tải riêng (40 MiB)"),()->{if(runtime)UiDialogs.alert(this).setTitle("Runtime đã cài").setMessage("Xóa runtime sẽ dừng cả giọng Piper, ASR offline và VAD. Các model vẫn được giữ lại.").setPositiveButton("Xóa",(d,w)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa runtime");return;}if(!ModelMemory.removeSherpa(this,ok->{if(!isDestroyed())render(ok?"Đã xóa runtime":"Không xóa được runtime");}))render("Dừng video trước khi xóa runtime");}).setNegativeButton("Đóng",null).show();else downloadRuntime();}));
-        android.widget.CompoundButton vad=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(this));vad.setText("VAD · chỉ nhận dạng đoạn có tiếng nói");vad.setChecked(config.vad);body.addView(vad);
+        SettingsUi.section(screenRoot,"VAD và bộ lọc");body=SettingsUi.card(screenRoot);
+        android.widget.CompoundButton vad=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(this));SettingsUi.decorateSwitch(vad);vad.setText("VAD · chỉ nhận dạng đoạn có tiếng nói");vad.setChecked(config.vad);body.addView(vad);
         vad.setOnCheckedChangeListener((v,on)->{TtsChoices.prefs(this).edit().putBoolean("asrVad",on).apply();changed(this);});
         boolean vadInstalled=AsrVad.installed(this);
         body.addView(button("Silero VAD · "+(vadInstalled?"Đã cài":"Tải model (629 KiB)"),()->{
@@ -85,7 +87,7 @@ public final class AsrModelsActivity extends Activity {
         body.addView(text(vadInstalled?(runtime?"VAD dùng khi bật · áp dụng từ video tiếp theo":"Cần cài Sherpa runtime để dùng VAD"):"Chưa tải VAD · nhận dạng như trước, không chặn phát video.",13));
         boolean cedInstalled=AsrClassifier.installed(this);
         android.widget.CompoundButton ced=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(this));
-        ced.setText("CED-mini INT8 · lọc âm thanh phi ngôn ngữ");ced.setChecked(config.classifier);ced.setEnabled(cedInstalled);body.addView(ced);
+        SettingsUi.decorateSwitch(ced);ced.setText("CED-mini INT8 · lọc âm thanh phi ngôn ngữ");ced.setChecked(config.classifier);ced.setEnabled(cedInstalled);body.addView(ced);
         ced.setOnCheckedChangeListener((v,on)->{TtsChoices.prefs(this).edit().putBoolean("asrClassifier",on).apply();changed(this);});
         body.addView(button("CED-mini · "+(cedInstalled?"Đã cài":"Tải model (10 MB)"),()->{
             if(slot.busy())return;
@@ -93,6 +95,7 @@ public final class AsrModelsActivity extends Activity {
             else downloadCed();
         }));
         body.addView(text("Chạy offline bằng cùng Sherpa. Có thể bỏ sót lời nói; tắt bộ lọc nếu cần.",13));
+        SettingsUi.section(screenRoot,"Model nhận dạng");body=SettingsUi.card(screenRoot);
         message=text(note,14);body.addView(message);
         try{
             List<AsrModels.Pack> packs=AsrModels.list(this);File root=AsrModels.root(this);long used=0;int count=0;
@@ -133,7 +136,7 @@ public final class AsrModelsActivity extends Activity {
         model.setSingleLine();model.setHint("Model ASR");model.setText(c.apiModel);box.addView(model);
         key.setSingleLine();key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);key.setHint("API key (để trống nếu không cần)");
         try{if(!c.url.isEmpty())key.setText(ApiSecret.readAsr(this,c.url));}catch(Exception ignored){}box.addView(key);
-        AlertDialog d=UiDialogs.alert(this).setTitle("API nhận dạng").setView(box).setPositiveButton("Lưu và chọn",null).setNegativeButton("Hủy",null).create();d.show();
+        AlertDialog d=UiDialogs.form(this).setTitle("API nhận dạng").setView(box).setPositiveButton("Lưu và chọn",null).setNegativeButton("Hủy",null).create();d.show();
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
             String u=url.getText().toString().trim(),m=model.getText().toString().trim();AsrConfig.endpoint(u);if(!Settings.validModel(m))throw new IllegalArgumentException("Model không hợp lệ");
             ApiSecret.saveAsr(this,u,key.getText().toString().trim());

@@ -72,7 +72,10 @@ public final class AsrSegmentCache {
                         if(window.equals(ref)){already=true;continue;}
                         if(ref.matches("[a-f0-9]{64}")&&existing(directory,legacy,ref).isFile())refs.put(ref);
                     }
-                    if(already&&!upgraded&&prev.has("duration"))return;
+                    if(already&&!upgraded&&prev.has("duration")){
+                        if(System.currentTimeMillis()-row.optLong("at")<1500)io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);
+                        return;
+                    }
                 }
             }
             byte[] bytes=new JSONObject().put("cid",media.cid).put("duration",media.duration).put("windows",refs).toString().getBytes(StandardCharsets.UTF_8);

@@ -20,6 +20,18 @@ public final class UiDialogs {
             @Override public AlertDialog show(){AlertDialog dialog=create();UiStyle.show(owner,dialog);return dialog;}
         };
     }
+    /** Long configuration pages use a full-window native Material form, not a nested sheet. */
+    public static MaterialAlertDialogBuilder form(Activity owner){
+        MaterialAlertDialogBuilder builder=new MaterialAlertDialogBuilder(UiStyle.material(owner)){
+            @Override public AlertDialog create(){
+                AlertDialog dialog=super.create();
+                dialog.setOnShowListener(d->{Window w=dialog.getWindow();if(w!=null){w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(UiStyle.bg(owner)));w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}});
+                return dialog;
+            }
+            @Override public AlertDialog show(){AlertDialog d=create();UiStyle.show(owner,d);return d;}
+        };
+        return builder.setBackgroundInsetStart(0).setBackgroundInsetEnd(0).setBackgroundInsetTop(0).setBackgroundInsetBottom(0);
+    }
     public static boolean show(Activity owner,android.app.Dialog dialog){return UiStyle.show(owner,dialog);}
     public static BottomSheetDialog sheet(Activity owner,String title,View view,CharSequence close){
         BottomSheetDialog dialog=new BottomSheetDialog(UiStyle.material(owner));

@@ -13,9 +13,9 @@ groups={
  'subtitle_asr':'SubtitlePipeline BiliSubtitle TrackInfo SubtitleCache SubtitleFeedChecks SubtitlePrefetch SubtitleStatus AsrAudio AsrConfig AsrHttpDataSource AsrJob AsrModels AsrModelsActivity AsrRangeReader AsrRecognizer AsrRuntime AsrSegmentCache AsrCoverage AsrCacheFiles AsrClassifier AsrVad AsrWindow VadWindow',
  'narration':'CueTranslation NarrationRenderer SpeechSynthesis Playback AdaptiveDubScheduler SpeechSync AudioOutput AndroidTtsFiles CueContext MusicCue SpeechTextRules TextRuleConfig SpeechRuleSettings SpeechTextOptions Softsub ApiModels ApiSecret Settings TranslationOptions TranslationTest TtsChoices TtsPreview ViSpeech VoiceCommit CueMergePolicy',
  'runtime':'RuntimeAccess RuntimeManagerActivity RuntimeModule ModelMemory ResidentModel MpvRuntime MpvRuntimeDownload MpvRuntimePack PiperCatalog PiperConfig PiperLexicons PiperModelDocuments PiperModels PiperModelsActivity PiperNativeDownload PiperNativePack PiperOnnx PiperPhones PiperRetention PiperRuntime SherpaLoader SherpaPiperFiles',
- 'settings':'PreferenceStore AndroidPreferenceStore',
+ 'settings':'PreferenceStore AndroidPreferenceStore SettingsUi',
  'shared':'MediaClock',
- 'infrastructure':'BridgeLog CrashLog SessionTrace SingleFlight NetworkCleanup StvDns HomePanel',
+ 'infrastructure':'BridgeLog CrashLog SessionTrace SingleFlight NetworkCleanup StvDns HomePanel PersonalPanel',
 }
 owners={}
 for group,names in groups.items():

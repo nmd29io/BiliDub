@@ -597,7 +597,7 @@ assert 'extends RecyclerView' in stream and 'getBindingAdapterPosition()' in str
 assert 'scrollToPositionWithOffset' in stream and 'isComputingLayout()' in stream
 for name in ('PlatformVideoPanel','HistoryPanel','CommunityPanel'):
     assert 'new StreamList(' in (java/(name+'.java')).read_text()
-assert 'showSettings()' in general and 'dashboard.addView(shelf)' in general
+assert 'showSettings()' in general and 'personal.setLibrary(shelf)' in general and 'view.addView(shelf)' in (java/'PersonalPanel.java').read_text()
 assert 'new Slider(' in general and 'new MaterialSwitch(' in general
 assert 'setTitle("Nền tảng").setSingleChoiceItems' in browse and 'UiStyle.transition(content)' in browse
 assert 'transcriptHeader.addView(toggle,k' in overlay and 'transcriptLayers[k]=!transcriptLayers[k]' in overlay
@@ -782,3 +782,10 @@ assert 'c.drawArc(bounds,-90' in icons and 'PlayerIconButton.MORE' in history
 assert 'new ThumbnailStatus(host)' in videoRows and 'new ThumbnailStatus(host)' in shelf
 assert 'media.preview()||epoch!=generation' in vad_cache and 'AsrCoverage.percent(bounds,duration)' in vad_cache
 print('PASS consistent thumbnail overlay and independent ASR duration progress')
+
+# Settings route is independent of catalogue browsing and uses a fixed toolbar.
+assert 'settings.root.getParent()!=content' in browse and 'searchOpen()||inSettings?View.GONE:View.VISIBLE' in browse
+assert 'SettingsUi.toolbar(a,"Cài đặt",this::back)' in general and 'filterSettings(s.toString())' in general
+assert 'SettingsUi.screen(this,scroll' in (java/'AsrModelsActivity.java').read_text() and 'SettingsUi.screen(this,scroll' in (java/'RuntimeManagerActivity.java').read_text()
+assert 'public static MaterialAlertDialogBuilder form(Activity owner)' in dialogs
+print('PASS personal/settings split, fixed headers, real search and native subpages')

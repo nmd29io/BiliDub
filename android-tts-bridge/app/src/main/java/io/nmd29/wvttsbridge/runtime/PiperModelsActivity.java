@@ -2,6 +2,7 @@ package io.nmd29.wvttsbridge.runtime;
 
 import androidx.appcompat.app.AlertDialog;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+import io.nmd29.wvttsbridge.settings.SettingsUi;
 import io.nmd29.wvttsbridge.narration.AudioOutput;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.history_storage.DiskCache;
@@ -49,15 +50,14 @@ public final class PiperModelsActivity extends Activity {
     private Button button(String title,Runnable fn){Button b=UiStyle.action(this);b.setAllCaps(false);b.setMinHeight(dp(48));b.setText(title);b.setOnClickListener(v->fn.run());return b;}
     private TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);return t;}
     private void render(){
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(16),dp(16),dp(16));scroll.addView(body);setContentView(scroll);
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView h=text("Model Piper",24);h.setTypeface(null,android.graphics.Typeface.BOLD);header.addView(h,new LinearLayout.LayoutParams(0,-2,1));header.addView(button("Đóng",this::finish));body.addView(header);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(16),dp(16),dp(16));scroll.addView(body);SettingsUi.screen(this,scroll,"Model Piper");
         body.addView(text("Model offline · ONNX + JSON gốc",14));
         if(!nativeMode()){body.addView(text("Tải model ở đây. Cài Sherpa và dữ liệu eSpeak để dùng trực tiếp trong BiliDub, hoặc nhập vào Piper riêng.",14));body.addView(button("Cài Piper Runtime",()->startActivity(RuntimeManagerActivity.piperIntent(this))));body.addView(button("Mở Piper · nhập model",this::openPiper));}
-        LinearLayout sources=new LinearLayout(this);
+        SettingsUi.section(body,"Kho giọng");LinearLayout sources=new LinearLayout(this);
         sources.addView(button("PiperHub",()->catalog(PiperCatalog.HUB)),new LinearLayout.LayoutParams(0,-2,1));
         sources.addView(button("NghiTTS",()->catalog(PiperCatalog.NGHI)),new LinearLayout.LayoutParams(0,-2,1));
         body.addView(sources);
+        SettingsUi.section(body,"Nhập model");
         modelButton=button("Chọn model ONNX",()->pick(MODEL));configButton=button("Chọn config JSON",()->pick(CONFIG));importButton=button(nativeMode()?"Nhập và sử dụng":"Nhập model vào kho",this::install);
         body.addView(modelButton);body.addView(configButton);body.addView(importButton);
         lexiconButton=button(PiperRuntime.lexiconsInstalled(this)?"Từ điển bổ sung · đã cài":"Nhập từ điển Nga / Faroe / Pashto (.zip)",()->{if(!importing)pick(LEXICONS);});if(nativeMode())body.addView(lexiconButton);
@@ -68,12 +68,11 @@ public final class PiperModelsActivity extends Activity {
         body.addView(text(list.size()+" model · "+(total/1048576)+" MB",14));
         if(list.isEmpty())body.addView(text("Chưa có model. Chọn kho giọng ở trên hoặc nhập file.",14));
         for(PiperModels.Model model:list){
-            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout card=SettingsUi.card(body);LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
             boolean chosen=PiperModels.ENGINE.equals(TtsChoices.prefs(this).getString("ttsEngine",""))&&model.id.equals(TtsChoices.prefs(this).getString("ttsVoice",""));
             boolean interrupted=new File(model.model.getParentFile(),".sherpa-probe").isFile();
             TextView label=text((chosen?"✓  ":"")+model.display()+(interrupted?" · Nghe thử để tiếp tục chuyển giọng":""),16);label.setPadding(0,dp(12),0,dp(12));row.addView(label,new LinearLayout.LayoutParams(0,-2,1));label.setOnClickListener(v->{if(!importing)chooseModel(model);});
-            row.addView(button("⋮",()->modelActions(model)));body.addView(row);
-            View line=new View(this);line.setBackgroundColor(0x33777777);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+            row.addView(button("⋮",()->modelActions(model)));card.addView(row);
         }
         addCachedSamples();
     }
