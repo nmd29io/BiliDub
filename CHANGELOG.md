@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.34 · Build 174 (review)
+- Native Java NghiTTS-inspired Vietnamese normalizer and pinned Apache-2.0 dictionary/acronyms, with pronunciation fallback for unknown English words. Applies to the three shared Piper speech paths.
+- Expand numbers, dates, times, units, fractions, ranges, currency, percentages, phones and ordinals; protect URLs, IDs, accented words and invalid dates/times. Existing runtime, data, signing and effective-text audio cache keys retained.
+
 ## 0.13.33 · Build 173 (review)
 - Apply the same Vietnamese speech normalization to playback, editable TTS preview and model preview, preserving existing cache namespaces and keys for unchanged effective text.
 - Normalize explicit VND amounts, multiplication and standalone sample symbols; extend mixed-language phonemizer regression coverage. English pronunciation quality still requires model/device verification.

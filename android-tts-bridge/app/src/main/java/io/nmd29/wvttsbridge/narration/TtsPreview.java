@@ -60,10 +60,10 @@ public final class TtsPreview implements AutoCloseable {
     }
     private byte[] previewPiper(String voice,int speaker,String text)throws Exception{
         PiperModels.Model model=PiperModels.selected(app);if(!model.id.equals(voice))throw new IOException("Giọng Piper đã thay đổi");
-        text=PiperRuntime.spoken(model,text);
+        PiperRuntime piper=PiperRuntime.get(app);text=piper.spoken(model,text);
         String key=CueContext.hash("piper-pcm16-v1",model.id,String.valueOf(speaker),text);DiskCache disk=DiskCache.get(app);byte[] hit=disk.audio(key);
         if(hit!=null)return hit;
-        byte[] wav=PiperRuntime.get(app).synthesizePrepared(model,text,speaker);if(!Thread.currentThread().isInterrupted())disk.audio(key,wav);return wav;
+        byte[] wav=piper.synthesizePrepared(model,text,speaker);if(!Thread.currentThread().isInterrupted())disk.audio(key,wav);return wav;
     }
     private byte[] previewAndroid(String pkg,String voice,String text)throws Exception{
         CountDownLatch init=new CountDownLatch(1);AtomicInteger state=new AtomicInteger(TextToSpeech.ERROR);

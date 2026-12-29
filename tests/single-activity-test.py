@@ -826,9 +826,21 @@ assert 'synthesizePrepared(model,text,speaker)' in tts_preview and 'synthesizeTo
 assert 'ticket!=generation' in tts_preview and 'output.hasCue(-1)' in tts_preview and 'state(State.IDLE)' in tts_preview
 print('PASS editable TTS samples, exact-text cache identity and stop/restart lifecycle wiring')
 
-assert tts_preview.index("text=PiperRuntime.spoken(model,text)") < tts_preview.index('CueContext.hash("piper-pcm16-v1"')
+assert tts_preview.index("text=piper.spoken(model,text)") < tts_preview.index('CueContext.hash("piper-pcm16-v1"')
 assert "synthesizePrepared(model,spoken(model,text),speaker)" in piper
 synthesis=(java/"SpeechSynthesis.java").read_text()
-assert synthesis.index("text=PiperRuntime.spoken(model,text)") < synthesis.index('CueContext.hash("sherpa-piper-v1"')
+assert synthesis.index("text=piper.spoken(model,text)") < synthesis.index('CueContext.hash("sherpa-piper-v1"')
 assert "piper.synthesizePrepared(model,text,speaker)" in synthesis
 print("PASS Piper normalization shared by preview, model test and playback; cache uses prepared text")
+
+assert 'ViSpeech.normalize(text,speechLexicon())' in piper and 'NghiLexicon.load(words,acronyms)' in piper
+assert 'getAssets().open("nghitts/non-vietnamese-words.csv")' in piper
+assert (root/'android-tts-bridge/app/src/main/assets/nghitts/LICENSE.txt').is_file()
+print("PASS native offline NghiTTS wiring and source license")
+
+if len(sys.argv)>1:
+    with zipfile.ZipFile(sys.argv[1]) as apk:
+        for filename in ("non-vietnamese-words.csv","acronyms.csv","LICENSE.txt","NOTICE.txt"):
+            asset="assets/nghitts/"+filename
+            assert apk.read(asset)==(app/"src/main"/asset).read_bytes(),asset
+    print("PASS exact packaged NghiTTS dictionaries and attribution")

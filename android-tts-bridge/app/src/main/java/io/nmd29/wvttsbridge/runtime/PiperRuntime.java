@@ -7,6 +7,7 @@ import io.nmd29.wvttsbridge.playback.PlaybackService;
 import io.nmd29.wvttsbridge.SherpaLoader;
 import io.nmd29.wvttsbridge.narration.TtsChoices;
 import io.nmd29.wvttsbridge.narration.ViSpeech;
+import io.nmd29.wvttsbridge.narration.NghiLexicon;
 import android.content.Context;
 import com.k2fsa.sherpa.onnx.*;
 import java.io.*;
@@ -24,9 +25,18 @@ public final class PiperRuntime {
     private PiperRuntime(Context context){this.context=context.getApplicationContext();}
     public static synchronized PiperRuntime get(Context c){if(shared==null)shared=new PiperRuntime(c);return shared;}
     public static boolean available(Context c){return AsrRuntime.installed(c)&&PiperNativePack.available(c);}
-    public static String spoken(PiperModels.Model model,String text){
+    private volatile NghiLexicon speechLexicon;
+    private synchronized NghiLexicon speechLexicon()throws IOException{
+        if(speechLexicon==null){
+            try(InputStream words=context.getAssets().open("nghitts/non-vietnamese-words.csv");InputStream acronyms=context.getAssets().open("nghitts/acronyms.csv")){
+                speechLexicon=NghiLexicon.load(words,acronyms);
+            }
+        }
+        return speechLexicon;
+    }
+    public String spoken(PiperModels.Model model,String text)throws IOException{
         String lang=model.info.phonemeVoice.isEmpty()?model.info.language:model.info.phonemeVoice;
-        return lang.startsWith("vi")?ViSpeech.normalize(text):text;
+        return lang.startsWith("vi")?ViSpeech.normalize(text,speechLexicon()):text;
     }
     static void deleteDownloaded(Context c)throws Exception{
         if(PlaybackService.currentMedia()!=null)throw new IOException("Đóng video trước khi xóa Piper runtime");

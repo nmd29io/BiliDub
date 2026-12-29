@@ -414,6 +414,7 @@ runtime/PiperNativePack.java -> io.nmd29.wvttsbridge.narration.VoiceCommit
 runtime/PiperRuntime.java -> io.nmd29.wvttsbridge.PiperPhones
 runtime/PiperRuntime.java -> io.nmd29.wvttsbridge.SherpaLoader
 runtime/PiperRuntime.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
+runtime/PiperRuntime.java -> io.nmd29.wvttsbridge.narration.NghiLexicon
 runtime/PiperRuntime.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 runtime/PiperRuntime.java -> io.nmd29.wvttsbridge.narration.ViSpeech
 runtime/PiperRuntime.java -> io.nmd29.wvttsbridge.playback.PlaybackService

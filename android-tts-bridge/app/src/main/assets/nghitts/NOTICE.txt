@@ -1,0 +1,4 @@
+NghiTTS (https://github.com/nghimestudio/nghitts), commit 46d160da32041f7e176607203b958069265df7da.
+Licensed under Apache License 2.0 (LICENSE.txt).
+CSV files copied unchanged. Java normalization and transliteration adapted for BiliDub; URL/identifier protections, validation, lookup and cache integration differ from upstream.
+Source: src/utils/{text-cleaner,vietnamese-processor,transliterator,vietnamese-detector}.js.

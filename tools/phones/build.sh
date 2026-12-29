@@ -49,5 +49,5 @@ cp "$work/host-phones/libbilidub_g2p.so" "$cache/host.so"
 fi
 java_src="$tools/../../android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge"
 python3 "$tools/check-data.py" "$work" "$java_src/runtime/PiperNativeDownload.java"
-javac -d "$work/host-phones" "$java_src/PiperPhones.java" "$java_src/narration/ViSpeech.java" "$tools/../../tests/PiperPhonesTest.java"
-java -Djava.library.path="$work/host-phones" -cp "$work/host-phones" io.nmd29.wvttsbridge.PiperPhonesTest "$work/assets/espeak-ng-data"
+javac -d "$work/host-phones" "$java_src/PiperPhones.java" "$java_src/narration/ViSpeech.java" "$java_src/narration/NghiLexicon.java" "$java_src/narration/NghiTransliterator.java" "$tools/../../tests/PiperPhonesTest.java"
+java -Djava.library.path="$work/host-phones" -cp "$work/host-phones" io.nmd29.wvttsbridge.PiperPhonesTest "$work/assets/espeak-ng-data" "$tools/../../android-tts-bridge/app/src/main/assets/nghitts"
