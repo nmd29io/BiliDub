@@ -20,6 +20,50 @@ class BiliSourceTest {
      .put("quality",32).put("durl",new JSONArray().put(new JSONObject().put("length",Math.round(seconds*1000))
      .put("url","https://test.bilivideo.com/video.mp4"))));
  }
+ static void segmentedTimeline()throws Exception{
+   BiliSource.Video selected=new BiliSource.Video("BV1hLUhzVEgE",2);
+   JSONArray pages=new JSONArray().put(part(1,456,200)).put(part(2,789,21675));
+   for(int mode=0;mode<5;mode++){
+     final int scenario=mode;int[] plays={0},views={0};
+     JSONArray pieces=new JSONArray();
+     // 13 full pieces plus a short tail: 6h01m15s in total, not 1664.99s.
+     for(int n=14;n>=1;n--){
+       long ms=n==14?30130:1664990;
+       if(scenario==1&&n==14)ms=100;
+       JSONObject item=new JSONObject().put("order",scenario==2&&n==14?13:n).put("length",ms)
+         .put("url","https://test.bilivideo.com/s"+n+".mp4?sig=a,b;c");
+       if(scenario==3&&n==14)item.remove("length");
+       pieces.put(item);
+     }
+     JSONObject body;
+     try{
+       body=BiliSource.resolveVideoMedia(selected,(u,max)->{
+         if(u.encodedPath().endsWith("/view")){views[0]++;return view(pages);}
+         ok(u.encodedPath().endsWith("/playurl"),"segmented response must not fetch pagelist");
+         plays[0]++;ok(plays[0]==1,"segmented response must never request again");
+         JSONObject result=new JSONObject().put("cid",scenario==4?999:789).put("quality",32)
+           .put("timelength",1664990).put("dash",new JSONObject().put("duration",1665)).put("durl",pieces);
+         return new JSONObject().put("code",0).put("data",result);
+       },x->{},32);
+     }catch(java.io.IOException expected){ok(scenario!=0,"valid full segmented timeline: "+expected);ok(plays[0]==1&&views[0]==1,"invalid segments rejected without recovery");continue;}
+     ok(scenario==0,"invalid segments/identity must be rejected");
+     JSONObject stream=body.getJSONObject("media");
+     NativeMedia media=new NativeMedia("test",body.getString("route"),body.getJSONObject("metadata"),stream);
+     ok(media.duration==21675&&media.segments.size()==14,"retain verified full CID and segments");
+     double total=0;StringBuilder edl=new StringBuilder("edl://");
+     for(int i=0;i<media.segments.size();i++){
+       NativeMedia.Segment segment=media.segments.get(i);String url="https://test.bilivideo.com/s"+(i+1)+".mp4?sig=a,b;c";
+       ok(url.equals(segment.url),"explicit segment order and signed URL");
+       total+=segment.duration;if(i>0)edl.append(';');
+       edl.append('%').append(url.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).append('%').append(url).append(",0,").append(i==13?"30.13":"1664.99");
+     }
+     ok(Math.abs(total-21675)<.001&&media.video.equals(edl.toString()),"MPV EDL explicit duration and global timeline");
+     io.nmd29.wvttsbridge.playback.StreamQuality quality=new io.nmd29.wvttsbridge.playback.StreamQuality(stream);
+     ok(quality.video.equals(media.video)&&quality.segments.size()==14,"quality switch preserves EDL");
+     try{BiliSource.playRecovery((u,max)->{throw new AssertionError("segmented MPV mismatch must not request");},"BV1hLUhzVEgE","123","789",32,21675,x->{},quality,false);throw new AssertionError("must refuse retry");}catch(java.io.IOException expected){}
+     ok(views[0]==1&&plays[0]==1,"one initial request");
+   }
+ }
  static void timelineRecovery()throws Exception{
    BiliSource.Video selected=new BiliSource.Video("BV1hLUhzVEgE",2);
    JSONArray initial=new JSONArray().put(part(1,456,200)).put(part(2,789,21675));
@@ -103,6 +147,7 @@ class BiliSourceTest {
  }
  public static void main(String[] args)throws Exception{
    timelineRecovery();
+   segmentedTimeline();
    String base="https://test.bilivideo.com/";
    io.nmd29.wvttsbridge.playback.StreamQuality failed=new io.nmd29.wvttsbridge.playback.StreamQuality(
        new JSONObject().put("video",base+"v").put("audio",base+"a").put("codec","avc1").put("qn",16));

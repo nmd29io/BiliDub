@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.28 · Build 168 (review)
+- Transcript sync follows visible cue geometry regardless of follow/pause state; text-only action restores the current cue.
+- Multi-DURL ordered segment lengths form the verified full CID timeline, including explicit MPV EDL durations; no timeline-triggered source re-request for segmented responses.
+- Add regression tests for the 6h01m15s fixture and previous UI fixes.
+
 ## 0.13.27 · Build 167 (review)
 - Real pack-specific disabled glyphs, official Material Pinyin icon, title translation state without a generated slash.
 - Visual appearance and player layout editors; JSON reserved for import/export.

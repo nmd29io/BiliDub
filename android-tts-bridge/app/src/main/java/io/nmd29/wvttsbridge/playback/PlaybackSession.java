@@ -573,6 +573,8 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         openMpv();if(!loadStartup(selected))fail("MPV · không mở được nguồn");
     }
     private boolean retryTimeline(){
+        // MPV has the complete EDL; re-requesting a segmented source cannot fix its timeline.
+        if(!selected.segments.isEmpty())return false;
         boolean pgc=media.route.startsWith("/bangumi/");
         if(progressiveTried||timelineRetried&&(pgc||selected.audio.isEmpty())||media.isWeb||media.isX||started||startupExpired()||accessDenied())return false;
         final StreamQuality rejected=selected;

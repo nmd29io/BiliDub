@@ -104,6 +104,7 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
         String mid=metadata.optString("ownerMid");ownerMid=mid.matches("[1-9][0-9]{0,19}")?mid:"";
         portraitVideo=metadata.optBoolean("portraitVideo",false);views=metadata.optLong("views",-1);published=metadata.optLong("published");
         segments=isWeb||isX?java.util.Collections.emptyList():segments(stream);
+        if(!segments.isEmpty()){double total=0;for(Segment part:segments)total+=part.duration;if(!matches(total))throw new IllegalArgumentException("DURL timeline mismatch");}
         video=isWeb?webCdn(stream.getString("video")):isX?xCdn(stream.getString("video")):videoStream(stream);
         webReferrer=isWeb?WebStreamResolver.checkedReferrer(stream.optString("webReferrer","")):"";
         if(isWeb&&!cid.equals(CueContext.hash("web-stream-v1",video)))throw new IllegalArgumentException("Web stream identity mismatch");
@@ -134,7 +135,7 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
         StringBuilder edl=new StringBuilder("edl://");
         for(Segment part:parts){
             if(edl.length()>6)edl.append(';');
-            edl.append('%').append(part.url.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).append('%').append(part.url);
+            edl.append('%').append(part.url.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).append('%').append(part.url).append(",0,").append(java.math.BigDecimal.valueOf(part.duration).stripTrailingZeros().toPlainString());
         }
         return edl.toString();
     }

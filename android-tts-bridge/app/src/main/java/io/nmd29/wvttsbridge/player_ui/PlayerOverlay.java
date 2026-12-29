@@ -146,25 +146,43 @@ public final class PlayerOverlay {
     private void setFollow(boolean enabled){
         follow=enabled;lastActive=-2;if(follow)updateTranscript();updateSyncButton();
     }
+    private boolean hasActiveTranscriptCue(){
+        return latestFrame!=null&&latestFrame.active>=0&&(latestFrame.cueCount<0||latestFrame.active<latestFrame.cueCount);
+    }
     private int activeTranscriptOffset(){
-        if(latestFrame==null||linesAdapter==null||latestFrame.active<0||!transcriptQuery().isEmpty())return -1;
-        int active=latestFrame.active,offset=active+(linesAdapter.asrIndex>=0&&active>=linesAdapter.asrIndex?1:0);
-        return offset<linesAdapter.items.size()&&linesAdapter.items.get(offset).index==active?offset:-1;
+        if(!hasActiveTranscriptCue()||linesAdapter==null)return -1;
+        int active=latestFrame.active;
+        // Unfiltered entries have cue indices as positions, except the temporary ASR marker.
+        if(transcriptQuery().isEmpty()){
+            int offset=active+(linesAdapter.asrIndex>=0&&active>=linesAdapter.asrIndex?1:0);
+            return offset<linesAdapter.items.size()&&linesAdapter.items.get(offset).index==active?offset:-1;
+        }
+        // Filtered rows retain original cue indices, not their adapter positions.
+        int lo=0,hi=linesAdapter.items.size();
+        while(lo<hi){int mid=(lo+hi)/2;if(linesAdapter.items.get(mid).index<active)lo=mid+1;else hi=mid;}
+        return lo<linesAdapter.items.size()&&linesAdapter.items.get(lo).index==active?lo:-1;
     }
     private void updateSyncButton(){
         if(transcriptSync==null||linesList==null)return;
         int offset=activeTranscriptOffset(),first=linesList.getFirstVisiblePosition();
-        View child=offset>=first?linesList.getChildAt(offset-first):null;
-        boolean visible=child!=null&&child.getBottom()>linesList.getPaddingTop()&&child.getTop()<linesList.getHeight()-linesList.getPaddingBottom();
-        boolean show=transcriptActive()&&transcriptSelection==null&&!transcriptTouch&&!follow&&offset>=0&&!visible;
+        View child=offset>=first&&offset-first<linesList.getChildCount()?linesList.getChildAt(offset-first):null;
+        android.graphics.Rect visibleRect=new android.graphics.Rect();
+        boolean visible=child!=null&&child.getLocalVisibleRect(visibleRect)&&visibleRect.height()>0;
+        boolean hasCue=hasActiveTranscriptCue()&&(offset>=0||!transcriptQuery().isEmpty());
+        boolean show=PlayerUiState.showTranscriptSync(transcriptActive()&&linesList.isShown(),transcriptSelection!=null,hasCue,visible);
         if(show==syncShown)return;syncShown=show;NativeMotion.fade(transcriptSync,show,false,io.nmd29.wvttsbridge.shell.UiAppearance.fadeMs(host));
     }
     private void syncTranscript(){
-        int offset=activeTranscriptOffset();if(offset<0)return;
-        follow=true;lastActive=-2;updateSyncButton();
+        if(!hasActiveTranscriptCue())return;
+        follow=true;lastActive=-2;
+        if(!transcriptQuery().isEmpty()){
+            // Restore the complete transcript, then scroll after the new adapter projection.
+            search.setText("");search.clearFocus();updateTranscript();return;
+        }
+        int offset=activeTranscriptOffset();if(offset<0){updateTranscript();return;}
         int y=Math.max(0,linesList.getHeight()/3);
         if(NativeMotion.enabled())linesList.smoothScrollToPositionFromTop(offset,y,300);else linesList.setSelectionFromTop(offset,y);
-        lastActive=latestFrame.active;
+        lastActive=latestFrame.active;linesList.post(this::updateSyncButton);
     }
     private boolean mini,transcriptShown=true,follow=true,portraitFullscreen,portraitCompact;
     private boolean preferPortraitFullscreen;
@@ -1340,7 +1358,7 @@ public final class PlayerOverlay {
         transcriptSync=new com.google.android.material.button.MaterialButton(UiStyle.material(host));transcriptSync.setText("Đồng bộ với video");transcriptSync.setAllCaps(false);transcriptSync.setTextSize(14);transcriptSync.setBackgroundTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));transcriptSync.setTextColor(io.nmd29.wvttsbridge.shell.UiAppearance.onPrimary(host));transcriptSync.setContentDescription("Đồng bộ với câu đang phát");transcriptSync.setOnClickListener(v->syncTranscript());transcriptSync.setVisibility(View.GONE);syncShown=false;
         FrameLayout.LayoutParams syncLp=new FrameLayout.LayoutParams(-2,dp(48),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);syncLp.bottomMargin=dp(12);transcriptViewport.addView(transcriptSync,syncLp);
         transcriptBody.addView(transcriptViewport,new LinearLayout.LayoutParams(-1,0,1));
-        linesList.setNestedScrollingEnabled(true);
+        linesList.setNestedScrollingEnabled(true);linesList.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->updateSyncButton());
         linesList.setOnScrollListener(new AbsListView.OnScrollListener(){
             public void onScroll(AbsListView v,int first,int count,int total){updateSyncButton();}
             public void onScrollStateChanged(AbsListView v,int state){
@@ -1538,7 +1556,7 @@ public final class PlayerOverlay {
         text.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){
             public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){
                 if(!transcriptActive())return false;
-                transcriptSelection=mode;if(sheet!=null)sheet.setSelectionActive(true);
+                transcriptSelection=mode;updateSyncButton();if(sheet!=null)sheet.setSelectionActive(true);
                 menu.add(0,101,0,"Thay thế").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);menu.add(0,102,1,"Bỏ đọc").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);menu.add(0,103,2,"Hủy quy tắc");menu.add(0,104,3,"Tra từ");return true;
             }
             public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){return false;}
@@ -1644,16 +1662,16 @@ public final class PlayerOverlay {
             session.transcript(query,rows->{
                 transcriptPending=false;
                 if(!transcriptActive()||!query.equals(transcriptQuery())||transcriptSelection!=null||transcriptTouch)return;
-                linesAdapter.actual=rows;linesAdapter.project();lastRevision=rev;lastActive=-2;updateTranscript();linesAdapter.notifyDataSetChanged();
+                linesAdapter.actual=rows;linesAdapter.project();lastRevision=rev;lastActive=-2;linesAdapter.notifyDataSetChanged();updateTranscript();linesList.post(this::updateSyncButton);
             });
         }
         if(active!=lastActive){
             linesAdapter.current=active;
             for(int i=0;i<linesList.getChildCount();i++){int row=linesList.getFirstVisiblePosition()+i;if(row>=0&&row<linesAdapter.items.size())linesList.getChildAt(i).setBackground(active>=0&&linesAdapter.items.get(row).index==active?UiStyle.rounded(host,UiStyle.surface(host),14):null);}
             if(active>=0&&follow&&transcriptQuery().isEmpty()){
-                int offset=active+(linesAdapter.asrIndex>=0&&active>=linesAdapter.asrIndex?1:0); // transient ASR row is not a cue
-                if(offset<linesAdapter.items.size()){int middle=(linesList.getFirstVisiblePosition()+linesList.getLastVisiblePosition())/2;
-                    if(Math.abs(offset-middle)>1){
+                int offset=activeTranscriptOffset(); // transient ASR row is not a cue
+                if(offset>=0&&offset<linesAdapter.items.size()){int middle=(linesList.getFirstVisiblePosition()+linesList.getLastVisiblePosition())/2;
+                    if(offset<linesList.getFirstVisiblePosition()||offset>linesList.getLastVisiblePosition()||Math.abs(offset-middle)>1){
                         int y=Math.max(0,linesList.getHeight()/3);
                         if(NativeMotion.enabled()&&linesList.getChildCount()>0&&Math.abs(offset-middle)<24)
                             linesList.smoothScrollToPositionFromTop(offset,y,300);

@@ -317,7 +317,7 @@ assert 'fullscreenPanelTouch()' in overlay and 'transcript.setTranslationY(offse
 assert 'lockHold();mode[0]=10' in overlay and 'if(!holdLocked||action==MotionEvent.ACTION_CANCEL)endHold()' in overlay
 assert 'setCustomSelectionActionModeCallback' in overlay and 'markAt(text,a)' in overlay
 assert 'onDestroyActionMode' in popup and 'editMarked' in popup and 'setSelectionActive(true)' in popup
-assert 'PlayerIconButton.FOLLOW' not in overlay and 'syncTranscript()' in overlay and 'offset>=0&&!visible' in overlay and 'Switch followBox' not in overlay
+assert 'PlayerIconButton.FOLLOW' not in overlay and 'syncTranscript()' in overlay and 'PlayerUiState.showTranscriptSync(' in overlay and 'Switch followBox' not in overlay
 community=(java/'CommunityPanel.java').read_text()
 assert 'community-comment-v1' in community and 'translationAllowed.getAsBoolean()' in community
 assert 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
@@ -716,3 +716,21 @@ assert 'social.compact(avatar,share,media.likes())' in overlay
 assert 'playback.translatingRange(),playback.rowCount(id)' in session
 assert 'cueCountText(f)' in overlay and 'countText(media.replies())' in overlay
 print('PASS build 160 subtitle source sentinel, manual ASR, compact details and actual counts')
+
+# Build 168: preserve build 166/167 UI contract and complete DURL timeline.
+appearance=(java/'UiAppearance.java').read_text()
+icons=(java/'PlayerIconButton.java').read_text()
+native=(java/'NativeMedia.java').read_text()
+source=(java/'BiliSource.java').read_text()
+assert 'PlayerUiState.showTranscriptSync(' in overlay and '&&!follow&&offset' not in overlay
+assert 'child.getLocalVisibleRect(visibleRect)' in overlay and 'linesList.addOnLayoutChangeListener' in overlay
+assert 'transcriptSync.setText("Đồng bộ với video")' in overlay and 'transcriptSync.setIcon(' not in overlay
+assert 'follow=true;lastActive=-2;' in overlay and 'linesList.smoothScrollToPositionFromTop(offset,y,300)' in overlay
+assert 'if(!selected.segments.isEmpty())return false;' in (java/'PlaybackSession.java').read_text()
+assert 'if(multiDurl(result))throw' in source and 'orderedDurl(durl)' in source
+assert '.append(",0,").append(java.math.BigDecimal.valueOf(part.duration)' in native
+assert 'UiAppearance.drawable(getContext(),key,crossed)' in icons and 'if(crossed){paint.setStyle' not in icons
+assert 'id.equals("pinyin")?"icon":"text"' in appearance
+assert 'Tùy chỉnh icon, chữ và chuyển động' in appearance and 'Tùy chỉnh từng icon / chữ / animation (JSON)' not in appearance
+assert 'settings.platform(xPlatform,webPlatform)' in (java/'BrowsePanel.java').read_text()
+print('PASS build 168 transcript visibility, no segmented re-request, explicit EDL and retained appearance/platform fixes')
