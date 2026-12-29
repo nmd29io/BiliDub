@@ -818,7 +818,7 @@ assert 'UiDialogs.sheet(a,"Gộp câu TTS · Tùy chỉnh"' in general and 'UiDi
 print('PASS shared settings geometry and compact history/merge controls')
 assert 'PREVIEW_LABELS={"Tiếng Việt","Tiếng Anh","Ký tự đặc biệt","Văn bản hỗn hợp"}' in general
 assert 'previewIcon.appearanceId("tts")' in general and 'previewIcon.busy(synthesizing)' in general and 'play.accept(previewText())' in general
-assert 'voicePreview.onState(state->home.previewState(' in main and 'if(voicePreview.active()){stopVoicePreview()' in main
+assert 'voicePreview.onState(previewState->home.previewState(' in main and 'if(voicePreview.active()){stopVoicePreview()' in main
 assert 'host.runVoicePreview(text,this::previewMessage)' in overlay
 assert 'previewPiper(voice,speaker,text):previewAndroid(pkg,voice,text)' in tts_preview
 assert 'String.valueOf(speaker),text)' in tts_preview and 'cacheKey(t,pkg,voice,"vi-VN",text)' in tts_preview

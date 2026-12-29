@@ -115,7 +115,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         mediaOpen=new AndroidMediaOpenAccess(this);
         voicePreview=new TtsPreview(this);
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home),this::togglePreview);
-        voicePreview.onState(state->home.previewState(state!=TtsPreview.State.IDLE,state==TtsPreview.State.SYNTHESIZING));
+        voicePreview.onState(previewState->home.previewState(previewState!=TtsPreview.State.IDLE,previewState==TtsPreview.State.SYNTHESIZING));
         browse=new BrowsePanel(this,home,this::openLink);browse.onChromeChanged(()->{if(player!=null)player.onBrowseChromeChanged();});root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
         root.post(()->ModelMemory.startup(getApplicationContext()));
         String retained=playerSessions.retainedId();
