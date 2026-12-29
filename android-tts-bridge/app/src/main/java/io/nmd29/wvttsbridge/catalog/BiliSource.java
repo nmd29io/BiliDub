@@ -449,6 +449,15 @@ public final class BiliSource implements AutoCloseable {
         }
         progress.accept(String.format(Locale.ROOT,"Timeline API · CID %.2fs · playurl %s · DASH %s · DURL %s",expected,timelineValue(play),timelineValue(dashSeconds),timelineValue(segment)));
         if(result.has("timelength")&&(!Double.isFinite(play)||play<=0))throw new IOException("Thời lượng playurl không hợp lệ");
+        // A single progressive URL may advertise a piece length even though playurl
+        // reports the complete CID. Let MPV inspect the actual container before
+        // declaring a mismatch; never weaken the independent playurl/CID check.
+        if(dash==null&&durl!=null&&durl.length()==1&&Double.isFinite(play)&&play>0
+                &&Double.isFinite(expected)&&expected>0&&Math.abs(play-expected)<=3
+                &&Double.isFinite(segment)&&Math.abs(segment-expected)>3){
+            progress.accept("Timeline DURL đơn · metadata đoạn lệch · kiểm tra thời lượng thực tế bằng MPV");
+            segment=Double.NaN;
+        }
         boolean known=false;
         for(double seconds:new double[]{play,dashSeconds,segment})if(Double.isFinite(seconds)&&seconds>0){
             known=true;

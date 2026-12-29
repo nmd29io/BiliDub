@@ -162,24 +162,30 @@ public final class PlayerOverlay {
         while(lo<hi){int mid=(lo+hi)/2;if(linesAdapter.items.get(mid).index<active)lo=mid+1;else hi=mid;}
         return lo<linesAdapter.items.size()&&linesAdapter.items.get(lo).index==active?lo:-1;
     }
+    private int syncTranscriptOffset(){
+        int active=activeTranscriptOffset();
+        if(active>=0||hasActiveTranscriptCue()||latestFrame==null||linesAdapter==null||lastRevision!=latestFrame.revision||!transcriptQuery().isEmpty())return active;
+        int index=PlayerUiState.cueAtOrBefore(linesAdapter.actual.size(),latestFrame.position,i->{PlayerSessionPort.TranscriptRow row=linesAdapter.actual.get(i).row;return row==null?Double.NaN:row.start;});
+        return index<0?-1:index+(linesAdapter.asrIndex>=0&&index>=linesAdapter.asrIndex?1:0);
+    }
     private void updateSyncButton(){
         if(transcriptSync==null||linesList==null)return;
-        int offset=activeTranscriptOffset(),first=linesList.getFirstVisiblePosition();
+        int offset=syncTranscriptOffset(),first=linesList.getFirstVisiblePosition();
         View child=offset>=first&&offset-first<linesList.getChildCount()?linesList.getChildAt(offset-first):null;
         android.graphics.Rect visibleRect=new android.graphics.Rect();
         boolean visible=child!=null&&child.getLocalVisibleRect(visibleRect)&&visibleRect.height()>0;
-        boolean hasCue=hasActiveTranscriptCue()&&(offset>=0||!transcriptQuery().isEmpty());
+        boolean hasCue=offset>=0||(hasActiveTranscriptCue()&&!transcriptQuery().isEmpty());
         boolean show=PlayerUiState.showTranscriptSync(transcriptActive()&&linesList.isShown(),transcriptSelection!=null,hasCue,visible);
         if(show==syncShown)return;syncShown=show;NativeMotion.fade(transcriptSync,show,false,io.nmd29.wvttsbridge.shell.UiAppearance.fadeMs(host));
     }
     private void syncTranscript(){
-        if(!hasActiveTranscriptCue())return;
+        if(!hasActiveTranscriptCue()&&syncTranscriptOffset()<0)return;
         follow=true;lastActive=-2;
         if(!transcriptQuery().isEmpty()){
             // Restore the complete transcript, then scroll after the new adapter projection.
             search.setText("");search.clearFocus();updateTranscript();return;
         }
-        int offset=activeTranscriptOffset();if(offset<0){updateTranscript();return;}
+        int offset=syncTranscriptOffset();if(offset<0){updateTranscript();return;}
         int y=Math.max(0,linesList.getHeight()/3);
         if(NativeMotion.enabled())linesList.smoothScrollToPositionFromTop(offset,y,300);else linesList.setSelectionFromTop(offset,y);
         lastActive=latestFrame.active;linesList.post(this::updateSyncButton);

@@ -575,6 +575,9 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     private boolean retryTimeline(){
         // MPV has the complete EDL; re-requesting a segmented source cannot fix its timeline.
         if(!selected.segments.isEmpty())return false;
+        // A Bilibili progressive URL already reached MPV; repeating the same
+        // playurl cannot repair a genuinely incomplete container.
+        if(selected.audio.isEmpty()&&!media.isWeb&&!media.isX)return false;
         boolean pgc=media.route.startsWith("/bangumi/");
         if(progressiveTried||timelineRetried&&(pgc||selected.audio.isEmpty())||media.isWeb||media.isX||started||startupExpired()||accessDenied())return false;
         final StreamQuality rejected=selected;

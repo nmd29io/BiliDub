@@ -32,8 +32,8 @@ final class PlayerSheetHost extends CoordinatorLayout {
         behavior=new HandleBehavior();behavior.setHideable(true);behavior.setFitToContents(true);behavior.setSkipCollapsed(false);behavior.setState(BottomSheetBehavior.STATE_HIDDEN);
         CoordinatorLayout.LayoutParams lp=new CoordinatorLayout.LayoutParams(-1,-1);lp.setBehavior(behavior);addView(panel,lp);
         behavior.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback(){
-            public void onSlide(View view,float offset){}
-            public void onStateChanged(View view,int state){if(state==BottomSheetBehavior.STATE_HIDDEN){if(opened){opened=false;dismiss.run();}setVisibility(GONE);}}
+            public void onSlide(View view,float offset){updateBodyViewport();}
+            public void onStateChanged(View view,int state){updateBodyViewport();if(state==BottomSheetBehavior.STATE_HIDDEN){if(opened){opened=false;dismiss.run();}setVisibility(GONE);}}
         });
         setVisibility(GONE);
     }
@@ -65,6 +65,15 @@ final class PlayerSheetHost extends CoordinatorLayout {
         @Override public boolean onNestedPreFling(CoordinatorLayout parent,LinearLayout child,View target,float vx,float vy){
             return !selection&&getState()==STATE_DRAGGING&&vy<0&&super.onNestedPreFling(parent,child,target,vx,vy);
         }
+    }
+    /** BottomSheetBehavior offsets a full-height child. Constrain its content
+     * to the actually visible bottom, including while dragging or resizing. */
+    private void updateBodyViewport(){
+        int inset=PlayerUiState.sheetBottomInset(getHeight(),panel.getTop(),panel.getHeight(),body.getHeight());
+        if(body.getPaddingBottom()!=inset)body.setPadding(0,0,0,inset);
+    }
+    @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+        super.onLayout(changed,l,t,r,b);updateBodyViewport();
     }
     boolean isExpanded(){return behavior.getState()==BottomSheetBehavior.STATE_EXPANDED;}
     void setLowerTop(int top){lowerTop=Math.max(0,top);int h=getHeight();if(h>0)behavior.setPeekHeight(Math.max(UiStyle.dp(getContext(),64),h-lowerTop));}

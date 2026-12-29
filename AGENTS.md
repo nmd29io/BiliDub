@@ -36,3 +36,5 @@ Read only task-relevant source, symbols, docs and logs. Current code wins over h
 
 - Transcript sync is a text-only action driven by actual visible cue geometry, independent of follow mode and pause status; keep selection freeze, filter restoration, and the ASR marker offset. Protect the build 166/167 UI contract with the regression assertions.
 - For a multi-DURL response, validate and order every segment against the CID total, give MPV explicit EDL lengths, and preserve the same offsets for ASR. Do not re-request a segmented source to resolve a timeline mismatch. Reject incomplete/contradictory segment metadata instead of assuming the first piece is the full video. Preserve independently verified nonsegmented identity recovery.
+
+- A single progressive DURL with playurl duration matching CID may carry an advisory piece length; hand its URL to MPV for real duration verification. Never accept a genuinely short container or retry an identical progressive source on an MPV timeline mismatch. Sheet body must fit the visible viewport at every drag offset; silent transcript gaps may target the preceding cue without changing playback.

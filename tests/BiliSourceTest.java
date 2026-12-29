@@ -20,6 +20,28 @@ class BiliSourceTest {
      .put("quality",32).put("durl",new JSONArray().put(new JSONObject().put("length",Math.round(seconds*1000))
      .put("url","https://test.bilivideo.com/video.mp4"))));
  }
+ static void singleDurlMetadataMismatch()throws Exception{
+   long cid=44328619463L;
+   BiliSource.Video video=new BiliSource.Video("BV1gUCjzoErc",1);
+   int[] plays={0},views={0};
+   JSONObject result=BiliSource.resolveVideoMedia(video,(u,max)->{
+     if(u.encodedPath().endsWith("/view")){
+       views[0]++;
+       return new JSONObject().put("code",0).put("data",new JSONObject().put("bvid","BV1gUCjzoErc").put("aid",123)
+         .put("duration",35056).put("title","Reported DURL case").put("pages",new JSONArray().put(part(1,cid,35056))));
+     }
+     ok(u.encodedPath().endsWith("/playurl"),"no identity refresh for matching CID/playurl");
+     ok(++plays[0]==1&&Long.toString(cid).equals(u.queryParameter("cid")),"one playurl for exact CID");
+     JSONObject response=play(35055.33,cid);
+     response.getJSONObject("data").put("quality",80).getJSONArray("durl").getJSONObject(0).put("length",939990);
+     return response;
+   },x->{},80);
+   JSONObject stream=result.getJSONObject("media");
+   NativeMedia media=new NativeMedia("test",result.getString("route"),result.getJSONObject("metadata"),stream);
+   ok(views[0]==1&&plays[0]==1&&media.duration==35056&&media.segments.isEmpty(),"keep full CID and hand single URL to MPV");
+   ok(media.video.equals("https://test.bilivideo.com/video.mp4"),"single progressive URL, not synthetic EDL");
+   ok(media.matches(35055.33)&&!media.matches(939.99),"MPV still rejects a genuinely incomplete container");
+ }
  static void segmentedTimeline()throws Exception{
    BiliSource.Video selected=new BiliSource.Video("BV1hLUhzVEgE",2);
    JSONArray pages=new JSONArray().put(part(1,456,200)).put(part(2,789,21675));
@@ -148,6 +170,7 @@ class BiliSourceTest {
  public static void main(String[] args)throws Exception{
    timelineRecovery();
    segmentedTimeline();
+   singleDurlMetadataMismatch();
    String base="https://test.bilivideo.com/";
    io.nmd29.wvttsbridge.playback.StreamQuality failed=new io.nmd29.wvttsbridge.playback.StreamQuality(
        new JSONObject().put("video",base+"v").put("audio",base+"a").put("codec","avc1").put("qn",16));

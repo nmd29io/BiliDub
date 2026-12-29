@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.29 · Build 169 (review)
+- Single DURL metadata discrepancy with verified playurl/CID is checked by MPV rather than triggering an identical request; truly incomplete media remains rejected.
+- Persistent sheet content fits the visible viewport while dragging; transcript sync remains reachable and can target the prior cue in silent gaps.
+- Regression fixture for BV1gUCjzoErc and sheet viewport/gap checks.
+
 ## 0.13.28 · Build 168 (review)
 - Transcript sync follows visible cue geometry regardless of follow/pause state; text-only action restores the current cue.
 - Multi-DURL ordered segment lengths form the verified full CID timeline, including explicit MPV EDL durations; no timeline-triggered source re-request for segmented responses.

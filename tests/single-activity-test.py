@@ -734,3 +734,13 @@ assert 'id.equals("pinyin")?"icon":"text"' in appearance
 assert 'Tùy chỉnh icon, chữ và chuyển động' in appearance and 'Tùy chỉnh từng icon / chữ / animation (JSON)' not in appearance
 assert 'settings.platform(xPlatform,webPlatform)' in (java/'BrowsePanel.java').read_text()
 print('PASS build 168 transcript visibility, no segmented re-request, explicit EDL and retained appearance/platform fixes')
+
+# Build 169: single DURL with matching playurl duration is verified by MPV,
+# not rejected on advisory piece length; panel content tracks visible bottom.
+sheet_host=(java/'PlayerSheetHost.java').read_text()
+assert 'onSlide(View view,float offset){updateBodyViewport();}' in sheet_host
+assert 'body.setPadding(0,0,0,inset)' in sheet_host and 'super.onLayout(changed,l,t,r,b);updateBodyViewport();' in sheet_host
+assert 'int offset=syncTranscriptOffset(),first=' in overlay and 'PlayerUiState.cueAtOrBefore(' in overlay
+assert 'metadata đoạn lệch · kiểm tra thời lượng thực tế bằng MPV' in source and 'Math.abs(play-expected)<=3' in source
+assert 'if(selected.audio.isEmpty()&&!media.isWeb&&!media.isX)return false;' in (java/'PlaybackSession.java').read_text()
+print('PASS build 169 actual sheet viewport, gap sync, and deferred single DURL validation')
