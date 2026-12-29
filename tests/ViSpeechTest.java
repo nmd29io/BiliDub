@@ -38,6 +38,11 @@ final class ViSpeechTest {
         check(lex,"12.034,05%","mười hai nghìn không trăm ba mươi tư phẩy không năm phần trăm");
         check(lex,"2020-2024","hai nghìn không trăm hai mươi đến hai nghìn không trăm hai mươi tư");
         check(lex,"đã tải","đã tải");
+        NghiLexicon custom=lex.withOverrides("word,pronunciation\nhello,he lô mới\nAI,trí tuệ\nfoobarxyz,từ mới\n");
+        check(custom,"Hello AI foobarxyz","he lô mới trí tuệ từ mới");
+        check(lex,"Hello","hê-lô");
+        if(!NghiLexicon.overrides(NghiLexicon.csv(NghiLexicon.overrides("hello,hê lô"))).get("hello").equals("hê lô"))throw new AssertionError("CSV roundtrip");
+        try{NghiLexicon.overrides("a b,c");throw new AssertionError("invalid custom word accepted");}catch(IllegalArgumentException expected){}
         System.out.println("PASS NghiTTS "+lex.wordCount()+" words, "+lex.acronymCount()+" acronyms, normalization, mixed language and protected tokens");
     }
 }

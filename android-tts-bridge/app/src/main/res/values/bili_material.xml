@@ -4,6 +4,12 @@
         <item name="colorSecondaryContainer">#E8DEFF</item>
         <item name="colorOnSecondaryContainer">#251443</item>
     </style>
+    <style name="BiliMaterialLight" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#6245A3</item>
+    </style>
+    <style name="BiliMaterialDark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#D0BCFF</item>
+    </style>
     <style name="BiliSettingsForm" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="android:windowIsFloating">false</item>
         <item name="android:windowNoTitle">true</item>

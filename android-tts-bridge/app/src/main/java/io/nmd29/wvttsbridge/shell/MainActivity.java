@@ -105,7 +105,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         browse.view.setVisibility(android.view.View.VISIBLE);browse.active(resumed);
     }
     public void appearanceChanged(){UiStyle.window(this);if(player!=null)player.refreshAppearance();if(browse!=null)browse.refreshAppearance();}
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);UiAppearance.result(this,request,result,data);}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(!UiAppearance.result(this,request,result,data))io.nmd29.wvttsbridge.narration.SpeechTextOptions.dictionaryResult(this,request,result,data);}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);receiveShare(intent);}
 
     @Override public void onCreate(Bundle state){
@@ -117,13 +117,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home),this::togglePreview);
         voicePreview.onState(previewState->home.previewState(previewState!=TtsPreview.State.IDLE,previewState==TtsPreview.State.SYNTHESIZING));
         browse=new BrowsePanel(this,home,this::openLink);browse.onChromeChanged(()->{if(player!=null)player.onBrowseChromeChanged();});root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
+        if(state!=null)home.restoreSettingsRoute(state.getString("settingsRoute"));
         root.post(()->ModelMemory.startup(getApplicationContext()));
         String retained=playerSessions.retainedId();
         lifecycleTrace("create restored="+(state!=null)+" retained="+(retained!=null));
         if(retained!=null){openPlayer(new Intent().putExtra("session",retained));if(player!=null&&state!=null)player.restorePresentation(state.getBoolean("playerMini"),state.getInt("playerContent",0));}
         if(state==null)receiveShare(getIntent());
     }
-    @Override protected void onSaveInstanceState(Bundle state){if(player!=null){state.putBoolean("playerMini",player.isMini());state.putInt("playerContent",player.currentContentPage());}super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){String route=home.settingsRoute();if(route!=null)state.putString("settingsRoute",route);if(player!=null){state.putBoolean("playerMini",player.isMini());state.putInt("playerContent",player.currentContentPage());}super.onSaveInstanceState(state);}
     private TtsPreview voicePreview;
     public void stopVoicePreview(){if(voicePreview!=null)voicePreview.cancel();}
     public void runVoicePreview(String text,java.util.function.BiConsumer<String,Boolean> message){if(voicePreview!=null)voicePreview.start(text,message);}

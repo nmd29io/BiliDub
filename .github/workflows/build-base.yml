@@ -140,6 +140,11 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.player_ui.PlayerUiConfigTest
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/shell/AppearanceProfile.java" tests/AppearanceProfileTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.shell.AppearanceProfileTest
+      - name: Test Vietnamese speech normalization and pronunciation dictionary
+        run: |
+          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
+          javac -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/NghiLexicon.java" "$src/narration/NghiTransliterator.java" "$src/narration/ViSpeech.java" tests/ViSpeechTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.narration.ViSpeechTest
       - name: Test adaptive dubbing scheduler and playback lifecycle
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge

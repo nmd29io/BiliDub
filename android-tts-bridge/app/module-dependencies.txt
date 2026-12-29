@@ -590,3 +590,13 @@ runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconBut
 # Shared full-screen form toolbar and inline history control.
 player_ui/UiDialogs.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 history_storage/HistoryOptions.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+
+settings/SettingsUi.java -> io.nmd29.wvttsbridge.shell.UiAppearance
+shell/MainActivity.java -> io.nmd29.wvttsbridge.narration.SpeechTextOptions
+shell/UiAppearance.java -> io.nmd29.wvttsbridge.settings.AndroidPreferenceStore
+shell/UiAppearance.java -> io.nmd29.wvttsbridge.settings.PreferenceStore
+
+player_ui/AppearancePreview.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+player_ui/AppearancePreview.java -> io.nmd29.wvttsbridge.shell.UiAppearance
+player_ui/AppearancePreview.java -> io.nmd29.wvttsbridge.shell.UiStyle
+shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.AppearancePreview

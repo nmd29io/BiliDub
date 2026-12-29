@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.35 · Build 175 (review)
+- Full native appearance preview: player transport, CC/ASR/TTS state/loading and coverage, transcript tabs, browse badges and mini-player, native navigation/settings and real Material sample dialogs. Preview uses local sample data only and rebinds to applied appearance settings.
+- Semantic icon packs for settings, consolidated appearance page, explicit light/dark sheets and settings route restoration.
+- Editable offline pronunciation dictionary overrides NghiTTS for Vietnamese Piper synthesis; search, add/edit/remove, CSV import/export and restore. Preserve existing runtime, data and cache namespaces.
+
 ## 0.13.34 · Build 174 (review)
 - Native Java NghiTTS-inspired Vietnamese normalizer and pinned Apache-2.0 dictionary/acronyms, with pronunciation fallback for unknown English words. Applies to the three shared Piper speech paths.
 - Expand numbers, dates, times, units, fractions, ranges, currency, percentages, phones and ordinals; protect URLs, IDs, accented words and invalid dates/times. Existing runtime, data, signing and effective-text audio cache keys retained.

@@ -9,7 +9,8 @@ import java.util.Map;
 public final class AndroidPreferenceStore implements PreferenceStore {
     private final SharedPreferences prefs;
     private final Map<Listener,SharedPreferences.OnSharedPreferenceChangeListener> listeners=new IdentityHashMap<>();
-    public AndroidPreferenceStore(Context context){prefs=context.getSharedPreferences("bridge",Context.MODE_PRIVATE);}
+    public AndroidPreferenceStore(Context context){this(context,"bridge");}
+    public AndroidPreferenceStore(Context context,String name){prefs=context.getSharedPreferences(name,Context.MODE_PRIVATE);}
     @Override @SuppressWarnings("unchecked") public <T> T get(Key<T> key){
         Object value;
         if(key.fallback instanceof Boolean)value=prefs.getBoolean(key.name,(Boolean)key.fallback);

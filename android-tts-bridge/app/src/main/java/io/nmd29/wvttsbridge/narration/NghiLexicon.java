@@ -9,8 +9,26 @@ import java.util.regex.*;
  * Data and transliteration port are Apache-2.0; see assets/nghitts/NOTICE.txt. */
 public final class NghiLexicon {
     private static final Pattern WORD=Pattern.compile("(?<![\\p{L}\\p{M}\\p{N}_])(?:[\\p{L}\\p{M}]+(?:[-.'’][\\p{L}\\p{M}]+)*)(?![\\p{L}\\p{M}\\p{N}_])");
-    private final Map<String,String> words,acronyms;
-    private NghiLexicon(Map<String,String> words,Map<String,String> acronyms){this.words=words;this.acronyms=acronyms;}
+    public static final String PREFS="tts_pronunciation_v1",KEY="custom_csv";
+    private final Map<String,String> words,acronyms,custom;
+    private NghiLexicon(Map<String,String> words,Map<String,String> acronyms){this(words,acronyms,Collections.emptyMap());}
+    private NghiLexicon(Map<String,String> words,Map<String,String> acronyms,Map<String,String> custom){this.words=words;this.acronyms=acronyms;this.custom=custom;}
+    public NghiLexicon withOverrides(String csv){return new NghiLexicon(words,acronyms,overrides(csv));}
+    public Map<String,String> entries(){Map<String,String> entries=new TreeMap<>(words);entries.putAll(acronyms);entries.putAll(custom);return entries;}
+    public static Map<String,String> overrides(String csv){
+        Map<String,String> map=new TreeMap<>();
+        if(csv.length()>500000)throw new IllegalArgumentException("Từ điển tùy chỉnh quá lớn");
+        for(String line:csv.replace("\uFEFF","").split("\r?\n")){
+            if(line.trim().isEmpty()||line.equalsIgnoreCase("word,pronunciation"))continue;
+            int comma=line.indexOf(',');if(comma<=0)throw new IllegalArgumentException("Mỗi dòng: từ,phiên âm");
+            String key=unquote(line.substring(0,comma)).toLowerCase(Locale.ROOT),value=unquote(line.substring(comma+1));
+            if(!WORD.matcher(key).matches()||key.length()>64||value.isEmpty()||value.length()>150||value.indexOf(',')>=0||value.indexOf('"')>=0||value.indexOf('\r')>=0||value.indexOf('\n')>=0)throw new IllegalArgumentException("Từ hoặc phiên âm không hợp lệ: "+key);
+            map.put(key,value);
+            if(map.size()>5000)throw new IllegalArgumentException("Tối đa 5.000 từ tùy chỉnh");
+        }
+        return Collections.unmodifiableMap(map);
+    }
+    public static String csv(Map<String,String> map){StringBuilder out=new StringBuilder("word,pronunciation\n");for(Map.Entry<String,String> e:map.entrySet()){if(!WORD.matcher(e.getKey()).matches()||e.getValue().contains("\n")||e.getValue().contains("\r"))throw new IllegalArgumentException("Từ hoặc phiên âm không hợp lệ");out.append(e.getKey()).append(',').append(e.getValue()).append('\n');}String result=out.toString();overrides(result);return result;}
     public static NghiLexicon load(InputStream words,InputStream acronyms)throws IOException{
         return new NghiLexicon(read(words),read(acronyms));
     }
@@ -56,7 +74,8 @@ public final class NghiLexicon {
         return m.appendTail(out).toString();
     }
     private String convert(String token){
-        String value=fixed(token),key=token.toLowerCase(Locale.ROOT);
+        String key=token.toLowerCase(Locale.ROOT),value=custom.get(key);if(value!=null)return value;
+        value=fixed(token);
         if(value!=null)return value;
         value=acronyms.get(key);if(value!=null)return value;
         value=words.get(key);if(value!=null)return value;

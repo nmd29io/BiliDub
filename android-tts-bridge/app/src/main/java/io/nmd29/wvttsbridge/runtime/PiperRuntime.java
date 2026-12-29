@@ -26,13 +26,16 @@ public final class PiperRuntime {
     public static synchronized PiperRuntime get(Context c){if(shared==null)shared=new PiperRuntime(c);return shared;}
     public static boolean available(Context c){return AsrRuntime.installed(c)&&PiperNativePack.available(c);}
     private volatile NghiLexicon speechLexicon;
+    private NghiLexicon effectiveLexicon;private String customCsv;
     private synchronized NghiLexicon speechLexicon()throws IOException{
         if(speechLexicon==null){
             try(InputStream words=context.getAssets().open("nghitts/non-vietnamese-words.csv");InputStream acronyms=context.getAssets().open("nghitts/acronyms.csv")){
                 speechLexicon=NghiLexicon.load(words,acronyms);
             }
         }
-        return speechLexicon;
+        String csv=context.getSharedPreferences(NghiLexicon.PREFS,Context.MODE_PRIVATE).getString(NghiLexicon.KEY,"");
+        if(effectiveLexicon==null||!csv.equals(customCsv)){effectiveLexicon=speechLexicon.withOverrides(csv);customCsv=csv;}
+        return effectiveLexicon;
     }
     public String spoken(PiperModels.Model model,String text)throws IOException{
         String lang=model.info.phonemeVoice.isEmpty()?model.info.language:model.info.phonemeVoice;

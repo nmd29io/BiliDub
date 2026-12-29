@@ -27,7 +27,9 @@ required={
  'HistoryPanel':['SwipeRefreshLayout'],
  'MainActivity':['getOnBackPressedDispatcher()'],
  'PlayerIconButton':['extends MaterialButton','R.drawable.glyph_translate'],
- 'BrowsePanel':['BottomNavigationView','R.drawable.browse_explore'],
+ 'BrowsePanel':['BottomNavigationView','UiAppearance.navigationIcon(a,index)'],
+ 'UiAppearance':['R.drawable.browse_explore','R.drawable.browse_following','R.drawable.browse_history','R.drawable.browse_personal'],
+ 'AppearancePreview':['PlayerIconButton','AppearanceTextButton','PlayerContentTabs','SubtitleBadge','SettingsUi.symbolRow','BottomNavigationView','UiDialogs.menu','UiDialogs.alert'],
 }
 for name,markers in required.items():
     for marker in markers:

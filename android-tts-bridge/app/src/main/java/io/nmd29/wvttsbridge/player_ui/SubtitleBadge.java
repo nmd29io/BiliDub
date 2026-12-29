@@ -36,6 +36,12 @@ public final class SubtitleBadge extends LinearLayout {
         apply(SubtitleStatus.peekBadge(ref,hint));
         SubtitleStatus.badges(getContext(),ref,hint,flags->{if(token==request&&key.equals(ref.key))apply(flags);});
     }
+    /** Draw synthetic cached flags for the settings preview, never resolve an entry. */
+    public void preview(boolean noOriginal,int asrPercent,int translatedPercent){
+        request++;key="";bili=true;
+        int coverage=Math.max(0,Math.min(100,asrPercent)),translated=Math.max(0,Math.min(100,translatedPercent));
+        apply((noOriginal?SubtitleStatus.NO_CC:SubtitleStatus.CC)|SubtitleStatus.MIC|SubtitleStatus.TRANSLATED|32|((coverage+1)<<16)|(translated<<8));
+    }
     private void apply(int flags){
         boolean cc=(flags&SubtitleStatus.CC)!=0,asr=(flags&SubtitleStatus.MIC)!=0,translated=(flags&SubtitleStatus.TRANSLATED)!=0;
         boolean none=bili&&(flags&SubtitleStatus.NO_CC)!=0&&!cc;

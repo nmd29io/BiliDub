@@ -111,6 +111,7 @@ public final class HomePanel {
         row("Cài đặt TTS Android",()->TtsChoices.androidSettings(a)).setText("Mở");
         target=voicePage;
         row("Xử lý văn bản",()->SpeechTextOptions.show(a,this::refresh)).setText("Nhạc · lọc · thay thế");
+        SettingsUi.symbolRow(target,"Từ điển phát âm TTS","NghiTTS · tùy chỉnh cách đọc","dictionary",()->SpeechTextOptions.dictionary(a,samplePreview));
         addTtsPreview(samplePreview);ttsFeedback=feedback();
         section("Âm lượng mặc định");
         videoLabel=new TextView(a);videoLabel.setTextSize(15);target.addView(videoLabel);
@@ -136,10 +137,8 @@ public final class HomePanel {
         category("Runtime và model","MPV · Sherpa · eSpeak",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class)));
         row("Model trong RAM",()->ModelMemory.show(a)).setText("Nạp / giải phóng");
 
-        group("Giao diện","Chủ đề · bảng màu · icon · chuyển động");
-        TextView appearance=row("Chủ đề",this::chooseTheme);appearance.setText(UiStyle.THEMES[UiStyle.theme(a)]);
-        appearance.setTag("theme");
-        row("Theme & Icon",()->io.nmd29.wvttsbridge.shell.UiAppearance.show(a)).setText("Tùy chỉnh");
+        group("Giao diện","Chủ đề · bảng màu · icon · chuyển động",false);
+        io.nmd29.wvttsbridge.shell.UiAppearance.populate(a,target);
         group("Chẩn đoán","Nhật ký, kiểm tra lỗi");
         row("Nhật ký",()->TtsChoices.log(a)).setText("Xem");
         deepDiagnostics=toggle("Chẩn đoán sâu · từ video tiếp theo",PreferenceStore.DEEP_DIAGNOSTICS);
@@ -163,13 +162,10 @@ public final class HomePanel {
         personalScroll=view.getScrollY();UiStyle.transition(body);dashboard.setVisibility(View.GONE);menu.setVisibility(View.VISIBLE);toolbar.setVisibility(View.VISIBLE);SettingsUi.title(toolbar,"Cài đặt");
         settingsSearch.setText("");root.setFocusableInTouchMode(true);root.requestFocus();view.scrollTo(0,0);navigationChanged.run();
     }
-    private void chooseTheme(){
-        UiDialogs.menu(a).setTitle("Giao diện").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
-            d.dismiss();if(i==UiStyle.theme(a))return;
-            prefs.edit().put(PreferenceStore.THEME,i).apply();
-            TextView summary=body.findViewWithTag("theme");summary.setText(UiStyle.THEMES[i]);
-            a.recreate();
-        }).setNegativeButton("Hủy",null).show();
+    public String settingsRoute(){return settingsOpen()?(activePage==null?"":pageTitles.get(activePage)):null;}
+    public void restoreSettingsRoute(String route){
+        if(route==null)return;showSettings();
+        for(java.util.Map.Entry<LinearLayout,String> entry:pageTitles.entrySet())if(route.equals(entry.getValue())){open(entry.getKey());return;}
     }
     private LinearLayout column(){return SettingsUi.column(a);}
     private void groupHeading(String name){TextView title=SettingsUi.section(menu,name);categoryGroup=SettingsUi.card(menu);categoryGroups.add(categoryGroup);groupHeadings.put(categoryGroup,title);}
@@ -186,12 +182,14 @@ public final class HomePanel {
         return PlayerIconButton.TRANSCRIPT;
     }
     private TextView category(String label,String description,Runnable action){
-        LinearLayout row=SettingsUi.actionRow(categoryGroup,label,description,categoryIcon(label),action);categories.add(row);return SettingsUi.value(row);
+        String symbol=label.startsWith("Dữ liệu")?"storage":label.startsWith("Runtime")?"runtime":label.startsWith("Giao")?"appearance":label.startsWith("Chẩn")?"diagnostics":label.startsWith("Thông tin")?"about":label.startsWith("Giọng")?"tts":null;
+        LinearLayout row=symbol==null?SettingsUi.actionRow(categoryGroup,label,description,categoryIcon(label),action):SettingsUi.symbolRow(categoryGroup,label,description,symbol,action);categories.add(row);return SettingsUi.value(row);
     }
-    private TextView group(String name,String description){
+    private TextView group(String name,String description){return group(name,description,true);}
+    private TextView group(String name,String description,boolean card){
         LinearLayout page=column();page.setVisibility(View.GONE);body.addView(page);pageTitles.put(page,name);
         TextView summary=category(name,description,()->open(page));LinearLayout row=(LinearLayout)summary.getParent().getParent();pages.put(row,page);
-        target=SettingsUi.card(page);return summary;
+        target=card?SettingsUi.card(page):page;return summary;
     }
     private static String normalize(String s){return java.text.Normalizer.normalize(s.toLowerCase(java.util.Locale.ROOT),java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+","").replace('đ','d');}
     private static String searchable(View v){

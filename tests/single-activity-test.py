@@ -661,7 +661,7 @@ assert 'if(!xSource())subtitleChecks=new SubtitleFeedChecks' in feed and 'if(fee
 assert 'media.asrWindow()' in overlay and 'latestFrame.translatingRange' in overlay and 'actual=rows;linesAdapter.project()' in overlay
 assert 'onTabReselected' in (java/'PlayerContentTabs.java').read_text() and 'UiStyle.scrollTop(pages[active])' in (java/'PlayerContentTabs.java').read_text()
 assert 'setOnItemReselectedListener' in (java/'BrowsePanel.java').read_text()
-assert 'a.recreate()' in (java/'HomePanel.java').read_text()
+assert 'a.recreate()' in (java/'UiAppearance.java').read_text()
 print('PASS build 154 list-specific translation controls, shared subtitle checks, transcript activity and tab reselection')
 
 # Build 155: stable projected badge/social state, native dialogs and direct vertical choice.
@@ -731,7 +731,7 @@ assert 'if(multiDurl(result))throw' in source and 'orderedDurl(durl)' in source
 assert '.append(",0,").append(java.math.BigDecimal.valueOf(part.duration)' in native
 assert 'UiAppearance.drawable(getContext(),key,crossed)' in icons and 'if(crossed){paint.setStyle' not in icons
 assert 'id.equals("pinyin")?"icon":"text"' in appearance
-assert 'Tùy chỉnh icon, chữ và chuyển động' in appearance and 'Tùy chỉnh từng icon / chữ / animation (JSON)' not in appearance
+assert all(label in appearance for label in ('Icon theo trạng thái','Cách hiển thị nút','Kích thước và kiểu chữ','Chuyển động')) and 'Tùy chỉnh từng icon / chữ / animation (JSON)' not in appearance
 assert 'settings.platform(xPlatform,webPlatform)' in (java/'BrowsePanel.java').read_text()
 print('PASS build 168 transcript visibility, no segmented re-request, explicit EDL and retained appearance/platform fixes')
 
@@ -844,3 +844,38 @@ if len(sys.argv)>1:
             asset="assets/nghitts/"+filename
             assert apk.read(asset)==(root/"android-tts-bridge/app/src/main"/asset).read_bytes(),asset
     print("PASS exact packaged NghiTTS dictionaries and attribution")
+
+# Native settings appearance: a single inline page, registry-backed symbols, explicit sheet theme.
+settings_ui=(java/'SettingsUi.java').read_text();appearance=(java/'UiAppearance.java').read_text();home=(java/'HomePanel.java').read_text();style=(java/'UiStyle.java').read_text()
+assert 'UiAppearance.populate(a,target)' in home and 'row("Theme & Icon"' not in home
+assert 'appearanceId(symbol)' in settings_ui and 'appearanceId("chevron")' in settings_ui
+assert 'BiliMaterialDark:R.style.BiliMaterialLight' in style
+assert 'restoreSettingsRoute(state.getString("settingsRoute"))' in main
+assert 'setNavigationBarColor(UiStyle.surface(owner))' in (java/'UiDialogs.java').read_text()
+assert 'withOverrides(csv)' in (java/'PiperRuntime.java').read_text() and 'SpeechTextOptions.dictionary(a,samplePreview)' in home
+print('PASS native appearance page, unified symbols, sheet theme, speech-only custom dictionary')
+
+# Every built-in pack supplies the semantic settings symbols; no runtime network fetch.
+import json
+import xml.etree.ElementTree as ET
+asset_root=root/'android-tts-bridge/app/src/main/assets/iconpacks'
+for pack in ('material-rounded','material-outlined','material-sharp','lucide'):
+    pack_dir=asset_root/pack
+    manifest=json.loads((pack_dir/'manifest.json').read_text())
+    for id in 'storage runtime appearance diagnostics about theme icon_pack motion preset import export chevron dictionary reset typography save'.split():
+        svg=ET.parse(pack_dir/manifest['icons'][id]).getroot()
+        assert svg.tag.endswith('svg') and len(svg)>0,(pack,id)
+        for part in svg:
+            assert part.tag.rsplit('}',1)[-1] in ('path','circle','ellipse','rect','line','polyline','polygon'),(pack,id)
+            assert not any(k in part.attrib for k in ('transform','style','href')),(pack,id)
+print('PASS 64 offline semantic SVG assets and pack manifests')
+
+# Build 175 full local appearance preview uses the production presentation components.
+preview=(java/'AppearancePreview.java').read_text()
+assert 'new AppearancePreview(a)' in appearance and 'else sample.refresh()' in appearance
+assert 'PAGES={"Player","Trang chủ","Cài đặt","Menu"}' in preview
+assert all(marker in preview for marker in ('new PlayerIconButton(', 'new AppearanceTextButton(', 'new PlayerContentTabs(', 'new SubtitleBadge(', 'badge.preview(i==1,63,74)', 'button.crossed(state==1)', 'button.busy(state==2)', 'button.progress(state==3?63:-1)', 'UiAppearance.navigationIcon(owner,i)', 'SettingsUi.symbolRow', 'UiDialogs.menu(owner)', 'UiDialogs.alert(owner)'))
+assert 'UiAppearance.navigationIcon(a,index)' in browse and 'setItemIconSize(dp(UiAppearance.iconDp(a)))' in browse
+assert 'public void preview(boolean noOriginal,int asrPercent,int translatedPercent)' in badges
+assert not any(marker in preview for marker in ('PlaybackService.', 'PlaybackSession', 'MediaOpenCoordinator', 'SubtitleStatus.badges', '.bind(', 'CoverLoader', 'PreferenceStore', 'startActivity(', 'http://', 'https://'))
+print('PASS isolated multi-surface native appearance preview and real icon/state wiring')

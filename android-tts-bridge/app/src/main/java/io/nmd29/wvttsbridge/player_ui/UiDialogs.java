@@ -60,12 +60,12 @@ public final class UiDialogs {
         BottomSheetDialog dialog=new BottomSheetDialog(UiStyle.material(owner));
         LinearLayout root=new LinearLayout(dialog.getContext());root.setOrientation(LinearLayout.VERTICAL);
         root.addView(new BottomSheetDragHandleView(dialog.getContext()),new LinearLayout.LayoutParams(-1,UiStyle.dp(owner,24)));
-        if(title!=null&&!title.isEmpty()){TextView heading=new TextView(dialog.getContext());heading.setText(title);heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);int p=UiStyle.dp(owner,20);heading.setPadding(p,p/2,p,p/2);root.addView(heading);}
+        if(title!=null&&!title.isEmpty()){TextView heading=new TextView(dialog.getContext());heading.setText(title);heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);heading.setTextColor(UiStyle.text(owner));int p=UiStyle.dp(owner,20);heading.setPadding(p,p/2,p,p/2);root.addView(heading);}
         root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         if(close!=null){MaterialButton b=new MaterialButton(dialog.getContext(),null,android.R.attr.borderlessButtonStyle);b.setText(close);b.setOnClickListener(v->dialog.dismiss());root.addView(b);}
         int max=(int)(owner.getResources().getDisplayMetrics().heightPixels*.78f);
         if(desiredHeightDp!=Integer.MAX_VALUE)max=Math.min(max,UiStyle.dp(owner,desiredHeightDp));
-        root.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,max));dialog.setContentView(root);dialog.getBehavior().setMaxHeight(max);dialog.getBehavior().setFitToContents(true);dialog.getBehavior().setSkipCollapsed(true);dialog.getBehavior().setDraggableOnNestedScroll(false);dialog.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+        root.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,max));dialog.setContentView(root);View sheet=dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);if(sheet!=null)sheet.setBackgroundTintList(android.content.res.ColorStateList.valueOf(UiStyle.surface(owner)));Window w=dialog.getWindow();if(w!=null){w.setNavigationBarColor(UiStyle.surface(owner));androidx.core.view.WindowCompat.getInsetsController(w,w.getDecorView()).setAppearanceLightNavigationBars(!UiStyle.dark(owner));}dialog.getBehavior().setMaxHeight(max);dialog.getBehavior().setFitToContents(true);dialog.getBehavior().setSkipCollapsed(true);dialog.getBehavior().setDraggableOnNestedScroll(false);dialog.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
         return dialog;
     }
     public static Menu menu(Activity owner){return new Menu(owner);}
@@ -97,7 +97,7 @@ public final class UiDialogs {
             RecyclerView.Adapter<Row> adapter=new RecyclerView.Adapter<Row>(){
                 public int getItemCount(){return visible.size();}
                 public Row onCreateViewHolder(ViewGroup parent,int type){
-                    TextView row=choice?new MaterialRadioButton(c):new TextView(c);row.setTextSize(16);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,12),0);row.setMinimumHeight(UiStyle.dp(c,52));
+                    TextView row=choice?new MaterialRadioButton(c):new TextView(c);row.setTextSize(16);row.setTextColor(UiStyle.text(c));if(row instanceof MaterialRadioButton)((MaterialRadioButton)row).setButtonTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{UiStyle.accent(c),UiStyle.secondary(c)}));row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,12),0);row.setMinimumHeight(UiStyle.dp(c,52));
                     if(preview==null){row.setLayoutParams(new RecyclerView.LayoutParams(-1,-2));return new Row(row,row,null);}
                     LinearLayout line=new LinearLayout(c);line.setGravity(Gravity.CENTER_VERTICAL);line.setLayoutParams(new RecyclerView.LayoutParams(-1,-2));line.addView(row,new LinearLayout.LayoutParams(0,-2,1));
                     ImageButton play=new ImageButton(c);play.setImageResource(io.nmd29.wvttsbridge.R.drawable.glyph_play);play.setImageTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(c)));play.setBackground(UiStyle.ripple(c,android.graphics.Color.TRANSPARENT,20));line.addView(play,new LinearLayout.LayoutParams(UiStyle.dp(c,48),UiStyle.dp(c,48)));return new Row(line,row,play);
@@ -114,7 +114,7 @@ public final class UiDialogs {
                 public void afterTextChanged(android.text.Editable e){}
             });
             box.setFocusableInTouchMode(true);box.requestFocus();
-            for(int i=0;i<labels.size();i++){final int k=i;MaterialButton b=new MaterialButton(c,null,android.R.attr.borderlessButtonStyle);b.setText(labels.get(i));footer.addView(b);b.setOnClickListener(v->{dialog.dismiss();if(actions.get(k)!=null)actions.get(k).onClick(dialog,which.get(k));});}
+            for(int i=0;i<labels.size();i++){final int k=i;MaterialButton b=new MaterialButton(c,null,android.R.attr.borderlessButtonStyle);b.setText(labels.get(i));b.setTextColor(UiStyle.accent(c));footer.addView(b);b.setOnClickListener(v->{dialog.dismiss();if(actions.get(k)!=null)actions.get(k).onClick(dialog,which.get(k));});}
             if(dismiss!=null)dialog.setOnDismissListener(dismiss);UiStyle.show(owner,dialog);return dialog;
         }
         private static final class Row extends RecyclerView.ViewHolder{final TextView label;final ImageButton play;Row(View v,TextView label,ImageButton play){super(v);this.label=label;this.play=play;}}

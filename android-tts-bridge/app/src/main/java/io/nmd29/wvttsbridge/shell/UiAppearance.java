@@ -7,6 +7,7 @@ import android.graphics.drawable.*;
 import android.view.*;
 import android.widget.*;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+import io.nmd29.wvttsbridge.player_ui.AppearancePreview;
 import io.nmd29.wvttsbridge.settings.SettingsUi;
 import org.json.*;
 import java.io.*;
@@ -22,6 +23,7 @@ public final class UiAppearance {
     private static JSONObject library;
     private static AppearanceProfile active;
     private static int revision;
+    private static java.lang.ref.WeakReference<LinearLayout> openForm=new java.lang.ref.WeakReference<>(null);
     private static final Map<String,IconArtwork> artwork=new HashMap<>();
     private static final Set<String> missing=new HashSet<>();
     private UiAppearance(){}
@@ -44,6 +46,11 @@ public final class UiAppearance {
     public static float loadingDp(Context c){init(c);return active.loadingDp;}
     public static String textMode(Context c,String id){init(c);return active.text.optString(id,id.equals("pinyin")?"icon":"text");}
     public static int revision(Context c){init(c);return revision;}
+    public static Drawable navigationIcon(Context c,int index){
+        String[] ids={"explore","following","history","account"};
+        Drawable icon=drawable(c,ids[index]);
+        return icon!=null?icon:c.getDrawable(new int[]{io.nmd29.wvttsbridge.R.drawable.browse_explore,io.nmd29.wvttsbridge.R.drawable.browse_following,io.nmd29.wvttsbridge.R.drawable.browse_history,io.nmd29.wvttsbridge.R.drawable.browse_personal}[index]);
+    }
     public static Drawable drawable(Context c,String id){init(c);return drawable(c,active,id);}
     public static Drawable drawable(Context c,String id,boolean off){
         init(c);
@@ -58,7 +65,7 @@ public final class UiAppearance {
     private static Drawable drawable(Context c,AppearanceProfile profile,String id){
         String pack=profile.overrides.optString(id,profile.pack);
         IconArtwork a=load(c,pack,id);if(a==null&&!pack.equals("original")&&!pack.equals(profile.pack))a=load(c,profile.pack,id);
-        if(a==null&&(Arrays.asList("pinyin","back","playback_speed","video_quality","tts").contains(id)||id.endsWith("_off")))a=load(c,"material-rounded",id);
+        if(a==null&&(Arrays.asList("pinyin","back","playback_speed","video_quality","tts","storage","runtime","appearance","diagnostics","about","theme","icon_pack","motion","preset","import","export","chevron","dictionary","reset","typography","save").contains(id)||id.endsWith("_off")))a=load(c,"material-rounded",id);
         return a==null?null:a.drawable(profile.strokeScale);
     }
     private static IconArtwork load(Context c,String pack,String id){
@@ -87,10 +94,12 @@ public final class UiAppearance {
         library=next;active=p;revision++;artwork.clear();missing.clear();
         int[] fresh=colors(a);recolor(a.getWindow().getDecorView(),old,fresh);
         if(a instanceof MainActivity)((MainActivity)a).appearanceChanged();
+        LinearLayout page=a.getWindow().getDecorView().findViewWithTag("appearance-page");if(page!=null)populate(a,page);LinearLayout form=openForm.get();if(form!=null&&form.isAttachedToWindow()){recolor(form,old,fresh);populate(a,form);}
     }
     private static int[] colors(Context c){return new int[]{UiStyle.bg(c),UiStyle.surface(c),UiStyle.text(c),UiStyle.secondary(c),UiStyle.accent(c),UiStyle.outline(c),UiStyle.inactive(c)};}
     private static int replace(int c,int[] old,int[] next){for(int i=0;i<old.length;i++)if(c==old[i])return next[i];return c;}
     private static void recolor(View v,int[] old,int[] next){
+        if(v instanceof com.google.android.material.card.MaterialCardView){com.google.android.material.card.MaterialCardView card=(com.google.android.material.card.MaterialCardView)v;int c=card.getCardBackgroundColor().getDefaultColor();card.setCardBackgroundColor(replace(c,old,next));card.setRadius(UiStyle.dp(v.getContext(),cornerDp(v.getContext())));}
         Drawable b=v.getBackground();
         if(b instanceof ColorDrawable){int c=((ColorDrawable)b).getColor(),n=replace(c,old,next);if(c!=n)v.setBackgroundColor(n);}
         else if(b instanceof GradientDrawable){GradientDrawable g=(GradientDrawable)b;android.content.res.ColorStateList colors=g.getColor();if(colors!=null&&!colors.isStateful()){int c=colors.getDefaultColor(),n=replace(c,old,next);if(c!=n){g=(GradientDrawable)g.mutate();g.setColor(n);}}}
@@ -113,30 +122,43 @@ public final class UiAppearance {
         JSONObject custom=library.optJSONObject("packs");if(custom!=null)for(Iterator<String> it=custom.keys();it.hasNext();){String id=it.next();items.put(id,custom.optJSONObject(id).optString("name",id));}return items;
     }
     public static void show(Activity a){
-        init(a);String label=packs(a).get(active.pack);
-        ScrollView scroll=new ScrollView(a);LinearLayout root=SettingsUi.column(a);root.setPadding(UiStyle.dp(a,16),UiStyle.dp(a,8),UiStyle.dp(a,16),UiStyle.dp(a,16));scroll.addView(root);
-        SettingsUi.section(root,"Xem trước giao diện");LinearLayout sample=SettingsUi.card(root);
-        LinearLayout icons=new LinearLayout(a);icons.setGravity(Gravity.CENTER);
-        int[] glyphs={io.nmd29.wvttsbridge.player_ui.PlayerIconButton.CAPTIONS,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.TRANSLATE,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.MIC,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.HEADPHONES,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.PLAY};
-        for(int glyph:glyphs){io.nmd29.wvttsbridge.player_ui.PlayerIconButton icon=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,glyph,"");icon.setTextColor(UiStyle.accent(a));icon.setClickable(false);icon.setFocusable(false);icons.addView(icon,new LinearLayout.LayoutParams(0,UiStyle.dp(a,48),1));}sample.addView(icons);
-        LinearLayout colors=new LinearLayout(a);for(int color:new int[]{UiStyle.accent(a),UiStyle.surface(a),UiStyle.bg(a),UiStyle.inactive(a)}){android.view.View swatch=new android.view.View(a);swatch.setBackground(UiStyle.rounded(a,color,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,UiStyle.dp(a,28),1);lp.setMargins(UiStyle.dp(a,4),0,UiStyle.dp(a,4),0);colors.addView(swatch,lp);}sample.addView(colors);
-        androidx.appcompat.app.AlertDialog dialog=UiDialogs.form(a).setTitle("Theme & Icon").setView(scroll).setNegativeButton("Đóng",null).create();
+        ScrollView scroll=new ScrollView(a);LinearLayout root=SettingsUi.column(a);scroll.addView(root);
+        populate(a,root);
+        androidx.appcompat.app.AlertDialog dialog=UiDialogs.form(a).setTitle("Giao diện").setView(scroll).create();
+        openForm=new java.lang.ref.WeakReference<>(root);dialog.setOnDismissListener(d->{if(openForm.get()==root)openForm.clear();});UiDialogs.show(a,dialog);
+    }
+    public static void populate(Activity a,LinearLayout root){
+        init(a);AppearancePreview sample=root.findViewWithTag("appearance-preview");
+        root.setTag("appearance-page");root.removeAllViews();
+        String label=packs(a).get(active.pack);
+        SettingsUi.section(root,"Xem trước giao diện");
+        if(sample==null)sample=new AppearancePreview(a);else sample.refresh();
+        root.addView(sample,new LinearLayout.LayoutParams(-1,-2));
         SettingsUi.section(root,"Tùy chỉnh");LinearLayout main=SettingsUi.card(root);
-        SettingsUi.actionRow(main,"Bộ icon",label==null?active.pack:label,0,()->{dialog.dismiss();choosePack(a);});
-        SettingsUi.actionRow(main,"Bảng màu","Màu hệ thống hoặc tùy chỉnh",0,()->{dialog.dismiss();palette(a);});
-        SettingsUi.actionRow(main,"Tùy chỉnh icon, chữ và chuyển động","Kích thước, trạng thái và animation",0,()->{dialog.dismiss();editor(a);});
+        SettingsUi.symbolRow(main,"Chủ đề",UiStyle.THEMES[UiStyle.theme(a)],"theme",()->chooseTheme(a));
+        SettingsUi.symbolRow(main,"Bộ icon",label==null?active.pack:label,"icon_pack",()->choosePack(a));
+        SettingsUi.symbolRow(main,"Bảng màu","Màu hệ thống hoặc tùy chỉnh","appearance",()->palette(a));
+        SettingsUi.symbolRow(main,"Icon theo trạng thái","","settings",()->iconEditor(a));
+        SettingsUi.symbolRow(main,"Cách hiển thị nút","Tốc độ, chất lượng và Pinyin","text_edit",()->textEditor(a));
+        SettingsUi.symbolRow(main,"Kích thước và kiểu chữ","","typography",()->metrics(a,false));
+        SettingsUi.symbolRow(main,"Chuyển động","Loading và chuyển cảnh","motion",()->metrics(a,true));
         SettingsUi.section(root,"Preset và dữ liệu");LinearLayout presets=SettingsUi.card(root);
-        SettingsUi.actionRow(presets,"Preset đã lưu","",0,()->{dialog.dismiss();presets(a);});
-        SettingsUi.actionRow(presets,"Lưu preset hiện tại","",0,()->{dialog.dismiss();savePreset(a);});
-        SettingsUi.actionRow(presets,"Nhập ZIP / JSON","",0,()->{dialog.dismiss();try{openFile(a);}catch(Exception e){error(a,e);}});
-        SettingsUi.actionRow(presets,"Xuất giao diện","",0,()->{dialog.dismiss();try{exportFile(a);}catch(Exception e){error(a,e);}});
-        SettingsUi.actionRow(presets,"Khôi phục mặc định","Giữ pack và preset đã nhập",0,()->{dialog.dismiss();UiDialogs.alert(a).setTitle("Khôi phục giao diện?").setMessage("Giữ các pack và preset đã nhập; chỉ đặt lại giao diện đang dùng.").setPositiveButton("Khôi phục",(x,y)->{try{apply(a,AppearanceProfile.defaults());}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show();});
-        UiDialogs.show(a,dialog);
+        SettingsUi.symbolRow(presets,"Preset đã lưu","","preset",()->presets(a));
+        SettingsUi.symbolRow(presets,"Lưu preset hiện tại","","save",()->savePreset(a));
+        SettingsUi.symbolRow(presets,"Nhập ZIP / JSON","","import",()->{try{openFile(a);}catch(Exception e){error(a,e);}});
+        SettingsUi.symbolRow(presets,"Xuất giao diện","","export",()->{try{exportFile(a);}catch(Exception e){error(a,e);}});
+        SettingsUi.symbolRow(presets,"Khôi phục mặc định","Giữ pack và preset đã nhập","reset",()->UiDialogs.alert(a).setTitle("Khôi phục giao diện?").setMessage("Giữ các pack và preset đã nhập; chỉ đặt lại giao diện đang dùng.").setPositiveButton("Khôi phục",(x,y)->{try{apply(a,AppearanceProfile.defaults());}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show());
+    }
+    private static void chooseTheme(Activity a){
+        UiDialogs.menu(a).setTitle("Chủ đề").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
+            d.dismiss();if(i==UiStyle.theme(a))return;
+            new io.nmd29.wvttsbridge.settings.AndroidPreferenceStore(a).edit().put(io.nmd29.wvttsbridge.settings.PreferenceStore.THEME,i).apply();a.recreate();
+        }).setNegativeButton("Hủy",null).show();
     }
     private static void choosePack(Activity a){
         LinkedHashMap<String,String> map=packs(a);String[] ids=map.keySet().toArray(new String[0]),labels=map.values().toArray(new String[0]);
         UiDialogs.menu(a).setTitle("Bộ icon").setSingleChoiceItems(labels,Arrays.asList(ids).indexOf(active.pack),(d,i)->{d.dismiss();try{
-            JSONObject json=new JSONObject(active.json.toString());json.put("pack",ids[i]);AppearanceProfile candidate=new AppearanceProfile(json.toString());preview(a,candidate,labels[i]);
+            JSONObject json=new JSONObject(active.json.toString());json.put("pack",ids[i]);AppearanceProfile candidate=new AppearanceProfile(json.toString());apply(a,candidate);
         }catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show();
     }
     private static void preview(Activity a,AppearanceProfile candidate,String label){
@@ -147,17 +169,12 @@ public final class UiAppearance {
     }
     private static void palette(Activity a){
         String[] labels={"Màu hệ thống / theme","Tím","Hồng","Xanh ngọc","Xanh dương","Cam","Tùy chỉnh từng màu"};
-        String[] hex={"","#D0BCFF","#F48FB1","#82D7CA","#90CAF9","#FFB77C",""};
-        UiDialogs.menu(a).setTitle("Bảng màu").setItems(labels,(d,i)->{try{if(i==6){customColors(a);return;}JSONObject root=new JSONObject(active.json.toString()),palette=root.getJSONObject("palette");if(i==0)root.put("palette",new JSONObject());else palette.put("primary",hex[i]);apply(a,new AppearanceProfile(root.toString()));}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show();
+        String[] hex=UiStyle.dark(a)?new String[]{"","#D0BCFF","#F48FB1","#82D7CA","#90CAF9","#FFB77C",""}:new String[]{"","#6245A3","#A52F61","#006B60","#245FA8","#984900",""};
+        UiDialogs.menu(a).setTitle("Bảng màu").setItems(labels,(d,i)->{try{if(i==6){customColors(a);return;}JSONObject root=new JSONObject(active.json.toString()),palette=root.getJSONObject("palette");if(i==0)root.put("palette",new JSONObject());else {int primary=Color.parseColor(hex[i]);palette.put("primary",hex[i]);palette.put("onPrimary",Color.luminance(primary)>.38f?"#000000":"#FFFFFF");int base=com.google.android.material.color.MaterialColors.getColor(a,com.google.android.material.R.attr.colorSurface,UiStyle.dark(a)?0xff141318:0xfffffbff);int tint=androidx.core.graphics.ColorUtils.blendARGB(base,primary,UiStyle.dark(a)?.14f:.09f);palette.put("surface",String.format(java.util.Locale.ROOT,"#%06X",tint&0xffffff));}apply(a,new AppearanceProfile(root.toString()));}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show();
     }
     private interface Change {void edit(JSONObject root)throws Exception;}
     private static void change(Activity a,Change change){
         try{JSONObject root=new JSONObject(active.json.toString());change.edit(root);apply(a,new AppearanceProfile(root.toString()));}catch(Exception e){error(a,e);}
-    }
-    private static void editor(Activity a){
-        UiDialogs.menu(a).setTitle("Tùy chỉnh giao diện").setItems(new String[]{"Icon theo trạng thái","Tốc độ, chất lượng và Pinyin","Kích thước và kiểu chữ","Animation loading và chuyển cảnh"},(d,i)->{
-            if(i==0)iconEditor(a);else if(i==1)textEditor(a);else metrics(a,i==3);
-        }).setNegativeButton("Đóng",null).show();
     }
     private static void iconEditor(Activity a){
         String[] ids=AppearanceProfile.ICONS,labels=new String[ids.length];
@@ -203,9 +220,10 @@ public final class UiAppearance {
             style.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int n,long id){try{draft.put("loadingStyle",styles[n]);}catch(Exception ignored){}}});
             metric(a,box,draft,"loadingMs","Chu kỳ loading (ms)",400,3000,100);metric(a,box,draft,"loadingDp","Nét loading (dp)",1,4,.1f);metric(a,box,draft,"fadeMs","Chuyển cảnh (ms)",0,500,10);
         }else{
-            metric(a,box,draft,"iconDp","Kích thước icon (dp)",16,32,1);metric(a,box,draft,"strokeScale","Độ dày nét (icon stroke)",.5f,2,.1f);metric(a,box,draft,"textSp","Cỡ chữ nút (sp)",11,18,1);metric(a,box,draft,"cornerDp","Bo góc (dp)",0,32,1);
+            metric(a,box,draft,"iconDp","Kích thước icon (dp)",16,32,1);metric(a,box,draft,"strokeScale","Độ dày nét (icon stroke)",.5f,2,.1f);metric(a,box,draft,"slashDp","Nét gạch trạng thái tắt (dp)",1,4,.1f);metric(a,box,draft,"textSp","Cỡ chữ nút (sp)",11,18,1);metric(a,box,draft,"cornerDp","Bo góc (dp)",0,32,1);
         }
-        UiDialogs.form(a).setTitle(motion?"Chuyển động":"Kích thước").setView(box).setPositiveButton("Áp dụng",(d,i)->{try{apply(a,new AppearanceProfile(draft.toString()));}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show();
+        ScrollView scroll=new ScrollView(a);scroll.addView(box);
+        UiDialogs.form(a).setTitle(motion?"Chuyển động":"Kích thước").setView(scroll).setPositiveButton("Áp dụng",(d,i)->{try{apply(a,new AppearanceProfile(draft.toString()));}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show();
     }
     private static void metric(Activity a,LinearLayout box,JSONObject draft,String key,String label,float min,float max,float step){
         TextView title=new TextView(a);box.addView(title);com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(UiStyle.material(a));

@@ -23,16 +23,18 @@ public final class UiStyle {
             if(!host.canShowUiDialog())return false;
             host.trackUiDialog(dialog);
         }
-        dialog.show();return true;
+        dialog.show();if(dialog instanceof com.google.android.material.bottomsheet.BottomSheetDialog){android.view.Window w=dialog.getWindow();if(w!=null){int color=surface(a);w.setNavigationBarColor(color);if(android.os.Build.VERSION.SDK_INT>=29)w.setNavigationBarContrastEnforced(false);androidx.core.view.WindowCompat.getInsetsController(w,w.getDecorView()).setAppearanceLightNavigationBars(android.graphics.Color.luminance(color)>.5f);}}return true;
     }
     public static Context material(Context c){
-        Context wrapped=new androidx.appcompat.view.ContextThemeWrapper(c,R.style.BiliMaterial);
+        Context wrapped=new androidx.appcompat.view.ContextThemeWrapper(themed(c),dark(c)?R.style.BiliMaterialDark:R.style.BiliMaterialLight);
         Context dynamic=com.google.android.material.color.DynamicColors.wrapContextIfAvailable(wrapped);return theme(c)==3?new androidx.appcompat.view.ContextThemeWrapper(dynamic,R.style.BiliAmoled):dynamic;
     }
     public static final String[] THEMES={"Theo hệ thống","Sáng","Tối","AMOLED"};
     public static int theme(Context c){return Math.max(0,Math.min(3,TtsChoices.prefs(c).getInt("uiTheme",0)));}
     public static Context themed(Context base){
         int mode=theme(base);if(mode==0)return base;
+        int target=mode==1?Configuration.UI_MODE_NIGHT_NO:Configuration.UI_MODE_NIGHT_YES;
+        if((base.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==target)return base;
         Configuration cfg=new Configuration();
         cfg.uiMode=(cfg.uiMode&~Configuration.UI_MODE_NIGHT_MASK)|
             (mode==1?Configuration.UI_MODE_NIGHT_NO:Configuration.UI_MODE_NIGHT_YES);

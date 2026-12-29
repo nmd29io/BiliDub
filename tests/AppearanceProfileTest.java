@@ -13,6 +13,7 @@ public final class AppearanceProfileTest {
         check(custom.pack.equals("lucide")&&custom.iconDp==24&&custom.overrides.getString("captions").equals("original")&&custom.text.getString("pinyin").equals("both"));
         check(new AppearanceProfile(custom.json.toString()).loadingStyle.equals("pulse"));
         check(new AppearanceProfile("{\"overrides\":{\"asr_off\":\"lucide\"}}").overrides.getString("asr_off").equals("lucide"));
+        check(AppearanceProfile.IDS.containsAll(java.util.Arrays.asList("storage","runtime","appearance","diagnostics","about","theme","icon_pack","motion","dictionary","chevron","typography","save")));
         reject("{\"pack\":\"../outside\"}");reject("{\"palette\":{\"primary\":\"url(https://example.com)\"}}");reject("{\"overrides\":{\"bad\":\"lucide\"}}");reject("{\"loadingMs\":0}");reject("{\"iconDp\":100}");reject("{\"slashDp\":5}");reject("{\"text\":{\"pinyin\":\"script\"}}");reject("{\"code\":\"execute\"}");
         System.out.println("PASS appearance profile validation and default migration");
     }

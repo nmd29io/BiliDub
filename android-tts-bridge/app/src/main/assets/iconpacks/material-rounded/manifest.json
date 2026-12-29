@@ -41,6 +41,22 @@
     "volume_off": "volume_off.svg",
     "captions_off": "captions_off.svg",
     "tts_off": "tts_off.svg",
-    "playback_speed": "playback_speed.svg"
+    "playback_speed": "playback_speed.svg",
+    "storage": "storage.svg",
+    "preset": "preset.svg",
+    "dictionary": "dictionary.svg",
+    "motion": "motion.svg",
+    "chevron": "chevron.svg",
+    "diagnostics": "diagnostics.svg",
+    "about": "about.svg",
+    "theme": "theme.svg",
+    "import": "import.svg",
+    "icon_pack": "icon_pack.svg",
+    "export": "export.svg",
+    "reset": "reset.svg",
+    "runtime": "runtime.svg",
+    "appearance": "appearance.svg",
+    "save": "save.svg",
+    "typography": "typography.svg"
   }
 }

@@ -42,6 +42,22 @@
     "asr_off": "asr_off.svg",
     "volume_off": "volume_off.svg",
     "captions_off": "captions_off.svg",
-    "tts_off": "tts_off.svg"
+    "tts_off": "tts_off.svg",
+    "storage": "storage.svg",
+    "export": "export.svg",
+    "import": "import.svg",
+    "motion": "motion.svg",
+    "icon_pack": "icon_pack.svg",
+    "appearance": "appearance.svg",
+    "runtime": "runtime.svg",
+    "dictionary": "dictionary.svg",
+    "preset": "preset.svg",
+    "reset": "reset.svg",
+    "theme": "theme.svg",
+    "chevron": "chevron.svg",
+    "diagnostics": "diagnostics.svg",
+    "about": "about.svg",
+    "typography": "typography.svg",
+    "save": "save.svg"
   }
 }
