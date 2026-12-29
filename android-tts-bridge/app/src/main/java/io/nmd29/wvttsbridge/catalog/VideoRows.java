@@ -39,7 +39,7 @@ public abstract class VideoRows extends BaseAdapter {
     protected final void titleAction(TextView link,String key,String original,String translated,boolean eligible,boolean loading,Runnable request){
         boolean show=translated!=null&&!original.equals(translated);
         link.setVisibility(show||eligible?View.VISIBLE:View.GONE);
-        if(link instanceof PlayerIconButton){PlayerIconButton icon=(PlayerIconButton)link;icon.busy(loading);icon.crossed(false);icon.setTextColor(loading||show&&!originals.contains(key)?UiStyle.accent(link.getContext()):UiStyle.secondary(link.getContext()));}
+        if(link instanceof PlayerIconButton){PlayerIconButton icon=(PlayerIconButton)link;icon.busy(loading);icon.crossed(!loading&&(!show||originals.contains(key)));icon.setTextColor(loading||show&&!originals.contains(key)?UiStyle.accent(link.getContext()):UiStyle.inactive(link.getContext()));}
         else{link.setText(loading?"":show?(originals.contains(key)?"Dịch":"Gốc"):"Dịch");UiStyle.busy(link,loading,"Đang dịch tiêu đề");}
         if(!loading)link.setContentDescription(show?(originals.contains(key)?"Xem bản dịch":"Xem bản gốc"):"Dịch tiêu đề này");
         link.setEnabled(!loading);link.setOnClickListener(v->{if(show){if(!originals.add(key))originals.remove(key);notifyDataSetChanged();}else if(request!=null){originals.remove(key);request.run();}});
@@ -66,7 +66,7 @@ public abstract class VideoRows extends BaseAdapter {
     public static PlayerIconButton autoTranslate(Activity a,String key,Runnable refresh){
         PlayerIconButton b=new PlayerIconButton(a,PlayerIconButton.TRANSLATE,"Tự dịch tiêu đề");b.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         Runnable state=()->{boolean on=io.nmd29.wvttsbridge.history_storage.TitleRepository.enabled(a,key);
-            b.crossed(!on);b.setTextColor(on?UiStyle.accent(a):UiStyle.secondary(a));b.setContentDescription((on?"Tắt":"Bật")+" tự dịch danh sách · giữ để chỉnh bộ dịch");b.setTooltipText(b.getContentDescription());};
+            b.crossed(!on);b.setTextColor(on?UiStyle.accent(a):UiStyle.inactive(a));b.setContentDescription((on?"Tắt":"Bật")+" tự dịch danh sách · giữ để chỉnh bộ dịch");b.setTooltipText(b.getContentDescription());};
         b.setOnClickListener(v->{io.nmd29.wvttsbridge.history_storage.TitleRepository.setEnabled(a,key,!io.nmd29.wvttsbridge.history_storage.TitleRepository.enabled(a,key));state.run();refresh.run();});
         b.setOnLongClickListener(v->{io.nmd29.wvttsbridge.narration.TtsChoices.quickTranslation(a,()->{state.run();refresh.run();});return true;});
         b.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){AutoCloseable subscription;

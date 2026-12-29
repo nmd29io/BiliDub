@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.*;
 import com.google.android.material.button.MaterialButton;
 import io.nmd29.wvttsbridge.shell.UiAppearance;
+import io.nmd29.wvttsbridge.shell.UiStyle;
 
 /** MaterialButton with native vector assets and app-only cache/progress overlays. */
 public final class PlayerIconButton extends MaterialButton {
@@ -13,7 +14,7 @@ public final class PlayerIconButton extends MaterialButton {
     public void progress(int value){if(progress!=value){progress=value;invalidate();}}
     public void filled(boolean value){if(filled!=value){filled=value;invalidate();}}
     public void busy(boolean value){if(busy!=value){busy=value;invalidate();}}
-    public PlayerIconButton(Context c,int icon,String description){super(io.nmd29.wvttsbridge.shell.UiStyle.material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);setInsetTop(0);setInsetBottom(0);setStrokeWidth(0);setBackgroundColor(android.graphics.Color.TRANSPARENT);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
+    public PlayerIconButton(Context c,int icon,String description){super(io.nmd29.wvttsbridge.shell.UiStyle.material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);setInsetTop(0);setInsetBottom(0);setStrokeWidth(0);setBackgroundColor(android.graphics.Color.TRANSPARENT);this.icon=icon;setAllCaps(false);setText("");setIcon(null);setCompoundDrawablesRelative(null,null,null,null);setContentDescription(description);setTooltipText(description);}
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
     public void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
     private int UiStyleColor(){return io.nmd29.wvttsbridge.shell.UiStyle.accent(getContext());}
@@ -52,7 +53,7 @@ public final class PlayerIconButton extends MaterialButton {
         default:return 0;
     }}
     @Override protected void onDraw(Canvas c){
-        super.onDraw(c);float size=Math.min(Math.min(getWidth(),getHeight())*.58f,UiAppearance.iconDp(getContext())*getResources().getDisplayMetrics().density);
+        float size=Math.min(Math.min(getWidth(),getHeight())*.58f,UiAppearance.iconDp(getContext())*getResources().getDisplayMetrics().density);
         if(size<=0)return;
         c.save();
         if(progress>=0){
@@ -65,7 +66,7 @@ public final class PlayerIconButton extends MaterialButton {
         String loadingStyle=UiAppearance.loadingStyle(getContext());
         boolean animate=busy&&!crossed&&isShown()&&getWindowVisibility()==VISIBLE&&getAlpha()>0f&&android.animation.ValueAnimator.areAnimatorsEnabled();
         float phase=animate?(android.os.SystemClock.uptimeMillis()%UiAppearance.loadingMs(getContext()))/(float)UiAppearance.loadingMs(getContext()):0;
-        int stateColor=crossed?UiAppearance.color(getContext(),"inactive",0xffa0a0a0):getCurrentTextColor();
+        int stateColor=crossed?UiStyle.inactive(getContext()):getCurrentTextColor();
         if(busy&&!crossed&&loadingStyle.equals("ring")){
             float ring=Math.min(size*.78f,Math.min(getWidth(),getHeight())/2f-2*getResources().getDisplayMetrics().density),cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(UiAppearance.color(getContext(),"loading",stateColor));paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(UiAppearance.loadingDp(getContext())*getResources().getDisplayMetrics().density);
             paint.setAlpha(54);c.drawCircle(cx,cy,ring,paint);paint.setAlpha(255);float angle=phase*360;c.drawArc(cx-ring,cy-ring,cx+ring,cy+ring,angle,105,false,paint);

@@ -744,3 +744,15 @@ assert 'int offset=syncTranscriptOffset(),first=' in overlay and 'PlayerUiState.
 assert 'metadata đoạn lệch · kiểm tra thời lượng thực tế bằng MPV' in source and 'Math.abs(play-expected)<=3' in source
 assert 'if(selected.audio.isEmpty()&&!media.isWeb&&!media.isX)return false;' in (java/'PlaybackSession.java').read_text()
 print('PASS build 169 actual sheet viewport, gap sync, and deferred single DURL validation')
+
+# Shared inactive tint, one glyph owner and stable speed slot across display modes.
+style=(java/'UiStyle.java').read_text()
+text_button=(java/'AppearanceTextButton.java').read_text()
+assert 'public static int inactive(Context c)' in style and 'UiStyle.inactive(getContext())' in icons
+assert 'titleIcon.crossed(!busy&&(!available||originalTitle))' in overlay
+assert 'off?UiStyle.inactive(getContext()):UiStyle.accent(getContext())' in text_button
+assert 'setIconGravity(ICON_GRAVITY_TEXT_START)' in text_button and 'setIcon(custom)' in text_button
+assert 'MeasureSpec.makeMeasureSpec(resolveSize(width,w),MeasureSpec.EXACTLY)' in text_button
+assert 'getPaint().measureText(rate)' in text_button and '"1.75×"' in text_button
+assert 'super.onDraw(c)' not in icons
+print('PASS neutral inactive titles/Pinyin, single glyph and stable rate slot wiring')

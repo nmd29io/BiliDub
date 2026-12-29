@@ -57,7 +57,7 @@ public final class UiAppearance {
     private static Drawable drawable(Context c,AppearanceProfile profile,String id){
         String pack=profile.overrides.optString(id,profile.pack);
         IconArtwork a=load(c,pack,id);if(a==null&&!pack.equals("original")&&!pack.equals(profile.pack))a=load(c,profile.pack,id);
-        if(a==null&&(Arrays.asList("pinyin","back","playback_speed","video_quality").contains(id)||id.endsWith("_off")))a=load(c,"material-rounded",id);
+        if(a==null&&(Arrays.asList("pinyin","back","playback_speed","video_quality","tts").contains(id)||id.endsWith("_off")))a=load(c,"material-rounded",id);
         return a==null?null:a.drawable(profile.strokeScale);
     }
     private static IconArtwork load(Context c,String pack,String id){
@@ -87,7 +87,7 @@ public final class UiAppearance {
         int[] fresh=colors(a);recolor(a.getWindow().getDecorView(),old,fresh);
         if(a instanceof MainActivity)((MainActivity)a).appearanceChanged();
     }
-    private static int[] colors(Context c){return new int[]{UiStyle.bg(c),UiStyle.surface(c),UiStyle.text(c),UiStyle.secondary(c),UiStyle.accent(c),UiStyle.outline(c)};}
+    private static int[] colors(Context c){return new int[]{UiStyle.bg(c),UiStyle.surface(c),UiStyle.text(c),UiStyle.secondary(c),UiStyle.accent(c),UiStyle.outline(c),UiStyle.inactive(c)};}
     private static int replace(int c,int[] old,int[] next){for(int i=0;i<old.length;i++)if(c==old[i])return next[i];return c;}
     private static void recolor(View v,int[] old,int[] next){
         Drawable b=v.getBackground();
@@ -96,7 +96,7 @@ public final class UiAppearance {
         if(v instanceof TextView){TextView t=(TextView)v;if(!t.getTextColors().isStateful()){int c=t.getCurrentTextColor(),n=replace(c,old,next);if(c!=n)t.setTextColor(n);}}
         if(v instanceof com.google.android.material.materialswitch.MaterialSwitch){
             com.google.android.material.materialswitch.MaterialSwitch sw=(com.google.android.material.materialswitch.MaterialSwitch)v;
-            int checked=color(v.getContext(),"primary",UiStyle.accent(v.getContext())),inactive=color(v.getContext(),"inactive",UiStyle.secondary(v.getContext()));
+            int checked=color(v.getContext(),"primary",UiStyle.accent(v.getContext())),inactive=UiStyle.inactive(v.getContext());
             {sw.setThumbTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{onPrimary(v.getContext()),inactive}));sw.setTrackTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{checked,UiStyle.surface(v.getContext())}));}
         }
         if(v instanceof com.google.android.material.slider.Slider){

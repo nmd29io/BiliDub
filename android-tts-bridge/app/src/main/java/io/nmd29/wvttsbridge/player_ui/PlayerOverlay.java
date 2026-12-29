@@ -138,7 +138,7 @@ public final class PlayerOverlay {
         int inset=titleSwitch.getVisibility()==View.VISIBLE?dp(46):0;
         if(titleParams.getMarginEnd()!=inset){titleParams.setMarginEnd(inset);detailTitle.setLayoutParams(titleParams);}
         boolean busy=playerTitle!=null&&playerTitle.loading();PlayerIconButton titleIcon=(PlayerIconButton)titleSwitch;
-        titleIcon.busy(busy);titleIcon.crossed(false);titleIcon.setTextColor(busy||available&&!originalTitle?UiStyle.accent(host):UiStyle.secondary(host));String label=busy?"Đang dịch tiêu đề":available?(originalTitle?"Xem bản dịch":"Xem bản gốc"):"Dịch tiêu đề";titleIcon.setContentDescription(label);titleIcon.setTooltipText(label);titleSwitch.setEnabled(!busy);
+        titleIcon.busy(busy);titleIcon.crossed(!busy&&(!available||originalTitle));titleIcon.setTextColor(busy||available&&!originalTitle?UiStyle.accent(host):UiStyle.inactive(host));String label=busy?"Đang dịch tiêu đề":available?(originalTitle?"Xem bản dịch":"Xem bản gốc"):"Dịch tiêu đề";titleIcon.setContentDescription(label);titleIcon.setTooltipText(label);titleSwitch.setEnabled(!busy);
     }
     private TranscriptAdapter linesAdapter;
     private Button transcriptSync;
@@ -484,12 +484,12 @@ public final class PlayerOverlay {
             boolean sourceActive=media.hasSubtitles()||ccPending;
             boolean crossed=!showCaptions||!sourceActive;
             subIcon.crossed(crossed);subIcon.busy(showCaptions&&ccPending);
-            int color=crossed?0xffa0a0a0:io.nmd29.wvttsbridge.shell.UiAppearance.color(host,"primary",Color.WHITE);if(subIcon.getCurrentTextColor()!=color)subIcon.setTextColor(color);
+            int color=crossed?UiStyle.inactive(host):io.nmd29.wvttsbridge.shell.UiAppearance.color(host,"primary",Color.WHITE);if(subIcon.getCurrentTextColor()!=color)subIcon.setTextColor(color);
             String label=(media.subtitleSwitching()?"Đang đổi nguồn":!sourceActive?(media.originalSubtitleState()==0?"Chưa xác minh CC":"Không có phụ đề"):showCaptions?"Ẩn phụ đề":"Hiện phụ đề")+" · giữ để chọn nguồn";
             if(!label.contentEquals(subIcon.getContentDescription()==null?"":subIcon.getContentDescription())){subIcon.setContentDescription(label);subIcon.setTooltipText(label);}
             if(transcriptSource!=null){
                 boolean layer=transcriptLayers[0];transcriptSource.crossed(!layer||!sourceActive);
-                transcriptSource.setTextColor(layer&&sourceActive?UiStyle.accent(host):UiStyle.secondary(host));
+                transcriptSource.setTextColor(layer&&sourceActive?UiStyle.accent(host):UiStyle.inactive(host));
                 transcriptSource.busy(ccPending);
                 transcriptSource.setContentDescription("Lời gốc · "+label);transcriptSource.setTooltipText("Lời gốc · "+label);
             }
@@ -498,7 +498,7 @@ public final class PlayerOverlay {
         if(transcriptAsr!=null){
             transcriptAsr.setVisibility(asrVisible||media.asrSelectionPending()?View.VISIBLE:View.GONE);
             transcriptAsr.crossed(!asrEnabled);transcriptAsr.busy(asrEnabled&&asrBusy);
-            transcriptAsr.setTextColor(asrEnabled?UiStyle.accent(host):UiStyle.secondary(host));
+            transcriptAsr.setTextColor(asrEnabled?UiStyle.accent(host):UiStyle.inactive(host));
             transcriptAsr.setContentDescription((asrEnabled?"Tắt":"Bật")+" ASR · giữ để chỉnh model");transcriptAsr.setTooltipText(transcriptAsr.getContentDescription());
         }
         quickState("ttsMute",preferences.get(PreferenceStore.VOICE_VOLUME)>0,latestFrame!=null&&latestFrame.synthesizing,"TTS","bộ máy TTS");
@@ -507,7 +507,7 @@ public final class PlayerOverlay {
     }
     private void quickState(String key,boolean enabled,boolean busy,String label,String option){
         View view=mainUi.get(key);if(!(view instanceof PlayerIconButton))return;PlayerIconButton icon=(PlayerIconButton)view;
-        icon.crossed(!enabled);icon.busy(enabled&&busy);int color=enabled?io.nmd29.wvttsbridge.shell.UiAppearance.color(host,"primary",Color.WHITE):0xffa0a0a0;if(icon.getCurrentTextColor()!=color)icon.setTextColor(color);String desc=(busy&&enabled?"Đang xử lý "+label+" · ":"")+(enabled?"Tắt ":"Bật ")+label+" · giữ để chỉnh "+option;if(!desc.contentEquals(icon.getContentDescription()==null?"":icon.getContentDescription())){icon.setContentDescription(desc);icon.setTooltipText(desc);}
+        icon.crossed(!enabled);icon.busy(enabled&&busy);int color=enabled?io.nmd29.wvttsbridge.shell.UiAppearance.color(host,"primary",Color.WHITE):UiStyle.inactive(host);if(icon.getCurrentTextColor()!=color)icon.setTextColor(color);String desc=(busy&&enabled?"Đang xử lý "+label+" · ":"")+(enabled?"Tắt ":"Bật ")+label+" · giữ để chỉnh "+option;if(!desc.contentEquals(icon.getContentDescription()==null?"":icon.getContentDescription())){icon.setContentDescription(desc);icon.setTooltipText(desc);}
     }
     private void fadeUi(View v,boolean show,boolean immediate){if(v!=null)NativeMotion.fade(v,show,immediate,playerUi.fadeMs);}
     private void dispatchUi(List<String> actions){PlayerUiConfig.dispatch(actions,this::runUiAction);}
@@ -1392,7 +1392,7 @@ public final class PlayerOverlay {
         browse.view.setVisibility(View.INVISIBLE);miniBar.setVisibility(View.GONE);transcript.setVisibility(View.GONE);
     }
     private void renderLayer(Button toggle,int k){
-        toggle.setTextColor(transcriptLayers[k]?UiStyle.accent(host):io.nmd29.wvttsbridge.shell.UiAppearance.color(host,"inactive",UiStyle.secondary(host)));
+        toggle.setTextColor(transcriptLayers[k]?UiStyle.accent(host):UiStyle.inactive(host));
         if(toggle instanceof PlayerIconButton)((PlayerIconButton)toggle).crossed(!transcriptLayers[k]);
         else toggle.setPaintFlags(transcriptLayers[k]?toggle.getPaintFlags()&~android.graphics.Paint.STRIKE_THRU_TEXT_FLAG:toggle.getPaintFlags()|android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
         toggle.setSelected(transcriptLayers[k]);
