@@ -72,7 +72,7 @@ public final class PiperModelsActivity extends Activity {
             boolean chosen=PiperModels.ENGINE.equals(TtsChoices.prefs(this).getString("ttsEngine",""))&&model.id.equals(TtsChoices.prefs(this).getString("ttsVoice",""));
             boolean interrupted=new File(model.model.getParentFile(),".sherpa-probe").isFile();
             TextView label=text((chosen?"✓  ":"")+model.display()+(interrupted?" · Nghe thử để tiếp tục chuyển giọng":""),16);label.setPadding(0,dp(12),0,dp(12));row.addView(label,new LinearLayout.LayoutParams(0,-2,1));label.setOnClickListener(v->{if(!importing)chooseModel(model);});
-            row.addView(button("⋮",()->modelActions(model)));card.addView(row);
+            io.nmd29.wvttsbridge.player_ui.PlayerIconButton more=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(this,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.MORE,"Tùy chọn "+model.label);more.setTextColor(UiStyle.accent(this));more.setOnClickListener(v->modelActions(model));row.addView(more,new LinearLayout.LayoutParams(dp(44),dp(48)));card.addView(row);
         }
         addCachedSamples();
     }

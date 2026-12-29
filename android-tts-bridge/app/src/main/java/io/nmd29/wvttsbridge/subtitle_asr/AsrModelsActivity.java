@@ -103,11 +103,11 @@ public final class AsrModelsActivity extends Activity {
             body.addView(text(count+" gói đã cài · "+(used/1048576)+" MiB",14));
             for(AsrModels.Pack p:packs){
                 boolean installed=AsrModels.installed(root,p),compatible=AsrConfig.compatible(p,config.language);
-                LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(12),0,dp(12));
+                LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(0,dp(12),0,dp(12));
                 LinearLayout info=new LinearLayout(this);info.setOrientation(1);TextView label=text(p.name,17);label.setTypeface(null,android.graphics.Typeface.BOLD);info.addView(label);
-                info.addView(text(p.languages+" · "+p.mode,14));if(!compatible)info.addView(text("Không hỗ trợ ngôn ngữ đang chọn",13));info.addView(text((p.size/1048576)+" MiB · "+(installed?"Đã cài":"Chưa cài"),13));row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-                if(installed){Button choose=button(p.id.equals(config.model)?"Đang chọn":"Chọn",()->{TtsChoices.prefs(this).edit().putString("asrModel",p.id).apply();changed(this);render("Đã chọn "+p.name);});choose.setEnabled(compatible);row.addView(choose); }
-                row.addView(button(installed?"Xóa":"Tải",()->{if(slot.busy())return;if(installed)UiDialogs.alert(this).setTitle("Xóa "+p.name+"?").setMessage("Chỉ xóa file ASR đã tải, không ảnh hưởng TTS.").setPositiveButton("Xóa",(d,i)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa model");return;}changeFiles(()->AsrModels.delete(root,p),"Đã xóa "+p.name);}).setNegativeButton("Hủy",null).show();else confirm(p);}));
+                info.addView(text(p.languages+" · "+p.mode,14));if(!compatible)info.addView(text("Không hỗ trợ ngôn ngữ đang chọn",13));info.addView(text((p.size/1048576)+" MiB · "+(installed?"Đã cài":"Chưa cài"),13));row.addView(info,new LinearLayout.LayoutParams(-1,-2));LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.END);row.addView(actions);
+                if(installed){Button choose=button(p.id.equals(config.model)?"Đang chọn":"Chọn",()->{TtsChoices.prefs(this).edit().putString("asrModel",p.id).apply();changed(this);render("Đã chọn "+p.name);});choose.setEnabled(compatible);actions.addView(choose); }
+                actions.addView(button(installed?"Xóa":"Tải",()->{if(slot.busy())return;if(installed)UiDialogs.alert(this).setTitle("Xóa "+p.name+"?").setMessage("Chỉ xóa file ASR đã tải, không ảnh hưởng TTS.").setPositiveButton("Xóa",(d,i)->{if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa model");return;}changeFiles(()->AsrModels.delete(root,p),"Đã xóa "+p.name);}).setNegativeButton("Hủy",null).show();else confirm(p);}));
                 body.addView(row);View line=new View(this);line.setBackgroundColor(0x33777777);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
             }
         }catch(Exception e){message.setText("Lỗi danh mục ASR · "+e.getMessage());}

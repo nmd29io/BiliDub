@@ -46,12 +46,14 @@ public final class UiDialogs {
     public static Menu menu(Activity owner){return new Menu(owner);}
     /** Content assembler only: the Material dialog owns gestures, state, insets, animation and theme. */
     public static final class Menu{
-        private final Activity owner;private String title="";private CharSequence[] items=new CharSequence[0];private int selected=-1;private boolean choice;private DialogInterface.OnClickListener listener;private DialogInterface.OnDismissListener dismiss;
+        private final Activity owner;private String title="";private CharSequence[] items=new CharSequence[0];private int selected=-1;private boolean choice,searchable;private DialogInterface.OnClickListener listener,preview;private DialogInterface.OnDismissListener dismiss;
         private final java.util.List<CharSequence> labels=new java.util.ArrayList<>();private final java.util.List<DialogInterface.OnClickListener> actions=new java.util.ArrayList<>();private final java.util.List<Integer> which=new java.util.ArrayList<>();
         Menu(Activity owner){this.owner=owner;}
         public Menu setTitle(CharSequence s){title=s==null?"":s.toString();return this;}
         public Menu setItems(CharSequence[] values,DialogInterface.OnClickListener run){items=values;listener=run;choice=false;return this;}
         public Menu setSingleChoiceItems(CharSequence[] values,int checked,DialogInterface.OnClickListener run){items=values;selected=checked;choice=true;listener=run;return this;}
+        public Menu searchable(boolean enabled){searchable=enabled;return this;}
+        public Menu previewAction(DialogInterface.OnClickListener listener){preview=listener;return this;}
         private Menu button(CharSequence label,int id,DialogInterface.OnClickListener action){labels.add(label);actions.add(action);which.add(id);return this;}
         public Menu setNegativeButton(CharSequence label,DialogInterface.OnClickListener action){return button(label,DialogInterface.BUTTON_NEGATIVE,action);}
         public Menu setNeutralButton(CharSequence label,DialogInterface.OnClickListener action){return button(label,DialogInterface.BUTTON_NEUTRAL,action);}
@@ -59,19 +61,38 @@ public final class UiDialogs {
         public Menu setOnDismissListener(DialogInterface.OnDismissListener l){dismiss=l;return this;}
         public BottomSheetDialog show(){
             Context c=UiStyle.material(owner);LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
+            EditText filter=null;
+            if(searchable){filter=new EditText(c);filter.setTextSize(15);filter.setSingleLine(true);filter.setHint("Tìm kiếm");UiStyle.field(filter);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.setMargins(UiStyle.dp(c,16),0,UiStyle.dp(c,16),UiStyle.dp(c,8));box.addView(filter,fp);}
+            if(preview!=null){TextView hint=new TextView(c);hint.setText("Nút phát: chọn giọng và nghe thử");hint.setTextColor(UiStyle.secondary(c));hint.setTextSize(12);hint.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,20),UiStyle.dp(c,6));box.addView(hint);}
             RecyclerView list=new RecyclerView(c);list.setLayoutManager(new LinearLayoutManager(c));
             box.addView(list,new LinearLayout.LayoutParams(-1,0,1));LinearLayout footer=new LinearLayout(c);footer.setGravity(Gravity.END);box.addView(footer);
             BottomSheetDialog dialog=sheet(owner,title,box,null);
-            int desired=UiStyle.dp(owner,Math.min(720,Math.max(150,items.length*52+128)));int max=Math.min(desired,(int)(owner.getResources().getDisplayMetrics().heightPixels*.78f));dialog.getBehavior().setMaxHeight(max);
-            list.setAdapter(new RecyclerView.Adapter<Row>(){
-                public int getItemCount(){return items.length;}
-                public Row onCreateViewHolder(ViewGroup parent,int type){TextView row=choice?new MaterialRadioButton(c):new TextView(c);row.setTextSize(16);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,20),0);row.setMinimumHeight(UiStyle.dp(c,52));row.setLayoutParams(new RecyclerView.LayoutParams(-1,-2));return new Row(row);}
-                public void onBindViewHolder(Row h,int i){TextView row=(TextView)h.itemView;row.setText(items[i]);if(row instanceof MaterialRadioButton)((MaterialRadioButton)row).setChecked(i==selected);row.setOnClickListener(v->{int index=h.getBindingAdapterPosition();if(index==RecyclerView.NO_POSITION)return;if(choice){int old=selected;selected=index;if(old>=0)notifyItemChanged(old);notifyItemChanged(index);}else dialog.dismiss();if(listener!=null)listener.onClick(dialog,index);});}
+            int desired=UiStyle.dp(owner,Math.min(720,Math.max(150,items.length*52+128+(searchable?56:0))));int max=Math.min(desired,(int)(owner.getResources().getDisplayMetrics().heightPixels*.78f));dialog.getBehavior().setMaxHeight(max);
+            java.util.ArrayList<Integer> visible=new java.util.ArrayList<>();for(int i=0;i<items.length;i++)visible.add(i);
+            RecyclerView.Adapter<Row> adapter=new RecyclerView.Adapter<Row>(){
+                public int getItemCount(){return visible.size();}
+                public Row onCreateViewHolder(ViewGroup parent,int type){
+                    TextView row=choice?new MaterialRadioButton(c):new TextView(c);row.setTextSize(16);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,12),0);row.setMinimumHeight(UiStyle.dp(c,52));
+                    if(preview==null){row.setLayoutParams(new RecyclerView.LayoutParams(-1,-2));return new Row(row,row,null);}
+                    LinearLayout line=new LinearLayout(c);line.setGravity(Gravity.CENTER_VERTICAL);line.setLayoutParams(new RecyclerView.LayoutParams(-1,-2));line.addView(row,new LinearLayout.LayoutParams(0,-2,1));
+                    ImageButton play=new ImageButton(c);play.setImageResource(io.nmd29.wvttsbridge.R.drawable.glyph_play);play.setImageTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(c)));play.setBackground(UiStyle.ripple(c,android.graphics.Color.TRANSPARENT,20));line.addView(play,new LinearLayout.LayoutParams(UiStyle.dp(c,48),UiStyle.dp(c,48)));return new Row(line,row,play);
+                }
+                public void onBindViewHolder(Row h,int i){
+                    int original=visible.get(i);TextView row=h.label;row.setText(items[original]);if(row instanceof MaterialRadioButton)((MaterialRadioButton)row).setChecked(original==selected);
+                    row.setOnClickListener(v->{int index=h.getBindingAdapterPosition();if(index==RecyclerView.NO_POSITION)return;int item=visible.get(index);if(choice){int old=visible.indexOf(selected);selected=item;if(old>=0)notifyItemChanged(old);notifyItemChanged(index);}else dialog.dismiss();if(listener!=null)listener.onClick(dialog,item);});
+                    if(h.play!=null){h.play.setContentDescription("Chọn và nghe thử "+items[original]);h.play.setTooltipText(h.play.getContentDescription());h.play.setOnClickListener(v->{int index=h.getBindingAdapterPosition();if(index!=RecyclerView.NO_POSITION)preview.onClick(dialog,visible.get(index));});}
+                }
+            };list.setAdapter(adapter);
+            if(filter!=null)filter.addTextChangedListener(new android.text.TextWatcher(){
+                public void beforeTextChanged(CharSequence s,int st,int count,int after){}
+                public void onTextChanged(CharSequence s,int st,int before,int count){String q=s.toString().trim().toLowerCase(java.util.Locale.ROOT);visible.clear();for(int i=0;i<items.length;i++)if(items[i].toString().toLowerCase(java.util.Locale.ROOT).contains(q))visible.add(i);adapter.notifyDataSetChanged();}
+                public void afterTextChanged(android.text.Editable e){}
             });
+            box.setFocusableInTouchMode(true);box.requestFocus();
             for(int i=0;i<labels.size();i++){final int k=i;MaterialButton b=new MaterialButton(c,null,android.R.attr.borderlessButtonStyle);b.setText(labels.get(i));footer.addView(b);b.setOnClickListener(v->{dialog.dismiss();if(actions.get(k)!=null)actions.get(k).onClick(dialog,which.get(k));});}
             if(dismiss!=null)dialog.setOnDismissListener(dismiss);UiStyle.show(owner,dialog);return dialog;
         }
-        private static final class Row extends RecyclerView.ViewHolder{Row(View v){super(v);}}
+        private static final class Row extends RecyclerView.ViewHolder{final TextView label;final ImageButton play;Row(View v,TextView label,ImageButton play){super(v);this.label=label;this.play=play;}}
     }
     public static void quickSwitch(android.view.View control,java.util.function.IntConsumer switchBy){
         final float threshold=28*control.getResources().getDisplayMetrics().density;

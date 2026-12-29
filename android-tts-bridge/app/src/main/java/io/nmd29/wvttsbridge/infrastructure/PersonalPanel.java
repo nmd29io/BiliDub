@@ -18,7 +18,7 @@ final class PersonalPanel {
     private boolean x,web;private View library;
     PersonalPanel(Activity host){
         this.host=host;view=SettingsUi.column(host);LinearLayout card=SettingsUi.card(view);
-        profile=SettingsUi.actionRow(card,"Bilibili","",PlayerIconButton.USER_CHECK,()->{if(web)return;if(x)XAccountOptions.show(host,this::refresh);else host.startActivity(new Intent(host,BiliAccountActivity.class));});
+        profile=SettingsUi.actionRow(card,"Bilibili","",PlayerIconButton.USER_CHECK,()->{if(web)return;if(x)XAccountOptions.settings(host,this::refresh);else host.startActivity(new Intent(host,BiliAccountActivity.class));});
         LinearLayout info=(LinearLayout)profile.getChildAt(1);name=(TextView)info.getChildAt(0);status=SettingsUi.value(profile);refresh();
     }
     void setLibrary(View shelf){library=shelf;view.addView(shelf);refresh();}

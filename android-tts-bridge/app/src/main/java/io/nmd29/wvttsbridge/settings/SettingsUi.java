@@ -33,7 +33,7 @@ public final class SettingsUi {
     }
     public static void title(LinearLayout toolbar,String title){TextView name=toolbar.findViewWithTag("settings-toolbar-title");name.setText(title);}
     public static void screen(Activity a,ScrollView scroll,String title){
-        LinearLayout root=column(a);root.setBackgroundColor(UiStyle.bg(a));root.addView(toolbar(a,title,a::finish));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));a.setContentView(root);
+        LinearLayout root=column(a);root.setBackgroundColor(UiStyle.bg(a));root.addView(toolbar(a,title,a::onBackPressed));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));a.setContentView(root);
     }
     public static LinearLayout actionRow(LinearLayout parent,String name,String value,int glyph,Runnable action){
         Context c=parent.getContext();LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(c,10),dp(c,10),dp(c,10),dp(c,10));row.setMinimumHeight(dp(c,64));

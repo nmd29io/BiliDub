@@ -55,6 +55,7 @@ public final class HomePanel {
     private final int accent;
     private final MaterialSwitch autoPip,backgroundAudio,deepDiagnostics,adaptiveSlow,duckVideo,defaultCaptions;
     private final TextView defaultQuality,xQuality,decoder,miniStyle,mergeStyle,captionStyle;
+    private final FrameLayout miniPreview;private final TextView miniSample;
     private static final String[] DECODERS={"Tự động","MediaCodec copy","Phần mềm (CPU)"};
     private static final String[] DECODER_VALUES={"auto-safe","mediacodec-copy","no"};
     private static final String[] MINI_STYLES={"Thanh ngang","Cửa sổ di động"};
@@ -80,7 +81,7 @@ public final class HomePanel {
         section("Bilibili");
         account=row("Tài khoản Bilibili",()->a.startActivity(new android.content.Intent(a,BiliAccountActivity.class)));
         section("X");
-        xAccount=row("Tài khoản X",()->XAccountOptions.show(a,this::refresh));
+        xAccount=row("Tài khoản X",()->XAccountOptions.settings(a,this::refresh));
 
         group("Trình phát","Chất lượng, giải mã, thu nhỏ, phát nền");
         section("Chất lượng mặc định");
@@ -89,6 +90,8 @@ public final class HomePanel {
         section("Video và thu nhỏ");
         decoder=row("Giải mã video",this::chooseDecoder);
         miniStyle=row("Kiểu trình thu nhỏ",this::chooseMiniStyle);
+        miniPreview=new FrameLayout(a);miniPreview.setBackground(UiStyle.rounded(a,UiStyle.bg(a),12));target.addView(miniPreview,new LinearLayout.LayoutParams(-1,dp(100)));
+        miniSample=SettingsUi.label(a,"▶  Video",13,false);miniSample.setGravity(Gravity.CENTER);miniSample.setBackground(UiStyle.rounded(a,UiStyle.surface(a),10));miniPreview.addView(miniSample,new FrameLayout.LayoutParams(-1,dp(36),Gravity.BOTTOM));
         section("Phát nền");
         autoPip=toggle("Tự mở cửa sổ nổi khi rời ứng dụng",PreferenceStore.AUTO_PIP);
         backgroundAudio=toggle("Tiếp tục nghe khi tắt màn hình",PreferenceStore.BACKGROUND_AUDIO);
@@ -102,7 +105,7 @@ public final class HomePanel {
         voiceSummary=group("Giọng đọc và đồng bộ","Bộ máy TTS, giọng đọc, đồng bộ");
         section("Giọng đang sử dụng");
         engine=row("Bộ máy TTS",()->TtsChoices.engines(a,this::refresh));
-        voice=row("Giọng đọc",()->TtsChoices.voices(a,this::refresh));
+        voice=row("Giọng đọc",()->TtsChoices.voices(a,this::refresh,preview));
         LinearLayout voicePage=target;systemTts=column();target.addView(systemTts);target=systemTts;
         row("Cài đặt TTS Android",()->TtsChoices.androidSettings(a)).setText("Mở");
         target=voicePage;
@@ -302,7 +305,8 @@ public final class HomePanel {
         translationSummary.setText(translator.getText());voiceSummary.setText(engine.getText()+" · "+voice.getText());
         asrSummary.setText(AsrConfig.read(a).summary(a));
         int qn=prefs.get(PreferenceStore.VIDEO_QUALITY);defaultQuality.setText(qn==StreamQuality.AUTO?"Tự động":StreamQuality.label(qn,0));
-        decoder.setText(DECODERS[decoderIndex()]);miniStyle.setText(MINI_STYLES[prefs.get(PreferenceStore.FLOATING_MINI)?1:0]);mergeStyle.setText(MERGE_STYLES[merge().mode]);
+        decoder.setText(DECODERS[decoderIndex()]);miniStyle.setText(MINI_STYLES[prefs.get(PreferenceStore.FLOATING_MINI)?1:0]);
+        boolean floating=prefs.get(PreferenceStore.FLOATING_MINI);FrameLayout.LayoutParams sample=(FrameLayout.LayoutParams)miniSample.getLayoutParams();sample.width=floating?dp(144):-1;sample.height=floating?dp(76):dp(36);sample.gravity=Gravity.BOTTOM|(floating?Gravity.END:Gravity.CENTER_HORIZONTAL);sample.setMargins(dp(6),dp(6),dp(6),dp(6));miniSample.setLayoutParams(sample);mergeStyle.setText(MERGE_STYLES[merge().mode]);
         adaptiveSlow.setChecked(prefs.get(PreferenceStore.ADAPTIVE_SLOW));duckVideo.setChecked(prefs.get(PreferenceStore.DUCK_VIDEO));defaultCaptions.setChecked(prefs.get(PreferenceStore.CAPTIONS));
         captionStyle.setText(prefs.get(PreferenceStore.CAPTION_SIZE)+" sp · "+prefs.get(PreferenceStore.CAPTION_OFFSET)+"%");
         int origin=prefs.get(PreferenceStore.ORIGINAL_VOLUME),dub=prefs.get(PreferenceStore.VOICE_VOLUME);

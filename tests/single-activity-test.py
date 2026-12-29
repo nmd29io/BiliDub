@@ -453,7 +453,7 @@ print('PASS X async cleanup, persistent swipe tabs, refresh and portrait animati
 
 # X platform settings share one account action and affect only subsequent X media opens.
 x_options=(java/'XAccountOptions.java').read_text()
-assert 'XAccountOptions.show(a,this::refresh)' in general and 'this::account' not in xp
+assert 'XAccountOptions.settings(a,this::refresh)' in general and 'this::account' not in xp
 assert 'XSessionStore.clear(host)' in x_options and 'XLoginActivity.class' in x_options
 assert 'prefs.get(PreferenceStore.X_LOW_QUALITY)' in resolution and 'xs.resolve(raw,xLowQuality)' in resolution
 assert 'XMetadata.selectMp4(info.optJSONArray("variants"),low)' in (java/'XGraphql.java').read_text()
@@ -789,3 +789,9 @@ assert 'SettingsUi.toolbar(a,"Cài đặt",this::back)' in general and 'filterSe
 assert 'SettingsUi.screen(this,scroll' in (java/'AsrModelsActivity.java').read_text() and 'SettingsUi.screen(this,scroll' in (java/'RuntimeManagerActivity.java').read_text()
 assert 'public static MaterialAlertDialogBuilder form(Activity owner)' in dialogs
 print('PASS personal/settings split, fixed headers, real search and native subpages')
+
+assert 'visible.get(index)' in dialogs and 'previewAction' in dialogs and 'Chọn và nghe thử' in dialogs
+assert 'TtsChoices.voices(a,this::refresh,preview)' in general and 'miniSample.setLayoutParams(sample)' in general
+assert 'filtered.get()' in choices and 'Chỉ lỗi' in choices
+assert 'XAccountOptions.settings(a,this::refresh)' in general
+print('PASS native filtered choice and select-and-preview wiring, settings previews and diagnostics')

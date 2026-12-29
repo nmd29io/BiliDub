@@ -582,3 +582,6 @@ settings/SettingsUi.java -> io.nmd29.wvttsbridge.shell.UiStyle
 shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 shell/UiAppearance.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+# Native X account form and shared model action.
+catalog/XAccountOptions.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton

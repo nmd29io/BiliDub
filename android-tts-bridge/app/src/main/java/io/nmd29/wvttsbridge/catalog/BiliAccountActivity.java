@@ -26,12 +26,12 @@ public final class BiliAccountActivity extends Activity {
 
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);io.nmd29.wvttsbridge.shell.UiStyle.window(this);
         ScrollView scroll=new ScrollView(this);LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(20),dp(24),dp(20),dp(24));scroll.addView(body);
         LinearLayout root=body;SettingsUi.section(root,"Phiên đăng nhập");body=SettingsUi.card(root);
         status=new TextView(this);status.setTextSize(15);status.setPadding(0,dp(12),0,dp(12));body.addView(status);
         qrImage=new ImageView(this);qrImage.setAdjustViewBounds(true);qrImage.setScaleType(ImageView.ScaleType.FIT_CENTER);qrImage.setContentDescription("Mã QR đăng nhập Bilibili");qrImage.setVisibility(View.GONE);
-        LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(dp(260),dp(260));q.gravity=Gravity.CENTER_HORIZONTAL;body.addView(qrImage,q);
+        int qrSize=Math.min(dp(260),Math.max(dp(160),getResources().getDisplayMetrics().widthPixels-dp(80)));LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(qrSize,qrSize);q.gravity=Gravity.CENTER_HORIZONTAL;body.addView(qrImage,q);
         SettingsUi.section(root,"Đăng nhập và quản lý");body=SettingsUi.card(root);qrButton=button(body,"Đăng nhập QR",this::startQr);
         manualButton=button(body,"Nhập cookie thủ công",this::manual);
         verifyButton=button(body,"Kiểm tra phiên đăng nhập",this::verifySaved);
