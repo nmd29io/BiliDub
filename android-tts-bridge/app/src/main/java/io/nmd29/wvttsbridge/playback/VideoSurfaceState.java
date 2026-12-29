@@ -16,6 +16,10 @@ public final class VideoSurfaceState<T> {
     public static Size inlineBuffer(int windowWidth,int availableHeight,boolean portrait){
         return fit(windowWidth,availableHeight,portrait?9:16,portrait?16:9);
     }
+    public static Size presentationBuffer(int displayWidth,int displayHeight,boolean portrait){
+        int shortEdge=Math.min(displayWidth,displayHeight),longEdge=Math.max(displayWidth,displayHeight);
+        return fit(portrait?shortEdge:longEdge,portrait?longEdge:shortEdge,portrait?9:16,portrait?16:9);
+    }
     public static final class Snapshot<T> {
         public final T surface; public final long generation; public final int width,height;
         public Snapshot(T s,long g,int w,int h){surface=s;generation=g;width=w;height=h;}

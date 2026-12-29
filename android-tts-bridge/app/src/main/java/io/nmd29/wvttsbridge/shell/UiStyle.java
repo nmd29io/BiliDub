@@ -76,8 +76,9 @@ public final class UiStyle {
     public static int bg(Context c){return UiAppearance.color(c,"background",theme(c)==3?0xff000000:color(c,com.google.android.material.R.attr.colorSurface,dark(c)?0xff141318:0xfffffbff));}
     public static int surface(Context c){return UiAppearance.color(c,"surface",theme(c)==3?0xff161616:color(c,com.google.android.material.R.attr.colorSurfaceContainer,dark(c)?0xff28262f:0xffefedf5));}
     public static int accent(Context c){return UiAppearance.color(c,"primary",color(c,androidx.appcompat.R.attr.colorPrimary,dark(c)?0xffd0bcff:0xff6245a3));}
+    public static androidx.swiperefreshlayout.widget.SwipeRefreshLayout refreshLayout(Context c){return new ThresholdRefreshLayout(material(c));}
     public static androidx.swiperefreshlayout.widget.SwipeRefreshLayout pullRefresh(Context c,View list,java.util.function.BooleanSupplier enabled,Runnable refresh){
-        androidx.swiperefreshlayout.widget.SwipeRefreshLayout layout=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(material(c));layout.addView(list,new android.view.ViewGroup.LayoutParams(-1,-1));layout.setColorSchemeColors(accent(c));
+        androidx.swiperefreshlayout.widget.SwipeRefreshLayout layout=refreshLayout(c);layout.addView(list,new android.view.ViewGroup.LayoutParams(-1,-1));
         layout.setOnChildScrollUpCallback((v,child)->!enabled.getAsBoolean()||BrowseHeader.hidden(list)||list.canScrollVertically(-1));
         layout.setOnRefreshListener(()->{if(enabled.getAsBoolean())refresh.run();else layout.setRefreshing(false);});return layout;
     }

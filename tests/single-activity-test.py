@@ -260,7 +260,7 @@ print('PASS review 106 independent layout preferences, shared previews, logical 
 assert 'setOrientation(HORIZONTAL);setBaselineAligned(false)' in videoRows
 assert 'FrameLayout titleRow=new FrameLayout(host)' in videoRows
 assert 'titleRow.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.START))' in videoRows
-assert 'titleRow.addView(toggle,new FrameLayout.LayoutParams(dp(40),dp(40),Gravity.TOP|Gravity.END))' in videoRows
+assert 'titleRow.addView(toggle,new FrameLayout.LayoutParams(dp(40),dp(36),Gravity.TOP|Gravity.END))' in videoRows
 assert 'bindToggle(index,card.toggle);card.updateTitleInsets()' in videoRows
 assert 'toggle.getVisibility()==VISIBLE?dp(44):0' in videoRows
 print('PASS card title wrap-content, independent translation action, recycled title inset')
@@ -761,7 +761,7 @@ assert '((VideoListItem)data).durationLabel()' in (java/'ThumbnailStatus.java').
 assert 'data instanceof WatchEntry&&((WatchEntry)data).duration>0' in (java/'ThumbnailStatus.java').read_text()
 assert 'bindTiming((Card)((Row)row).getChildAt(logical%layout.columns),logical,text)' in videoRows
 assert 'card.status.bindDuration(duration,badge)' in videoRows
-assert 'card.watched.setProgress(watched)' in videoRows
+assert 'card.watched.setProgress(Math.max(0,Math.min(100,watched)))' in videoRows
 print('PASS watched/X thumbnail duration and in-place history row update wiring')
 
 assert 'is_upower_exclusive' in source and 'is_upower_preview' in source and 'is_upower_play' in source
@@ -779,7 +779,7 @@ assert 'icons.addView(source' in badges and 'icons.addView(translation' in badge
 assert 'noCc.setVisibility(none?VISIBLE:GONE)' in badges and 'bili&&(flags&SubtitleStatus.NO_CC)' in badges
 assert 'microphone.progress(asr?coverage:-1)' in badges and 'AsrSegmentCache.badge(' in status
 assert 'c.drawArc(bounds,-90' in icons and 'PlayerIconButton.MORE' in history
-assert 'new ThumbnailStatus(host)' in videoRows and 'new ThumbnailStatus(host)' in shelf
+assert 'new ThumbnailStatus(host)' in videoRows and 'cards.compactCard(old,index)' in shelf
 assert 'media.preview()||epoch!=generation' in vad_cache and 'AsrCoverage.percent(bounds,duration)' in vad_cache
 print('PASS consistent thumbnail overlay and independent ASR duration progress')
 
@@ -874,7 +874,7 @@ print('PASS 64 offline semantic SVG assets and pack manifests')
 preview=(java/'AppearancePreview.java').read_text()
 assert 'new AppearancePreview(a)' in appearance and 'else sample.refresh()' in appearance
 assert 'PAGES={"Player","Trang chủ","Cài đặt","Menu"}' in preview
-assert all(marker in preview for marker in ('new PlayerIconButton(', 'new AppearanceTextButton(', 'new PlayerContentTabs(', 'new SubtitleBadge(', 'badge.preview(i==1,63,74)', 'button.crossed(state==1)', 'button.busy(state==2)', 'button.progress(state==3?63:-1)', 'UiAppearance.navigationIcon(owner,i)', 'SettingsUi.symbolRow', 'UiDialogs.menu(owner)', 'UiDialogs.alert(owner)'))
+assert all(marker in preview for marker in ('new PlayerIconButton(', 'new AppearanceTextButton(', 'new PlayerContentTabs(', 'VideoRows.appearanceSample(owner,i==1,state)', 'button.crossed(state==1)', 'button.busy(state==2)', 'button.progress(state==3?63:-1)', 'UiAppearance.navigationIcon(owner,i)', 'SettingsUi.symbolRow', 'UiDialogs.menu(owner)', 'UiDialogs.alert(owner)'))
 assert 'UiAppearance.navigationIcon(a,index)' in browse and 'setItemIconSize(dp(UiAppearance.iconDp(a)))' in browse
 assert 'public void preview(boolean noOriginal,int asrPercent,int translatedPercent)' in badges
 assert not any(marker in preview for marker in ('PlaybackService.', 'PlaybackSession', 'MediaOpenCoordinator', 'SubtitleStatus.badges', '.bind(', 'CoverLoader', 'PreferenceStore', 'startActivity(', 'http://', 'https://'))
@@ -887,9 +887,24 @@ assert 'SettingsUi.MenuCard' in dialogs and 'new GridLayoutManager(c,columns)' i
 assert 'LayoutParams(-1,-2));dialog.setContentView(root)' in dialogs and 'setMaxHeight(max)' in dialogs
 assert '.columns(4).setSingleChoiceItems' in overlay and '.columns(3).setSingleChoiceItems' in overlay
 assert '.refreshAction(session.failed()?' in overlay
-assert 'new FrameLayout.LayoutParams(vp.rightMargin,-1,Gravity.RIGHT)' in overlay
+assert 'new FrameLayout.LayoutParams(sidePaneWidth(w),-1,Gravity.RIGHT)' in overlay
 assert 'sheet.setSidePane(side)' in overlay and 'sheet.isExpanded()&&!sheet.isSidePane()' in overlay
 assert 'behavior.side(value)' in sheet_host and 'if(!side&&!selection&&nestedTouch' in sheet_host
 assert 'setTickVisible(false)' in (java/'UiStyle.java').read_text()
 assert 'SettingsUi.menuCard' in preview
 print('PASS Build 176 shared cards, compact menus, grid selectors and landscape side-pane wiring')
+
+# Build 177: shared card renderer, native refresh threshold, stable MPV viewport and retained side panel.
+assert 'bindCard(card,index)' in videoRows and 'new Card(VideoLayout.GRID)' in videoRows
+assert 'HistoryViewModel.cardSummary' in history and 'layout,144,81,3,15,false' in history
+assert 'cards.refreshCompactBadge' in shelf and 'new ThumbnailStatus' not in shelf
+assert 'watchHistory.read(target,' in rows and 'token!=watchGeneration' in rows
+assert 'card.subtitleBadge.preview(x,63,74)' in videoRows and 'VideoRows.appearanceSample' in preview
+refresh=(java/'ThresholdRefreshLayout.java').read_text()
+assert 'extends SwipeRefreshLayout' in refresh and 'super.dispatchTouchEvent(e)' in refresh and 'getProgressViewEndOffset()-getProgressCircleDiameter()' in refresh
+assert 'UiStyle.accent(getContext()):UiStyle.inactive(getContext())' in refresh and 'UiStyle.refreshLayout(a)' in history
+assert 'VideoSurfaceState.presentationBuffer' in overlay and 'videoArea.bufferWidth>0' in overlay
+assert 'GesturePolicy.sidePaneAxis' in overlay and 'GesturePolicy.sidePaneCommit' in overlay
+assert 'sidePanelHidden=!open' in overlay and 'View.INVISIBLE:View.VISIBLE' in overlay
+assert 'transcript.setTranslationX(offset);sheet.setTranslationX(offset)' in overlay
+print('PASS Build 177 shared cards, native pull threshold, stable buffer and retained landscape swipe')

@@ -24,12 +24,14 @@ required={
  'SubtitleApiDialog':['UiDialogs.sheet(activity,"Nguồn phụ đề"','SettingsUi.menuCard'],
  'PlatformVideoPanel':['UiStyle.pullRefresh','setRefreshing(false)'],
  'WebSourcePanel':['UiStyle.pullRefresh','setRefreshing(false)'],
- 'HistoryPanel':['SwipeRefreshLayout'],
+ 'HistoryPanel':['SwipeRefreshLayout','UiStyle.refreshLayout'],
+ 'ThresholdRefreshLayout':['extends SwipeRefreshLayout','super.dispatchTouchEvent(e)','getProgressViewEndOffset()','getProgressCircleDiameter()'],
+ 'VideoRows':['SubtitleBadge','new ThumbnailStatus','LinearProgressIndicator','appearanceSample'],
  'MainActivity':['getOnBackPressedDispatcher()'],
  'PlayerIconButton':['extends MaterialButton','R.drawable.glyph_translate'],
  'BrowsePanel':['BottomNavigationView','UiAppearance.navigationIcon(a,index)'],
  'UiAppearance':['R.drawable.browse_explore','R.drawable.browse_following','R.drawable.browse_history','R.drawable.browse_personal'],
- 'AppearancePreview':['PlayerIconButton','AppearanceTextButton','PlayerContentTabs','SubtitleBadge','SettingsUi.symbolRow','BottomNavigationView','UiDialogs.menu','UiDialogs.alert'],
+ 'AppearancePreview':['PlayerIconButton','AppearanceTextButton','PlayerContentTabs','VideoRows.appearanceSample','SettingsUi.symbolRow','BottomNavigationView','UiDialogs.menu','UiDialogs.alert'],
 }
 for name,markers in required.items():
     for marker in markers:

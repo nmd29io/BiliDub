@@ -101,6 +101,15 @@ public abstract class VideoRows extends BaseAdapter {
         for(int c=0;c<layout.columns;c++){
             int index=layout.item(position)+c;Card card=(Card)row.getChildAt(c);
             if(index>=size()){card.subtitleBadge.clear();card.setVisibility(View.INVISIBLE);card.setOnClickListener(null);card.setOnLongClickListener(null);card.image.setImageDrawable(null);card.image.setTag(null);continue;}
+            bindCard(card,index);
+            boolean individual=layout==VideoLayout.GRID&&click!=null;
+            card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
+            card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);
+            card.setClickable(individual);card.setLongClickable(individual&&longClick!=null);card.setFocusable(false);
+        }
+        return row;
+    }
+    private void bindCard(Card card,int index){
             card.setVisibility(View.VISIBLE);card.title.setText(title(index));
             if(click!=null){
                 TextActions.bind(host,card.title);card.title.setFocusable(false);
@@ -109,12 +118,16 @@ public abstract class VideoRows extends BaseAdapter {
             bindToggle(index,card.toggle);card.updateTitleInsets();Object data=entry(index);
             card.setBackgroundColor(selected(index)?UiStyle.surface(host):android.graphics.Color.TRANSPARENT);
             bindTiming(card,index,detail(index));card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index),data);
-            boolean individual=layout==VideoLayout.GRID&&click!=null;
-            card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
-            card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);
-            card.setClickable(individual);card.setLongClickable(individual&&longClick!=null);card.setFocusable(false);
-        }
-        return row;
+    }
+    // A horizontally scrolling shelf uses exactly the grid card, without a second renderer.
+    View compactCard(View old,int index){
+        Card card=old instanceof Card?(Card)old:new Card(VideoLayout.GRID);
+        bindCard(card,index);card.setClickable(true);
+        card.setOnClickListener(v->{if(click!=null&&index<size())click.accept(index);});
+        return card;
+    }
+    void refreshCompactBadge(View view,int index){
+        if(view instanceof Card&&index>=0&&index<size())((Card)view).subtitle(subtitleState(index),entry(index));
     }
     public int firstItem(StreamList list){return layout.item(list.first());}
     public void restore(StreamList list,int item,int offset){
@@ -129,7 +142,7 @@ public abstract class VideoRows extends BaseAdapter {
     private void bindTiming(Card card,int index,String metadata){
         Object data=entry(index);
         int watched=watchedPercent(index);
-        card.watched.setVisibility(watched>0?View.VISIBLE:View.GONE);card.watched.setProgress(watched);
+        card.watched.setVisibility(watched>0?View.VISIBLE:View.GONE);card.watched.setProgress(Math.max(0,Math.min(100,watched)));
         String duration=ThumbnailStatus.durationLabel(data);
         boolean badge=!duration.isEmpty()&&hasCoverSlot(index);
         card.status.bindDuration(duration,badge);
@@ -150,6 +163,24 @@ public abstract class VideoRows extends BaseAdapter {
             for(int c=0;c<layout.columns;c++){int i=layout.item(pos)+c;if(i<size())((Card)((Row)row).getChildAt(c)).subtitle(subtitleState(i),entry(i));}
         }
     }
+    public static View appearanceSample(Activity host,boolean x,int state){
+        VideoRows renderer=new VideoRows(host,VideoLayout.LIST,144,81,3,15,false,null,null){
+            public int size(){return 0;} public Object entry(int i){return null;}
+            public long stableId(int i){return 0;}public String title(int i){return "";}
+            public String detail(int i){return "";}public void cover(int i,ImageView image){}
+        };
+        Card card=renderer.new Card(VideoLayout.LIST);
+        card.title.setText(x?"Video mẫu · X":"Video mẫu · Bilibili");
+        card.detail.setText("Kênh video · 12K lượt xem");
+        card.status.bindDuration(x?"12:35":"29:48",true);
+        card.subtitleBadge.preview(x,63,74);
+        card.watched.setProgress(63);card.watched.setVisibility(View.VISIBLE);
+        card.toggle.setVisibility(View.VISIBLE);card.toggle.setEnabled(false);
+        PlayerIconButton button=(PlayerIconButton)card.toggle;button.crossed(state==1);button.busy(state==2);button.setTextColor(state==1?UiStyle.inactive(host):UiStyle.accent(host));
+        card.updateTitleInsets();
+        card.image.setImageDrawable(null);
+        return card;
+    }
     private final class Row extends LinearLayout {
         final VideoLayout mode;
         Row(VideoLayout mode){
@@ -158,7 +189,7 @@ public abstract class VideoRows extends BaseAdapter {
         }
     }
     private final class Card extends LinearLayout {
-        final ImageView image;final FrameLayout coverFrame;final android.widget.ProgressBar watched;final TextView title,detail,toggle;final SubtitleBadge subtitleBadge;final ThumbnailStatus status;
+        final ImageView image;final FrameLayout coverFrame;final com.google.android.material.progressindicator.LinearProgressIndicator watched;final TextView title,detail,toggle;final SubtitleBadge subtitleBadge;final ThumbnailStatus status;
         Card(VideoLayout mode){
             super(host);boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setBaselineAligned(false);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
@@ -170,18 +201,17 @@ public abstract class VideoRows extends BaseAdapter {
             coverFrame.addView(image,new FrameLayout.LayoutParams(-1,horizontal?-1:-2));
             status=new ThumbnailStatus(host);subtitleBadge=status.badge;coverFrame.addView(status,new FrameLayout.LayoutParams(-1,-1));
             {
-                watched=new android.widget.ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
-                watched.setProgressTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));
-                watched.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x99ffffff));
+                watched=new com.google.android.material.progressindicator.LinearProgressIndicator(UiStyle.material(host));
+                watched.setIndicatorColor(UiStyle.accent(host));watched.setTrackColor(0x99757575);watched.setTrackThickness(dp(3));watched.setTrackCornerRadius(dp(2));
                 coverFrame.addView(watched,new FrameLayout.LayoutParams(-1,dp(4),Gravity.BOTTOM));
             }
             addView(coverFrame,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
             LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(dp(8),horizontal?0:dp(6),dp(4),0);
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
-            title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(1),1f);title.setTextColor(UiStyle.text(host));title.setTextSize(mode==VideoLayout.GRID?14:horizontal?titleSize:16);if(history)title.setTextColor(UiStyle.dark(host)?0xffe4e9ea:0xff202124);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);FrameLayout titleRow=new FrameLayout(host);meta.addView(titleRow,new LinearLayout.LayoutParams(-1,-2));titleRow.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.START));
+            title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(1),1f);title.setTextColor(UiStyle.text(host));title.setTextSize(mode==VideoLayout.GRID?14:horizontal?titleSize:16);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);FrameLayout titleRow=new FrameLayout(host);meta.addView(titleRow,new LinearLayout.LayoutParams(-1,-2));titleRow.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.START));
             LinearLayout metaLine=new LinearLayout(host);metaLine.setGravity(Gravity.CENTER_VERTICAL);meta.addView(metaLine,new LinearLayout.LayoutParams(-1,-2));
             detail=new TextView(host);detail.setTextSize(12);detail.setTextColor(UiStyle.secondary(host));detail.setMaxLines(horizontal?2:1);detail.setEllipsize(TextUtils.TruncateAt.END);metaLine.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
-            toggle=new PlayerIconButton(host,PlayerIconButton.TRANSLATE,"Dịch tiêu đề");toggle.setBackgroundColor(android.graphics.Color.TRANSPARENT);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(dp(6),0,dp(6),0);toggle.setMinWidth(dp(44));toggle.setGravity(Gravity.CENTER);titleRow.addView(toggle,new FrameLayout.LayoutParams(dp(40),dp(40),Gravity.TOP|Gravity.END));
+            toggle=new PlayerIconButton(host,PlayerIconButton.TRANSLATE,"Dịch tiêu đề");toggle.setBackgroundColor(android.graphics.Color.TRANSPARENT);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(dp(6),0,dp(6),0);toggle.setMinWidth(dp(44));toggle.setGravity(Gravity.CENTER);titleRow.addView(toggle,new FrameLayout.LayoutParams(dp(40),dp(36),Gravity.TOP|Gravity.END));
         }
         // Measure the title once at its final width, independently of the icon height.
         // Recycled cards must reclaim the reserved space whenever translation is hidden.
@@ -189,6 +219,14 @@ public abstract class VideoRows extends BaseAdapter {
             FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)title.getLayoutParams();
             int end=toggle.getVisibility()==VISIBLE?dp(44):0;
             if(params.getMarginEnd()!=end){params.setMarginEnd(end);title.setLayoutParams(params);}
+        }
+        @Override protected void onMeasure(int w,int h){
+            if(getOrientation()==HORIZONTAL&&MeasureSpec.getMode(w)!=MeasureSpec.UNSPECIFIED){
+                int width=Math.min(dp(thumbWidth),Math.max(1,MeasureSpec.getSize(w)*42/100));
+                LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)coverFrame.getLayoutParams();
+                lp.width=width;lp.height=Math.max(1,width*9/16);
+            }
+            super.onMeasure(w,h);
         }
         void subtitle(int state,Object item){subtitleBadge.bind(item,state);}
     }

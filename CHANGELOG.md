@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.37 · Build 177 (review)
+- Unify history, shelf and appearance preview with the native video card; shared rounded watch progress, responsive list width and scoped watched status across Bilibili/X feeds.
+- Native pull-to-refresh uses inactive/armed theme colors; release below threshold cancels.
+- Keep a fixed aspect-fit MPV buffer across resize, rotation, mini and PiP; horizontally drag the landscape content pane to hide/reopen its retained page.
+- Preserve existing package, signing, playback/runtime and user storage. No Video Card Studio or new dependency.
+
 ## 0.13.36 · Build 176 (review)
 - Shared Material choice cards and navigation rows; distinct selected state, compact content-height sheets, speed/orientation grids, grouped playback controls and quick settings.
 - Subtitle source groups, ASR switches, TTS volume and engine cards, translation target/provider rows, and matching appearance preview.

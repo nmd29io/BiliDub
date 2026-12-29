@@ -49,6 +49,17 @@ public final class GesturePolicy {
         return 0;
     }
     static boolean dismissMini(float dx,float dy,float threshold){return (dy>=threshold&&dy>Math.abs(dx))||(Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy));}
+    static int sidePaneAxis(float dx,float dy,float slop,boolean open){
+        if(Math.max(Math.abs(dx),Math.abs(dy))<=slop)return 0;
+        if(Math.abs(dx)<=Math.abs(dy)*1.35f)return -1;
+        return (open?dx>slop:dx<-slop)?1:-1;
+    }
+    static int sidePaneOffset(boolean open,float dx,int width){
+        return Math.max(0,Math.min(width,Math.round((open?0:width)+dx)));
+    }
+    static boolean sidePaneCommit(boolean open,int offset,int width){
+        return open?offset<width*.30f:offset<=width*.70f;
+    }
     private GesturePolicy(){}
 }
 

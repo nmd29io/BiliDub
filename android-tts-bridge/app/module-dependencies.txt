@@ -603,3 +603,11 @@ shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.AppearancePreview
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 player_ui/SubtitleApiDialog.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+# Build 177: shared watch state and video-card preview.
+catalog/PlatformVideoRows.java -> io.nmd29.wvttsbridge.history_storage.HistoryAccess
+catalog/PlatformVideoRows.java -> io.nmd29.wvttsbridge.history_storage.StoreHistoryAccess
+catalog/PlatformVideoRows.java -> io.nmd29.wvttsbridge.history_storage.WatchEntry
+catalog/PlatformVideoRows.java -> io.nmd29.wvttsbridge.playback.VideoId
+catalog/RecentShelf.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
+catalog/RecentShelf.java -> io.nmd29.wvttsbridge.player_ui.VideoLayout
+player_ui/AppearancePreview.java -> io.nmd29.wvttsbridge.catalog.VideoRows

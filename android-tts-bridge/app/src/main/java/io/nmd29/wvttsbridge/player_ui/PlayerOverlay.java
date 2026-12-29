@@ -219,7 +219,7 @@ public final class PlayerOverlay {
     private String appliedProfile="";
     private int previousVoiceVolume=100;
     private TextView gestureHint,speedHint,fullscreenTitle;
-    private com.google.android.material.progressindicator.LinearProgressIndicator thinProgress;private boolean holdLocked,fullscreenPanel;
+    private com.google.android.material.progressindicator.LinearProgressIndicator thinProgress;private boolean holdLocked,fullscreenPanel;private boolean sidePanelHidden;private int sideDragOffset=-1;private android.animation.ValueAnimator sideSettle;
     private boolean controlsVisible=true;
     // Only the MPV worker reads/writes these session.speed() values.
     private final SeekFeedback seekFeedback=new SeekFeedback();
@@ -260,7 +260,7 @@ public final class PlayerOverlay {
         return new LoadingVideoFrame(host,()->!closed&&!mini&&!pipChromeHidden()&&(session==null||!session.ready()),()->setMini(true));
     }
     private void showOpening(){
-        shell=new FrameLayout(host);shell.setBackgroundColor(UiStyle.bg(host));
+        shell=new PlayerShell();shell.setBackgroundColor(UiStyle.bg(host));
         videoRoot=videoFrame();videoRoot.setBackgroundColor(Color.BLACK);
         int height=host.getResources().getDisplayMetrics().widthPixels*9/16;
         shell.addView(videoRoot,new FrameLayout.LayoutParams(-1,height));
@@ -414,7 +414,7 @@ public final class PlayerOverlay {
         preferPortraitFullscreen=media.portraitVideo();
         play.setEnabled(false);
         caption.setVisibility(showCaptions&&caption.length()>0?View.VISIBLE:View.GONE);
-        boolean newShell=shell==null;if(newShell)shell=new FrameLayout(host);else shell.removeAllViews();shell.setBackgroundColor(Color.BLACK);
+        boolean newShell=shell==null;if(newShell)shell=new PlayerShell();else shell.removeAllViews();shell.setBackgroundColor(Color.BLACK);
         shell.addView(root,new FrameLayout.LayoutParams(-1,-1));
         makeSecondaryViews();
         initializeDynamicUi();
@@ -564,7 +564,7 @@ public final class PlayerOverlay {
         View body=page==PlayerContentTabs.COMMENTS&&commentsPanel!=null?commentsPanel.view:page==PlayerContentTabs.TRANSCRIPT?transcriptBody:page==PlayerContentTabs.SERIES?seriesBody:null;
         if(body==null)return;
         if(sheetMode!=SheetMode.NONE)closeSheet();
-        if(immersive())fullscreenPanel=true;
+        if(immersive()){fullscreenPanel=true;sidePanelHidden=false;}
         transcriptShown=true;sheetMode=SheetMode.PAGE;contentTabs.sheetOpen(true);
         sheet.setHeadingAction(page==PlayerContentTabs.TRANSCRIPT?()->runUiAction("textRules"):null);
         sheet.show(page==PlayerContentTabs.COMMENTS?"Bình luận":page==PlayerContentTabs.TRANSCRIPT?"Bản chép lời · "+cueCountText(latestFrame):"Danh sách tập",body);
@@ -877,7 +877,7 @@ public final class PlayerOverlay {
         applyOrientation();
     }
     private void exitFullscreen(){
-        endHold();portraitFullscreen=false;fullscreenPanel=false;
+        endHold();cancelSideMotion();sidePanelHidden=false;portraitFullscreen=false;fullscreenPanel=false;
         host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
         applyOrientation();
     }
@@ -899,7 +899,7 @@ public final class PlayerOverlay {
         if(immersive())controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars());
         updateCaptionPosition();layoutMode();
     }
-    public void onConfigurationChanged(Configuration cfg){resetPortraitDrag();cancelSeekGesture();cancelMiniMotion();if(!playerInitialized&&openingStatus!=null){layoutOpening();return;}endHold();applyOrientation();}
+    public void onConfigurationChanged(Configuration cfg){cancelSideMotion();if(cfg.orientation!=Configuration.ORIENTATION_LANDSCAPE)sidePanelHidden=false;resetPortraitDrag();cancelSeekGesture();cancelMiniMotion();if(!playerInitialized&&openingStatus!=null){layoutOpening();return;}endHold();applyOrientation();}
     public void onWindowFocusChanged(boolean focus){if(focus&&panel!=null){if(pipExiting&&browseResumed&&!inSystemPip()){pipExiting=false;pipWasVisible=false;presentation();restoreNormalChrome();}else applyOrientation();}}
     private boolean inSystemPip(){return pipMode||host.isInPictureInPictureMode();}
     public boolean allowsDialogs(){return !closed&&!closing&&!pipChromeHidden();}
@@ -1597,6 +1597,7 @@ public final class PlayerOverlay {
         });
     }
     private void closeSheet(){
+        sidePanelHidden=false;
         if(transcriptSelection!=null)transcriptSelection.finish();
         if(authorPanel!=null){authorPanel.close();authorPanel=null;}sheetMode=SheetMode.NONE;updateSyncButton();sheet.hide();sheet.setHeadingAction(null);contentTabs.sheetOpen(false);search.clearFocus();selectContentPage(PlayerContentTabs.INFO);
         ((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
@@ -1713,7 +1714,7 @@ public final class PlayerOverlay {
         if(!playerInitialized){
             mini=value;transcriptShown=!mini;browse.inset(mini?dp(72):0);layoutOpening();animateMini(previous);return;
         }
-        if(seekHintActive)hideGesture();endHold();miniDragging=false;mini=value;floatHidden=false;browse.inset(mini?miniInset():0);ui.removeCallbacks(autoHide);if(mini){hideTranscriptInput();if(commentsPanel!=null)commentsPanel.active(false);portraitFullscreen=false;fullscreenPanel=false;if(sheetMode!=SheetMode.NONE)closeSheet();transcriptShown=false;if(immersive()||host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE)host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);browse.view.clearFocus();caption.setVisibility(View.GONE);showControls(false);}
+        if(seekHintActive)hideGesture();endHold();miniDragging=false;mini=value;floatHidden=false;browse.inset(mini?miniInset():0);ui.removeCallbacks(autoHide);if(mini){cancelSideMotion();sidePanelHidden=false;hideTranscriptInput();if(commentsPanel!=null)commentsPanel.active(false);portraitFullscreen=false;fullscreenPanel=false;if(sheetMode!=SheetMode.NONE)closeSheet();transcriptShown=false;if(immersive()||host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE)host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);browse.view.clearFocus();caption.setVisibility(View.GONE);showControls(false);}
         else{transcriptShown=true;selectContentPage(contentPage);((android.view.inputmethod.InputMethodManager)host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(shell.getWindowToken(),0);showControls(true);}
         applyOrientation();updateTranscript();animateMini(previous);
         if(fadeContent){final int token=miniMotionGeneration;transcript.animate().alpha(0).setDuration(180).withEndAction(()->{
@@ -1771,12 +1772,12 @@ public final class PlayerOverlay {
             }return false;
         }
     };}
-    private void toggleFullscreenPanel(){if(!immersive()||mini)return;if(fullscreenPanel){closeFullscreenPanel();return;}fullscreenPanel=true;layoutMode();selectContentPage(contentPage);}
-    private void closeFullscreenPanel(){if(commentsPanel!=null)commentsPanel.active(false);hideTranscriptInput();fullscreenPanel=false;if(sheetMode!=SheetMode.NONE)closeSheet();transcript.setTranslationX(0);transcript.setTranslationY(0);layoutMode();}
+    private void toggleFullscreenPanel(){if(!immersive()||mini)return;if(landscapePane()&&sidePanelHidden){setSidePanelOpen(true);return;}if(fullscreenPanel){closeFullscreenPanel();return;}fullscreenPanel=true;layoutMode();selectContentPage(contentPage);}
+    private void closeFullscreenPanel(){if(landscapePane()){setSidePanelOpen(false);return;}if(commentsPanel!=null)commentsPanel.active(false);hideTranscriptInput();fullscreenPanel=false;if(sheetMode!=SheetMode.NONE)closeSheet();transcript.setTranslationX(0);transcript.setTranslationY(0);layoutMode();}
     private View.OnTouchListener fullscreenPanelTouch(){return new View.OnTouchListener(){
         float start,offset;long at;boolean draggingPanel;
         public boolean onTouch(View v,MotionEvent e){
-            if(!immersive()||!fullscreenPanel)return false;
+            if(!immersive()||!fullscreenPanel||landscapePane())return false;
             boolean vertical=host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_PORTRAIT;
             float point=vertical?e.getRawY():e.getRawX();
             switch(e.getActionMasked()){
@@ -1790,6 +1791,62 @@ public final class PlayerOverlay {
             }
         }
     };}
+    private boolean landscapePane(){return playerInitialized&&!mini&&!pipChromeHidden()&&host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;}
+    private int sidePaneWidth(int w){return Math.min(w/2,Math.max(dp(240),w*35/100));}
+    private boolean sidePanelOpen(){return !sidePanelHidden&&(fullscreenPanel||sheetMode!=SheetMode.NONE);}
+    private void setSidePanelOpen(boolean open){
+        sideDragOffset=-1;sidePanelHidden=!open;fullscreenPanel=open;
+        if(!open)hideTranscriptInput();
+        layoutMode();
+    }
+    private void settleSidePanel(boolean open,int width){
+        if(sideSettle!=null)sideSettle.cancel();
+        if(!NativeMotion.enabled()){setSidePanelOpen(open);return;}
+        android.animation.ValueAnimator motion=android.animation.ValueAnimator.ofInt(sideDragOffset,open?0:width);sideSettle=motion;
+        motion.setDuration(180);motion.addUpdateListener(a->{sideDragOffset=(Integer)a.getAnimatedValue();layoutMode();});
+        motion.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator a){if(sideSettle==motion){sideSettle=null;setSidePanelOpen(open);}}
+        });motion.start();
+    }
+    private void cancelSideMotion(){
+        if(sideSettle!=null){android.animation.ValueAnimator old=sideSettle;sideSettle=null;old.cancel();}
+        sideDragOffset=-1;
+    }
+    // Presentation-only horizontal gesture: one retained panel, no duplicate sheet or player.
+    // Observe the shell so scrollable content, header and the right edge share the same policy.
+    private final class PlayerShell extends FrameLayout{
+        private float downX,downY;private boolean candidate,dragging,wasOpen;private int width;
+        PlayerShell(){super(PlayerOverlay.this.host);}
+        @Override public boolean dispatchTouchEvent(MotionEvent e){
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                candidate=dragging=false;
+                if(landscapePane()&&sideSettle==null&&transcriptSelection==null){
+                    width=sidePaneWidth(getWidth());wasOpen=sidePanelOpen();
+                    int[] xy=new int[2];getLocationOnScreen(xy);downX=e.getRawX();downY=e.getRawY();
+                    float local=downX-xy[0];
+                    candidate=width>0&&(wasOpen?local>=getWidth()-width:local>=getWidth()-dp(28));
+                }
+                return super.dispatchTouchEvent(e)||candidate;
+            }
+            if(candidate&&!landscapePane()){candidate=dragging=false;cancelSideMotion();}
+            if(candidate&&action==MotionEvent.ACTION_MOVE){
+                float dx=e.getRawX()-downX,dy=e.getRawY()-downY;
+                int decision=GesturePolicy.sidePaneAxis(dx,dy,ViewConfiguration.get(host).getScaledTouchSlop(),wasOpen);
+                if(!dragging&&decision<0)candidate=false;
+                else if(!dragging&&decision>0){
+                    dragging=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
+                    fullscreenPanel=true;sidePanelHidden=false;
+                }
+                if(dragging){sideDragOffset=GesturePolicy.sidePaneOffset(wasOpen,dx,width);layoutMode();return true;}
+            }
+            if(candidate&&(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN)){
+                candidate=false;
+                if(dragging){dragging=false;boolean open=action==MotionEvent.ACTION_UP?GesturePolicy.sidePaneCommit(wasOpen,sideDragOffset,width):wasOpen;settleSidePanel(open,width);return true;}
+            }
+            return super.dispatchTouchEvent(e);
+        }
+    }
     private void suppressInlineRail(boolean value){inlineRailSuppressed=value;syncInlineRail();}
     private void syncInlineRail(){
         if(seek==null||shell==null||seek.getParent()!=shell)return;
@@ -1890,21 +1947,16 @@ public final class PlayerOverlay {
         if(relatedPanel==null){updateStickyActions();return;}
         boolean visible=browseResumed&&!mini&&!pipChromeHidden()&&(!immersive()||fullscreenPanel)&&sheetMode==SheetMode.NONE;
         if(social!=null)social.active(visible&&contentPage==0);if(authorPanel!=null)authorPanel.active(browseResumed&&!mini&&!pipChromeHidden()&&sheetMode==SheetMode.CHANNEL);
-        relatedPanel.active(visible&&contentPage==0);if(commentsPanel!=null)commentsPanel.active(browseResumed&&!mini&&!pipChromeHidden()&&sheetMode==SheetMode.PAGE&&contentPage==1);updateStickyActions();
+        relatedPanel.active(visible&&contentPage==0);if(commentsPanel!=null)commentsPanel.active(browseResumed&&!mini&&!pipChromeHidden()&&sheetMode==SheetMode.PAGE&&contentPage==1&&(!landscapePane()||sidePanelOpen()));updateStickyActions();
     }
-    /** Same MPV buffer in inline player and mini; fullscreen/PiP retain native sizing. */
+    /** Keep the MPV surface buffer unchanged through resize, rotation, mini and PiP.
+     * SurfaceView composes the same last frame into the aspect-fit viewport, even paused. */
     private void updateSurfaceBuffer(){
-        if(videoArea==null)return;
-        if(inSystemPip()||immersive()){
-            videoArea.buffer(0,0);return;
-        }
-        if(pipChromeHidden())return;
-        android.util.DisplayMetrics metrics=host.getResources().getDisplayMetrics();
-        int width=shell!=null&&shell.getWidth()>0?shell.getWidth():metrics.widthPixels;
-        int windowHeight=host.getResources().getConfiguration().screenHeightDp;
-        int height=windowHeight>0?Math.round(windowHeight*metrics.density):metrics.heightPixels;
-        VideoSurfaceState.Size size=VideoSurfaceState.inlineBuffer(width,Math.max(dp(140),height-dp(160)),media.portraitVideo());
-        videoArea.buffer(size.width,size.height);
+        if(videoArea==null||videoArea.bufferWidth>0)return;
+        android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();
+        host.getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
+        VideoSurfaceState.Size size=VideoSurfaceState.presentationBuffer(metrics.widthPixels,metrics.heightPixels,media.portraitVideo());
+        if(size.width>0&&size.height>0)videoArea.buffer(size.width,size.height);
     }
     private static final class StableVideoArea extends FrameLayout {
         final SurfaceView surface;
@@ -1947,7 +1999,11 @@ public final class PlayerOverlay {
         fullscreenTitle.setVisibility(!mini&&immersive()&&controlsVisible?View.VISIBLE:View.GONE);
         thinProgress.setVisibility(inline&&!controlsVisible?View.VISIBLE:View.GONE);
         layoutTransport(inline);
-        if(inline)transcriptShown=true;else if(!mini)transcriptShown=fullscreenPanel||sheetMode!=SheetMode.NONE;
+        if(inline)transcriptShown=true;else if(!mini)transcriptShown=landscapePane()?sidePanelOpen()||sideDragOffset>=0:fullscreenPanel||sheetMode!=SheetMode.NONE;
+        if(sheetMode!=SheetMode.NONE){
+            int visibility=landscapePane()&&sidePanelHidden?View.INVISIBLE:View.VISIBLE;
+            if(sheet.getVisibility()!=visibility)sheet.setVisibility(visibility);
+        }
         rotate.icon(immersive()?PlayerIconButton.COLLAPSE:PlayerIconButton.EXPAND);
         if(mini)NativeMotion.fade(panel,false,true);
         status.setVisibility(!mini&&status.length()>0?View.VISIBLE:View.GONE);
@@ -1984,7 +2040,7 @@ public final class PlayerOverlay {
                     setFrameBounds(transcript,new FrameLayout.LayoutParams(-1,th,Gravity.BOTTOM));
                     transcript.setPadding(dp(8)+insetLeft,0,dp(8)+insetRight,dp(4)+insetBottom);
                 }else{
-                    int tw=Math.min(w/2,Math.max(dp(240),w*35/100));vp.rightMargin=tw;FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(tw,-1,Gravity.RIGHT);setFrameBounds(transcript,tr);
+                    int tw=sidePaneWidth(w);vp.rightMargin=sideDragOffset>=0?Math.max(0,tw-sideDragOffset):tw;FrameLayout.LayoutParams tr=new FrameLayout.LayoutParams(tw,-1,Gravity.RIGHT);setFrameBounds(transcript,tr);
                     transcript.setPadding(dp(10)+insetLeft,dp(6)+insetTop,dp(10)+insetRight,dp(4)+insetBottom);
                 }
             }
@@ -1995,10 +2051,12 @@ public final class PlayerOverlay {
             if(inline){layoutInlineRail(vp.height);if(contentExpanded||contentDragTop>=0)bringFrontIfNeeded(transcript);}
             if(sheetMode!=SheetMode.NONE){
                 boolean side=!inline&&host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
-                FrameLayout.LayoutParams sheetBounds=side?new FrameLayout.LayoutParams(vp.rightMargin,-1,Gravity.RIGHT):new FrameLayout.LayoutParams(-1,-1);
+                FrameLayout.LayoutParams sheetBounds=side?new FrameLayout.LayoutParams(sidePaneWidth(w),-1,Gravity.RIGHT):new FrameLayout.LayoutParams(-1,-1);
                 setFrameBounds(sheet,sheetBounds);sheet.setSidePane(side);
                 sheet.setLowerTop(side?0:inline?vp.height+Math.max(dp(6),seek.getThumb()==null?0:(seek.getThumb().getIntrinsicHeight()+1)/2):Math.max(0,h/2));bringFrontIfNeeded(sheet);}else if(sheet.isSidePane()){sheet.setSidePane(false);setFrameBounds(sheet,new FrameLayout.LayoutParams(-1,-1));}
         }
+        float offset=landscapePane()&&sideDragOffset>=0?sideDragOffset:0;
+        transcript.setTranslationX(offset);sheet.setTranslationX(offset);
         updateCaptionPosition();
     }
     private static void setFrameBounds(View view,FrameLayout.LayoutParams next){
@@ -2022,7 +2080,7 @@ public final class PlayerOverlay {
         if(playerInitialized)session.setPlaying(false);
         host.runVoicePreview(text,this::previewMessage);
     }
-    public void onBackPressed(){if(transcriptSelection!=null){transcriptSelection.finish();return;}if(!playerInitialized){if(!mini)setMini(true);else if(!browse.back())returnHome();return;}if(!mini&&sheetMode!=SheetMode.NONE){if(sheet.isExpanded()&&!sheet.isSidePane())sheet.collapse();else closeSheet();return;}if(contentExpanded){contentExpanded=false;contentDragTop=-1;layoutMode();return;}if(immersive()&&fullscreenPanel){closeFullscreenPanel();return;}if(immersive()){rotateScreen();return;}if(!mini){setMini(true);return;}if(browse!=null&&browse.back())return;returnHome();}
+    public void onBackPressed(){if(transcriptSelection!=null){transcriptSelection.finish();return;}if(!playerInitialized){if(!mini)setMini(true);else if(!browse.back())returnHome();return;}if(!mini&&sheetMode!=SheetMode.NONE&&(!landscapePane()||sidePanelOpen())){if(sheet.isExpanded()&&!sheet.isSidePane())sheet.collapse();else closeSheet();return;}if(contentExpanded){contentExpanded=false;contentDragTop=-1;layoutMode();return;}if(immersive()&&fullscreenPanel){closeFullscreenPanel();return;}if(immersive()){rotateScreen();return;}if(!mini){setMini(true);return;}if(browse!=null&&browse.back())return;returnHome();}
     private void returnHome(){if(!closing&&!closed)host.closePlayer(this);}
     /** Browse chrome changes only affect mini-player presentation geometry. */
     public void onBrowseChromeChanged(){if(closed||!mini||shell==null)return;if(playerInitialized)layoutMode();else if(videoRoot!=null&&openingStatus!=null&&openingClose!=null)layoutOpening();}
@@ -2064,7 +2122,7 @@ public final class PlayerOverlay {
         updateTranscript();
     }
     public boolean retainOnAudioExit(){return audioExit;}
-    public void onDestroy(boolean retain){resetPortraitDrag();
+    public void onDestroy(boolean retain){cancelSideMotion();resetPortraitDrag();
         cancelSeekGesture();
         if(transcriptSelection!=null)transcriptSelection.finish();
         if(closed)return;suspendAutoPip();closing=true;closed=true;cancelMiniMotion();

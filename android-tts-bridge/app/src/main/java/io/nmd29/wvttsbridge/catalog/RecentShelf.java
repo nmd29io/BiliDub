@@ -5,7 +5,7 @@ import io.nmd29.wvttsbridge.history_storage.CoverLoader;
 import io.nmd29.wvttsbridge.history_storage.FeedCache;
 import io.nmd29.wvttsbridge.history_storage.HistoryAccess;
 import io.nmd29.wvttsbridge.history_storage.StoreHistoryAccess;
-import io.nmd29.wvttsbridge.shell.TextActions;
+import io.nmd29.wvttsbridge.history_storage.TitleRepository;
 import io.nmd29.wvttsbridge.shell.UiStyle;
 import io.nmd29.wvttsbridge.playback.VideoOpenRequest;
 import io.nmd29.wvttsbridge.history_storage.WatchEntry;
@@ -28,11 +28,35 @@ public final class RecentShelf {
     private final Activity host;
     private final Consumer<VideoOpenRequest> open;
     private final Rows rows=new Rows();
+    private final VideoRows cards;
+    private final Map<String,String> translated=new HashMap<>();
+    private final Set<String> pending=new HashSet<>();
+    private final Map<String,TitleRepository.Job> jobs=new HashMap<>();
+    private String titleScope(){return x?"X.HISTORY":"BILIBILI.HISTORY";}
+    private void requestTitle(WatchEntry e){
+        if(history==null||!shownScope.equals(history.scope(false))||!pending.add(e.url))return;
+        int token=revision;String profile=TitleRepository.profile(host);
+        TitleRepository.Job job=new TitleRepository.Job(true,titleScope());jobs.put(e.url,job);rows.notifyDataSetChanged();
+        new Thread(()->job.run(host.getApplicationContext(),Collections.singletonList(e),new TitleRepository.Result(){
+            public void batch(Map<String,String> result){host.runOnUiThread(()->{if(token==revision&&profile.equals(TitleRepository.profile(host))&&shownScope.equals(history.scope(false))){translated.putAll(result);rows.notifyDataSetChanged();}});}
+            public void done(String error){host.runOnUiThread(()->{if(token==revision){pending.remove(e.url);jobs.remove(e.url);rows.notifyDataSetChanged();}});}
+        }),"recent-title").start();
+    }
     private int revision;private AutoCloseable badgeEvents;
     private String shownScope="";private boolean x;private HistoryAccess history;
     private int dp(int n){return UiStyle.dp(host,n);}
     public RecentShelf(Activity a,Consumer<VideoOpenRequest> open,IntConsumer library){
         host=a;this.open=open;
+        cards=new VideoRows(a,io.nmd29.wvttsbridge.player_ui.VideoLayout.GRID,144,81,3,15,false,this::resume,null){
+            public int size(){return rows.getItemCount();}
+            public Object entry(int i){return rows.getCurrentList().get(i);}
+            public long stableId(int i){return rows.getCurrentList().get(i).url.hashCode();}
+            public String title(int i){WatchEntry e=rows.getCurrentList().get(i);return shownTitle(e.url,e.title,translated.get(e.url));}
+            protected void bindToggle(int i,TextView link){WatchEntry e=rows.getCurrentList().get(i);titleAction(link,e.url,e.title,translated.get(e.url),TitleRepository.needsTranslation(e),pending.contains(e.url),()->requestTitle(e));}
+            public String detail(int i){return rows.getCurrentList().get(i).publication();}
+            public void cover(int i,ImageView image){CoverLoader.bind(image,rows.getCurrentList().get(i).cover,FeedCache.epoch());}
+        };
+        cards.registerDataSetObserver(new android.database.DataSetObserver(){@Override public void onChanged(){rows.notifyDataSetChanged();}});
         Context c=UiStyle.material(a);
         view=new LinearLayout(c);view.setOrientation(LinearLayout.VERTICAL);
         LinearLayout actions=new LinearLayout(c);
@@ -53,48 +77,35 @@ public final class RecentShelf {
         strip.setAdapter(rows);strip.setItemAnimator(null);strip.setNestedScrollingEnabled(false);
         strip.setVisibility(View.GONE);view.addView(strip,new LinearLayout.LayoutParams(-1,-2));
     }
-    public void hide(){io.nmd29.wvttsbridge.shell.AppEvents.forget(badgeEvents);badgeEvents=null;revision++;shownScope="";heading.setVisibility(View.GONE);strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
+    public void hide(){for(TitleRepository.Job job:jobs.values())job.cancel();jobs.clear();pending.clear();translated.clear();io.nmd29.wvttsbridge.shell.AppEvents.forget(badgeEvents);badgeEvents=null;revision++;shownScope="";heading.setVisibility(View.GONE);strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
     public void show(boolean x){
         hide();this.x=x;int token=revision;HistoryAccess access=new StoreHistoryAccess(host,x);history=access;
         access.read(null,(scope,list)->{
             List<WatchEntry> top=new ArrayList<>(list.subList(0,Math.min(10,list.size())));
             host.runOnUiThread(()->{if(token!=revision||host.isDestroyed()||top.isEmpty()||!scope.equals(access.scope(false)))return;shownScope=scope;rows.submitList(top);heading.setVisibility(View.VISIBLE);strip.setVisibility(View.VISIBLE);
-                badgeEvents=io.nmd29.wvttsbridge.shell.AppEvents.observe(change->{if(change==io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE&&token==revision&&scope.equals(access.scope(false)))for(int i=0;i<strip.getChildCount();i++){RecyclerView.ViewHolder holder=strip.getChildViewHolder(strip.getChildAt(i));int pos=holder.getBindingAdapterPosition();if(holder instanceof Tile&&pos>=0&&pos<rows.getItemCount())((Tile)holder).status.badge.bind(rows.getCurrentList().get(pos),-1);}});});
+                badgeEvents=io.nmd29.wvttsbridge.shell.AppEvents.observe(change->{if(change==io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE&&token==revision&&scope.equals(access.scope(false)))for(int i=0;i<strip.getChildCount();i++){RecyclerView.ViewHolder holder=strip.getChildViewHolder(strip.getChildAt(i));int pos=holder.getBindingAdapterPosition();if(holder instanceof Tile&&pos>=0&&pos<rows.getItemCount())cards.refreshCompactBadge(((Tile)holder).box.getChildAt(0),pos);}});});
         },error->BridgeLog.add("Lịch sử gần đây · "+error.getClass().getSimpleName()));
     }
+    private void resume(int index){
+        if(history==null||!shownScope.equals(history.scope(false))){show(x);return;}
+        if(index<0||index>=rows.getItemCount())return;
+        WatchEntry e=rows.getCurrentList().get(index);open.accept(VideoOpenRequest.resume(e.url,e.position));
+    }
     private final class Tile extends RecyclerView.ViewHolder{
-        final ImageView image; final ThumbnailStatus status;
-        final TextView title;
-        final ProgressBar progress;
-        Tile(LinearLayout card){
-            super(card);card.setOrientation(LinearLayout.VERTICAL);
-            card.setLayoutParams(new RecyclerView.LayoutParams(dp(168),-2));
-            card.setPadding(0,dp(8),dp(10),dp(6));
-            image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
-            FrameLayout cover=new FrameLayout(host);cover.addView(image,new FrameLayout.LayoutParams(-1,-1));
-            status=new ThumbnailStatus(host);cover.addView(status,new FrameLayout.LayoutParams(-1,-1));card.addView(cover,new LinearLayout.LayoutParams(-1,dp(89)));
-
-            progress=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(host));
-            card.addView(progress,new LinearLayout.LayoutParams(-1,dp(5)));
-            title=new TextView(host);title.setTextSize(14);title.setLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            card.addView(title);
+        final FrameLayout box;
+        Tile(FrameLayout card){
+            super(card);box=card;card.setLayoutParams(new RecyclerView.LayoutParams(dp(168),-2));card.setPadding(0,dp(8),dp(10),dp(6));
         }
     }
     private final class Rows extends androidx.recyclerview.widget.ListAdapter<WatchEntry,Tile>{
         Rows(){super(new DiffUtil.ItemCallback<WatchEntry>(){
             public boolean areItemsTheSame(WatchEntry a,WatchEntry b){return a.url.equals(b.url);}
-            public boolean areContentsTheSame(WatchEntry a,WatchEntry b){return a.position==b.position&&a.duration==b.duration&&a.title.equals(b.title)&&a.cover.equals(b.cover);}
+            public boolean areContentsTheSame(WatchEntry a,WatchEntry b){return a.position==b.position&&a.duration==b.duration&&a.title.equals(b.title)&&a.cover.equals(b.cover)&&a.author.equals(b.author)&&a.views==b.views&&a.published==b.published&&a.cid.equals(b.cid)&&a.aid.equals(b.aid);}
         });}
-        public Tile onCreateViewHolder(ViewGroup parent,int type){return new Tile(new LinearLayout(host));}
+        public Tile onCreateViewHolder(ViewGroup parent,int type){return new Tile(new FrameLayout(host));}
         public void onBindViewHolder(Tile tile,int index){
-            WatchEntry e=getItem(index);tile.title.setText(e.title);TextActions.bind(host,tile.title);
-            View.OnClickListener play=v->{
-                if(history==null||!shownScope.equals(history.scope(false))){show(x);return;}
-                open.accept(VideoOpenRequest.resume(e.url,e.position));
-            };
-            tile.itemView.setOnClickListener(play);tile.title.setOnClickListener(play);
-            tile.status.badge.bind(e,-1);tile.status.bindDuration(ThumbnailStatus.durationLabel(e),true);tile.progress.setProgress(e.duration>0?Math.max(0,Math.min(100,(int)(100*e.position/e.duration))):0);
-            CoverLoader.bind(tile.image,e.cover,FeedCache.epoch());
+            View old=tile.box.getChildAt(0),next=cards.compactCard(old,index);
+            if(old!=next){tile.box.removeAllViews();tile.box.addView(next,new FrameLayout.LayoutParams(-1,-2));}
         }
     }
 }

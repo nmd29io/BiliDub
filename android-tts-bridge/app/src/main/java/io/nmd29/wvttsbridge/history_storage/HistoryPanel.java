@@ -51,7 +51,7 @@ public final class HistoryPanel implements AutoCloseable {
     private void historyChanged(){if(active&&!closed)host.runOnUiThread(()->{if(active&&!closed)reload();});}
     public HistoryPanel(Activity a,Consumer<VideoOpenRequest> open,boolean x){
         host=a;this.x=x;this.open=open;history=new StoreHistoryAccess(a,x);view=new LinearLayout(a);view.setOrientation(1);
-        int pad=(int)(12*a.getResources().getDisplayMetrics().density);view.setPadding(pad,0,pad,pad);
+        view.setPadding(0,0,0,0);
         LinearLayout bar=new LinearLayout(a);
         search=new EditText(a);UiStyle.field(search);search.setSingleLine(true);search.setHint("Tìm video đã xem");
         bar.addView(search,new LinearLayout.LayoutParams(0,-2,1));UiStyle.searchToggle(a,bar,search);
@@ -60,8 +60,7 @@ public final class HistoryPanel implements AutoCloseable {
         menu.setOnClickListener(this::options);
         bar.addView(menu,new LinearLayout.LayoutParams(UiStyle.dp(a,44),UiStyle.dp(a,48)));view.addView(bar);
         notice=new TextView(a);notice.setTextSize(13);view.addView(notice);
-        pullRefresh=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(a);
-        pullRefresh.setColorSchemeColors(UiStyle.accent(a));
+        pullRefresh=UiStyle.refreshLayout(a);
         view.addView(pullRefresh,new LinearLayout.LayoutParams(-1,0,1));
         java.util.function.IntConsumer openItem=i->{if(i<0||i>=visible.size())return;WatchEntry e=visible.get(i);open.accept(VideoOpenRequest.resume(e.url,e.position));};
         java.util.function.IntConsumer longItem=i->{if(i<0||i>=visible.size())return;WatchEntry e=visible.get(i);String scope=shownScope;
@@ -86,13 +85,13 @@ public final class HistoryPanel implements AutoCloseable {
         VideoRows.save(host,VideoRows.HISTORY,next);adapter.change(list,next);
     }
     private VideoRows rows(List<WatchEntry> data,Map<String,String> saved,VideoLayout layout,boolean cachedOnly,java.util.function.IntConsumer click,java.util.function.IntConsumer longClick){
-        return new VideoRows(host,layout,116,68,3,15,true,click,longClick){
+        return new VideoRows(host,layout,144,81,3,15,false,click,longClick){
             public int size(){return data.size();}
             public Object entry(int i){return data.get(i);}
             public long stableId(int i){return data.get(i).url.hashCode();}
             public String title(int i){WatchEntry e=data.get(i);return shownTitle(e.url,e.title,TitleRepository.enabled(host,titleScope())||!cachedOnly&&manualShown.contains(e.url)?saved.get(e.url):null);}
             protected void bindToggle(int i,TextView link){if(cachedOnly){link.setVisibility(View.GONE);return;}WatchEntry e=data.get(i);String value=TitleRepository.enabled(host,titleScope())||manualShown.contains(e.url)?saved.get(e.url):null;titleAction(link,e.url,e.title,value,TitleRepository.needsTranslation(e),requested.contains(e.url),()->{manualShown.add(e.url);if(!saved.containsKey(e.url)){requested.add(e.url);attempted.remove(e.url);}notifyDataSetChanged();translate();});}
-            public String detail(int i){return HistoryViewModel.summary(data.get(i));}
+            public String detail(int i){return HistoryViewModel.cardSummary(data.get(i));}
             public void cover(int i,ImageView image){String url=data.get(i).cover;if(cachedOnly)image.setImageBitmap(FeedCovers.get(url));else CoverLoader.bind(image,url,FeedCache.epoch());}
         };
     }
@@ -177,7 +176,7 @@ public final class HistoryPanel implements AutoCloseable {
                 if(offset>=visible.size()||visible.get(offset)!=old)continue;
                 visible.set(offset,updated);
                 if(!old.cid.equals(updated.cid)||!old.aid.equals(updated.aid))badgeIdentityChanged=true;
-                if(old.position!=updated.position||old.at!=updated.at||old.duration!=updated.duration)adapter.updateDetail(list,offset,HistoryViewModel.summary(updated));
+                if(old.position!=updated.position||old.at!=updated.at||old.duration!=updated.duration||!old.publication().equals(updated.publication()))adapter.updateDetail(list,offset,HistoryViewModel.cardSummary(updated));
                 offset++;
             }
             all.clear();all.addAll(next);if(badgeIdentityChanged)adapter.refreshSubtitleBadges(list);translate();return;

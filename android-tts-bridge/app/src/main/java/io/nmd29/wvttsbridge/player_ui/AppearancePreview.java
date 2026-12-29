@@ -124,19 +124,7 @@ public final class AppearancePreview extends LinearLayout {
         LinearLayout header=row(sample);TextView title=SettingsUi.label(owner,"BiliDub",20,false);
         header.addView(title,new LayoutParams(0,-2,1));icon(header,PlayerIconButton.SEARCH,null,"Tìm kiếm",UiStyle.text(owner),false);
         icon(header,PlayerIconButton.SETTINGS,null,"Cài đặt",UiStyle.text(owner),false);
-        for(int i=0;i<2;i++){
-            LinearLayout line=row(sample);line.setPadding(0,dp(5),0,dp(5));
-            FrameLayout cover=new FrameLayout(owner);cover.setBackground(UiStyle.rounded(owner,UiStyle.surface(owner),UiAppearance.cornerDp(owner)));
-            line.addView(cover,new LayoutParams(dp(118),dp(82)));
-            PlayerIconButton play=new PlayerIconButton(owner,PlayerIconButton.PLAY,"Ảnh video mẫu");play.setTextColor(UiStyle.accent(owner));play.setClickable(false);play.setFocusable(false);
-            cover.addView(play,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER));
-            SubtitleBadge badge=new SubtitleBadge(owner);badge.preview(i==1,63,74);
-            cover.addView(badge,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START));
-            TextView length=new TextView(owner);length.setText(i==0?"29:48":"12:35");length.setTextSize(10);length.setTextColor(Color.WHITE);length.setBackground(UiStyle.rounded(owner,0xcc121416,4));
-            cover.addView(length,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END));
-            LinearLayout info=SettingsUi.column(owner);info.setPadding(dp(10),0,0,0);line.addView(info,new LayoutParams(0,-2,1));
-            label(info,i==0?"Video mẫu · Bilibili":"Video mẫu · X",UiAppearance.textSp(owner),false);label(info,"Kênh video · 12K lượt xem",12,true);
-        }
+        for(int i=0;i<2;i++)sample.addView(io.nmd29.wvttsbridge.catalog.VideoRows.appearanceSample(owner,i==1,state),new LayoutParams(-1,-2));
         LinearLayout mini=SettingsUi.card(sample);LinearLayout bar=row(mini);
         icon(bar,PlayerIconButton.PLAY,null,"Mini-player",UiStyle.accent(owner),false);
         TextView t=SettingsUi.label(owner,"Đang phát video",UiAppearance.textSp(owner),false);bar.addView(t,new LayoutParams(0,-2,1));

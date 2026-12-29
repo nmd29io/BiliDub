@@ -34,6 +34,13 @@ final class VideoSurfaceStateTest {
         VideoSurfaceState.Size portraitMini=VideoSurfaceState.fit(270,480,portrait.width,portrait.height);
         check(portraitMini.width==270&&portraitMini.height==480);
         check(VideoSurfaceState.fit(0,300,16,9).width==0);
+        VideoSurfaceState.Size stable=VideoSurfaceState.presentationBuffer(1080,2400,false);
+        VideoSurfaceState.Size rotated=VideoSurfaceState.presentationBuffer(2400,1080,false);
+        check(stable.width==1920&&stable.height==1080&&stable.width==rotated.width&&stable.height==rotated.height);
+        VideoSurfaceState.Size tall=VideoSurfaceState.presentationBuffer(1080,2400,true);
+        check(tall.width==1080&&tall.height==1920);
+        check(VideoSurfaceState.fit(1200,1080,stable.width,stable.height).width==1200);
+        check(VideoSurfaceState.fit(480,270,stable.width,stable.height).height==270);
         System.out.println("PASS Surface generation, stale callbacks, stable buffer and aspect-fit geometry");
     }
 }

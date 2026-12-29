@@ -82,6 +82,16 @@ final class GesturePolicyTest {
         check(GesturePolicy.settleCompact(false,600,520,32));
         check(!GesturePolicy.settleCompact(true,220,340,32));
         check(GesturePolicy.settleCompact(true,220,238,32));
+        check(GesturePolicy.sidePaneAxis(30,3,8,true)==1);
+        check(GesturePolicy.sidePaneAxis(-30,3,8,false)==1);
+        check(GesturePolicy.sidePaneAxis(4,30,8,true)==-1);
+        check(GesturePolicy.sidePaneAxis(-30,3,8,true)==-1);
+        check(GesturePolicy.sidePaneOffset(true,100,300)==100);
+        check(GesturePolicy.sidePaneOffset(false,-100,300)==200);
+        check(GesturePolicy.sidePaneCommit(true,89,300));
+        check(!GesturePolicy.sidePaneCommit(true,90,300));
+        check(!GesturePolicy.sidePaneCommit(false,211,300));
+        check(GesturePolicy.sidePaneCommit(false,210,300));
         System.out.println("PASS gesture zones, seek bounds, hold speed, player gestures");
     }
     private static void check(boolean pass){if(!pass)throw new AssertionError();}

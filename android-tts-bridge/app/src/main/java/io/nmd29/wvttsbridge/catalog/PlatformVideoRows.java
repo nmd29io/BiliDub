@@ -27,12 +27,37 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     private String profile="",scope="";
     private long epoch=-1;
     private boolean active,accounts,closed,lastAuto;
+    private final io.nmd29.wvttsbridge.history_storage.HistoryAccess watchHistory;
+    private final Map<String,io.nmd29.wvttsbridge.history_storage.WatchEntry> watched=new HashMap<>();
+    private AutoCloseable watchEvents;private int watchGeneration;private long watchRevision=-1;private String watchScope="";
+    private void readWatched(){
+        if(watchHistory==null||!active||closed||!validScope())return;
+        String target=watchHistory.scope(false);long revision=watchHistory.revision();
+        if(target.equals(watchScope)&&watchRevision==revision)return;
+        if(!target.equals(watchScope))watched.clear();
+        watchScope=target;watchRevision=revision;int token=++watchGeneration;
+        watchHistory.read(target,(readScope,entries)->host.runOnUiThread(()->{
+            if(closed||!active||!validScope()||token!=watchGeneration||!readScope.equals(watchHistory.scope(false)))return;
+            watched.clear();for(io.nmd29.wvttsbridge.history_storage.WatchEntry w:entries)watched.put(w.url,w);
+            notifyDataSetChanged();
+        }),error->host.runOnUiThread(()->{if(token==watchGeneration)watchRevision=-1;}));
+    }
+    @Override protected int watchedPercent(int i){
+        if(watchHistory==null||!watchScope.equals(watchHistory.scope(false)))return 0;
+        VideoListItem row=rows.get(i);io.nmd29.wvttsbridge.playback.VideoId video=io.nmd29.wvttsbridge.playback.VideoId.parse(row.url());
+        if(video==null)return 0;
+        io.nmd29.wvttsbridge.history_storage.WatchEntry w=watched.get(video.url());
+        if(w==null||w.duration<=0)return 0;
+        String cid=row.timelineCid();if(!cid.isEmpty()&&!w.cid.isEmpty()&&!cid.equals(w.cid))return 0;
+        return (int)(100*w.position/w.duration);
+    }
     PlatformVideoRows(Activity host,ListView list,List<VideoListItem> rows,String preference,String titleScope,Supplier<String> accountScope,IntConsumer click){
         this(host,rows,preference,titleScope,accountScope,click,null);
         this.list=list;list.setAdapter(this);list.setOnItemClickListener((p,v,i,id)->activate(i-list.getHeaderViewsCount(),false));
     }
     PlatformVideoRows(Activity host,List<VideoListItem> rows,String preference,String titleScope,Supplier<String> accountScope,IntConsumer click,IntConsumer longClick){
         super(host,VideoRows.preference(host,preference),144,81,3,15,false,click,longClick);
+        watchHistory=titleScope.startsWith("BILIBILI.")||titleScope.startsWith("X.")?new io.nmd29.wvttsbridge.history_storage.StoreHistoryAccess(host,titleScope.startsWith("X.")):null;
         this.rows=rows;this.preference=preference;this.titleScope=titleScope;this.accountScope=accountScope;lastAuto=TitleRepository.enabled(host,titleScope);
         events=AppEvents.observe(change->{if(change==AppEvents.Change.TITLE_LIST){boolean enabled=TitleRepository.enabled(host,titleScope);if(enabled==lastAuto)return;lastAuto=enabled;if(!closed){cancel();attempted.clear();notifyDataSetChanged();translate();}return;}if(change==AppEvents.Change.SUBTITLE_CACHE){if(active&&!closed){if(stream!=null)refreshSubtitleBadges(stream);else notifyDataSetChanged();}return;}if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(closed)return;cancel();attempted.clear();if(validScope())sync();notifyDataSetChanged();translate();});
     }
@@ -56,8 +81,8 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     void active(boolean value){
         if(closed)return;
         boolean changed=active!=value;active=value;
-        if(!value){cancel();return;}
-        sync();accounts(accounts);if(changed)notifyDataSetChanged();translate();
+        if(!value){cancel();watchGeneration++;watchRevision=-1;AppEvents.forget(watchEvents);watchEvents=null;return;}
+        sync();if(watchHistory!=null&&watchEvents==null)watchEvents=watchHistory.observe(()->host.runOnUiThread(this::readWatched));readWatched();accounts(accounts);if(changed)notifyDataSetChanged();translate();
     }
     private void sync(){
         String next=TitleRepository.profile(host),session=accountScope.get();long currentEpoch=FeedCache.epoch();
@@ -78,5 +103,5 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
             public void done(String error){host.runOnUiThread(()->{if(closed||!active||job!=task||!validScope())return;job=null;for(VideoListItem row:pending){attempted.add(row.titleId());requested.remove(row.titleId());}notifyDataSetChanged();if(error.isEmpty()||!requested.isEmpty())translate();});}
         }),"platform-titles").start();
     }
-    public void close(){closed=true;cancel();AppEvents.forget(events);translated.clear();attempted.clear();manualShown.clear();requested.clear();}
+    public void close(){closed=true;watchGeneration++;AppEvents.forget(watchEvents);watchEvents=null;watched.clear();cancel();AppEvents.forget(events);translated.clear();attempted.clear();manualShown.clear();requested.clear();}
 }
