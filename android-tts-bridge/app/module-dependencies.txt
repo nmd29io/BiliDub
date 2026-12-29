@@ -559,3 +559,5 @@ player_ui/PlayerIconButton.java -> io.nmd29.wvttsbridge.shell.UiAppearance
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.shell.UiAppearance
 player_ui/PlayerSheetHost.java -> io.nmd29.wvttsbridge.shell.UiAppearance
 shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
+catalog/SeriesTitles.java -> io.nmd29.wvttsbridge.shell.UiStyle
+infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.27 · Build 167 (review)
+- Real pack-specific disabled glyphs, official Material Pinyin icon, title translation state without a generated slash.
+- Visual appearance and player layout editors; JSON reserved for import/export.
+- Platform-aware personal page and compact shared settings navigation.
+- Preserve MPV, ASR, TTS, package, signing and existing data.
+
 ## 0.13.26 · Build 166 (review)
 - Native transcript header drag, consistent hit areas, Pinyin strike-through and out-of-view sync action.
 - Dynamic UI appearance registry: built-in icon packs, bounded local SVG ZIP imports, palette, presets, per-icon overrides, text modes and loading styles.

@@ -138,7 +138,7 @@ public final class PlayerOverlay {
         int inset=titleSwitch.getVisibility()==View.VISIBLE?dp(46):0;
         if(titleParams.getMarginEnd()!=inset){titleParams.setMarginEnd(inset);detailTitle.setLayoutParams(titleParams);}
         boolean busy=playerTitle!=null&&playerTitle.loading();PlayerIconButton titleIcon=(PlayerIconButton)titleSwitch;
-        titleIcon.busy(busy);titleIcon.crossed(available&&!originalTitle);String label=busy?"Đang dịch tiêu đề":available?(originalTitle?"Xem bản dịch":"Xem bản gốc"):"Dịch tiêu đề";titleIcon.setContentDescription(label);titleIcon.setTooltipText(label);titleSwitch.setEnabled(!busy);
+        titleIcon.busy(busy);titleIcon.crossed(false);titleIcon.setTextColor(busy||available&&!originalTitle?UiStyle.accent(host):UiStyle.secondary(host));String label=busy?"Đang dịch tiêu đề":available?(originalTitle?"Xem bản dịch":"Xem bản gốc"):"Dịch tiêu đề";titleIcon.setContentDescription(label);titleIcon.setTooltipText(label);titleSwitch.setEnabled(!busy);
     }
     private TranscriptAdapter linesAdapter;
     private Button transcriptSync;
@@ -545,22 +545,90 @@ public final class PlayerOverlay {
         sheet.show(page==PlayerContentTabs.COMMENTS?"Bình luận":page==PlayerContentTabs.TRANSCRIPT?"Bản chép lời · "+cueCountText(latestFrame):"Danh sách tập",body);
         selectContentPage(page);layoutMode();
     }
+    private void applyPlayerUi(JSONObject root){
+        try{
+            PlayerUiConfig next=PlayerUiConfig.parse(root.toString());
+            if(!preferences.edit().put(PreferenceStore.key(PlayerUiConfig.KEY,PlayerUiConfig.DEFAULT),next.json).commit())throw new IOException("Không lưu được cấu hình");
+            playerUi=next;appliedProfile="";applyDynamicProfile();showControls(true);
+        }catch(Exception e){Toast.makeText(host,"Cấu hình: "+safe(e.getMessage()),Toast.LENGTH_LONG).show();}
+    }
     private void editPlayerUi(){
         if(!allowsDialogs())return;
-        LinearLayout box=new LinearLayout(host);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(12),0,dp(12),0);
-        TextView help=new TextView(host);help.setText("Sửa JSON, bấm Áp dụng để xem ngay. Sao chép để xuất; dán JSON để nhập. Không đổi phiên phát.");box.addView(help);
-        EditText text=new EditText(host);text.setText(playerUi.json);text.setTextSize(12);text.setTypeface(android.graphics.Typeface.MONOSPACE);text.setGravity(Gravity.TOP);text.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);text.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24000)});box.addView(text,new LinearLayout.LayoutParams(-1,dp(280)));
-        TextView error=new TextView(host);error.setTextColor(0xffd32f2f);box.addView(error);
-        androidx.appcompat.app.AlertDialog d=UiDialogs.alert(host).setTitle("Giao diện trình phát").setView(box).setPositiveButton("Áp dụng",null).setNeutralButton("Mặc định",null).setNegativeButton("Đóng",null).show();
-        if(!d.isShowing())return;
-        d.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{text.setText(PlayerUiConfig.defaults().json);error.setText("");});
-        d.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        UiDialogs.menu(host).setTitle("Giao diện trình phát").setItems(new String[]{"Vị trí và thứ tự nút","Cử chỉ","Hành động nút","Kích thước và chuyển động","Nhập JSON từ clipboard","Xuất JSON ra clipboard","Khôi phục mặc định"},(d,i)->{
             try{
-                PlayerUiConfig next=PlayerUiConfig.parse(text.getText().toString());
-                if(!preferences.edit().put(PreferenceStore.key(PlayerUiConfig.KEY,PlayerUiConfig.DEFAULT),next.json).commit())throw new IOException("Không lưu được cấu hình");
-                playerUi=next;appliedProfile="";applyDynamicProfile();showControls(true);d.dismiss();
-            }catch(Exception e){error.setText("Cấu hình lỗi: "+safe(e.getMessage()));}
-        });
+                JSONObject root=new JSONObject(playerUi.json);
+                switch(i){
+                    case 0: playerLayoutEditor(root);break;
+                    case 1: playerGestureEditor(root);break;
+                    case 2: playerBindingEditor(root);break;
+                    case 3: playerMetrics(root);break;
+                    case 4:
+                        android.content.ClipboardManager clip=(android.content.ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);
+                        if(clip==null||!clip.hasPrimaryClip())throw new IllegalArgumentException("Clipboard trống");
+                        JSONObject incoming=new JSONObject(clip.getPrimaryClip().getItemAt(0).coerceToText(host).toString());
+                        PlayerUiConfig.parse(incoming.toString());UiDialogs.alert(host).setTitle("Nhập giao diện?").setMessage("Chỉ thay đổi cấu hình điều khiển.").setPositiveButton("Nhập",(x,y)->applyPlayerUi(incoming)).setNegativeButton("Hủy",null).show();break;
+                    case 5:
+                        ((android.content.ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("BiliDub layout",playerUi.json));Toast.makeText(host,"Đã sao chép JSON",Toast.LENGTH_SHORT).show();break;
+                    case 6: UiDialogs.alert(host).setTitle("Khôi phục bố cục mặc định?").setPositiveButton("Khôi phục",(x,y)->{try{applyPlayerUi(new JSONObject(PlayerUiConfig.DEFAULT));}catch(Exception ignored){}}).setNegativeButton("Hủy",null).show();break;
+                }
+            }catch(Exception e){Toast.makeText(host,safe(e.getMessage()),Toast.LENGTH_LONG).show();}
+        }).setNegativeButton("Đóng",null).show();
+    }
+    private void playerLayoutEditor(JSONObject root){
+        UiDialogs.menu(host).setTitle("Chế độ hiển thị").setItems(new String[]{"Dọc","Toàn màn hình","Thu nhỏ","Cửa sổ nổi"},(d,i)->{
+            String mode=PlayerUiConfig.MODES[i];JSONObject profile=root.optJSONObject("profiles").optJSONObject(mode);
+            String[] groups=i<2?new String[]{"left","right","bottom"}:new String[]{"bottom"};
+            String[] labels=i<2?new String[]{"Trên trái","Trên phải","Dưới"}:new String[]{"Dưới"};
+            UiDialogs.menu(host).setTitle("Vị trí nút").setItems(labels,(x,n)->arrayEditor(root,profile,groups[n],i<2?PlayerUiConfig.MAIN:PlayerUiConfig.MINI,i<2?(n==0?4:n==1?3:8):i==2?3:2,labels[n])).setNegativeButton("Hủy",null).show();
+        }).setNegativeButton("Hủy",null).show();
+    }
+    private void arrayEditor(JSONObject root,JSONObject parent,String key,Set<String> choices,int limit,String label){
+        org.json.JSONArray array=parent.optJSONArray(key);if(array==null)array=new org.json.JSONArray();
+        final org.json.JSONArray entries=array;
+        ArrayList<String> rows=new ArrayList<>();for(int i=0;i<entries.length();i++)rows.add((i+1)+". "+entries.optString(i));
+        if(entries.length()<limit)rows.add("Thêm mục");
+        UiDialogs.menu(host).setTitle(label).setItems(rows.toArray(new String[0]),(d,i)->{
+            if(i==entries.length()){chooseArrayItem(root,parent,key,entries,choices,i,limit,label);return;}
+            UiDialogs.menu(host).setTitle(entries.optString(i)).setItems(new String[]{"Đổi","Di chuyển lên","Di chuyển xuống","Xóa"},(x,n)->{
+                if(n==0){chooseArrayItem(root,parent,key,entries,choices,i,limit,label);return;}
+                try{if(n==3)entries.remove(i);else{int other=i+(n==1?-1:1);if(other>=0&&other<entries.length()){String value=entries.getString(i);entries.put(i,entries.getString(other));entries.put(other,value);}}parent.put(key,entries);arrayEditor(root,parent,key,choices,limit,label);}catch(Exception ignored){}
+            }).setNegativeButton("Hủy",null).show();
+        }).setPositiveButton("Áp dụng",(d,i)->applyPlayerUi(root)).setNegativeButton("Hủy",null).show();
+    }
+    private void chooseArrayItem(JSONObject root,JSONObject parent,String key,org.json.JSONArray entries,Set<String> choices,int index,int limit,String label){
+        ArrayList<String> values=new ArrayList<>(choices);Collections.sort(values);
+        UiDialogs.menu(host).setTitle("Chọn chức năng").setItems(values.toArray(new String[0]),(d,i)->{try{entries.put(index,values.get(i));parent.put(key,entries);arrayEditor(root,parent,key,choices,limit,label);}catch(Exception ignored){}}).setNegativeButton("Hủy",null).show();
+    }
+    private void playerGestureEditor(JSONObject root){
+        JSONObject gesture=root.optJSONObject("gesture");String[] ids={"tap","doubleLeft","doubleRight","doubleCenter","hold","swipe","pinch"};
+        String[] names={"Chạm","Chạm đôi trái","Chạm đôi phải","Chạm đôi giữa","Nhấn giữ","Vuốt","Chụm ngón"};
+        for(int i=4;i<ids.length;i++)names[i]+=" · "+(gesture.optBoolean(ids[i])?"Bật":"Tắt");
+        UiDialogs.menu(host).setTitle("Cử chỉ").setItems(names,(d,i)->{
+            if(i<4){arrayEditor(root,gesture,ids[i],PlayerUiConfig.ACTIONS,4,names[i]);return;}
+            try{gesture.put(ids[i],!gesture.optBoolean(ids[i]));playerGestureEditor(root);}catch(Exception ignored){}
+        }).setPositiveButton("Áp dụng",(d,i)->applyPlayerUi(root)).setNegativeButton("Hủy",null).show();
+    }
+    private void playerBindingEditor(JSONObject root){
+        ArrayList<String> ids=new ArrayList<>(PlayerUiConfig.MAIN);for(String id:PlayerUiConfig.MINI)if(!ids.contains(id))ids.add(id);ids.remove("time");ids.remove("space");Collections.sort(ids);
+        UiDialogs.menu(host).setTitle("Chọn nút").setItems(ids.toArray(new String[0]),(d,i)->{
+            String id=ids.get(i);JSONObject buttons=root.optJSONObject("buttons"),binding=buttons.optJSONObject(id);
+            if(binding==null){binding=new JSONObject();try{buttons.put(id,binding);}catch(Exception ignored){}}
+            final JSONObject selected=binding;PlayerUiConfig.Binding current=playerUi.buttons.get(id);
+            UiDialogs.menu(host).setTitle(id).setItems(new String[]{"Chạm","Nhấn giữ","Điều kiện hiển thị","Khôi phục chức năng mặc định"},(x,n)->{
+                try{
+                    if(n==3){buttons.remove(id);applyPlayerUi(root);return;}
+                    if(n==2){ArrayList<String> conditions=new ArrayList<>(PlayerUiConfig.CONDITIONS);Collections.sort(conditions);UiDialogs.menu(host).setTitle("Hiện khi").setItems(conditions.toArray(new String[0]),(y,v)->{try{selected.put("when",conditions.get(v));applyPlayerUi(root);}catch(Exception ignored){}}).setNegativeButton("Hủy",null).show();return;}
+                    String key=n==0?"click":"hold";if(!selected.has(key)){List<String> defaults=current==null?(n==0?PlayerUiConfig.defaultClick(id):PlayerUiConfig.defaultHold(id)):(n==0?current.click:current.hold);selected.put(key,new org.json.JSONArray(defaults));}
+                    arrayEditor(root,selected,key,PlayerUiConfig.ACTIONS,4,n==0?"Chạm":"Nhấn giữ");
+                }catch(Exception e){Toast.makeText(host,safe(e.getMessage()),Toast.LENGTH_LONG).show();}
+            }).setNegativeButton("Hủy",null).show();
+        }).setNegativeButton("Hủy",null).show();
+    }
+    private void playerMetrics(JSONObject root){
+        LinearLayout box=new LinearLayout(host);box.setOrientation(1);box.setPadding(dp(16),0,dp(16),0);
+        String[] keys={"buttonDp","fadeMs","hideMs"},labels={"Kích thước nút (dp)","Chuyển cảnh (ms)","Tự ẩn (ms)"};int[] min={40,0,0},max={56,500,15000};
+        for(int i=0;i<keys.length;i++){final String key=keys[i],label=labels[i];TextView title=new TextView(host);title.setText(label+" · "+root.optInt(key));box.addView(title);com.google.android.material.slider.Slider slider=UiStyle.slider(host,min[i],max[i],root.optInt(key));box.addView(slider);slider.addOnChangeListener((v,n,user)->{title.setText(label+" · "+Math.round(n));try{root.put(key,Math.round(n));}catch(Exception ignored){}});}
+        UiDialogs.alert(host).setTitle("Bố cục trình phát").setView(box).setPositiveButton("Áp dụng",(d,i)->applyPlayerUi(root)).setNegativeButton("Hủy",null).show();
     }
     private void showGesture(String text,int duration){
         if(closed||gestureHint==null)return;
@@ -963,7 +1031,7 @@ public final class PlayerOverlay {
         entries.add("Cửa sổ nổi hệ thống");actions.add(()->enterFloating(true));
         entries.add("Thử lại / khôi phục");actions.add(this::recoveryMenu);
         if(!media.isX()&&!media.isWeb()){entries.add("Kiểm tra API phụ đề");actions.add(()->SubtitleApiDialog.show(host,media));}
-        entries.add("Giao diện động · JSON");actions.add(this::editPlayerUi);
+        entries.add("Giao diện động · trình phát");actions.add(this::editPlayerUi);
         entries.add("Theme & Icon");actions.add(()->io.nmd29.wvttsbridge.shell.UiAppearance.show(host));
         entries.add("Cài đặt chung");actions.add(this::openGeneralSettings);
         UiDialogs.menu(host).setTitle("Cài đặt trình phát").setItems(entries.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Đóng",null).show();

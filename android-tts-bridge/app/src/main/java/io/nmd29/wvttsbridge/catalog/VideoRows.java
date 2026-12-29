@@ -39,7 +39,7 @@ public abstract class VideoRows extends BaseAdapter {
     protected final void titleAction(TextView link,String key,String original,String translated,boolean eligible,boolean loading,Runnable request){
         boolean show=translated!=null&&!original.equals(translated);
         link.setVisibility(show||eligible?View.VISIBLE:View.GONE);
-        if(link instanceof PlayerIconButton){PlayerIconButton icon=(PlayerIconButton)link;icon.busy(loading);icon.crossed(show&&!originals.contains(key));}
+        if(link instanceof PlayerIconButton){PlayerIconButton icon=(PlayerIconButton)link;icon.busy(loading);icon.crossed(false);icon.setTextColor(loading||show&&!originals.contains(key)?UiStyle.accent(link.getContext()):UiStyle.secondary(link.getContext()));}
         else{link.setText(loading?"":show?(originals.contains(key)?"Dịch":"Gốc"):"Dịch");UiStyle.busy(link,loading,"Đang dịch tiêu đề");}
         if(!loading)link.setContentDescription(show?(originals.contains(key)?"Xem bản dịch":"Xem bản gốc"):"Dịch tiêu đề này");
         link.setEnabled(!loading);link.setOnClickListener(v->{if(show){if(!originals.add(key))originals.remove(key);notifyDataSetChanged();}else if(request!=null){originals.remove(key);request.run();}});

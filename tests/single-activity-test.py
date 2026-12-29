@@ -464,7 +464,7 @@ print('PASS X shared settings routing and ASR non-speech cue gate')
 # Compact settings index reuses existing pages and preferences; back is local to Settings.
 for name in ('Tài khoản và nền tảng','Trình phát','Dịch thuật','Giọng đọc','Nhận dạng âm thanh (ASR)','Phụ đề','Dữ liệu và bộ nhớ','Chẩn đoán'):
     assert name in general,name
-assert len(re.findall(r'\bgroup\("',general))==7
+assert len(re.findall(r'\bgroup\("',general))==8
 assert 'category("Nhận dạng âm thanh (ASR)"' in general
 assert 'row("Buffer thích ứng"' not in general and 'row("Model Piper"' not in general
 assert 'PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE' in general

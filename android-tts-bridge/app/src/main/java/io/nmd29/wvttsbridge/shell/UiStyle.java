@@ -12,7 +12,7 @@ import android.widget.*;
 public final class UiStyle {
     public static void transition(android.view.ViewGroup root){
         if(!root.isLaidOut()||!NativeMotion.enabled())return;
-        android.transition.Fade fade=new android.transition.Fade();
+        android.transition.Fade fade=new android.transition.Fade();fade.setDuration(UiAppearance.fadeMs(root.getContext()));
         for(int i=0;i<root.getChildCount();i++)fade.excludeChildren(root.getChildAt(i),true);
         android.transition.TransitionManager.beginDelayedTransition(root,fade);
     }
@@ -87,7 +87,7 @@ public final class UiStyle {
     public static final int COMPACT_GUTTER=8,COMPACT_NAV=76,COMPACT_TAB=40;
     public static int text(Context c){return UiAppearance.color(c,"text",color(c,com.google.android.material.R.attr.colorOnSurface,dark(c)?0xffe7e3e9:0xff24232a));}
     public static int outline(Context c){return UiAppearance.color(c,"outline",color(c,com.google.android.material.R.attr.colorOutlineVariant,dark(c)?0xff49454f:0xffcac4d0));}
-    public static int secondary(Context c){return UiAppearance.color(c,"muted",color(c,com.google.android.material.R.attr.colorOnSurfaceVariant,dark(c)?0xffbdb7c2:0xff625e69));}
+    public static int secondary(Context c){return UiAppearance.color(c,"muted",UiAppearance.color(c,"secondary",color(c,com.google.android.material.R.attr.colorOnSurfaceVariant,dark(c)?0xffbdb7c2:0xff625e69)));}
     public static void avatar(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),100));v.setClipToOutline(true);}
     public static String count(long n){
         if(n<1000)return Long.toString(Math.max(0,n));

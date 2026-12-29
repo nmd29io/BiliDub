@@ -6,7 +6,7 @@ import java.util.*;
 /** Data-only companion to the existing Dynamic UI profile. */
 final class AppearanceProfile {
     static final String ORIGINAL="original";
-    static final String[] ICONS={"play","pause","translate","captions","volume","fullscreen","collapse","transcript","down","close","settings","search","link","share","text_edit","series","sync","asr","refresh","audio_only","favorite","bookmark","user_add","user_check","up","comments","thumb_up","playback_speed","video_quality","pinyin","tts","pip","previous","next","back","explore","following","history","account"};
+    static final String[] ICONS={"play","pause","translate","captions","volume","fullscreen","collapse","transcript","down","close","settings","search","link","share","text_edit","series","sync","asr","refresh","audio_only","favorite","bookmark","user_add","user_check","up","comments","thumb_up","playback_speed","video_quality","pinyin","tts","pip","previous","next","back","explore","following","history","account","captions_off","asr_off","volume_off","tts_off","translate_off","pinyin_off","audio_only_off"};
     static final Set<String> IDS=new HashSet<>(Arrays.asList(ICONS));
     static final Set<String> COLORS=new HashSet<>(Arrays.asList("primary","secondary","tertiary","background","surface","text","muted","outline","inactive","loading","error","onPrimary"));
     static final String DEFAULT="{\"pack\":\"original\",\"palette\":{},\"overrides\":{},\"text\":{},\"iconDp\":24,\"strokeScale\":1,\"slashDp\":2.5,\"loadingStyle\":\"ring\",\"loadingMs\":1000,\"loadingDp\":1.9,\"fadeMs\":150,\"cornerDp\":16,\"textSp\":13}";

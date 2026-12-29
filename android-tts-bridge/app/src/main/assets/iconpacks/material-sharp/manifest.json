@@ -36,6 +36,10 @@
     "explore": "explore.svg",
     "following": "following.svg",
     "history": "history.svg",
-    "account": "account.svg"
+    "account": "account.svg",
+    "asr_off": "asr_off.svg",
+    "volume_off": "volume_off.svg",
+    "captions_off": "captions_off.svg",
+    "tts_off": "tts_off.svg"
   }
 }
