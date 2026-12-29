@@ -18,7 +18,7 @@ import java.util.ArrayList;
 /** Bounded, account/model/track-scoped recognition results. PCM and stream URLs are not stored. */
 public final class AsrSegmentCache {
     private static final long QUOTA=16L*1024*1024,TTL=7L*24*60*60*1000;
-    private static final int MAX_BYTES=32*1024,MAX_FILES=8192,MAX_REFS=128,MAX_MARKER=16*1024;
+    private static final int MAX_BYTES=32*1024,MAX_FILES=8192,MAX_REFS=MAX_FILES,MAX_MARKER=640*1024;
     private static long generation;
     public static synchronized long epoch(){return generation;}
     private static File legacy(Context c){return new File(c.getCacheDir(),AsrCacheFiles.DIRECTORY);}
@@ -50,44 +50,73 @@ public final class AsrSegmentCache {
     private static String mediaKey(String route,String account){return CueContext.hash("asr-media-v1",route,account);}
     static String account(Context c,NativeMedia media){return media.isWeb?"web-public":media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c);}
     public static synchronized void noteMedia(Context c,NativeMedia media,String account,String scope,double start,double end,long epoch,List<Segment> segments){
-        if(media.preview()||epoch!=generation||segments.isEmpty()||!account.equals(account(c,media)))return;
-        String k=mediaKey(media.route,account),window=key(scope,start,end);boolean had=hasMedia(c,media.route,account,media.cid);
-        if(!existing(c,window).isFile())return;
+        if(media.preview()||epoch!=generation||!account.equals(account(c,media))||!AsrCoverage.valid(start,end,media.duration))return;
+        String k=mediaKey(media.route,account),window=key(scope,start,end);
         try{
+            byte[] cached=readWindow(c,window,MAX_BYTES);if(cached==null)return;
+            JSONObject row=new JSONObject(new String(cached,StandardCharsets.UTF_8));
+            // Legacy windows can acquire proven bounds on a successful scoped cache read.
+            boolean upgraded=!row.has("start")||!row.has("end");
+            if(upgraded){
+                byte[] bytes=row.put("start",start).put("end",end).toString().getBytes(StandardCharsets.UTF_8);
+                if(bytes.length<=MAX_BYTES)FeedCache.writeBlob(dir(c),window,bytes,QUOTA,MAX_FILES);
+            }
+            File directory=dir(c),legacy=legacy(c);
             JSONArray refs=new JSONArray();refs.put(window);
             byte[] old=readWindow(c,k,MAX_MARKER);
             if(old!=null){JSONObject prev=new JSONObject(new String(old,StandardCharsets.UTF_8));
-                if(media.cid.equals(prev.optString("cid"))){JSONArray saved=prev.optJSONArray("windows");if(saved!=null)for(int i=0;i<saved.length()&&refs.length()<MAX_REFS;i++){String ref=saved.optString(i);if(!window.equals(ref)&&ref.matches("[a-f0-9]{64}"))refs.put(ref);}}
+                if(media.cid.equals(prev.optString("cid"))&&(!prev.has("duration")||Math.abs(prev.optDouble("duration")-media.duration)<.001)){
+                    JSONArray saved=prev.optJSONArray("windows");boolean already=false;
+                    if(saved!=null)for(int i=0;i<saved.length()&&refs.length()<MAX_REFS;i++){
+                        String ref=saved.optString(i);
+                        if(window.equals(ref)){already=true;continue;}
+                        if(ref.matches("[a-f0-9]{64}")&&existing(directory,legacy,ref).isFile())refs.put(ref);
+                    }
+                    if(already&&!upgraded&&prev.has("duration"))return;
+                }
             }
-            byte[] bytes=new JSONObject().put("cid",media.cid).put("windows",refs).toString().getBytes(StandardCharsets.UTF_8);
+            byte[] bytes=new JSONObject().put("cid",media.cid).put("duration",media.duration).put("windows",refs).toString().getBytes(StandardCharsets.UTF_8);
             FeedCache.writeBlob(dir(c),k,bytes,QUOTA,MAX_FILES);
-            if(!had)io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);
+            io.nmd29.wvttsbridge.shell.AppEvents.publish(io.nmd29.wvttsbridge.shell.AppEvents.Change.SUBTITLE_CACHE);
         }catch(Exception ignored){}
     }
-    public static synchronized boolean hasMedia(Context c,String route,String account,String cid){
+    public static final class Badge {
+        public final boolean present;public final int percent;
+        Badge(boolean present,int percent){this.present=present;this.percent=percent;}
+    }
+    public static synchronized Badge badge(Context c,String route,String account,String cid){
         try{
             File directory=dir(c),old=legacy(c);
             File marker=existing(directory,old,mediaKey(route,account));
-            if(marker.length()<=0||marker.length()>MAX_MARKER)return false;
+            if(marker.length()<=0||marker.length()>MAX_MARKER)return new Badge(false,-1);
             JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(marker.toPath()),StandardCharsets.UTF_8));
-            if(!cid.isEmpty()&&!cid.equals(j.optString("cid")))return false;
+            if(!cid.isEmpty()&&!cid.equals(j.optString("cid")))return new Badge(false,-1);
             JSONArray refs=j.getJSONArray("windows");long now=System.currentTimeMillis();
+            double duration=j.optDouble("duration");List<double[]> bounds=new ArrayList<>();boolean present=false,unknown=false;
             for(int i=0;i<Math.min(refs.length(),MAX_REFS);i++){
                 String ref=refs.optString(i);if(!ref.matches("[a-f0-9]{64}"))continue;
                 File f=existing(directory,old,ref);if(f.length()<=0||f.length()>MAX_BYTES)continue;
-                JSONObject row=new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()),StandardCharsets.UTF_8));
-                long at=row.optLong("at");JSONArray segments=row.optJSONArray("segments");
-                if(at>0&&at<=now&&now-at<=TTL&&(segments!=null?segments.length()>0:!row.optString("text").isEmpty()))return true;
+                try{
+                    JSONObject row=new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()),StandardCharsets.UTF_8));
+                    long at=row.optLong("at");JSONArray segments=row.optJSONArray("segments");
+                    if(at<=0||at>now||now-at>TTL)continue;
+                    double a=row.optDouble("start"),b=row.optDouble("end");
+                    if(segments!=null&&segments.length()<=64&&AsrCoverage.valid(a,b,duration)){
+                        bounds.add(new double[]{a,b});present=true;
+                    }else if(segments!=null?segments.length()>0:!row.optString("text").isEmpty()){present=true;unknown=true;}
+                }catch(Exception ignored){}
             }
-        }catch(Exception ignored){}return false;
+            return new Badge(present,present&&!unknown?AsrCoverage.percent(bounds,duration):-1);
+        }catch(Exception ignored){return new Badge(false,-1);}
     }
+    public static boolean hasMedia(Context c,String route,String account,String cid){return badge(c,route,account,cid).present;}
     private static String key(String scope,double start,double end){return CueContext.hash("asr-window-v1",scope,Long.toString(Math.round(start*1000)),Long.toString(Math.round(end*1000)));}
     public static final class Segment {
         public final double a,b;public final String text,language;
         public Segment(double a,double b,String text){this(a,b,text,"auto");}
         public Segment(double a,double b,String text,String language){this.a=a;this.b=b;this.text=text;this.language=AsrConfig.detected(language);}
     }
-    // The thumbnail marker only references recent non-empty windows. Rebuild the
+    // The thumbnail marker references successful windows including silence. Rebuild the
     // complete transcript from exact scoped filenames, including pre-upgrade files.
     static java.util.Set<String> filenames(Context c){
         java.util.Set<String> names=new java.util.HashSet<>();
@@ -119,11 +148,11 @@ public final class AsrSegmentCache {
         }catch(Exception ignored){return null;}
     }
     public static synchronized void save(Context c,String scope,double start,double end,List<Segment> segments,long epoch){
-        if(epoch!=generation||segments.size()>64)return;
+        if(epoch!=generation||segments.size()>64||!Double.isFinite(start)||!Double.isFinite(end)||start<0||end<=start)return;
         try{
             JSONArray rows=new JSONArray();
             for(Segment segment:segments){if(segment.text.length()>3995)return;rows.put(new JSONObject().put("a",segment.a).put("b",segment.b).put("text",segment.text).put("language",segment.language));}
-            byte[] data=new JSONObject().put("at",System.currentTimeMillis()).put("segments",rows).toString().getBytes(StandardCharsets.UTF_8);
+            byte[] data=new JSONObject().put("at",System.currentTimeMillis()).put("start",start).put("end",end).put("segments",rows).toString().getBytes(StandardCharsets.UTF_8);
             if(data.length<=MAX_BYTES)FeedCache.writeBlob(dir(c),key(scope,start,end),data,QUOTA,MAX_FILES);
         }catch(Exception ignored){}
     }

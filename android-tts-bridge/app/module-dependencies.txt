@@ -561,3 +561,9 @@ player_ui/PlayerSheetHost.java -> io.nmd29.wvttsbridge.shell.UiAppearance
 shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
 catalog/SeriesTitles.java -> io.nmd29.wvttsbridge.shell.UiStyle
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
+# Shared thumbnail status and library toolbar.
+catalog/RecentShelf.java -> io.nmd29.wvttsbridge.shell.AppEvents
+catalog/ThumbnailStatus.java -> io.nmd29.wvttsbridge.history_storage.WatchEntry
+catalog/ThumbnailStatus.java -> io.nmd29.wvttsbridge.player_ui.SubtitleBadge
+catalog/ThumbnailStatus.java -> io.nmd29.wvttsbridge.shell.UiStyle
+history_storage/HistoryPanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton

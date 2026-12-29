@@ -130,11 +130,9 @@ public abstract class VideoRows extends BaseAdapter {
         Object data=entry(index);
         int watched=watchedPercent(index);
         card.watched.setVisibility(watched>0?View.VISIBLE:View.GONE);card.watched.setProgress(watched);
-        String duration=data instanceof VideoListItem?((VideoListItem)data).durationLabel():
-            data instanceof WatchEntry&&((WatchEntry)data).duration>0?BiliFeed.clock((long)((WatchEntry)data).duration):
-            data instanceof SeriesInfo.Episode&&((SeriesInfo.Episode)data).seconds>0?BiliFeed.clock(((SeriesInfo.Episode)data).seconds):"";
+        String duration=ThumbnailStatus.durationLabel(data);
         boolean badge=!duration.isEmpty()&&hasCoverSlot(index);
-        card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE);card.durationBadge.setText(duration);
+        card.status.bindDuration(duration,badge);
         if(badge){
             if(metadata.endsWith(" · "+duration))metadata=metadata.substring(0,metadata.length()-duration.length()-3);
             else if(metadata.equals(duration))metadata="";
@@ -160,7 +158,7 @@ public abstract class VideoRows extends BaseAdapter {
         }
     }
     private final class Card extends LinearLayout {
-        final ImageView image;final FrameLayout coverFrame;final android.widget.ProgressBar watched;final TextView title,detail,toggle,durationBadge;final SubtitleBadge subtitleBadge;
+        final ImageView image;final FrameLayout coverFrame;final android.widget.ProgressBar watched;final TextView title,detail,toggle;final SubtitleBadge subtitleBadge;final ThumbnailStatus status;
         Card(VideoLayout mode){
             super(host);boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setBaselineAligned(false);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
@@ -170,11 +168,7 @@ public abstract class VideoRows extends BaseAdapter {
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
             coverFrame=new FrameLayout(host);
             coverFrame.addView(image,new FrameLayout.LayoutParams(-1,horizontal?-1:-2));
-            subtitleBadge=new SubtitleBadge(host);FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);badge.setMargins(dp(5),0,dp(5),dp(5));coverFrame.addView(subtitleBadge,badge);
-            durationBadge=new TextView(host);durationBadge.setTextSize(11);durationBadge.setTextColor(0xffffffff);
-            durationBadge.setPadding(dp(5),dp(2),dp(5),dp(2));durationBadge.setBackground(UiStyle.rounded(host,0xcc121416,4));
-            FrameLayout.LayoutParams durationLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
-            durationLayout.setMargins(dp(4),0,dp(5),dp(5));coverFrame.addView(durationBadge,durationLayout);
+            status=new ThumbnailStatus(host);subtitleBadge=status.badge;coverFrame.addView(status,new FrameLayout.LayoutParams(-1,-1));
             {
                 watched=new android.widget.ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal);
                 watched.setProgressTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));

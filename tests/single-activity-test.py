@@ -291,7 +291,7 @@ assert 'dispatchUi(binding)' in doubleTap and 'doubleCenter' in doubleTap and 's
 assert 'relativeSeek(action.equals("back10")?-10:10)' in overlay and 'togglePlayback();break;' in overlay
 assert 'setCustomSelectionActionModeCallback' in popup and 'text.setTextIsSelectable(true)' in popup
 assert 'getSelectionStart()' in popup and 'getSelectionEnd()' in popup and 'onDestroyActionMode' in popup
-assert 'return e.detail();' in overlay and 'data instanceof SeriesInfo.Episode' in videoRows
+assert 'return e.detail();' in overlay and 'data instanceof SeriesInfo.Episode' in (java/'ThumbnailStatus.java').read_text()
 assert 'TitleRepository.Job' in seriesTitles and '!active||!list.isShown()' in seriesTitles
 assert 'seriesTitles.active(seriesActive)' in overlay and 'seriesTitles.close()' in overlay
 assert 'pull(true)' in history and 'pull(false)' in history and 'scope=? AND at<?' in historyRepo
@@ -678,7 +678,7 @@ print('PASS build 155 badge cache projection, social refresh retention, vertical
 
 # Build 156: original caption availability distinct from ASR, new player sheets and scoped feed projections.
 assert 'validateTimeline(result,duration,progress)' in bili and 'Timeline API' in bili
-assert 'state==BiliSubtitle.Availability.NONE||now-time<=HAS_TTL' in status and 'microphone.setVisibility(asr?VISIBLE:GONE)' in badges
+assert 'state==BiliSubtitle.Availability.NONE||now-time<=HAS_TTL' in status and 'microphone.setTextColor(asr?Color.WHITE:inactive)' in badges
 assert 'subtitle-status-v1' in (java/'FeedCache.java').read_text() and 'cidKey(scope,i.cid)' in status
 assert 'known.state==BiliSubtitle.Availability.NONE)return known.playbackHint()' in bili
 assert 'if(track.isEmpty())return resolveSubtitles(identity' in bili
@@ -690,7 +690,7 @@ assert 'stickyActions' in overlay and 'contentTabs.barVisible(false)' in overlay
 assert 'source.replies(id,selectedRoot,next,offset)' in (java/'CommunityPanel.java').read_text()
 assert 'authorChip(' in feed and 'authorCacheKey()' in feed
 assert 'searchHistory()' in xp and 'updateSearchVisibility()' in xp
-assert 'translation.setVisibility(translated?VISIBLE:GONE)' in badges
+assert 'translation.setTextColor(translated?Color.WHITE:inactive)' in badges
 assert 'result=(result&~NO_CC)|CC|RAW_CC' in status
 assert 'reload();adapter.refreshSubtitleBadges(list)' in history and 'if(badgeIdentityChanged)adapter.refreshSubtitleBadges(list)' in history
 assert 'AsrCacheFiles.migrate(legacy(c),persistent(c))' in vad_cache and 'new File(c.getFilesDir(),AsrCacheFiles.DIRECTORY)' in vad_cache
@@ -757,10 +757,10 @@ assert 'getPaint().measureText(rate)' in text_button and '"1.75×"' in text_butt
 assert 'super.onDraw(c)' not in icons
 print('PASS neutral inactive titles/Pinyin, single glyph and stable rate slot wiring')
 
-assert '((VideoListItem)data).durationLabel()' in videoRows
-assert 'data instanceof WatchEntry&&((WatchEntry)data).duration>0' in videoRows
+assert '((VideoListItem)data).durationLabel()' in (java/'ThumbnailStatus.java').read_text()
+assert 'data instanceof WatchEntry&&((WatchEntry)data).duration>0' in (java/'ThumbnailStatus.java').read_text()
 assert 'bindTiming((Card)((Row)row).getChildAt(logical%layout.columns),logical,text)' in videoRows
-assert 'card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE)' in videoRows
+assert 'card.status.bindDuration(duration,badge)' in videoRows
 assert 'card.watched.setProgress(watched)' in videoRows
 print('PASS watched/X thumbnail duration and in-place history row update wiring')
 
@@ -773,3 +773,12 @@ assert 'media.preview()||media.videoId()==null' in (java/'HistoryRepository.java
 assert '!data.getJSONObject("metadata").optBoolean("preview")' in resolution
 assert 'metadata").optBoolean("preview")' in (java/'SubtitleCache.java').read_text()
 print('PASS exclusive preview uses validated playable timeline and protects full history/cache')
+
+# Fixed badge slots, confirmed absence, shared overlay and independent coverage.
+assert 'icons.addView(source' in badges and 'icons.addView(translation' in badges and 'icons.addView(microphone' in badges
+assert 'noCc.setVisibility(none?VISIBLE:GONE)' in badges and 'bili&&(flags&SubtitleStatus.NO_CC)' in badges
+assert 'microphone.progress(asr?coverage:-1)' in badges and 'AsrSegmentCache.badge(' in status
+assert 'c.drawArc(bounds,-90' in icons and 'PlayerIconButton.MORE' in history
+assert 'new ThumbnailStatus(host)' in videoRows and 'new ThumbnailStatus(host)' in shelf
+assert 'media.preview()||epoch!=generation' in vad_cache and 'AsrCoverage.percent(bounds,duration)' in vad_cache
+print('PASS consistent thumbnail overlay and independent ASR duration progress')
