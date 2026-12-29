@@ -166,6 +166,10 @@ public final class AppearancePreview extends LinearLayout {
         MaterialSwitch example=new MaterialSwitch(UiStyle.material(owner));example.setText("Hiển thị phụ đề");SettingsUi.decorateSwitch(example);example.setChecked(state!=1);int accent=UiStyle.accent(owner);example.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{UiAppearance.onPrimary(owner),UiStyle.inactive(owner)}));example.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{accent,UiStyle.surface(owner)}));card.addView(example);
         label(card,"Âm lượng mẫu",UiAppearance.textSp(owner),false);
         com.google.android.material.slider.Slider slider=UiStyle.slider(owner,0,100,65);slider.setThumbTintList(ColorStateList.valueOf(accent));slider.setTrackActiveTintList(ColorStateList.valueOf(accent));card.addView(slider,new LayoutParams(-1,-2));
+        SettingsUi.menuCard(card,"Tự động","Ưu tiên CC","captions",true,true,null);
+        SettingsUi.menuCard(card,"Nhận dạng ASR","","asr",true,false,null);
+        SettingsUi.symbolRow(card,"Tốc độ phát","Lựa chọn dạng lưới","playback_speed",()->UiDialogs.menu(owner).setTitle("Tốc độ phát · xem trước").columns(4)
+            .setSingleChoiceItems(new String[]{"0.5×","0.75×","1× · Bình thường","1.25×","1.5×","1.75×","2×"},2,(d,i)->{}).show());
         SettingsUi.symbolRow(card,"Mở menu thử","Material BottomSheetDialog","icon_pack",()->UiDialogs.menu(owner).setTitle("Chọn bộ icon · xem trước")
             .setSingleChoiceItems(new String[]{"BiliDub Original","Material Symbols Rounded","Material Symbols Outlined","Material Symbols Sharp","Lucide"},0,(d,i)->d.dismiss()).setNegativeButton("Đóng",null).show());
         SettingsUi.symbolRow(card,"Mở hộp thoại thử","Material AlertDialog","about",()->UiDialogs.alert(owner).setTitle("Hộp thoại mẫu")

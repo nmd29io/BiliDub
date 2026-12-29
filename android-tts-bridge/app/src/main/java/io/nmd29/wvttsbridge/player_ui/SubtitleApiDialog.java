@@ -5,6 +5,9 @@ import io.nmd29.wvttsbridge.subtitle_asr.BiliSubtitle;
 import io.nmd29.wvttsbridge.playback.PlayerMediaView;
 
 import android.app.Activity;
+import android.widget.LinearLayout;
+import io.nmd29.wvttsbridge.settings.SettingsUi;
+import io.nmd29.wvttsbridge.shell.UiStyle;
 import androidx.appcompat.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -23,25 +26,18 @@ final class SubtitleApiDialog {
         android.widget.LinearLayout box=new android.widget.LinearLayout(context);box.setOrientation(1);
         int pad=io.nmd29.wvttsbridge.shell.UiStyle.dp(activity,20);box.setPadding(pad,0,pad,0);
         ScrollView scroll=new ScrollView(context);scroll.addView(box);
-        com.google.android.material.bottomsheet.BottomSheetDialog dialog=UiDialogs.sheet(activity,"Nguồn phụ đề",scroll,"Đóng");
-        java.util.function.BiConsumer<String,Runnable> add=(label,run)->{com.google.android.material.button.MaterialButton button=new com.google.android.material.button.MaterialButton(context,null,com.google.android.material.R.attr.materialButtonOutlinedStyle);button.setText(label);button.setAllCaps(false);box.addView(button,new android.widget.LinearLayout.LayoutParams(-1,-2));button.setOnClickListener(v->{dialog.dismiss();run.run();});};
-        android.widget.RadioGroup choices=new android.widget.RadioGroup(context);choices.setOrientation(android.widget.LinearLayout.VERTICAL);box.addView(choices);
+        com.google.android.material.bottomsheet.BottomSheetDialog dialog=UiDialogs.sheet(activity,"Nguồn phụ đề",scroll,null);
         String choice=media.subtitleChoice();
-        java.util.function.BiConsumer<String,String> option=(label,key)->{
-            com.google.android.material.radiobutton.MaterialRadioButton button=new com.google.android.material.radiobutton.MaterialRadioButton(context);
-            button.setId(android.view.View.generateViewId());button.setText(label);button.setMinHeight(io.nmd29.wvttsbridge.shell.UiStyle.dp(activity,48));
-            choices.addView(button,new android.widget.RadioGroup.LayoutParams(-1,-2));
-            if(key.equals(choice)||key.equals("ASR")&&(media.isX()||media.isWeb()))choices.check(button.getId());
-            button.setOnClickListener(v->{dialog.dismiss();selected.accept(key);});
-        };
-        if(!media.isX()&&!media.isWeb())option.accept("Tự động · ưu tiên CC","");
-        option.accept(asrEnabled?"Nhận dạng ASR":"Bật ASR và nhận dạng","ASR");
-        TextView active=new TextView(context);
-        active.setText(media.subtitleSwitching()?"Đang đổi nguồn…":media.asrSelected()?"Nguồn hiện tại: ASR":!media.subtitleTrack().isEmpty()?"Nguồn hiện tại: "+media.subtitleTrack():media.subtitleLabel());
+        SettingsUi.section(box,"Chế độ");
+        if(!media.isX()&&!media.isWeb())SettingsUi.menuCard(box,"Tự động","Ưu tiên CC","captions",true,choice.isEmpty(),()->{dialog.dismiss();selected.accept("");});
+        SettingsUi.menuCard(box,asrEnabled?"Nhận dạng ASR":"Bật ASR và nhận dạng","","asr",true,"ASR".equals(choice)||media.isX()||media.isWeb(),()->{dialog.dismiss();selected.accept("ASR");});
+        TextView active=SettingsUi.label(context,media.subtitleSwitching()?"Đang đổi nguồn…":media.asrSelected()?"Nguồn hiện tại: ASR":!media.subtitleTrack().isEmpty()?"Nguồn hiện tại: "+media.subtitleTrack():media.subtitleLabel(),13,true);
         if(active.length()>0)box.addView(active);
         if(media.isX()||media.isWeb()){io.nmd29.wvttsbridge.shell.UiStyle.show(activity,dialog);return;}
         BiliSource source=new BiliSource(activity);AtomicBoolean closed=new AtomicBoolean();
-        TextView status=new TextView(context);status.setText("Đang lấy danh sách phụ đề…");box.addView(status);
+        TextView status=SettingsUi.section(box,"Đang lấy danh sách phụ đề…");LinearLayout tracks=SettingsUi.column(context);box.addView(tracks);
+        SettingsUi.menuCard(box,"Tải lại danh sách","","refresh",false,false,()->{dialog.dismiss();tracks(activity,media,asrEnabled,selected,true);});
+        SettingsUi.menuCard(box,"Kiểm tra API","","diagnostics",false,false,()->{dialog.dismiss();show(activity,media);});
         dialog.setOnDismissListener(d->{closed.set(true);source.close();});
         io.nmd29.wvttsbridge.shell.UiStyle.show(activity,dialog);if(!dialog.isShowing()){source.close();return;}
         new Thread(()->{
@@ -50,8 +46,7 @@ final class SubtitleApiDialog {
                 activity.runOnUiThread(()->{if(closed.get()||!dialog.isShowing())return;
                     status.setText(availability.state==BiliSubtitle.Availability.NONE?"Không có CC":availability.state==BiliSubtitle.Availability.UNKNOWN?"Chưa xác minh CC":"Phụ đề video");
                     java.util.Set<String> names=new java.util.LinkedHashSet<>();
-                    for(BiliSubtitle.Track track:availability.tracks)if(names.add(track.name))option.accept(track.name,track.name);
-                    add.accept("Tải lại danh sách",()->tracks(activity,media,asrEnabled,selected,true));add.accept("Kiểm tra API",()->show(activity,media));
+                    for(BiliSubtitle.Track track:availability.tracks)if(names.add(track.name))SettingsUi.menuCard(tracks,track.name,"","captions",true,track.name.equals(choice),()->{dialog.dismiss();selected.accept(track.name);});
                 });
             }catch(Exception e){activity.runOnUiThread(()->{if(!closed.get())status.setText("Không lấy được danh sách · "+BiliSubtitle.error(e));});}
             finally{source.close();}

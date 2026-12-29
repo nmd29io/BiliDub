@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.36 · Build 176 (review)
+- Shared Material choice cards and navigation rows; distinct selected state, compact content-height sheets, speed/orientation grids, grouped playback controls and quick settings.
+- Subtitle source groups, ASR switches, TTS volume and engine cards, translation target/provider rows, and matching appearance preview.
+- Landscape player content sheets occupy the right pane, preserving the video on the left and restoring portrait sheet behavior. No runtime or cache changes.
+
 ## 0.13.35 · Build 175 (review)
 - Full native appearance preview: player transport, CC/ASR/TTS state/loading and coverage, transcript tabs, browse badges and mini-player, native navigation/settings and real Material sample dialogs. Preview uses local sample data only and rebinds to applied appearance settings.
 - Semantic icon packs for settings, consolidated appearance page, explicit light/dark sheets and settings route restoration.

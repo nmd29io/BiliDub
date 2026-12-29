@@ -1,4 +1,5 @@
 package io.nmd29.wvttsbridge.narration;
+import io.nmd29.wvttsbridge.settings.SettingsUi;
 
 import androidx.appcompat.app.AlertDialog;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
@@ -43,12 +44,18 @@ public final class TtsChoices {
     }
     public static void engineControls(Activity a,android.widget.LinearLayout layout,Runnable changed){
         List<String> keys=new ArrayList<>(),labels=new ArrayList<>();engineChoices(a,keys,labels);
-        android.widget.RadioGroup group=new android.widget.RadioGroup(layout.getContext());
-        int selected=keys.indexOf(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE));
-        for(int i=0;i<keys.size();i++){com.google.android.material.radiobutton.MaterialRadioButton b=new com.google.android.material.radiobutton.MaterialRadioButton(layout.getContext());b.setId(android.view.View.generateViewId());b.setText(labels.get(i));b.setTag(i);group.addView(b);if(i==selected)group.check(b.getId());}
-        layout.addView(group,new android.widget.LinearLayout.LayoutParams(-1,-2));
-        group.setOnCheckedChangeListener((g,id)->{android.view.View button=g.findViewById(id);if(button==null)return;String key=keys.get((Integer)button.getTag());if(!key.equals(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE))){new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_ENGINE,key).remove(PreferenceStore.TTS_VOICE).apply();changed.run();if(!PiperModels.ENGINE.equals(key))PiperRuntime.releaseMemory();}});
-        android.widget.Button runtime=io.nmd29.wvttsbridge.shell.UiStyle.action(a);runtime.setText("Sherpa và eSpeak");layout.addView(runtime);runtime.setOnClickListener(v->a.startActivity(RuntimeManagerActivity.piperIntent(a)));
+        List<SettingsUi.MenuCard> cards=new ArrayList<>();
+        Runnable[] refresh=new Runnable[1];refresh[0]=()->{
+            String current=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE);
+            for(int i=0;i<keys.size();i++){final int k=i;String key=keys.get(i);
+                cards.get(i).bind(labels.get(i),"","tts",true,key.equals(current),()->{
+                    if(!key.equals(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE))){new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_ENGINE,key).remove(PreferenceStore.TTS_VOICE).apply();changed.run();if(!PiperModels.ENGINE.equals(key))PiperRuntime.releaseMemory();refresh[0].run();}
+                });
+            }
+        };
+        for(int i=0;i<keys.size();i++)cards.add(SettingsUi.menuCard(layout,labels.get(i),"","tts",true,false,null));
+        refresh[0].run();
+        SettingsUi.menuCard(layout,"Sherpa và eSpeak","Runtime và model","runtime",false,false,()->a.startActivity(RuntimeManagerActivity.piperIntent(a)));
     }
     public static void engines(Activity a,Runnable changed){
         List<String> keys=new ArrayList<>(),labels=new ArrayList<>();engineChoices(a,keys,labels);
@@ -119,13 +126,17 @@ public final class TtsChoices {
         try{Settings.setTranslateEnabled(a.getFilesDir(),!translationEnabled(a));PlaybackService.refreshSettings(a);changed.run();}catch(Exception e){Toast.makeText(a,"Không lưu được bộ dịch",Toast.LENGTH_SHORT).show();}
     }
     public static void quickTranslation(Activity a,Runnable changed){
-        String provider="Chưa cấu hình",target="Tiếng Việt";try{Settings cfg=Settings.manual(a.getFilesDir());provider=cfg.translationLabel();target=Settings.TARGET_LABELS[Arrays.asList(Settings.TARGETS).indexOf(cfg.targetLanguage())];}catch(Exception ignored){}
-        UiDialogs.menu(a).setTitle("Dịch").setItems(new String[]{"Bộ dịch / model · "+provider,"Ngôn ngữ đích · "+target},(d,i)->{
-            if(i==0){translation(a,changed);return;}
-            try{Settings cfg=Settings.load(a.getFilesDir());if(!cfg.isApi()){Toast.makeText(a,"STV chỉ dịch sang tiếng Việt",Toast.LENGTH_SHORT).show();return;}
-                UiDialogs.menu(a).setTitle("Ngôn ngữ dịch").setSingleChoiceItems(Settings.TARGET_LABELS,Arrays.asList(Settings.TARGETS).indexOf(cfg.target),(dialog,k)->{try{Settings.setTarget(a.getFilesDir(),Settings.TARGETS[k]);PlaybackService.refreshSettings(a);changed.run();dialog.dismiss();}catch(Exception e){Toast.makeText(a,"Không lưu được ngôn ngữ",Toast.LENGTH_SHORT).show();}}).setNegativeButton("Đóng",null).show();
-            }catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
-        }).setNegativeButton("Đóng",null).show();
+        try{
+            Settings cfg=Settings.load(a.getFilesDir());android.widget.LinearLayout body=SettingsUi.column(a);SettingsUi.contentPadding(body,0);
+            android.widget.ScrollView scroll=new android.widget.ScrollView(a);scroll.addView(body);
+            com.google.android.material.bottomsheet.BottomSheetDialog dialog=UiDialogs.sheet(a,"Dịch",scroll,null);
+            SettingsUi.menuCard(body,"Bộ dịch / model",cfg.translationLabel(),"translate",false,false,()->{dialog.dismiss();translation(a,changed);});
+            int target=Arrays.asList(Settings.TARGETS).indexOf(cfg.targetLanguage());
+            SettingsUi.menuCard(body,"Ngôn ngữ đích",target<0?"Tiếng Việt":Settings.TARGET_LABELS[target],"",false,false,cfg.isApi()?()->{
+                dialog.dismiss();UiDialogs.menu(a).setTitle("Ngôn ngữ dịch").setSingleChoiceItems(Settings.TARGET_LABELS,Arrays.asList(Settings.TARGETS).indexOf(cfg.target),(d,k)->{try{Settings.setTarget(a.getFilesDir(),Settings.TARGETS[k]);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}catch(Exception e){Toast.makeText(a,"Không lưu được ngôn ngữ",Toast.LENGTH_SHORT).show();}}).show();
+            }:null);
+            UiDialogs.show(a,dialog);
+        }catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
     }
     public static void translation(Activity a,Runnable changed){
         try{Settings c=Settings.load(a.getFilesDir());UiDialogs.menu(a).setTitle("Bộ dịch").setSingleChoiceItems(c.translators(),c.selection(),(d,i)->{

@@ -64,6 +64,46 @@ public final class SettingsUi {
         PlayerIconButton arrow=new PlayerIconButton(c,PlayerIconButton.DOWN,"");arrow.appearanceId("chevron");arrow.setTextColor(UiStyle.secondary(c));arrow.setClickable(false);arrow.setFocusable(false);arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(arrow,new LinearLayout.LayoutParams(dp(c,28),dp(c,40)));
         row.setBackground(UiStyle.ripple(c,android.graphics.Color.TRANSPARENT,12));row.setFocusable(true);row.setOnClickListener(v->action.run());parent.addView(row,new LinearLayout.LayoutParams(-1,-2));return row;
     }
+    /** Shared selectable/navigation card for player and settings sheets. */
+    public static final class MenuCard extends MaterialCardView {
+        private final LinearLayout content, info;
+        private final TextView title, detail;
+        private final PlayerIconButton leading, trailing;
+        private final boolean tile;
+        public MenuCard(Context c,boolean tile){
+            super(UiStyle.material(c));this.tile=tile;
+            setCardElevation(0);setRadius(dp(c,12));setStrokeWidth(dp(c,1));
+            setClickable(true);setFocusable(true);setMinimumHeight(dp(c,tile?64:56));
+            setCheckedIconTint(android.content.res.ColorStateList.valueOf(UiStyle.accent(c)));setCheckedIconSize(dp(c,16));setCheckedIconMargin(dp(c,6));
+            content=new LinearLayout(getContext());content.setOrientation(tile?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);content.setGravity(tile?Gravity.CENTER:Gravity.CENTER_VERTICAL);
+            content.setPadding(dp(c,12),dp(c,10),dp(c,tile?12:8),dp(c,10));
+            leading=new PlayerIconButton(getContext(),PlayerIconButton.SETTINGS,"");leading.setTextColor(UiStyle.accent(c));leading.setClickable(false);leading.setFocusable(false);leading.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            content.addView(leading,new LinearLayout.LayoutParams(dp(c,32),dp(c,32)));
+            info=column(getContext());info.setGravity(tile?Gravity.CENTER:Gravity.START);
+            title=label(getContext(),"",tile?14:16,false);detail=label(getContext(),"",12,true);
+            if(tile){title.setGravity(Gravity.CENTER);detail.setGravity(Gravity.CENTER);}
+            info.addView(title);info.addView(detail);content.addView(info,tile?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1));
+            trailing=new PlayerIconButton(getContext(),PlayerIconButton.DOWN,"");trailing.appearanceId("chevron");trailing.setTextColor(UiStyle.secondary(c));trailing.setClickable(false);trailing.setFocusable(false);trailing.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            if(!tile)content.addView(trailing,new LinearLayout.LayoutParams(dp(c,28),dp(c,32)));
+            addView(content,new FrameLayout.LayoutParams(-1,-2));
+        }
+        public void bind(CharSequence name,CharSequence subtitle,String symbol,boolean choice,boolean selected,Runnable action){
+            Context c=getContext();title.setText(name);detail.setText(subtitle==null?"":subtitle);detail.setVisibility(detail.length()==0?View.GONE:View.VISIBLE);
+            leading.setVisibility(symbol==null||symbol.isEmpty()?View.GONE:View.VISIBLE);if(symbol!=null&&!symbol.isEmpty())leading.appearanceId(symbol);
+            setCheckable(true);setChecked(choice&&selected);setCheckable(choice);
+            trailing.setVisibility(!tile&&!choice&&action!=null?View.VISIBLE:View.GONE);
+            // Reserve the checked-icon area in list rows so text never overlaps.
+            content.setPadding(dp(c,12),dp(c,10),dp(c,choice&&!tile?40:12),dp(c,10));
+            setCardBackgroundColor(choice&&selected?androidx.core.graphics.ColorUtils.blendARGB(UiStyle.surface(c),UiStyle.accent(c),.17f):UiStyle.surface(c));
+            setStrokeColor(choice&&selected?UiStyle.accent(c):UiStyle.outline(c));
+            title.setTextColor(UiStyle.text(c));setContentDescription(detail.length()==0?name:name+", "+subtitle);
+            setOnClickListener(action==null?null:v->action.run());setClickable(action!=null);setFocusable(action!=null);
+        }
+    }
+    public static MenuCard menuCard(LinearLayout parent,CharSequence name,CharSequence detail,String symbol,boolean choice,boolean selected,Runnable action){
+        Context c=parent.getContext();MenuCard card=new MenuCard(c,false);card.bind(name,detail,symbol,choice,selected,action);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(c,8);parent.addView(card,lp);return card;
+    }
     public static TextView value(LinearLayout row){LinearLayout info=(LinearLayout)row.getChildAt(row.getChildCount()-2);return (TextView)info.getChildAt(1);}
     public static void decorateSwitch(android.widget.CompoundButton b){Context c=b.getContext();b.setTextSize(15);b.setTextColor(UiStyle.text(c));b.setMinHeight(dp(c,56));b.setPadding(dp(c,8),dp(c,4),dp(c,8),dp(c,4));}
 }

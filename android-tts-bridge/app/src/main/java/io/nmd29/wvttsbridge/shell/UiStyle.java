@@ -81,7 +81,7 @@ public final class UiStyle {
         layout.setOnChildScrollUpCallback((v,child)->!enabled.getAsBoolean()||BrowseHeader.hidden(list)||list.canScrollVertically(-1));
         layout.setOnRefreshListener(()->{if(enabled.getAsBoolean())refresh.run();else layout.setRefreshing(false);});return layout;
     }
-    public static com.google.android.material.slider.Slider slider(Context c,int min,int max,int value){com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(material(c));slider.setValueFrom(min);slider.setValueTo(max);slider.setStepSize(1);slider.setValue(Math.max(min,Math.min(max,value)));return slider;}
+    public static com.google.android.material.slider.Slider slider(Context c,int min,int max,int value){com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(material(c));slider.setValueFrom(min);slider.setValueTo(max);slider.setStepSize(1);slider.setTickVisible(false);slider.setValue(Math.max(min,Math.min(max,value)));return slider;}
     public static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
     public static GradientDrawable rounded(Context c,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}
     public static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}

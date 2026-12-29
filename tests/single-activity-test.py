@@ -374,7 +374,7 @@ assert 'void playbackMenu()' in overlay and 'listenInBackground()' in overlay
 general=(java/'HomePanel.java').read_text()
 quick=overlay.split('private void playbackMenu(){',1)[1].split('private void recoveryMenu(){',1)[0]
 assert 'Chế độ phát ·' not in quick and 'Nghe nền' not in quick
-for label in ('Tốc độ ·','Chất lượng video ·','Âm lượng video và TTS','Cài đặt chung'):
+for label in ('Tốc độ','Chất lượng','Video và TTS','Cài đặt chung'):
     assert label in quick,label
 for label in ('Giải mã video','Gộp câu TTS','Kiểu trình thu nhỏ','Kích thước và vị trí','Giảm tốc video khi TTS chậm','Giảm âm video khi TTS đọc'):
     assert label in general and label not in quick,label
@@ -702,8 +702,8 @@ assert 'PlayerUiState.showAsr(media.originalSubtitleState(),media.asrSelected())
 assert 'transcriptAsr.busy(asrEnabled&&asrBusy)' in overlay and 'subIcon.busy(showCaptions&&ccPending)' in overlay
 assert 'transcriptSource.crossed(!layer||!sourceActive)' in overlay
 assert 'media.selectedSubtitleChoice=choice;media.activeSubtitleTrack=track.track' in (java/'SubtitlePipeline.java').read_text()
-assert 'key.equals(choice)' in (java/'SubtitleApiDialog.java').read_text()
-assert 'android.widget.RadioGroup choices' in (java/'SubtitleApiDialog.java').read_text()
+assert 'track.name.equals(choice)' in (java/'SubtitleApiDialog.java').read_text()
+assert 'SettingsUi.menuCard(tracks' in (java/'SubtitleApiDialog.java').read_text()
 print('PASS conditional separate CC and ASR controls, independent loading, source choice')
 
 # Build 160: valid empty source, unknown availability, actual counts and details sheet.
@@ -879,3 +879,17 @@ assert 'UiAppearance.navigationIcon(a,index)' in browse and 'setItemIconSize(dp(
 assert 'public void preview(boolean noOriginal,int asrPercent,int translatedPercent)' in badges
 assert not any(marker in preview for marker in ('PlaybackService.', 'PlaybackSession', 'MediaOpenCoordinator', 'SubtitleStatus.badges', '.bind(', 'CoverLoader', 'PreferenceStore', 'startActivity(', 'http://', 'https://'))
 print('PASS isolated multi-surface native appearance preview and real icon/state wiring')
+# Build 176: choice cards, compact sheets, grouped quick controls and right-side landscape sheet.
+settings_ui=(java/'SettingsUi.java').read_text()
+assert 'class MenuCard extends MaterialCardView' in settings_ui
+assert 'setChecked(choice&&selected)' in settings_ui and 'setStrokeColor(choice&&selected?' in settings_ui
+assert 'SettingsUi.MenuCard' in dialogs and 'new GridLayoutManager(c,columns)' in dialogs
+assert 'LayoutParams(-1,-2));dialog.setContentView(root)' in dialogs and 'setMaxHeight(max)' in dialogs
+assert '.columns(4).setSingleChoiceItems' in overlay and '.columns(3).setSingleChoiceItems' in overlay
+assert '.refreshAction(session.failed()?' in overlay
+assert 'new FrameLayout.LayoutParams(vp.rightMargin,-1,Gravity.RIGHT)' in overlay
+assert 'sheet.setSidePane(side)' in overlay and 'sheet.isExpanded()&&!sheet.isSidePane()' in overlay
+assert 'behavior.side(value)' in sheet_host and 'if(!side&&!selection&&nestedTouch' in sheet_host
+assert 'setTickVisible(false)' in (java/'UiStyle.java').read_text()
+assert 'SettingsUi.menuCard' in preview
+print('PASS Build 176 shared cards, compact menus, grid selectors and landscape side-pane wiring')

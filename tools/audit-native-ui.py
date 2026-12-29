@@ -15,13 +15,13 @@ for name,source in sources.items():
     assert 'Theme_Material_Dialog_Alert' not in source and 'Theme_Material_Light_Dialog_Alert' not in source, name
     assert not re.search(r'(?s)setGravity\(android\.view\.Gravity\.BOTTOM\).*?setLayout\(android\.view\.ViewGroup\.LayoutParams\.MATCH_PARENT',source), f'Fake bottom sheet: {name}'
 required={
- 'UiDialogs': ['MaterialAlertDialogBuilder','BottomSheetDialog','RecyclerView','MaterialRadioButton','UiStyle.show(owner,dialog)'],
+ 'UiDialogs': ['MaterialAlertDialogBuilder','BottomSheetDialog','RecyclerView','SettingsUi.MenuCard','GridLayoutManager','UiStyle.show(owner,dialog)'],
  'PlayerSheetHost':['CoordinatorLayout','BottomSheetBehavior','STATE_HIDDEN','STATE_COLLAPSED','STATE_EXPANDED','BottomSheetDragHandleView'],
  'PlayerContentTabs':['ViewPager2','TabLayoutMediator','SCROLL_STATE_IDLE'],
  'BrowseHeader':['CoordinatorLayout','AppBarLayout.ScrollingViewBehavior','SCROLL_FLAG_SNAP'],
  'UiStyle':['SwipeRefreshLayout','MaterialColors.getColor','DynamicColors','MaterialButton','Slider'],
  'PlayerOverlay':['setTextIsSelectable(true)','setCustomSelectionActionModeCallback','getSelectionStart()','getSelectionEnd()','UiDialogs.sheet(host,"TTS và âm lượng"'],
- 'SubtitleApiDialog':['UiDialogs.sheet(activity,"Nguồn phụ đề"','MaterialRadioButton'],
+ 'SubtitleApiDialog':['UiDialogs.sheet(activity,"Nguồn phụ đề"','SettingsUi.menuCard'],
  'PlatformVideoPanel':['UiStyle.pullRefresh','setRefreshing(false)'],
  'WebSourcePanel':['UiStyle.pullRefresh','setRefreshing(false)'],
  'HistoryPanel':['SwipeRefreshLayout'],

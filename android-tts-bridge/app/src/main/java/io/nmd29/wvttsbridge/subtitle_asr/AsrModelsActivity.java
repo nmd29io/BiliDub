@@ -42,17 +42,25 @@ public final class AsrModelsActivity extends Activity {
     }
     public static void quick(Activity a,Runnable done){
         AsrConfig config=AsrConfig.read(a);
-        UiDialogs.menu(a).setTitle("ASR · "+config.languageLabel()).setItems(new String[]{"Ngôn ngữ nhận dạng","Model offline đã cài","CED-mini · "+(config.classifier?"Bật":"Tắt"),"VAD · "+(config.vad?"Bật":"Tắt"),"Quản lý model / API"},(d,i)->{
-            if(i==0)UiDialogs.menu(a).setTitle("Ngôn ngữ ASR").setSingleChoiceItems(AsrConfig.LANGUAGE_LABELS,Arrays.asList(AsrConfig.LANGUAGES).indexOf(config.language),(dialog,k)->{TtsChoices.prefs(a).edit().putString("asrLanguage",AsrConfig.LANGUAGES[k]).apply();changed(a);dialog.dismiss();done.run();}).setNegativeButton("Đóng",null).show();
-            else if(i==1){try{List<AsrModels.Pack> packs=new ArrayList<>();for(AsrModels.Pack p:AsrModels.list(a))if(AsrConfig.compatible(p,config.language)&&AsrModels.installed(AsrModels.root(a),p))packs.add(p);
+        LinearLayout body=SettingsUi.column(a);SettingsUi.contentPadding(body,0);ScrollView scroll=new ScrollView(a);scroll.addView(body);
+        com.google.android.material.bottomsheet.BottomSheetDialog sheet=UiDialogs.sheet(a,"Nhận dạng âm thanh",scroll,null);
+        SettingsUi.menuCard(body,"Ngôn ngữ nhận dạng",config.languageLabel(),"asr",false,false,()->{sheet.dismiss();
+            UiDialogs.menu(a).setTitle("Ngôn ngữ ASR").setSingleChoiceItems(AsrConfig.LANGUAGE_LABELS,Arrays.asList(AsrConfig.LANGUAGES).indexOf(config.language),(dialog,k)->{TtsChoices.prefs(a).edit().putString("asrLanguage",AsrConfig.LANGUAGES[k]).apply();changed(a);dialog.dismiss();done.run();}).show();
+        });
+        SettingsUi.menuCard(body,"Model offline đã cài",config.model,"runtime",false,false,()->{sheet.dismiss();
+            try{List<AsrModels.Pack> packs=new ArrayList<>();for(AsrModels.Pack p:AsrModels.list(a))if(AsrConfig.compatible(p,config.language)&&AsrModels.installed(AsrModels.root(a),p))packs.add(p);
                 if(packs.isEmpty()){a.startActivity(new android.content.Intent(a,AsrModelsActivity.class));return;}
                 String[] names=new String[packs.size()];int selected=-1;for(int k=0;k<names.length;k++){names[k]=packs.get(k).name;if(packs.get(k).id.equals(config.model))selected=k;}
-                UiDialogs.menu(a).setTitle("Model ASR đã cài").setSingleChoiceItems(names,selected,(dialog,k)->{TtsChoices.prefs(a).edit().putString("asrModel",packs.get(k).id).putString("asrMode","offline").apply();changed(a);dialog.dismiss();done.run();}).setNegativeButton("Đóng",null).show();
-            }catch(Exception e){Toast.makeText(a,"Không đọc được model",Toast.LENGTH_SHORT).show();}}
-            else if(i==2&&AsrClassifier.installed(a)){TtsChoices.prefs(a).edit().putBoolean("asrClassifier",!config.classifier).apply();changed(a);done.run();}
-            else if(i==3){TtsChoices.prefs(a).edit().putBoolean("asrVad",!config.vad).apply();changed(a);done.run();}
-            else a.startActivity(new android.content.Intent(a,AsrModelsActivity.class));
-        }).setNegativeButton("Đóng",null).show();
+                UiDialogs.menu(a).setTitle("Model ASR đã cài").setSingleChoiceItems(names,selected,(dialog,k)->{TtsChoices.prefs(a).edit().putString("asrModel",packs.get(k).id).putString("asrMode","offline").apply();changed(a);dialog.dismiss();done.run();}).show();
+            }catch(Exception e){Toast.makeText(a,"Không đọc được model",Toast.LENGTH_SHORT).show();}
+        });
+        SettingsUi.section(body,"Bộ lọc âm thanh");LinearLayout filters=SettingsUi.card(body);
+        com.google.android.material.materialswitch.MaterialSwitch classifier=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));SettingsUi.decorateSwitch(classifier);classifier.setText("CED-mini"+(AsrClassifier.installed(a)?"":" · Chưa cài"));classifier.setChecked(config.classifier);classifier.setEnabled(AsrClassifier.installed(a));filters.addView(classifier);
+        classifier.setOnCheckedChangeListener((v,on)->{TtsChoices.prefs(a).edit().putBoolean("asrClassifier",on).apply();changed(a);done.run();});
+        com.google.android.material.materialswitch.MaterialSwitch vad=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));SettingsUi.decorateSwitch(vad);vad.setText("VAD · phát hiện tiếng nói");vad.setChecked(config.vad);filters.addView(vad);
+        vad.setOnCheckedChangeListener((v,on)->{TtsChoices.prefs(a).edit().putBoolean("asrVad",on).apply();changed(a);done.run();});
+        SettingsUi.menuCard(body,"Quản lý model / API","","settings",false,false,()->{sheet.dismiss();a.startActivity(new android.content.Intent(a,AsrModelsActivity.class));});
+        UiDialogs.show(a,sheet);
     }
     @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(UiStyle.themed(base));}
 

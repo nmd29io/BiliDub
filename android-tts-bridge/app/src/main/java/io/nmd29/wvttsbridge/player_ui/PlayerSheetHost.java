@@ -16,7 +16,7 @@ final class PlayerSheetHost extends CoordinatorLayout {
     private final PlayerIconButton action;
     private final HandleBehavior behavior;
     private final Runnable dismiss;
-    private boolean opened;
+    private boolean opened,sidePane,portraitExpanded;
     private int lowerTop;
     PlayerSheetHost(Context c,Runnable dismiss){
         super(UiStyle.material(c));this.dismiss=dismiss;
@@ -44,26 +44,27 @@ final class PlayerSheetHost extends CoordinatorLayout {
     /** Material owns all drag coordinates, velocity and settling. While the
      * nested list owns a touch, permit only downward transfer at its top. */
     private static final class HandleBehavior extends BottomSheetBehavior<LinearLayout>{
-        private boolean selection,nestedTouch;
-        void selection(boolean value){selection=value;setDraggable(!selection&&!nestedTouch);}
+        private boolean selection,nestedTouch,side;
+        void side(boolean value){side=value;setDraggable(!side&&!selection&&!nestedTouch);}
+        void selection(boolean value){selection=value;setDraggable(!side&&!selection&&!nestedTouch);}
         @Override public boolean onStartNestedScroll(CoordinatorLayout parent,LinearLayout child,View direct,View target,int axes,int type){
             boolean accepted=super.onStartNestedScroll(parent,child,direct,target,axes,type);
             if(accepted&&type==androidx.core.view.ViewCompat.TYPE_TOUCH){nestedTouch=true;setDraggable(false);}
             return accepted;
         }
         @Override public void onNestedPreScroll(CoordinatorLayout parent,LinearLayout child,View target,int dx,int dy,int[] consumed,int type){
-            if(!selection&&nestedTouch&&dy<0&&Math.abs(dy)>Math.abs(dx)&&!target.canScrollVertically(-1)){
+            if(!side&&!selection&&nestedTouch&&dy<0&&Math.abs(dy)>Math.abs(dx)&&!target.canScrollVertically(-1)){
                 setDraggable(true);
                 try{super.onNestedPreScroll(parent,child,target,dx,dy,consumed,type);}
                 finally{setDraggable(false);}
             }
         }
         @Override public void onStopNestedScroll(CoordinatorLayout parent,LinearLayout child,View target,int type){
-            if(type==androidx.core.view.ViewCompat.TYPE_TOUCH){nestedTouch=false;setDraggable(!selection);}
+            if(type==androidx.core.view.ViewCompat.TYPE_TOUCH){nestedTouch=false;setDraggable(!side&&!selection);}
             super.onStopNestedScroll(parent,child,target,type);
         }
         @Override public boolean onNestedPreFling(CoordinatorLayout parent,LinearLayout child,View target,float vx,float vy){
-            return !selection&&getState()==STATE_DRAGGING&&vy<0&&super.onNestedPreFling(parent,child,target,vx,vy);
+            return !side&&!selection&&getState()==STATE_DRAGGING&&vy<0&&super.onNestedPreFling(parent,child,target,vx,vy);
         }
     }
     /** BottomSheetBehavior offsets a full-height child. Constrain its content
@@ -75,6 +76,13 @@ final class PlayerSheetHost extends CoordinatorLayout {
     @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
         super.onLayout(changed,l,t,r,b);updateBodyViewport();
     }
+    boolean isSidePane(){return sidePane;}
+    void setSidePane(boolean value){
+        if(sidePane==value)return;
+        if(value)portraitExpanded=isExpanded();
+        sidePane=value;behavior.side(value);
+        if(opened)behavior.setState(value||portraitExpanded?BottomSheetBehavior.STATE_EXPANDED:BottomSheetBehavior.STATE_COLLAPSED);
+    }
     boolean isExpanded(){return behavior.getState()==BottomSheetBehavior.STATE_EXPANDED;}
     void setLowerTop(int top){lowerTop=Math.max(0,top);int h=getHeight();if(h>0)behavior.setPeekHeight(Math.max(UiStyle.dp(getContext(),64),h-lowerTop));}
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){super.onSizeChanged(w,h,oldW,oldH);setLowerTop(lowerTop);}
@@ -83,6 +91,6 @@ final class PlayerSheetHost extends CoordinatorLayout {
     void setHeading(String heading){title.setText(heading);}
     void refreshAppearance(){Context c=getContext();panel.setBackground(UiStyle.rounded(c,UiStyle.bg(c),io.nmd29.wvttsbridge.shell.UiAppearance.cornerDp(c)));header.setBackgroundColor(UiStyle.bg(c));title.setTextColor(UiStyle.text(c));divider.setBackgroundColor(UiStyle.outline(c));}
     void setHeadingAction(Runnable run){action.setVisibility(run==null?GONE:VISIBLE);action.setOnClickListener(run==null?null:v->run.run());}
-    void show(String heading,View view){title.setText(heading);if(view.getParent()!=body){if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);body.removeAllViews();body.addView(view,new FrameLayout.LayoutParams(-1,-1));enableNestedLists(view);}opened=true;setVisibility(VISIBLE);setLowerTop(lowerTop);behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);}
+    void show(String heading,View view){title.setText(heading);if(view.getParent()!=body){if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);body.removeAllViews();body.addView(view,new FrameLayout.LayoutParams(-1,-1));enableNestedLists(view);}opened=true;setVisibility(VISIBLE);setLowerTop(lowerTop);if(sidePane)behavior.setState(BottomSheetBehavior.STATE_EXPANDED);else behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);}
     void hide(){opened=false;behavior.setState(BottomSheetBehavior.STATE_HIDDEN);if(!isLaidOut())setVisibility(GONE);}
 }

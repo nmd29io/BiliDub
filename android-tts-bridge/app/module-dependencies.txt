@@ -600,3 +600,6 @@ player_ui/AppearancePreview.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 player_ui/AppearancePreview.java -> io.nmd29.wvttsbridge.shell.UiAppearance
 player_ui/AppearancePreview.java -> io.nmd29.wvttsbridge.shell.UiStyle
 shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.AppearancePreview
+narration/TtsChoices.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+player_ui/SubtitleApiDialog.java -> io.nmd29.wvttsbridge.settings.SettingsUi
