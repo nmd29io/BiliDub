@@ -795,3 +795,7 @@ assert 'TtsChoices.voices(a,this::refresh,preview)' in general and 'miniSample.s
 assert 'filtered.get()' in choices and 'Chỉ lỗi' in choices
 assert 'XAccountOptions.settings(a,this::refresh)' in general
 print('PASS native filtered choice and select-and-preview wiring, settings previews and diagnostics')
+
+assert 'navFrame.getVisibility()!=View.VISIBLE?0:' in browse and 'view.post(()->chromeChanged.run())' in browse
+assert 'browse.onChromeChanged' in main and 'if(closed||!mini||shell==null)return;if(playerInitialized)layoutMode()' in overlay
+print('PASS mini-player geometry follows hidden/restored browse chrome without session changes')

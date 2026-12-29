@@ -18,10 +18,10 @@ final class PersonalPanel {
     private boolean x,web;private View library;
     PersonalPanel(Activity host){
         this.host=host;view=SettingsUi.column(host);LinearLayout card=SettingsUi.card(view);
-        profile=SettingsUi.actionRow(card,"Bilibili","",PlayerIconButton.USER_CHECK,()->{if(web)return;if(x)XAccountOptions.settings(host,this::refresh);else host.startActivity(new Intent(host,BiliAccountActivity.class));});
+        profile=SettingsUi.actionRow(card,"Bilibili","",PlayerIconButton.USER_ADD,()->{if(web)return;if(x)XAccountOptions.settings(host,this::refresh);else host.startActivity(new Intent(host,BiliAccountActivity.class));});
         LinearLayout info=(LinearLayout)profile.getChildAt(1);name=(TextView)info.getChildAt(0);status=SettingsUi.value(profile);refresh();
     }
     void setLibrary(View shelf){library=shelf;view.addView(shelf);refresh();}
     void platform(boolean x,boolean web){this.x=x;this.web=web;refresh();}
-    void refresh(){name.setText(web?"Web":x?"X":"Bilibili");status.setText(web?"Nguồn web":x?XAccountOptions.label(host):BiliAccountStore.label(host));profile.setEnabled(!web);if(library!=null)library.setVisibility(web?View.GONE:View.VISIBLE);}
+    void refresh(){name.setText(web?"Web":x?"X":"Bilibili");status.setText(web?"Nguồn web":x?XAccountOptions.label(host):BiliAccountStore.label(host));((PlayerIconButton)profile.getChildAt(0)).icon("Đã lưu phiên".contentEquals(status.getText())?PlayerIconButton.USER_CHECK:PlayerIconButton.USER_ADD);profile.setEnabled(!web);if(library!=null)library.setVisibility(web?View.GONE:View.VISIBLE);}
 }

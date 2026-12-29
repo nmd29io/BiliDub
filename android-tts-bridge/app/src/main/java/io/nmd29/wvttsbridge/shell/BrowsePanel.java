@@ -46,7 +46,9 @@ public final class BrowsePanel {
     private final com.google.android.material.bottomnavigation.BottomNavigationView navFrame;
     private final RecentShelf recent;
     private boolean syncingNav;
-    public int navHeight(){return navFrame.getHeight()>0?navFrame.getHeight():dp(UiStyle.COMPACT_NAV);}
+    private Runnable chromeChanged=()->{};
+    public void onChromeChanged(Runnable changed){chromeChanged=changed;}
+    public int navHeight(){return navFrame.getVisibility()!=View.VISIBLE?0:navFrame.getHeight()>0?navFrame.getHeight():dp(UiStyle.COMPACT_NAV);}
     private final String[] labels={"Khám phá","Theo dõi","Thư viện","Cá nhân"};
     private int page=EXPLORE;
     private int bottomInset;
@@ -113,7 +115,7 @@ public final class BrowsePanel {
         try{navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);}finally{syncingNav=false;}
     }
     private boolean searchOpen(){return page==EXPLORE&&!webPlatform&&(xPlatform?xFeed!=null&&xFeed.searching():feed!=null&&feed.searching());}
-    private void searchChrome(){boolean inSettings=page==SETTINGS&&settings.settingsOpen();navFrame.setVisibility(searchOpen()||inSettings?View.GONE:View.VISIBLE);scrollingHeader.searchMode(searchOpen()||inSettings);if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);settings.body.setPadding(dp(16),dp(12),dp(16),dp(18)+bottomInset+(inSettings?0:dp(56)));if(inSettings||page==SETTINGS&&webPlatform)recent.hide();else if(active&&page==SETTINGS)recent.show(xPlatform);}
+    private void searchChrome(){boolean inSettings=page==SETTINGS&&settings.settingsOpen();int visibility=searchOpen()||inSettings?View.GONE:View.VISIBLE;boolean changed=navFrame.getVisibility()!=visibility;navFrame.setVisibility(visibility);if(changed)view.post(()->chromeChanged.run());scrollingHeader.searchMode(searchOpen()||inSettings);if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);settings.body.setPadding(dp(16),dp(12),dp(16),dp(18)+bottomInset+(inSettings?0:dp(56)));if(inSettings||page==SETTINGS&&webPlatform)recent.hide();else if(active&&page==SETTINGS)recent.show(xPlatform);}
     private void scrollTop(){
         if(!searchOpen())scrollingHeader.reveal();
         if(page==EXPLORE){if(webPlatform&&webFeed!=null)webFeed.scrollTop();else if(xPlatform&&xFeed!=null)xFeed.scrollTop();else if(!xPlatform&&feed!=null)feed.scrollTop();}
