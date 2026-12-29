@@ -64,7 +64,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         ui.post(()->{framePending.set(false);Listener l=listener.get();Frame frame=latestFrame;if(l!=null&&!closed&&!failed&&!changingQuality&&frame!=null){if(trace.enabled())diagnostics.uiDelay(SystemClock.elapsedRealtime()-queued);l.frame(frame);}});
     }
     void bind(NativeMedia m,Playback p,double at,long opened){
-        media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=at;openStarted=opened;historyRecorder=m.isWeb?null:new HistoryRecorder(m,()->PlaybackService.currentMedia()==m);
+        media=m;trace=m.trace;diagnostics.setTrace(trace);playback=p;id=m.id;resumeAt=m.preview()&&at>=m.duration-.1?0:at;openStarted=opened;historyRecorder=m.isWeb?null:new HistoryRecorder(m,()->PlaybackService.currentMedia()==m);
         preferences=new AndroidPreferenceStore(app);playback.setMergePolicy(defaultMerge());backgroundAllowed=preferences.get(PreferenceStore.BACKGROUND_AUDIO);
         audioManager=(AudioManager)app.getSystemService(Context.AUDIO_SERVICE);
         qualities=m.qualities;apiQuality=m.apiQuality;qualityPreference=preferences.get(PreferenceStore.VIDEO_QUALITY);selected=StreamQuality.select(qualities,StreamQuality.AUTO,apiQuality);
@@ -573,6 +573,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         openMpv();if(!loadStartup(selected))fail("MPV · không mở được nguồn");
     }
     private boolean retryTimeline(){
+        if(media.preview())return false;
         // MPV has the complete EDL; re-requesting a segmented source cannot fix its timeline.
         if(!selected.segments.isEmpty())return false;
         // A Bilibili progressive URL already reached MPV; repeating the same

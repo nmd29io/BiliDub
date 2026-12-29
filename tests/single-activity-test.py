@@ -397,7 +397,7 @@ svc=(java/'SubtitlePipeline.java').read_text()
 assert bili.index('early.accept(subtitleIdentity("/bangumi/') < bili.index('JSONObject media=playComplete(fetch,"player/web/playurl')
 # Check the UGC method in isolation, including both early and confirmed-retry handoffs.
 ugc=bili.split('public static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress,int qn,Consumer<JSONObject> early)',1)[1].split('private static String exactVideoPath',1)[0]
-assert ugc.index('String route="/video/"') < ugc.index('early.accept(subtitleIdentity(route,meta))') < ugc.index('JSONObject media=playComplete(fetch,"player/wbi/playurl')
+assert ugc.index('String route="/video/"') < ugc.index('if(!exclusive)early.accept(subtitleIdentity(route,meta))') < ugc.index('JSONObject media=playComplete(fetch,path')
 assert ugc.index('JSONObject media=playRecovery(fetch,') < ugc.index('early.accept(subtitleIdentity(route,confirmed))') < ugc.index('return mediaPayload(route,confirmed,media)')
 assert 'next.equals(identityKey)' in prefetch and prefetch.index('task.cancel(true)') < prefetch.index('identityKey=next') < prefetch.index('source=request')
 assert 'session().wbiKey()' in bili and 'prefetch::start' in resolution
@@ -763,3 +763,13 @@ assert 'bindTiming((Card)((Row)row).getChildAt(logical%layout.columns),logical,t
 assert 'card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE)' in videoRows
 assert 'card.watched.setProgress(watched)' in videoRows
 print('PASS watched/X thumbnail duration and in-place history row update wiring')
+
+assert 'is_upower_exclusive' in source and 'is_upower_preview' in source and 'is_upower_play' in source
+assert 'if(!full&&!trial)throw new IOException' in source and 'previewLength(result,duration)' in source
+assert 'if(!exclusive)early.accept(subtitleIdentity(route,meta))' in source
+assert 'meta.put("preview",true).put("fullDuration",meta.getDouble("duration")).put("duration",length).put("expected",length)' in source
+assert 'if(media.preview())return false;' in session and '!media.matches(duration)' in session
+assert 'media.preview()||media.videoId()==null' in (java/'HistoryRepository.java').read_text()
+assert '!data.getJSONObject("metadata").optBoolean("preview")' in resolution
+assert 'metadata").optBoolean("preview")' in (java/'SubtitleCache.java').read_text()
+print('PASS exclusive preview uses validated playable timeline and protects full history/cache')

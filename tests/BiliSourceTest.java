@@ -167,7 +167,40 @@ class BiliSourceTest {
    },x->{},32);
    ok(opened.getJSONObject("metadata").getDouble("duration")==1665,"ignore aggregate duration");
  }
+ static void exclusivePreview()throws Exception{
+   BiliSource.Video v=new BiliSource.Video("BV1hLUhzVEgE",1);
+   for(int scenario=0;scenario<9;scenario++){
+     final int mode=scenario;int[] plays={0};java.util.List<JSONObject> early=new java.util.ArrayList<>();
+     try{
+       JSONObject opened=BiliSource.resolveVideoMedia(v,(u,max)->{
+         if(u.encodedPath().endsWith("/view")){
+           JSONObject root=view(new JSONArray().put(part(1,456,600)));
+           root.getJSONObject("data").put("is_upower_exclusive",true).put("is_upower_play",mode==0)
+               .put("is_upower_preview",mode!=2);return root;
+         }
+         ok(++plays[0]==1&&u.encodedPath().endsWith("/playurl")&&"456".equals(u.queryParameter("cid"))&&"123".equals(u.queryParameter("avid")),"one exact authorized playurl");
+         JSONObject response=play(mode==0||mode==3?600:30,mode==5?999:456);
+         JSONObject data=response.getJSONObject("data");
+         if(mode==1||mode==3||mode==4||mode==5||mode==6||mode==7)data.put("is_preview",1);
+         if(mode==4)data.put("is_drm",true);
+         if(mode==6)data.getJSONArray("durl").getJSONObject(0).put("length",20000);
+         if(mode==7){data.remove("timelength");data.getJSONArray("durl").getJSONObject(0).remove("length");}
+         return response;
+       },x->{},32,early::add);
+       ok(mode==0||mode==1||mode==8,"restricted or contradictory preview must fail: "+mode);
+       NativeMedia media=new NativeMedia("fixture",opened.getString("route"),opened.getJSONObject("metadata"),opened.getJSONObject("media"));
+       ok(media.exclusive()&&media.preview()==(mode!=0)&&media.fullDuration()==600,"exclusive access and distinct timelines");
+       ok(media.duration()==(mode==0?600:30)&&media.matches(mode==0?600:30)&&!media.matches(mode==0?30:600),"MPV validates only playable timeline");
+       ok(early.size()==1&&early.get(0).getJSONObject("metadata").getDouble("duration")==media.duration(),"subtitle handoff uses final preview/full duration");
+     }catch(java.io.IOException expected){ok(mode>=2&&mode<=7,"unexpected exclusive failure: "+mode+" "+expected);ok(early.isEmpty(),"no subtitle request for denied source");}
+     ok(plays[0]==(mode==2?0:1),"no access or timeline retry");
+   }
+   JSONObject dash=new JSONObject().put("timelength",30000).put("dash",new JSONObject().put("duration",30));
+   ok(BiliSource.previewLength(dash,600)==30,"consistent DASH preview length");
+   System.out.println("PASS exclusive authorization, explicit/metadata preview, denied, DRM, identity and timeline isolation");
+ }
  public static void main(String[] args)throws Exception{
+   exclusivePreview();
    timelineRecovery();
    segmentedTimeline();
    singleDurlMetadataMismatch();

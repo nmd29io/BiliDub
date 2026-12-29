@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.30 · Build 170
+- Shared inactive tint for title translation and Pinyin, stable speed slot, distinct narration and original-volume icons.
+- Watched and X thumbnail duration in shared video rows, including cached X lists and in-place history updates.
+- Account-authorized exclusive Bilibili preview playback with independently validated playable/full timelines, no access bypass or full-history/raw-cache overwrite.
+
 ## 0.13.29 · Build 169 (review)
 - Single DURL metadata discrepancy with verified playurl/CID is checked by MPV rather than triggering an identical request; truly incomplete media remains rejected.
 - Persistent sheet content fits the visible viewport while dragging; transcript sync remains reachable and can target the prior cue in silent gaps.

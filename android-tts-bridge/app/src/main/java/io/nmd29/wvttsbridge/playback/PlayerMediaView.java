@@ -28,6 +28,9 @@ public interface PlayerMediaView extends TitleRef {
     boolean portraitVideo();
     SeriesInfo series();
     double duration();
+    default boolean exclusive(){return false;}
+    default boolean preview(){return false;}
+    default double fullDuration(){return duration();}
     boolean hasSubtitles();
     /** Original catalogue status: 0 unknown, 1 present, 2 confirmed absent. */
     default int originalSubtitleState(){return 0;}

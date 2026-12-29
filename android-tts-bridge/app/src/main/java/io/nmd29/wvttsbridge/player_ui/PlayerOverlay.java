@@ -62,7 +62,7 @@ public final class PlayerOverlay {
     private final PlayerSessionPort.Listener observer=new PlayerSessionPort.Listener(){
         public void frame(PlayerSessionPort.Frame f){renderFrame(f);}
         public void loading(String quality,String message){if(closed)return;refreshPipParams();videoPlaying=false;openingSpinner.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);cancelSeekGesture();showControls(true);seek.setEnabled(false);play.setEnabled(false);qualityLabel.setText(quality);status.setVisibility(mini||pipChromeHidden()?View.GONE:View.VISIBLE);status.setText("");status.setContentDescription(message);}
-        public void ready(String quality,boolean recovered){if(closed)return;refreshPipParams();qualityLabel.setText(quality);qualityLabel.setContentDescription("Chất lượng video · "+quality);openingSpinner.setVisibility(View.GONE);showControls(controlsVisible);seek.setEnabled(true);play.setEnabled(true);if(recovered)message("Không đổi được nguồn, đã khôi phục chất lượng trước");}
+        public void ready(String quality,boolean recovered){if(closed)return;refreshPipParams();qualityLabel.setText(quality);qualityLabel.setContentDescription("Chất lượng video · "+quality+(media.preview()?" · Xem thử":""));openingSpinner.setVisibility(View.GONE);showControls(controlsVisible);seek.setEnabled(true);play.setEnabled(true);if(recovered)message("Không đổi được nguồn, đã khôi phục chất lượng trước");}
         public void failed(String reason){if(closed||status==null)return;refreshPipParams();if(!foreground&&!inSystemPip()){returnHome();return;}if(mini)setMini(false);openingSpinner.setVisibility(View.GONE);showControls(true);status.setVisibility(pipChromeHidden()?View.GONE:View.VISIBLE);status.setText(reason+" · Chạm để thử lại hoặc đổi chất lượng");status.setOnClickListener(v->playerSettings());play.setEnabled(false);cancelSeekGesture();seek.setEnabled(false);}
         public void closeRequested(){returnHome();}
         public void audioOnlyRequested(){if(inSystemPip())listenInBackground();}
@@ -1309,6 +1309,7 @@ public final class PlayerOverlay {
         TextView info=new TextView(host);info.setTextSize(12);info.setTextColor(UiStyle.secondary(host));info.setMaxLines(2);info.setEllipsize(android.text.TextUtils.TruncateAt.END);info.setPadding(0,dp(3),0,dp(5));
         String detail=media.author().isEmpty()?"":media.author()+" · ";
         detail+=countText(media.views())+" lượt xem";if(media.published()>0)detail+=" · "+relativePublished(media.published());detail+=" · Xem thêm";
+        if(media.exclusive())detail=(media.preview()?"Xem thử "+stamp(media.duration())+" / "+stamp(media.fullDuration())+" · ":"Độc quyền · ")+detail;
         info.setText(detail);info.setOnClickListener(v->openVideoDetails());details.addView(info,new LinearLayout.LayoutParams(-1,-2));
         Button share=miniIcon(PlayerIconButton.SHARE,"Chia sẻ video",()->host.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,media.videoId().url()),"Chia sẻ video")));share.setTextColor(UiStyle.accent(host));
         if(!media.isWeb()){

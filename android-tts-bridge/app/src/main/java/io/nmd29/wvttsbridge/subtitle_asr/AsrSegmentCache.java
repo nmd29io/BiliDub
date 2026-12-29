@@ -50,7 +50,7 @@ public final class AsrSegmentCache {
     private static String mediaKey(String route,String account){return CueContext.hash("asr-media-v1",route,account);}
     static String account(Context c,NativeMedia media){return media.isWeb?"web-public":media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c);}
     public static synchronized void noteMedia(Context c,NativeMedia media,String account,String scope,double start,double end,long epoch,List<Segment> segments){
-        if(epoch!=generation||segments.isEmpty()||!account.equals(account(c,media)))return;
+        if(media.preview()||epoch!=generation||segments.isEmpty()||!account.equals(account(c,media)))return;
         String k=mediaKey(media.route,account),window=key(scope,start,end);boolean had=hasMedia(c,media.route,account,media.cid);
         if(!existing(c,window).isFile())return;
         try{

@@ -256,6 +256,12 @@ final class SubtitleResolverTest {
         long epoch=cache.epoch();
         ok(cache.write(result,"guest",32,epoch),"write positive");
         ok(cache.read(initial,"guest",32).getJSONArray("cues").length()==1,"cache hit");
+        JSONObject preview=new JSONObject(initial.toString());
+        preview.getJSONObject("metadata").put("preview",true).put("duration",10);
+        JSONObject previewResult=new JSONObject(result.toString());
+        previewResult.getJSONObject("metadata").put("preview",true).put("duration",10);
+        ok(cache.read(preview,"guest",32)==null&&!cache.write(previewResult,"guest",32,epoch),"preview cache isolated");
+        ok(cache.read(initial,"guest",32)!=null,"full track preserved after preview");
         ok(cache.read(media(1,"455"),"guest",32)==null&&cache.read(initial,"other",32)==null,"part/scope isolation");
         ok(cache.read(initial,"guest",0)==null,"disabled");
         ok(Arrays.equals(cache.stats(),new long[]{dir.listFiles()[0].length(),1,1}),"stats");

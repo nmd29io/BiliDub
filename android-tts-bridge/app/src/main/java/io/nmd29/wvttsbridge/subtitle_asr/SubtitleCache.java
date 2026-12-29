@@ -52,7 +52,7 @@ public final class SubtitleCache {
     }
     public JSONObject read(JSONObject media,String scope,int mb){return read(media,scope,mb,"");}
     public JSONObject read(JSONObject media,String scope,int mb,String track){
-        if(mb<=0)return null;
+        if(mb<=0||media.optJSONObject("metadata")!=null&&media.optJSONObject("metadata").optBoolean("preview"))return null;
         synchronized(LOCK){
             try{
                 String prefix=prefix(media,scope);File[] files=entries();
@@ -89,7 +89,7 @@ public final class SubtitleCache {
         }catch(Exception ignored){}return null;}
     }
     public boolean write(JSONObject result,String scope,int mb,long epoch){
-        if(mb<=0)return false;
+        if(mb<=0||result.optJSONObject("metadata")!=null&&result.optJSONObject("metadata").optBoolean("preview"))return false;
         synchronized(LOCK){
             if(epoch!=generation)return false;
             File temp=null;
