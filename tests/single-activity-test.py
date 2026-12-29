@@ -842,5 +842,5 @@ if len(sys.argv)>1:
     with zipfile.ZipFile(sys.argv[1]) as apk:
         for filename in ("non-vietnamese-words.csv","acronyms.csv","LICENSE.txt","NOTICE.txt"):
             asset="assets/nghitts/"+filename
-            assert apk.read(asset)==(app/"src/main"/asset).read_bytes(),asset
+            assert apk.read(asset)==(root/"android-tts-bridge/app/src/main"/asset).read_bytes(),asset
     print("PASS exact packaged NghiTTS dictionaries and attribution")
