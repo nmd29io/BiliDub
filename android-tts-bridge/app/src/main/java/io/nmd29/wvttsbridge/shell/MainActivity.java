@@ -114,7 +114,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this);UiStyle.window(this);
         mediaOpen=new AndroidMediaOpenAccess(this);
         voicePreview=new TtsPreview(this);
-        home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home));
+        home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home),this::togglePreview);
+        voicePreview.onState(state->home.previewState(state!=TtsPreview.State.IDLE,state==TtsPreview.State.SYNTHESIZING));
         browse=new BrowsePanel(this,home,this::openLink);browse.onChromeChanged(()->{if(player!=null)player.onBrowseChromeChanged();});root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
         root.post(()->ModelMemory.startup(getApplicationContext()));
         String retained=playerSessions.retainedId();
@@ -125,8 +126,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @Override protected void onSaveInstanceState(Bundle state){if(player!=null){state.putBoolean("playerMini",player.isMini());state.putInt("playerContent",player.currentContentPage());}super.onSaveInstanceState(state);}
     private TtsPreview voicePreview;
     public void stopVoicePreview(){if(voicePreview!=null)voicePreview.cancel();}
-    public void runVoicePreview(java.util.function.BiConsumer<String,Boolean> message){if(voicePreview!=null)voicePreview.start(message);}
-    private void preview(){if(player!=null){player.previewFromSettings();return;}runVoicePreview((message,done)->{home.message(message);if(done)BridgeLog.add(message);});}
+    public void runVoicePreview(String text,java.util.function.BiConsumer<String,Boolean> message){if(voicePreview!=null)voicePreview.start(text,message);}
+    private void togglePreview(String text){
+        if(voicePreview.active()){stopVoicePreview();home.message("Đã dừng thử TTS");return;}
+        preview(text);
+    }
+    private void preview(){preview(home.previewText());}
+    private void preview(String text){
+        if(text.trim().isEmpty()){home.message("Nhập văn bản thử TTS");return;}
+        if(player!=null){player.previewFromSettings(text);return;}
+        runVoicePreview(text,(message,done)->{home.message(message);if(done)BridgeLog.add(message);});
+    }
     private void lifecycleTrace(String event){
         if(new AndroidPreferenceStore(this).get(PreferenceStore.DEEP_DIAGNOSTICS))BridgeLog.add("Perf · Activity #"+Integer.toHexString(System.identityHashCode(this))+" · "+event+" pip="+isInPictureInPictureMode());
     }

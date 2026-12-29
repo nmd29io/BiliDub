@@ -1998,17 +1998,17 @@ public final class PlayerOverlay {
         if(done)BridgeLog.add(message);
         if(!mini){Toast.makeText(host,message,done?Toast.LENGTH_LONG:Toast.LENGTH_SHORT).show();}
     }
-    private void previewVoice(){
+    private void previewVoice(String text){
         if(closed)return;
         if(playerInitialized&&session.changingQuality()){previewMessage("Đang đổi chất lượng · thử lại sau",true);return;}
         if(playerInitialized)session.setPlaying(false);
-        host.runVoicePreview(this::previewMessage);
+        host.runVoicePreview(text,this::previewMessage);
     }
     public void onBackPressed(){if(transcriptSelection!=null){transcriptSelection.finish();return;}if(!playerInitialized){if(!mini)setMini(true);else if(!browse.back())returnHome();return;}if(!mini&&sheetMode!=SheetMode.NONE){if(sheet.isExpanded())sheet.collapse();else closeSheet();return;}if(contentExpanded){contentExpanded=false;contentDragTop=-1;layoutMode();return;}if(immersive()&&fullscreenPanel){closeFullscreenPanel();return;}if(immersive()){rotateScreen();return;}if(!mini){setMini(true);return;}if(browse!=null&&browse.back())return;returnHome();}
     private void returnHome(){if(!closing&&!closed)host.closePlayer(this);}
     /** Browse chrome changes only affect mini-player presentation geometry. */
     public void onBrowseChromeChanged(){if(closed||!mini||shell==null)return;if(playerInitialized)layoutMode();else if(videoRoot!=null&&openingStatus!=null&&openingClose!=null)layoutOpening();}
-    public void previewFromSettings(){previewVoice();}
+    public void previewFromSettings(String text){previewVoice(text);}
     private static String safe(String s){
         if(s==null)return "";
         return s.replaceAll("https?://\\S+","[URL]").substring(0,Math.min(160,s.replaceAll("https?://\\S+","[URL]").length()));

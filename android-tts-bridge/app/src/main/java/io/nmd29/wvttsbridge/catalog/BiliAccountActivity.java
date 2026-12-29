@@ -27,7 +27,7 @@ public final class BiliAccountActivity extends Activity {
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);io.nmd29.wvttsbridge.shell.UiStyle.window(this);
-        ScrollView scroll=new ScrollView(this);LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(20),dp(24),dp(20),dp(24));scroll.addView(body);
+        ScrollView scroll=new ScrollView(this);LinearLayout body=SettingsUi.column(this);scroll.addView(body);
         LinearLayout root=body;SettingsUi.section(root,"Phiên đăng nhập");body=SettingsUi.card(root);
         status=new TextView(this);status.setTextSize(15);status.setPadding(0,dp(12),0,dp(12));body.addView(status);
         qrImage=new ImageView(this);qrImage.setAdjustViewBounds(true);qrImage.setScaleType(ImageView.ScaleType.FIT_CENTER);qrImage.setContentDescription("Mã QR đăng nhập Bilibili");qrImage.setVisibility(View.GONE);

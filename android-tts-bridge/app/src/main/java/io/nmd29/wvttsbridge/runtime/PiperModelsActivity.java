@@ -50,7 +50,7 @@ public final class PiperModelsActivity extends Activity {
     private Button button(String title,Runnable fn){Button b=UiStyle.action(this);b.setAllCaps(false);b.setMinHeight(dp(48));b.setText(title);b.setOnClickListener(v->fn.run());return b;}
     private TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);return t;}
     private void render(){
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(16),dp(16),dp(16));scroll.addView(body);SettingsUi.screen(this,scroll,"Model Piper");
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));body=SettingsUi.column(this);scroll.addView(body);SettingsUi.screen(this,scroll,"Model Piper");
         body.addView(text("Model offline · ONNX + JSON gốc",14));
         if(!nativeMode()){body.addView(text("Tải model ở đây. Cài Sherpa và dữ liệu eSpeak để dùng trực tiếp trong BiliDub, hoặc nhập vào Piper riêng.",14));body.addView(button("Cài Piper Runtime",()->startActivity(RuntimeManagerActivity.piperIntent(this))));body.addView(button("Mở Piper · nhập model",this::openPiper));}
         SettingsUi.section(body,"Kho giọng");LinearLayout sources=new LinearLayout(this);

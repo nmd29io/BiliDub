@@ -32,8 +32,19 @@ public final class SettingsUi {
         TextView name=label(c,title,22,false);name.setTypeface(null,Typeface.BOLD);name.setMaxLines(2);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));name.setTag("settings-toolbar-title");return row;
     }
     public static void title(LinearLayout toolbar,String title){TextView name=toolbar.findViewWithTag("settings-toolbar-title");name.setText(title);}
+    public static void contentPadding(View body,int extraBottom){
+        Context c=body.getContext();body.setPadding(dp(c,16),dp(c,12),dp(c,16),dp(c,18)+Math.max(0,extraBottom));
+    }
+    public static void prepareContent(View content){
+        if(content instanceof ScrollView){
+            ScrollView scroll=(ScrollView)content;
+            if(scroll.getChildCount()==1)contentPadding(scroll.getChildAt(0),0);
+            scroll.setFillViewport(true);
+        }else contentPadding(content,0);
+    }
     public static void screen(Activity a,ScrollView scroll,String title){
-        LinearLayout root=column(a);root.setBackgroundColor(UiStyle.bg(a));root.addView(toolbar(a,title,a::onBackPressed));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));a.setContentView(root);
+        LinearLayout root=column(a);root.setBackgroundColor(UiStyle.bg(a));root.addView(toolbar(a,title,a::onBackPressed));
+        prepareContent(scroll);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));a.setContentView(root);
     }
     public static LinearLayout actionRow(LinearLayout parent,String name,String value,int glyph,Runnable action){
         Context c=parent.getContext();LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(c,10),dp(c,10),dp(c,10),dp(c,10));row.setMinimumHeight(dp(c,64));

@@ -40,7 +40,7 @@ public final class RuntimeManagerActivity extends Activity {
     private void divider(LinearLayout root){View line=new View(this);line.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.setMargins(0,dp(12),0,dp(12));root.addView(line,p);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);UiStyle.window(this);
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(12),dp(16),dp(16));scroll.addView(root);SettingsUi.screen(this,scroll,"Quản lý runtime");
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout root=SettingsUi.column(this);scroll.addView(root);SettingsUi.screen(this,scroll,"Quản lý runtime");
         label(root,"Cài một lần, giữ lại khi cập nhật BiliDub.",14);
         status=label(root,"",14);status.setVisibility(View.GONE);
         progress=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(this));progress.setMax(100);root.addView(progress);

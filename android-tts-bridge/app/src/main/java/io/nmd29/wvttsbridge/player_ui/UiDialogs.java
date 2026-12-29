@@ -13,6 +13,7 @@ import com.google.android.material.bottomsheet.BottomSheetDragHandleView;
 import com.google.android.material.radiobutton.MaterialRadioButton;
 import com.google.android.material.button.MaterialButton;
 import io.nmd29.wvttsbridge.shell.UiStyle;
+import io.nmd29.wvttsbridge.settings.SettingsUi;
 /** Material components only; lifecycle guard shared with the single player activity. */
 public final class UiDialogs {
     public static MaterialAlertDialogBuilder alert(Activity owner){
@@ -22,10 +23,29 @@ public final class UiDialogs {
     }
     /** Long configuration pages use a full-window native Material form, not a nested sheet. */
     public static MaterialAlertDialogBuilder form(Activity owner){
-        MaterialAlertDialogBuilder builder=new MaterialAlertDialogBuilder(UiStyle.material(owner)){
+        MaterialAlertDialogBuilder builder=new MaterialAlertDialogBuilder(UiStyle.material(owner),io.nmd29.wvttsbridge.R.style.BiliSettingsForm){
+            private CharSequence title="";
+            @Override public MaterialAlertDialogBuilder setTitle(CharSequence value){title=value;return super.setTitle(value);}
+            @Override public MaterialAlertDialogBuilder setTitle(int resId){return setTitle(owner.getText(resId));}
+            @Override public MaterialAlertDialogBuilder setView(View view){SettingsUi.prepareContent(view);return super.setView(view);}
             @Override public AlertDialog create(){
-                AlertDialog dialog=super.create();
-                dialog.setOnShowListener(d->{Window w=dialog.getWindow();if(w!=null){w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(UiStyle.bg(owner)));w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}});
+                AlertDialog[] ref=new AlertDialog[1];
+                setCustomTitle(SettingsUi.toolbar(owner,title==null?"":title.toString(),()->{if(ref[0]!=null)ref[0].cancel();}));
+                AlertDialog dialog=super.create();ref[0]=dialog;
+                // The window must have its final geometry before its first visible frame.
+                Window w=dialog.getWindow();
+                if(w!=null){
+                    int bg=UiStyle.bg(owner);
+                    w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
+                    w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bg));
+                    w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                    w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                    w.setStatusBarColor(bg);w.setNavigationBarColor(bg);
+                    androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w,true);
+                    androidx.core.view.WindowInsetsControllerCompat bars=androidx.core.view.WindowCompat.getInsetsController(w,w.getDecorView());
+                    bars.setAppearanceLightStatusBars(!UiStyle.dark(owner));bars.setAppearanceLightNavigationBars(!UiStyle.dark(owner));
+                    w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                }
                 return dialog;
             }
             @Override public AlertDialog show(){AlertDialog d=create();UiStyle.show(owner,d);return d;}
@@ -34,13 +54,18 @@ public final class UiDialogs {
     }
     public static boolean show(Activity owner,android.app.Dialog dialog){return UiStyle.show(owner,dialog);}
     public static BottomSheetDialog sheet(Activity owner,String title,View view,CharSequence close){
+        return sheet(owner,title,view,close,Integer.MAX_VALUE);
+    }
+    public static BottomSheetDialog sheet(Activity owner,String title,View view,CharSequence close,int desiredHeightDp){
         BottomSheetDialog dialog=new BottomSheetDialog(UiStyle.material(owner));
         LinearLayout root=new LinearLayout(dialog.getContext());root.setOrientation(LinearLayout.VERTICAL);
         root.addView(new BottomSheetDragHandleView(dialog.getContext()),new LinearLayout.LayoutParams(-1,UiStyle.dp(owner,24)));
         if(title!=null&&!title.isEmpty()){TextView heading=new TextView(dialog.getContext());heading.setText(title);heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);int p=UiStyle.dp(owner,20);heading.setPadding(p,p/2,p,p/2);root.addView(heading);}
         root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         if(close!=null){MaterialButton b=new MaterialButton(dialog.getContext(),null,android.R.attr.borderlessButtonStyle);b.setText(close);b.setOnClickListener(v->dialog.dismiss());root.addView(b);}
-        int max=(int)(owner.getResources().getDisplayMetrics().heightPixels*.78f);root.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,max));dialog.setContentView(root);dialog.getBehavior().setMaxHeight(max);dialog.getBehavior().setFitToContents(true);dialog.getBehavior().setSkipCollapsed(true);dialog.getBehavior().setDraggableOnNestedScroll(false);dialog.setOnShowListener(d->dialog.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED));
+        int max=(int)(owner.getResources().getDisplayMetrics().heightPixels*.78f);
+        if(desiredHeightDp!=Integer.MAX_VALUE)max=Math.min(max,UiStyle.dp(owner,desiredHeightDp));
+        root.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,max));dialog.setContentView(root);dialog.getBehavior().setMaxHeight(max);dialog.getBehavior().setFitToContents(true);dialog.getBehavior().setSkipCollapsed(true);dialog.getBehavior().setDraggableOnNestedScroll(false);dialog.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
         return dialog;
     }
     public static Menu menu(Activity owner){return new Menu(owner);}
@@ -66,8 +91,8 @@ public final class UiDialogs {
             if(preview!=null){TextView hint=new TextView(c);hint.setText("Nút phát: chọn giọng và nghe thử");hint.setTextColor(UiStyle.secondary(c));hint.setTextSize(12);hint.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,20),UiStyle.dp(c,6));box.addView(hint);}
             RecyclerView list=new RecyclerView(c);list.setLayoutManager(new LinearLayoutManager(c));
             box.addView(list,new LinearLayout.LayoutParams(-1,0,1));LinearLayout footer=new LinearLayout(c);footer.setGravity(Gravity.END);box.addView(footer);
-            BottomSheetDialog dialog=sheet(owner,title,box,null);
-            int desired=UiStyle.dp(owner,Math.min(720,Math.max(150,items.length*52+128+(searchable?56:0))));int max=Math.min(desired,(int)(owner.getResources().getDisplayMetrics().heightPixels*.78f));dialog.getBehavior().setMaxHeight(max);
+            int desired=Math.min(720,Math.max(150,items.length*52+128+(searchable?56:0)));
+            BottomSheetDialog dialog=sheet(owner,title,box,null,desired);
             java.util.ArrayList<Integer> visible=new java.util.ArrayList<>();for(int i=0;i<items.length;i++)visible.add(i);
             RecyclerView.Adapter<Row> adapter=new RecyclerView.Adapter<Row>(){
                 public int getItemCount(){return visible.size();}

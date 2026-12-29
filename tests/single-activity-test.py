@@ -799,3 +799,29 @@ print('PASS native filtered choice and select-and-preview wiring, settings previ
 assert 'navFrame.getVisibility()!=View.VISIBLE?0:' in browse and 'view.post(()->chromeChanged.run())' in browse
 assert 'browse.onChromeChanged' in main and 'if(closed||!mini||shell==null)return;if(playerInitialized)layoutMode()' in overlay
 print('PASS mini-player geometry follows hidden/restored browse chrome without session changes')
+
+# Build 172: shared settings geometry, single-phase forms and compact controls.
+settings_ui=(java/'SettingsUi.java').read_text()
+browse_header=(java/'BrowseHeader.java').read_text()
+history_options=(java/'HistoryOptions.java').read_text()
+tts_preview=(java/'TtsPreview.java').read_text()
+form=dialogs.split('public static MaterialAlertDialogBuilder form(Activity owner)',1)[1].split('public static boolean show',1)[0]
+assert 'SettingsUi.toolbar(owner,' in form and 'SettingsUi.prepareContent(view)' in form
+assert 'w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)' in form and 'setOnShowListener' not in form
+assert 'windowIsFloating">false' in (Path(__file__).resolve().parents[1]/'android-tts-bridge/app/src/main/res/values/bili_material.xml').read_text()
+assert 'body.setBehavior(value?null:new AppBarLayout.ScrollingViewBehavior())' in browse_header
+assert 'SettingsUi.contentPadding(body,extraBottom)' in general and 'settings.contentInset(' in browse
+assert 'prepareContent(scroll)' in settings_ui and 'saveHistory=HistoryOptions.addTo(target)' in general
+assert 'HistoryRepository.setEnabled(host,on)' in history_options and 'UiDialogs.alert(host)' in history_options and 'UiDialogs.form' not in history_options
+assert 'setSingleChoiceItems(MERGE_STYLES,current.mode' in general and 'chooseMergeCustom(current)' in general
+assert 'UiDialogs.sheet(a,"Gộp câu TTS · Tùy chỉnh"' in general and 'UiDialogs.form(a).setTitle("Gộp câu TTS")' not in general
+print('PASS shared settings geometry and compact history/merge controls')
+assert 'PREVIEW_LABELS={"Tiếng Việt","Tiếng Anh","Ký tự đặc biệt","Văn bản hỗn hợp"}' in general
+assert 'previewIcon.appearanceId("tts")' in general and 'previewIcon.busy(synthesizing)' in general and 'play.accept(previewText())' in general
+assert 'voicePreview.onState(state->home.previewState(' in main and 'if(voicePreview.active()){stopVoicePreview()' in main
+assert 'host.runVoicePreview(text,this::previewMessage)' in overlay
+assert 'previewPiper(voice,speaker,text):previewAndroid(pkg,voice,text)' in tts_preview
+assert 'String.valueOf(speaker),text)' in tts_preview and 'cacheKey(t,pkg,voice,"vi-VN",text)' in tts_preview
+assert 'synthesize(model,text,speaker)' in tts_preview and 'synthesizeToFile(text,' in tts_preview
+assert 'ticket!=generation' in tts_preview and 'output.hasCue(-1)' in tts_preview and 'state(State.IDLE)' in tts_preview
+print('PASS editable TTS samples, exact-text cache identity and stop/restart lifecycle wiring')

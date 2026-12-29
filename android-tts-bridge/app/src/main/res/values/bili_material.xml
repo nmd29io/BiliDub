@@ -4,6 +4,12 @@
         <item name="colorSecondaryContainer">#E8DEFF</item>
         <item name="colorOnSecondaryContainer">#251443</item>
     </style>
+    <style name="BiliSettingsForm" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
     <style name="BiliAmoled">
         <item name="colorSurface">#000000</item>
         <item name="colorSurfaceContainer">#161616</item>

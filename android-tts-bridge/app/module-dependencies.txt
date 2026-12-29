@@ -585,3 +585,7 @@ subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 # Native X account form and shared model action.
 catalog/XAccountOptions.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
+
+# Shared full-screen form toolbar and inline history control.
+player_ui/UiDialogs.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+history_storage/HistoryOptions.java -> io.nmd29.wvttsbridge.settings.SettingsUi

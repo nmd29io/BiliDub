@@ -52,7 +52,7 @@ public final class BrowsePanel {
     private final String[] labels={"Khám phá","Theo dõi","Thư viện","Cá nhân"};
     private int page=EXPLORE;
     private int bottomInset;
-    public void inset(int px){bottomInset=px;if(following!=null)following.inset(px+dp(56));if(xFollowing!=null)xFollowing.inset(px+dp(56));if(feed!=null)feed.inset(px+dp(56));if(xFeed!=null)xFeed.inset(px+dp(56));if(webFeed!=null)webFeed.inset(px+dp(56));if(history!=null)history.inset(px+dp(56));if(xHistory!=null)xHistory.inset(px+dp(56));settings.body.setPadding(dp(16),dp(12),dp(16),dp(18)+px+(page==SETTINGS&&settings.settingsOpen()?0:dp(56)));}
+    public void inset(int px){bottomInset=px;if(following!=null)following.inset(px+dp(56));if(xFollowing!=null)xFollowing.inset(px+dp(56));if(feed!=null)feed.inset(px+dp(56));if(xFeed!=null)xFeed.inset(px+dp(56));if(webFeed!=null)webFeed.inset(px+dp(56));if(history!=null)history.inset(px+dp(56));if(xHistory!=null)xHistory.inset(px+dp(56));settings.contentInset(px+(page==SETTINGS&&settings.settingsOpen()?0:dp(56)));}
     private boolean active;
     private ExplorePanel feed,xFeed;private PlatformVideoPanel following,xFollowing;private boolean xPlatform;
     private WebSourcePanel webFeed;private boolean webPlatform;
@@ -115,7 +115,7 @@ public final class BrowsePanel {
         try{navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);}finally{syncingNav=false;}
     }
     private boolean searchOpen(){return page==EXPLORE&&!webPlatform&&(xPlatform?xFeed!=null&&xFeed.searching():feed!=null&&feed.searching());}
-    private void searchChrome(){boolean inSettings=page==SETTINGS&&settings.settingsOpen();int visibility=searchOpen()||inSettings?View.GONE:View.VISIBLE;boolean changed=navFrame.getVisibility()!=visibility;navFrame.setVisibility(visibility);if(changed)view.post(()->chromeChanged.run());scrollingHeader.searchMode(searchOpen()||inSettings);if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);settings.body.setPadding(dp(16),dp(12),dp(16),dp(18)+bottomInset+(inSettings?0:dp(56)));if(inSettings||page==SETTINGS&&webPlatform)recent.hide();else if(active&&page==SETTINGS)recent.show(xPlatform);}
+    private void searchChrome(){boolean inSettings=page==SETTINGS&&settings.settingsOpen();int visibility=searchOpen()||inSettings?View.GONE:View.VISIBLE;boolean changed=navFrame.getVisibility()!=visibility;navFrame.setVisibility(visibility);if(changed)view.post(()->chromeChanged.run());scrollingHeader.searchMode(searchOpen()||inSettings);if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);settings.contentInset(bottomInset+(inSettings?0:dp(56)));if(inSettings||page==SETTINGS&&webPlatform)recent.hide();else if(active&&page==SETTINGS)recent.show(xPlatform);}
     private void scrollTop(){
         if(!searchOpen())scrollingHeader.reveal();
         if(page==EXPLORE){if(webPlatform&&webFeed!=null)webFeed.scrollTop();else if(xPlatform&&xFeed!=null)xFeed.scrollTop();else if(!xPlatform&&feed!=null)feed.scrollTop();}

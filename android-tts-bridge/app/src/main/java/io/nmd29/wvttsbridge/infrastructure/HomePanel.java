@@ -37,6 +37,7 @@ import android.widget.*;
 public final class HomePanel {
     public final Activity a; public final ScrollView view; public final LinearLayout body,root;
     final TextView translationFeedback,ttsFeedback;
+    private EditText previewText;private PlayerIconButton previewIcon;
     public final TextView translator,engine,voice,account,xAccount;
     private final TextView asrSummary,translationSummary,voiceSummary;
     private final PersonalPanel personal;private final LinearLayout toolbar;private final EditText settingsSearch;
@@ -53,7 +54,7 @@ public final class HomePanel {
     final Slider ttsVolume,videoVolume;final TextView ttsLabel,videoLabel;
     private final PreferenceStore prefs;
     private final int accent;
-    private final MaterialSwitch autoPip,backgroundAudio,deepDiagnostics,adaptiveSlow,duckVideo,defaultCaptions;
+    private final MaterialSwitch autoPip,backgroundAudio,deepDiagnostics,adaptiveSlow,duckVideo,defaultCaptions,saveHistory;
     private final TextView defaultQuality,xQuality,decoder,miniStyle,mergeStyle,captionStyle;
     private final FrameLayout miniPreview;private final TextView miniSample;
     private static final String[] DECODERS={"Tự động","MediaCodec copy","Phần mềm (CPU)"};
@@ -62,12 +63,12 @@ public final class HomePanel {
     private static final String[] MERGE_STYLES={"Tự động","Nói chậm","Bình thường","Nói nhanh","Tùy chỉnh","Tắt"};
     private static final int[] QUALITY_VALUES={StreamQuality.AUTO,127,126,125,120,116,112,80,74,64,32,16,6};
     private static final String[] QUALITY_LABELS={"Tự động","8K","Dolby Vision","HDR","4K","1080p60","1080p+","1080p","720p60","720p","480p","360p","240p"};
-    public HomePanel(Activity a,Runnable preview,Runnable translateTest){
+    public HomePanel(Activity a,Runnable preview,Runnable translateTest,java.util.function.Consumer<String> samplePreview){
         this.a=a;prefs=new AndroidPreferenceStore(a);
         accent=UiStyle.accent(a);
         root=SettingsUi.column(a);toolbar=SettingsUi.toolbar(a,"Cài đặt",this::back);toolbar.setVisibility(View.GONE);root.addView(toolbar);
         view=new ScrollView(a);view.setFillViewport(true);root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
-        body=SettingsUi.column(a);body.setPadding(dp(16),dp(12),dp(16),dp(18));view.addView(body);
+        body=SettingsUi.column(a);SettingsUi.contentPadding(body,0);view.addView(body);
         personal=new PersonalPanel(a);dashboard=personal.view;body.addView(dashboard);
         menu=column();body.addView(menu);menu.setVisibility(View.GONE);target=menu;
         settingsSearch=new EditText(UiStyle.material(a));settingsSearch.setSingleLine(true);settingsSearch.setHint("Tìm kiếm cài đặt");UiStyle.field(settingsSearch);settingsSearch.setTextSize(15);menu.addView(settingsSearch);
@@ -110,7 +111,7 @@ public final class HomePanel {
         row("Cài đặt TTS Android",()->TtsChoices.androidSettings(a)).setText("Mở");
         target=voicePage;
         row("Xử lý văn bản",()->SpeechTextOptions.show(a,this::refresh)).setText("Nhạc · lọc · thay thế");
-        row("Thử TTS",preview).setText("Nghe thử");ttsFeedback=feedback();
+        addTtsPreview(samplePreview);ttsFeedback=feedback();
         section("Âm lượng mặc định");
         videoLabel=new TextView(a);videoLabel.setTextSize(15);target.addView(videoLabel);
         videoVolume=slider(PreferenceStore.ORIGINAL_VOLUME,videoLabel,"Âm lượng video");
@@ -130,7 +131,7 @@ public final class HomePanel {
 
         groupHeading("Ứng dụng");
         group("Dữ liệu và bộ nhớ","Lịch sử, cache");
-        row("Lịch sử xem",()->HistoryOptions.show(a)).setText("Quản lý");
+        saveHistory=HistoryOptions.addTo(target);
         row("Quản lý bộ nhớ",()->CacheOptions.show(a)).setText("Quản lý");
         category("Runtime và model","MPV · Sherpa · eSpeak",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class)));
         row("Model trong RAM",()->ModelMemory.show(a)).setText("Nạp / giải phóng");
@@ -152,6 +153,7 @@ public final class HomePanel {
         noResults=SettingsUi.label(a,"Không tìm thấy cài đặt",15,true);noResults.setPadding(dp(8),dp(12),dp(8),0);noResults.setVisibility(View.GONE);menu.addView(noResults);
         refresh();
     }
+    public void contentInset(int extraBottom){SettingsUi.contentPadding(body,extraBottom);}
     public void addShelf(View shelf){personal.setLibrary(shelf);}
     public void platform(boolean x,boolean web){xPlatform=x;webPlatform=web;personal.platform(x,web);}
     public void onNavigationChanged(Runnable r){navigationChanged=r;}
@@ -208,6 +210,10 @@ public final class HomePanel {
         refresh();view.scrollTo(0,0);view.post(()->{if(activePage==page)view.scrollTo(0,0);});
     }
     public boolean back(){
+        if(settingsOpen()){
+            root.requestFocus();
+            ((android.view.inputmethod.InputMethodManager)a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(root.getWindowToken(),0);
+        }
         if(activePage==null){
             if(menu.getVisibility()!=View.VISIBLE)return false;
             UiStyle.transition(body);menu.setVisibility(View.GONE);toolbar.setVisibility(View.GONE);dashboard.setVisibility(View.VISIBLE);view.post(()->{if(!settingsOpen())view.scrollTo(0,personalScroll);});navigationChanged.run();return true;
@@ -244,21 +250,26 @@ public final class HomePanel {
     private CueMergePolicy merge(){return new CueMergePolicy(prefs.get(PreferenceStore.MERGE_MODE),prefs.get(PreferenceStore.MERGE_GAP),prefs.get(PreferenceStore.MERGE_SPAN));}
     private void chooseMerge(){
         CueMergePolicy current=merge();
-        LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(18),dp(8),dp(18),0);
-        Spinner mode=new Spinner(a);mode.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,MERGE_STYLES));mode.setSelection(current.mode);box.addView(mode);
-        LinearLayout custom=new LinearLayout(a);custom.setOrientation(1);box.addView(custom);
-        TextView gapLabel=new TextView(a),spanLabel=new TextView(a);
-        com.google.android.material.slider.Slider gap=UiStyle.slider(a,0,14,current.gapMs/100-1);
-        com.google.android.material.slider.Slider span=UiStyle.slider(a,0,10,current.maxSeconds-2);
-        custom.addView(gapLabel);custom.addView(gap);custom.addView(spanLabel);custom.addView(span);
-        Runnable update=()->{gapLabel.setText("Khoảng cách tối đa · "+((Math.round(gap.getValue())+1)/10f)+"s");spanLabel.setText("Độ dài tối đa · "+(Math.round(span.getValue())+2)+"s");custom.setVisibility(mode.getSelectedItemPosition()==CueMergePolicy.CUSTOM?View.VISIBLE:View.GONE);};
-        com.google.android.material.slider.Slider.OnChangeListener listener=(b,p,user)->update.run();
-        gap.addOnChangeListener(listener);span.addOnChangeListener(listener);
-        mode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int i,long id){update.run();}});update.run();
-        UiDialogs.form(a).setTitle("Gộp câu TTS").setView(box).setPositiveButton("Áp dụng",(d,w)->{
-            CueMergePolicy next=new CueMergePolicy(mode.getSelectedItemPosition(),(Math.round(gap.getValue())+1)*100,Math.round(span.getValue())+2);
-            prefs.edit().put(PreferenceStore.MERGE_MODE,next.mode).put(PreferenceStore.MERGE_GAP,next.gapMs).put(PreferenceStore.MERGE_SPAN,next.maxSeconds).apply();refresh();
+        UiDialogs.menu(a).setTitle("Gộp câu TTS").setSingleChoiceItems(MERGE_STYLES,current.mode,(d,i)->{
+            d.dismiss();if(i==CueMergePolicy.CUSTOM){chooseMergeCustom(current);return;}
+            saveMerge(new CueMergePolicy(i,current.gapMs,current.maxSeconds));
         }).setNegativeButton("Hủy",null).show();
+    }
+    private void chooseMergeCustom(CueMergePolicy current){
+        LinearLayout box=SettingsUi.column(a);SettingsUi.contentPadding(box,0);
+        TextView gapLabel=SettingsUi.label(a,"",15,false),spanLabel=SettingsUi.label(a,"",15,false);
+        Slider gap=UiStyle.slider(a,0,14,current.gapMs/100-1),span=UiStyle.slider(a,0,10,current.maxSeconds-2);
+        box.addView(gapLabel);box.addView(gap);box.addView(spanLabel);box.addView(span);
+        Runnable update=()->{gapLabel.setText("Khoảng cách tối đa · "+((Math.round(gap.getValue())+1)/10f)+"s");spanLabel.setText("Độ dài tối đa · "+(Math.round(span.getValue())+2)+"s");};
+        gap.addOnChangeListener((b,p,user)->update.run());span.addOnChangeListener((b,p,user)->update.run());update.run();
+        ScrollView content=new ScrollView(a);content.addView(box);
+        MaterialButton apply=new MaterialButton(UiStyle.material(a));apply.setText("Áp dụng");box.addView(apply);
+        com.google.android.material.bottomsheet.BottomSheetDialog dialog=UiDialogs.sheet(a,"Gộp câu TTS · Tùy chỉnh",content,"Hủy",320);
+        apply.setOnClickListener(v->{saveMerge(new CueMergePolicy(CueMergePolicy.CUSTOM,(Math.round(gap.getValue())+1)*100,Math.round(span.getValue())+2));dialog.dismiss();});
+        UiDialogs.show(a,dialog);
+    }
+    private void saveMerge(CueMergePolicy next){
+        prefs.edit().put(PreferenceStore.MERGE_MODE,next.mode).put(PreferenceStore.MERGE_GAP,next.gapMs).put(PreferenceStore.MERGE_SPAN,next.maxSeconds).apply();refresh();
     }
     private void chooseCaptionStyle(){
         LinearLayout box=SettingsUi.column(a);box.setPadding(dp(20),dp(8),dp(20),0);
@@ -295,11 +306,40 @@ public final class HomePanel {
         });
         return b;
     }
+    private static final String[] PREVIEW_LABELS={"Tiếng Việt","Tiếng Anh","Ký tự đặc biệt","Văn bản hỗn hợp"};
+    private static final String[] PREVIEW_SAMPLES={
+        "Xin chào, đây là bản thử giọng đọc tiếng Việt.",
+        "Hello! How are you today? This is an AI voice test.",
+        "@ # $ % & * ( ) — 3.14, 100%, 12:30.",
+        "BiliDub, AI, MPV, 1080p, 2×."
+    };
+    private void addTtsPreview(java.util.function.Consumer<String> play){
+        LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
+        PlayerIconButton samples=new PlayerIconButton(a,PlayerIconButton.LAYOUT,"Chọn mẫu thử TTS");
+        samples.setTextColor(UiStyle.accent(a));row.addView(samples,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        previewText=new EditText(UiStyle.material(a));previewText.setText(PREVIEW_SAMPLES[0]);previewText.setHint("Văn bản thử TTS");previewText.setContentDescription("Văn bản thử TTS");
+        UiStyle.field(previewText);previewText.setBackground(UiStyle.rounded(a,UiStyle.bg(a),12));
+        previewText.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        previewText.setMaxLines(2);previewText.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
+        row.addView(previewText,new LinearLayout.LayoutParams(0,-2,1));
+        previewIcon=new PlayerIconButton(a,PlayerIconButton.VOLUME,"Nghe thử TTS");previewIcon.appearanceId("tts");previewIcon.setTextColor(UiStyle.accent(a));
+        row.addView(previewIcon,new LinearLayout.LayoutParams(dp(48),dp(48)));target.addView(row);
+        samples.setOnClickListener(v->UiDialogs.menu(a).setTitle("Mẫu thử TTS").setItems(PREVIEW_LABELS,(d,i)->{
+            previewText.setText(PREVIEW_SAMPLES[i]);previewText.setSelection(previewText.length());previewText.clearFocus();
+        }).setNegativeButton("Hủy",null).show());
+        previewIcon.setOnClickListener(v->play.accept(previewText()));
+    }
+    public String previewText(){return previewText.getText().toString();}
+    public void previewState(boolean active,boolean synthesizing){
+        previewIcon.busy(synthesizing);
+        previewIcon.setBackground(UiStyle.ripple(a,active?UiStyle.bg(a):android.graphics.Color.TRANSPARENT,24));
+        String label=active?"Dừng thử TTS":"Nghe thử TTS";previewIcon.setContentDescription(label);previewIcon.setTooltipText(label);
+    }
     private TextView feedback(){TextView t=new TextView(a);t.setTextSize(13);t.setPadding(0,0,0,dp(8));t.setVisibility(View.GONE);target.addView(t);return t;}
     private void message(TextView target,String text){target.setText(text);target.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);}
     public void translationMessage(String text){message(translationFeedback,text);}
     public void message(String text){message(ttsFeedback,text);}
-    public void refresh(){deepDiagnostics.setChecked(prefs.get(PreferenceStore.DEEP_DIAGNOSTICS));autoPip.setChecked(prefs.get(PreferenceStore.AUTO_PIP));backgroundAudio.setChecked(prefs.get(PreferenceStore.BACKGROUND_AUDIO));account.setText(BiliAccountStore.label(a));xAccount.setText(XAccountOptions.label(a));personal.refresh();xQuality.setText(prefs.get(PreferenceStore.X_LOW_QUALITY)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+(cfg.translate&&(cfg.isApi()?cfg.apiDoh:cfg.stvDoh)?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
+    public void refresh(){HistoryOptions.refresh(saveHistory);deepDiagnostics.setChecked(prefs.get(PreferenceStore.DEEP_DIAGNOSTICS));autoPip.setChecked(prefs.get(PreferenceStore.AUTO_PIP));backgroundAudio.setChecked(prefs.get(PreferenceStore.BACKGROUND_AUDIO));account.setText(BiliAccountStore.label(a));xAccount.setText(XAccountOptions.label(a));personal.refresh();xQuality.setText(prefs.get(PreferenceStore.X_LOW_QUALITY)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+(cfg.translate&&(cfg.isApi()?cfg.apiDoh:cfg.stvDoh)?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
         engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
         systemTts.setVisibility(PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE);
         translationSummary.setText(translator.getText());voiceSummary.setText(engine.getText()+" · "+voice.getText());

@@ -65,7 +65,7 @@ public final class AsrModelsActivity extends Activity {
     private Button button(String s,Runnable r){Button b=UiStyle.action(this);b.setAllCaps(false);b.setMinHeight(dp(48));b.setText(s);b.setOnClickListener(v->r.run());return b;}
     @Override protected void onCreate(Bundle b){super.onCreate(b);UiStyle.window(this);render("");}
     private void render(String note){
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout screenRoot=SettingsUi.column(this);screenRoot.setPadding(dp(16),dp(12),dp(16),dp(16));scroll.addView(screenRoot);SettingsUi.screen(this,scroll,"Nhận dạng âm thanh");
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout screenRoot=SettingsUi.column(this);scroll.addView(screenRoot);SettingsUi.screen(this,scroll,"Nhận dạng âm thanh");
         AsrConfig config=AsrConfig.read(this);
         SettingsUi.section(screenRoot,"Nguồn và ngôn ngữ");LinearLayout body=SettingsUi.card(screenRoot);
         body.addView(text(config.summary(this),15));

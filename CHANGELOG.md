@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.32 · Build 172 (review)
+- Shared settings toolbar and content insets; hide browse AppBar without retaining its scrolling offset; configure full-window Material forms before their first frame.
+- Inline history switch, quick TTS merge presets with compact custom controls, and editable single-row TTS preview with Vietnamese/English/symbol/mixed examples, shared TTS glyph and cancellable preview.
+
 ## 0.13.31 · Build 171
 - Shared thumbnail overlay retains all CC, translation and ASR icons; verified Bilibili no-CC label, high-contrast circular cache progress, exact saved ASR window duration coverage, and recent-shelf durations.
 - Fix Library overflow layout, direct return to Personal, separated Personal and global settings routes with fixed headers and search.
