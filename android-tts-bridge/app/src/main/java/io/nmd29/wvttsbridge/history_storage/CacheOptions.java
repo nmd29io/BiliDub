@@ -125,7 +125,7 @@ public final class CacheOptions {
         void segment(long bytes,int color,long sum){if(bytes<=0)return;View v=new View(a);v.setBackgroundColor(color);bar.addView(v,new LinearLayout.LayoutParams(0,-1,(float)((double)bytes/sum)));}
         void show(){
             ScrollView scroll=new ScrollView(a);scroll.addView(box);
-            dialog=UiDialogs.alert(a).setTitle("Quản lý bộ nhớ").setView(scroll).setPositiveButton("Lưu",(d,i)->{
+            dialog=UiDialogs.form(a).setTitle("Quản lý bộ nhớ").setView(scroll).setPositiveButton("Lưu",(d,i)->{
                 storage.setAudioLimit(limits[audio.getSelectedItemPosition()]);new Thread(storage::trim,"cache-trim").start();
             }).setNegativeButton("Đóng",null).create();dialog.setOnDismissListener(d->closed=true);if(UiDialogs.show(a,dialog))update();else closed=true;
         }

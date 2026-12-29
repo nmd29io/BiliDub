@@ -2006,6 +2006,8 @@ public final class PlayerOverlay {
     }
     public void onBackPressed(){if(transcriptSelection!=null){transcriptSelection.finish();return;}if(!playerInitialized){if(!mini)setMini(true);else if(!browse.back())returnHome();return;}if(!mini&&sheetMode!=SheetMode.NONE){if(sheet.isExpanded())sheet.collapse();else closeSheet();return;}if(contentExpanded){contentExpanded=false;contentDragTop=-1;layoutMode();return;}if(immersive()&&fullscreenPanel){closeFullscreenPanel();return;}if(immersive()){rotateScreen();return;}if(!mini){setMini(true);return;}if(browse!=null&&browse.back())return;returnHome();}
     private void returnHome(){if(!closing&&!closed)host.closePlayer(this);}
+    /** Browse chrome changes only affect mini-player presentation geometry. */
+    public void onBrowseChromeChanged(){if(closed||!mini||shell==null)return;if(playerInitialized)layoutMode();else if(videoRoot!=null&&openingStatus!=null&&openingClose!=null)layoutOpening();}
     public void previewFromSettings(){previewVoice();}
     private static String safe(String s){
         if(s==null)return "";

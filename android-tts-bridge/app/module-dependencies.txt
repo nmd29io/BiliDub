@@ -561,3 +561,27 @@ player_ui/PlayerSheetHost.java -> io.nmd29.wvttsbridge.shell.UiAppearance
 shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
 catalog/SeriesTitles.java -> io.nmd29.wvttsbridge.shell.UiStyle
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
+# Shared thumbnail status and library toolbar.
+catalog/RecentShelf.java -> io.nmd29.wvttsbridge.shell.AppEvents
+catalog/ThumbnailStatus.java -> io.nmd29.wvttsbridge.history_storage.WatchEntry
+catalog/ThumbnailStatus.java -> io.nmd29.wvttsbridge.player_ui.SubtitleBadge
+catalog/ThumbnailStatus.java -> io.nmd29.wvttsbridge.shell.UiStyle
+history_storage/HistoryPanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
+# Shared native settings presentation components and scoped Personal UI.
+catalog/BiliAccountActivity.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+infrastructure/PersonalPanel.java -> io.nmd29.wvttsbridge.catalog.BiliAccountActivity
+infrastructure/PersonalPanel.java -> io.nmd29.wvttsbridge.catalog.BiliAccountStore
+infrastructure/PersonalPanel.java -> io.nmd29.wvttsbridge.catalog.XAccountOptions
+infrastructure/PersonalPanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
+infrastructure/PersonalPanel.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+settings/SettingsUi.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
+settings/SettingsUi.java -> io.nmd29.wvttsbridge.shell.UiStyle
+shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
+shell/UiAppearance.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+# Native X account form and shared model action.
+catalog/XAccountOptions.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton

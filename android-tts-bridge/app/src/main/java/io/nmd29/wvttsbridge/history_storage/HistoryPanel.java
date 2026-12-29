@@ -55,9 +55,10 @@ public final class HistoryPanel implements AutoCloseable {
         LinearLayout bar=new LinearLayout(a);
         search=new EditText(a);UiStyle.field(search);search.setSingleLine(true);search.setHint("Tìm video đã xem");
         bar.addView(search,new LinearLayout.LayoutParams(0,-2,1));UiStyle.searchToggle(a,bar,search);
-        com.google.android.material.button.MaterialButton menu=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));menu.setText("⋮");menu.setTextSize(23);menu.setBackgroundColor(android.graphics.Color.TRANSPARENT);menu.setTextColor(io.nmd29.wvttsbridge.shell.UiStyle.accent(a));menu.setInsetTop(0);menu.setInsetBottom(0);menu.setContentDescription("Tùy chọn lịch sử");
+        io.nmd29.wvttsbridge.player_ui.PlayerIconButton menu=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.MORE,"Tùy chọn lịch sử");menu.setMinWidth(0);menu.setMinHeight(0);menu.setTextColor(UiStyle.accent(a));menu.setBackground(UiStyle.ripple(a,android.graphics.Color.TRANSPARENT,12));bar.setGravity(Gravity.CENTER_VERTICAL);
+
         menu.setOnClickListener(this::options);
-        bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));view.addView(bar);
+        bar.addView(menu,new LinearLayout.LayoutParams(UiStyle.dp(a,44),UiStyle.dp(a,48)));view.addView(bar);
         notice=new TextView(a);notice.setTextSize(13);view.addView(notice);
         pullRefresh=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(a);
         pullRefresh.setColorSchemeColors(UiStyle.accent(a));
@@ -69,8 +70,8 @@ public final class HistoryPanel implements AutoCloseable {
                 else history.delete(scope,e);
             }).show();};
         adapter=rows(visible,titles,VideoRows.preference(a,VideoRows.HISTORY),false,openItem,longItem);
-        bar.addView(VideoRows.autoTranslate(a,titleScope(),()->{cancel();attempted.clear();render();translate();}),new LinearLayout.LayoutParams(pad*4,pad*4));
-        bar.addView(VideoRows.chooser(a,"Lịch sử",()->adapter.layout,this::changeLayout),new LinearLayout.LayoutParams(pad*4,pad*4));bar.removeView(menu);bar.addView(menu,new LinearLayout.LayoutParams(pad*4,pad*4));
+        bar.addView(VideoRows.autoTranslate(a,titleScope(),()->{cancel();attempted.clear();render();translate();}),new LinearLayout.LayoutParams(UiStyle.dp(a,44),UiStyle.dp(a,48)));
+        bar.addView(VideoRows.chooser(a,"Lịch sử",()->adapter.layout,this::changeLayout),new LinearLayout.LayoutParams(UiStyle.dp(a,44),UiStyle.dp(a,48)));bar.removeView(menu);bar.addView(menu,new LinearLayout.LayoutParams(UiStyle.dp(a,44),UiStyle.dp(a,48)));
         pullRefresh.setBackgroundColor(UiStyle.bg(a));
         list=new StreamList(a,adapter,null,null);list.setClipToPadding(false);
         pullRefresh.addView(list,new FrameLayout.LayoutParams(-1,-1));

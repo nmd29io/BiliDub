@@ -17,6 +17,6 @@ public final class HistoryOptions {
         TextView note=new TextView(host);
         note.setText("Bilibili tự đồng bộ khi đăng nhập. Khi chưa đăng nhập và với X, lịch sử lưu trên thiết bị. Khi tắt lưu, ứng dụng ngừng gửi tiến độ mới.");
         box.addView(note);
-        UiDialogs.alert(host).setTitle("Lịch sử xem").setView(box).setPositiveButton("Đóng",null).show();
+        UiDialogs.form(host).setTitle("Lịch sử xem").setView(box).setPositiveButton("Đóng",null).show();
     }
 }

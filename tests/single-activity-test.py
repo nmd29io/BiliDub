@@ -291,7 +291,7 @@ assert 'dispatchUi(binding)' in doubleTap and 'doubleCenter' in doubleTap and 's
 assert 'relativeSeek(action.equals("back10")?-10:10)' in overlay and 'togglePlayback();break;' in overlay
 assert 'setCustomSelectionActionModeCallback' in popup and 'text.setTextIsSelectable(true)' in popup
 assert 'getSelectionStart()' in popup and 'getSelectionEnd()' in popup and 'onDestroyActionMode' in popup
-assert 'return e.detail();' in overlay and 'data instanceof SeriesInfo.Episode' in videoRows
+assert 'return e.detail();' in overlay and 'data instanceof SeriesInfo.Episode' in (java/'ThumbnailStatus.java').read_text()
 assert 'TitleRepository.Job' in seriesTitles and '!active||!list.isShown()' in seriesTitles
 assert 'seriesTitles.active(seriesActive)' in overlay and 'seriesTitles.close()' in overlay
 assert 'pull(true)' in history and 'pull(false)' in history and 'scope=? AND at<?' in historyRepo
@@ -453,7 +453,7 @@ print('PASS X async cleanup, persistent swipe tabs, refresh and portrait animati
 
 # X platform settings share one account action and affect only subsequent X media opens.
 x_options=(java/'XAccountOptions.java').read_text()
-assert 'XAccountOptions.show(a,this::refresh)' in general and 'this::account' not in xp
+assert 'XAccountOptions.settings(a,this::refresh)' in general and 'this::account' not in xp
 assert 'XSessionStore.clear(host)' in x_options and 'XLoginActivity.class' in x_options
 assert 'prefs.get(PreferenceStore.X_LOW_QUALITY)' in resolution and 'xs.resolve(raw,xLowQuality)' in resolution
 assert 'XMetadata.selectMp4(info.optJSONArray("variants"),low)' in (java/'XGraphql.java').read_text()
@@ -597,7 +597,7 @@ assert 'extends RecyclerView' in stream and 'getBindingAdapterPosition()' in str
 assert 'scrollToPositionWithOffset' in stream and 'isComputingLayout()' in stream
 for name in ('PlatformVideoPanel','HistoryPanel','CommunityPanel'):
     assert 'new StreamList(' in (java/(name+'.java')).read_text()
-assert 'showSettings()' in general and 'dashboard.addView(shelf)' in general
+assert 'showSettings()' in general and 'personal.setLibrary(shelf)' in general and 'view.addView(shelf)' in (java/'PersonalPanel.java').read_text()
 assert 'new Slider(' in general and 'new MaterialSwitch(' in general
 assert 'setTitle("Nền tảng").setSingleChoiceItems' in browse and 'UiStyle.transition(content)' in browse
 assert 'transcriptHeader.addView(toggle,k' in overlay and 'transcriptLayers[k]=!transcriptLayers[k]' in overlay
@@ -678,7 +678,7 @@ print('PASS build 155 badge cache projection, social refresh retention, vertical
 
 # Build 156: original caption availability distinct from ASR, new player sheets and scoped feed projections.
 assert 'validateTimeline(result,duration,progress)' in bili and 'Timeline API' in bili
-assert 'state==BiliSubtitle.Availability.NONE||now-time<=HAS_TTL' in status and 'microphone.setVisibility(asr?VISIBLE:GONE)' in badges
+assert 'state==BiliSubtitle.Availability.NONE||now-time<=HAS_TTL' in status and 'microphone.setTextColor(asr?Color.WHITE:inactive)' in badges
 assert 'subtitle-status-v1' in (java/'FeedCache.java').read_text() and 'cidKey(scope,i.cid)' in status
 assert 'known.state==BiliSubtitle.Availability.NONE)return known.playbackHint()' in bili
 assert 'if(track.isEmpty())return resolveSubtitles(identity' in bili
@@ -690,7 +690,7 @@ assert 'stickyActions' in overlay and 'contentTabs.barVisible(false)' in overlay
 assert 'source.replies(id,selectedRoot,next,offset)' in (java/'CommunityPanel.java').read_text()
 assert 'authorChip(' in feed and 'authorCacheKey()' in feed
 assert 'searchHistory()' in xp and 'updateSearchVisibility()' in xp
-assert 'translation.setVisibility(translated?VISIBLE:GONE)' in badges
+assert 'translation.setTextColor(translated?Color.WHITE:inactive)' in badges
 assert 'result=(result&~NO_CC)|CC|RAW_CC' in status
 assert 'reload();adapter.refreshSubtitleBadges(list)' in history and 'if(badgeIdentityChanged)adapter.refreshSubtitleBadges(list)' in history
 assert 'AsrCacheFiles.migrate(legacy(c),persistent(c))' in vad_cache and 'new File(c.getFilesDir(),AsrCacheFiles.DIRECTORY)' in vad_cache
@@ -757,10 +757,10 @@ assert 'getPaint().measureText(rate)' in text_button and '"1.75×"' in text_butt
 assert 'super.onDraw(c)' not in icons
 print('PASS neutral inactive titles/Pinyin, single glyph and stable rate slot wiring')
 
-assert '((VideoListItem)data).durationLabel()' in videoRows
-assert 'data instanceof WatchEntry&&((WatchEntry)data).duration>0' in videoRows
+assert '((VideoListItem)data).durationLabel()' in (java/'ThumbnailStatus.java').read_text()
+assert 'data instanceof WatchEntry&&((WatchEntry)data).duration>0' in (java/'ThumbnailStatus.java').read_text()
 assert 'bindTiming((Card)((Row)row).getChildAt(logical%layout.columns),logical,text)' in videoRows
-assert 'card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE)' in videoRows
+assert 'card.status.bindDuration(duration,badge)' in videoRows
 assert 'card.watched.setProgress(watched)' in videoRows
 print('PASS watched/X thumbnail duration and in-place history row update wiring')
 
@@ -773,3 +773,29 @@ assert 'media.preview()||media.videoId()==null' in (java/'HistoryRepository.java
 assert '!data.getJSONObject("metadata").optBoolean("preview")' in resolution
 assert 'metadata").optBoolean("preview")' in (java/'SubtitleCache.java').read_text()
 print('PASS exclusive preview uses validated playable timeline and protects full history/cache')
+
+# Fixed badge slots, confirmed absence, shared overlay and independent coverage.
+assert 'icons.addView(source' in badges and 'icons.addView(translation' in badges and 'icons.addView(microphone' in badges
+assert 'noCc.setVisibility(none?VISIBLE:GONE)' in badges and 'bili&&(flags&SubtitleStatus.NO_CC)' in badges
+assert 'microphone.progress(asr?coverage:-1)' in badges and 'AsrSegmentCache.badge(' in status
+assert 'c.drawArc(bounds,-90' in icons and 'PlayerIconButton.MORE' in history
+assert 'new ThumbnailStatus(host)' in videoRows and 'new ThumbnailStatus(host)' in shelf
+assert 'media.preview()||epoch!=generation' in vad_cache and 'AsrCoverage.percent(bounds,duration)' in vad_cache
+print('PASS consistent thumbnail overlay and independent ASR duration progress')
+
+# Settings route is independent of catalogue browsing and uses a fixed toolbar.
+assert 'settings.root.getParent()!=content' in browse and 'searchOpen()||inSettings?View.GONE:View.VISIBLE' in browse
+assert 'SettingsUi.toolbar(a,"Cài đặt",this::back)' in general and 'filterSettings(s.toString())' in general
+assert 'SettingsUi.screen(this,scroll' in (java/'AsrModelsActivity.java').read_text() and 'SettingsUi.screen(this,scroll' in (java/'RuntimeManagerActivity.java').read_text()
+assert 'public static MaterialAlertDialogBuilder form(Activity owner)' in dialogs
+print('PASS personal/settings split, fixed headers, real search and native subpages')
+
+assert 'visible.get(index)' in dialogs and 'previewAction' in dialogs and 'Chọn và nghe thử' in dialogs
+assert 'TtsChoices.voices(a,this::refresh,preview)' in general and 'miniSample.setLayoutParams(sample)' in general
+assert 'filtered.get()' in choices and 'Chỉ lỗi' in choices
+assert 'XAccountOptions.settings(a,this::refresh)' in general
+print('PASS native filtered choice and select-and-preview wiring, settings previews and diagnostics')
+
+assert 'navFrame.getVisibility()!=View.VISIBLE?0:' in browse and 'view.post(()->chromeChanged.run())' in browse
+assert 'browse.onChromeChanged' in main and 'if(closed||!mini||shell==null)return;if(playerInitialized)layoutMode()' in overlay
+print('PASS mini-player geometry follows hidden/restored browse chrome without session changes')

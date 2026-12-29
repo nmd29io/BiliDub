@@ -2,6 +2,7 @@ package io.nmd29.wvttsbridge.narration;
 
 import androidx.appcompat.app.AlertDialog;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+import io.nmd29.wvttsbridge.shell.UiStyle;
 import io.nmd29.wvttsbridge.settings.AndroidPreferenceStore;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
@@ -62,13 +63,23 @@ public final class TtsChoices {
         UiDialogs.alert(a).setTitle("Cài Piper riêng").setMessage("Tải APK chính thức, xác nhận cài đặt Android, chọn model trong Piper rồi quay lại chọn bộ máy TTS. BiliDub không cần bản Full.").setPositiveButton("Mở trang tải",(d,i)->{try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/piper-tts-apps/piper-app-android/releases/tag/latest")));}catch(Exception e){Toast.makeText(a,"Không mở được trang tải Piper",Toast.LENGTH_LONG).show();}}).setNegativeButton("Hủy",null).show();
     }
     public static void piperModels(Activity a){a.startActivity(new Intent(a,PiperModelsActivity.class));}
-    public static void voices(Activity a,Runnable changed){
+    public static void voices(Activity a,Runnable changed){voices(a,changed,null);}
+    public static void voices(Activity a,Runnable changed,Runnable preview){
         String pkg=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE);
         if(PiperModels.ENGINE.equals(pkg)){
             List<PiperModels.Model> models=PiperModels.list(a);if(models.isEmpty()){piperModels(a);return;}
             String[] labels=new String[models.size()];int selected=-1;String current=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_VOICE);
             for(int k=0;k<labels.length;k++){labels[k]=models.get(k).label;if(models.get(k).id.equals(current))selected=k;}
-            UiDialogs.menu(a).setTitle("Giọng Piper đã cài").setSingleChoiceItems(labels,selected,(d,k)->{PiperModels.Model m=models.get(k);new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_VOICE,m.id).put(PreferenceStore.PIPER_SPEAKER,0).apply();d.dismiss();changed.run();if(m.info.speakers>1){String[] speakers=new String[Math.min(1000,m.info.speakers)];for(int i=0;i<speakers.length;i++)speakers[i]="Speaker "+i;UiDialogs.menu(a).setTitle("Speaker").setSingleChoiceItems(speakers,0,(dialog,i)->{new AndroidPreferenceStore(a).edit().put(PreferenceStore.PIPER_SPEAKER,i).apply();dialog.dismiss();changed.run();}).setNegativeButton("Đóng",null).show();}}).setNeutralButton("Quản lý model",(d,i)->piperModels(a)).setNegativeButton("Đóng",null).show();return;
+            java.util.function.BiConsumer<Integer,Boolean> select=(k,listen)->{
+                PiperModels.Model m=models.get(k);new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_VOICE,m.id).put(PreferenceStore.PIPER_SPEAKER,0).apply();changed.run();
+                if(m.info.speakers>1){String[] speakers=new String[Math.min(1000,m.info.speakers)];for(int i=0;i<speakers.length;i++)speakers[i]="Speaker "+i;
+                    UiDialogs.menu(a).setTitle("Speaker").searchable(speakers.length>8).setSingleChoiceItems(speakers,0,(dialog,i)->{new AndroidPreferenceStore(a).edit().put(PreferenceStore.PIPER_SPEAKER,i).apply();dialog.dismiss();changed.run();if(listen&&preview!=null)preview.run();}).setNegativeButton("Đóng",null).show();
+                }else if(listen&&preview!=null)preview.run();
+            };
+            UiDialogs.Menu picker=UiDialogs.menu(a).setTitle("Giọng Piper đã cài").searchable(true).setSingleChoiceItems(labels,selected,(d,k)->{d.dismiss();select.accept(k,false);});
+            if(preview!=null)picker.previewAction((d,k)->{d.dismiss();select.accept(k,true);});
+            picker.setNeutralButton("Quản lý model",(d,i)->piperModels(a)).setNegativeButton("Đóng",null).show();return;
+
         }
         Handler main=new Handler(Looper.getMainLooper());TextToSpeech[] probe={null};boolean[] done={false};
         AlertDialog wait=UiDialogs.alert(a).setMessage("Đang đọc danh sách giọng…").setNegativeButton("Hủy",null).create();
@@ -91,7 +102,13 @@ public final class TtsChoices {
             if(a.isFinishing()||a.isDestroyed())return;
             int at=keys.indexOf(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_VOICE));
             if(keys.size()==1)UiDialogs.alert(a).setTitle("Giọng đọc").setMessage(status==TextToSpeech.SUCCESS?"Engine không công bố giọng Việt/Trung riêng. Chọn model trong ứng dụng TTS.":"Không đọc được danh sách giọng. Kiểm tra engine.").setPositiveButton("Dùng mặc định",(d,i)->{new AndroidPreferenceStore(a).edit().remove(PreferenceStore.TTS_VOICE).apply();changed.run();}).setNegativeButton("Hủy",null).show();
-            else UiDialogs.menu(a).setTitle("Giọng đọc").setSingleChoiceItems(labels.toArray(new String[0]),at,(d,i)->{new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_VOICE,keys.get(i)).apply();changed.run();d.dismiss();}).setNegativeButton("Hủy",null).show();
+            else {
+                java.util.function.BiConsumer<Integer,Boolean> select=(i,listen)->{new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_VOICE,keys.get(i)).apply();changed.run();if(listen&&preview!=null)preview.run();};
+                UiDialogs.Menu picker=UiDialogs.menu(a).setTitle("Giọng đọc").searchable(true).setSingleChoiceItems(labels.toArray(new String[0]),at,(d,i)->{d.dismiss();select.accept(i,false);});
+                if(preview!=null)picker.previewAction((d,i)->{d.dismiss();select.accept(i,true);});
+                picker.setNegativeButton("Hủy",null).show();
+            }
+
         });
         try{probe[0]=pkg.isEmpty()?new TextToSpeech(a.getApplicationContext(),listener):new TextToSpeech(a.getApplicationContext(),listener,pkg);}
         catch(RuntimeException e){release.run();wait.dismiss();Toast.makeText(a,"Không mở được engine",Toast.LENGTH_SHORT).show();}
@@ -131,14 +148,24 @@ public final class TtsChoices {
     public static void log(Activity a){
         TextView t=new TextView(a);t.setText(BridgeLog.snapshot());t.setTextIsSelectable(true);t.setTextSize(12);
         ScrollView s=new ScrollView(a);s.setPadding(16,12,16,0);s.addView(t);
-        AlertDialog dialog=UiDialogs.alert(a).setTitle("Nhật ký BiliDub · lưu trên thiết bị").setView(s).setPositiveButton("Sao chép",(d,i)->{
-            ((android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("BiliDub",BridgeLog.snapshot()));
+        LinearLayout root=new LinearLayout(a);root.setOrientation(LinearLayout.VERTICAL);
+        EditText search=new EditText(a);search.setSingleLine(true);search.setHint("Lọc nhật ký");UiStyle.field(search);root.addView(search);
+        com.google.android.material.materialswitch.MaterialSwitch errors=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));errors.setText("Chỉ lỗi");root.addView(errors);
+        root.addView(s,new LinearLayout.LayoutParams(-1,0,1));
+        java.util.function.Supplier<String> filtered=()->{
+            String all=BridgeLog.snapshot(),q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            if(q.isEmpty()&&!errors.isChecked())return all;
+            StringBuilder out=new StringBuilder();for(String line:all.split("\n")){String lower=line.toLowerCase(java.util.Locale.ROOT);if((q.isEmpty()||lower.contains(q))&&(!errors.isChecked()||lower.contains("lỗi")||lower.contains("error")||lower.contains("exception")||lower.matches(".*http [45][0-9][0-9].*")))out.append(line).append('\n');}return out.toString();
+        };
+        Button share=UiStyle.action(a);share.setText("Chia sẻ nhật ký đang hiển thị");root.addView(share);share.setOnClickListener(v->{Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,filtered.get());a.startActivity(Intent.createChooser(send,"Chia sẻ nhật ký"));});
+        AlertDialog dialog=UiDialogs.form(a).setTitle("Nhật ký BiliDub · lưu trên thiết bị").setView(root).setPositiveButton("Sao chép",(d,i)->{
+            ((android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("BiliDub",filtered.get()));
         }).setNeutralButton("Xóa",(d,i)->BridgeLog.clear()).setNegativeButton("Đóng",null).show();
         if(!dialog.isShowing())return;
         Handler ui=new Handler(Looper.getMainLooper());
         Runnable refresh=new Runnable(){public void run(){
             if(!dialog.isShowing())return;
-            String next=BridgeLog.snapshot();
+            String next=filtered.get();
             if(!t.hasSelection()&&!next.contentEquals(t.getText())){
                 boolean follow=!s.canScrollVertically(1);int oldY=s.getScrollY();
                 t.setText(next);

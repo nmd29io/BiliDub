@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.31 · Build 171
+- Shared thumbnail overlay retains all CC, translation and ASR icons; verified Bilibili no-CC label, high-contrast circular cache progress, exact saved ASR window duration coverage, and recent-shelf durations.
+- Fix Library overflow layout, direct return to Personal, separated Personal and global settings routes with fixed headers and search.
+- Native grouped settings pages, full-window long forms, live caption/mini/theme preview, searchable voice selection and select-and-preview actions, model/account/runtime/storage screens and log filters.
+
 ## 0.13.30 · Build 170
 - Shared inactive tint for title translation and Pinyin, stable speed slot, distinct narration and original-volume icons.
 - Watched and X thumbnail duration in shared video rows, including cached X lists and in-place history updates.

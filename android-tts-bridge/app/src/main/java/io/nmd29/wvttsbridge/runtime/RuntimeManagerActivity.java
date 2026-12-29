@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge.runtime;
 
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+import io.nmd29.wvttsbridge.settings.SettingsUi;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity;
 import io.nmd29.wvttsbridge.shell.MainActivity;
 import io.nmd29.wvttsbridge.playback.PlayerSessionAccess;
@@ -39,20 +40,19 @@ public final class RuntimeManagerActivity extends Activity {
     private void divider(LinearLayout root){View line=new View(this);line.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.setMargins(0,dp(12),0,dp(12));root.addView(line,p);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);UiStyle.window(this);
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(12),dp(16),dp(16));scroll.addView(root);setContentView(scroll);
-        label(root,"Quản lý runtime",24);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(12),dp(16),dp(16));scroll.addView(root);SettingsUi.screen(this,scroll,"Quản lý runtime");
         label(root,"Cài một lần, giữ lại khi cập nhật BiliDub.",14);
         status=label(root,"",14);status.setVisibility(View.GONE);
         progress=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(this));progress.setMax(100);root.addView(progress);
         cancel=button(root,"Hủy tác vụ",()->{if(task!=null){task.cancel();cancel.setEnabled(false);status.setText("Đang hủy…");}},false);
         for(RuntimeModule module:RuntimeModule.values()){
-            divider(root);cards.put(module,new Card(root,module));
-            if(module==RuntimeModule.PIPER)models=button(root,"Quản lý model Piper",()->TtsChoices.piperModels(this),false);
+            LinearLayout card=SettingsUi.card(root);cards.put(module,new Card(card,module));
+            if(module==RuntimeModule.PIPER)models=button(card,"Quản lý model Piper",()->TtsChoices.piperModels(this),false);
         }
-        divider(root);label(root,"Sherpa-ONNX · TTS / ASR / VAD",18);asr=button(root,"Runtime dùng chung và model ASR",()->startActivity(new Intent(this,AsrModelsActivity.class)),false);
+        LinearLayout shared=SettingsUi.card(root);label(shared,"Sherpa-ONNX · TTS / ASR / VAD",18);asr=button(shared,"Runtime dùng chung và model ASR",()->startActivity(new Intent(this,AsrModelsActivity.class)),false);
         continueButton=button(root,"Mở video",this::continueVideo,false);
-        button(root,"Quay lại",this::onBackPressed,false);refresh();
-        if("PIPER".equals(getIntent().getStringExtra("module")))scroll.post(()->scroll.smoothScrollTo(0,cards.get(RuntimeModule.PIPER).heading.getTop()));
+        refresh();
+        if("PIPER".equals(getIntent().getStringExtra("module")))scroll.post(()->scroll.smoothScrollTo(0,((View)cards.get(RuntimeModule.PIPER).heading.getParent().getParent()).getTop()));
     }
     public static Intent piperIntent(Context c){return new Intent(c,RuntimeManagerActivity.class).putExtra("module","PIPER");}
     @Override protected void onResume(){super.onResume();refresh();}

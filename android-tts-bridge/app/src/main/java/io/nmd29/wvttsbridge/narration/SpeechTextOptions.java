@@ -30,7 +30,7 @@ public final class SpeechTextOptions {
             restore.setOnClickListener(v->{omit.setText(TextRuleConfig.merge(omit.getText().toString(),inactive));restored[0]=true;restore.setEnabled(false);});
         }
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
-        AlertDialog dialog=UiDialogs.alert(a).setTitle("Xử lý văn bản").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();
+        AlertDialog dialog=UiDialogs.form(a).setTitle("Xử lý văn bản").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();
         if(!UiDialogs.show(a,dialog))return;dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String r=rules.getText().toString(),o=omit.getText().toString();
             try{SpeechTextRules.create(replace.isChecked(),r,o);}

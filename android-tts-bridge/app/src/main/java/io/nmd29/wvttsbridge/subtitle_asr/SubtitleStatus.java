@@ -37,7 +37,8 @@ public final class SubtitleStatus {
     private static synchronized Record memory(String key){Record r=MEMORY.get(key);if(r!=null&&!r.fresh(System.currentTimeMillis())){MEMORY.remove(key);return null;}if(r!=null&&r.hint!=null&&System.currentTimeMillis()-r.time>URL_TTL){r=new Record(r.bvid,r.aid,r.cid,r.part,r.state,r.time,r.epoch,null);MEMORY.put(key,r);}return r;}
     private static synchronized void remember(String key,Record r){MEMORY.put(key,r);while(MEMORY.size()>512)MEMORY.remove(MEMORY.keySet().iterator().next());}
     public static final int CC=1,MIC=2,TRANSLATED=4,NO_CC=8,RAW_CC=16;
-    public static int progress(int flags){return (flags>>>8)&127;}
+    public static int progress(int flags){return (flags&32)!=0?(flags>>>8)&127:-1;}
+    public static int asrProgress(int flags){return ((flags>>>16)&127)-1;}
     private static final long BADGE_TTL=60_000;
     private static final LinkedHashMap<String,Badge> BADGE_MEMORY=new LinkedHashMap<>(32,.75f,true);
     private static final class Badge {
@@ -47,6 +48,7 @@ public final class SubtitleStatus {
     private static final java.util.concurrent.Executor BADGES=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(96),r->new Thread(r,"subtitle-badges"),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
     public static final class BadgeRef {
         final VideoId id;final String account,cid,aid;final long epoch;public final String key;
+        public boolean bili(){return !id.isX()&&!id.isWeb();}
         BadgeRef(VideoId id,String account,String cid,String aid){this.id=id;this.account=account;this.cid=cid;this.aid=aid;epoch=FeedCache.epoch();key=CueContext.hash("badge-v2",id.route(),account,cid,aid,Long.toString(epoch));}
     }
     private static String account(Context app,VideoId id){return id.isX()?XSessionStore.scope(app):id.isWeb()?"web-public":BiliAccountStore.feedScope(app);}
@@ -95,9 +97,8 @@ public final class SubtitleStatus {
                     for(String lang:new String[]{"zh","vi"})if(disk.hasCueScope(DiskCache.cueScope(settings,CueContext.hash("cue-group-v1",id.key,cid,lang)))){translated|=1;break;}
                 }
                 if((translated&1)!=0&&(result&NO_CC)==0)result|=CC;
-                if(AsrSegmentCache.hasMedia(app,id.route(),ref.account,cid)){
-                    result|=MIC;
-                }
+                AsrSegmentCache.Badge asr=AsrSegmentCache.badge(app,id.route(),ref.account,cid);
+                if(asr.present)result|=MIC|((asr.percent+1)<<16);
                 if(translated!=0)result|=TRANSLATED;
                 // Validated raw cues can survive a missing/expired catalogue record.
                 if(!id.isX()&&!id.isWeb()&&!cid.isEmpty()&&!aid.isEmpty()){
@@ -109,7 +110,7 @@ public final class SubtitleStatus {
                         for(int i=0;i<lines.length;i++){JSONArray cue=cues.getJSONArray(i);starts[i]=cue.getDouble(0);lines[i]=cue.getString(2);}
                         Settings active=Settings.load(app.getFilesDir());String lang=raw.getString("source");
                         int count=disk.cachedCueCount(DiskCache.cueScope(active,CueContext.hash("cue-group-v1",bv,cid,lang)),CueContext.keys(lines,starts));
-                        int percent=lines.length==0?0:count==lines.length?100:Math.min(99,(int)(100L*count/lines.length));result|=percent<<8;
+                        int percent=lines.length==0?0:count==lines.length?100:Math.min(99,(int)(100L*count/lines.length));result|=32|percent<<8;
                     }
                 }
                 success=true;
