@@ -756,3 +756,10 @@ assert 'MeasureSpec.makeMeasureSpec(resolveSize(width,w),MeasureSpec.EXACTLY)' i
 assert 'getPaint().measureText(rate)' in text_button and '"1.75×"' in text_button
 assert 'super.onDraw(c)' not in icons
 print('PASS neutral inactive titles/Pinyin, single glyph and stable rate slot wiring')
+
+assert '((VideoListItem)data).durationLabel()' in videoRows
+assert 'data instanceof WatchEntry&&((WatchEntry)data).duration>0' in videoRows
+assert 'bindTiming((Card)((Row)row).getChildAt(logical%layout.columns),logical,text)' in videoRows
+assert 'card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE)' in videoRows
+assert 'card.watched.setProgress(watched)' in videoRows
+print('PASS watched/X thumbnail duration and in-place history row update wiring')

@@ -107,17 +107,8 @@ public abstract class VideoRows extends BaseAdapter {
                 card.title.setOnClickListener(v->{if(index<size())click.accept(index);});
             }
             bindToggle(index,card.toggle);card.updateTitleInsets();Object data=entry(index);
-            int watched=watchedPercent(index);
-            card.watched.setVisibility(watched>0?View.VISIBLE:View.GONE);card.watched.setProgress(watched);
             card.setBackgroundColor(selected(index)?UiStyle.surface(host):android.graphics.Color.TRANSPARENT);
-            String duration=data instanceof BiliFeed.Item?((BiliFeed.Item)data).duration:data instanceof SeriesInfo.Episode&&((SeriesInfo.Episode)data).seconds>0?BiliFeed.clock(((SeriesInfo.Episode)data).seconds):"";
-            boolean badge=!duration.isEmpty()&&hasCoverSlot(index);
-            card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE);
-            card.durationBadge.setText(duration);
-            String metadata=detail(index);
-            if(badge&&metadata.endsWith(" · "+duration))metadata=metadata.substring(0,metadata.length()-duration.length()-3);
-            else if(badge&&metadata.equals(duration))metadata="";
-            card.detail.setText(metadata);card.detail.setVisibility(metadata.isEmpty()?View.GONE:View.VISIBLE);card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index),data);
+            bindTiming(card,index,detail(index));card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index),data);
             boolean individual=layout==VideoLayout.GRID&&click!=null;
             card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
             card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);
@@ -135,9 +126,25 @@ public abstract class VideoRows extends BaseAdapter {
         int top=child==null?0:child.getTop();
         layout=next;notifyDataSetChanged();if(size()>0)restore(list,item,top);
     }
+    private void bindTiming(Card card,int index,String metadata){
+        Object data=entry(index);
+        int watched=watchedPercent(index);
+        card.watched.setVisibility(watched>0?View.VISIBLE:View.GONE);card.watched.setProgress(watched);
+        String duration=data instanceof VideoListItem?((VideoListItem)data).durationLabel():
+            data instanceof WatchEntry&&((WatchEntry)data).duration>0?BiliFeed.clock((long)((WatchEntry)data).duration):
+            data instanceof SeriesInfo.Episode&&((SeriesInfo.Episode)data).seconds>0?BiliFeed.clock(((SeriesInfo.Episode)data).seconds):"";
+        boolean badge=!duration.isEmpty()&&hasCoverSlot(index);
+        card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE);card.durationBadge.setText(duration);
+        if(badge){
+            if(metadata.endsWith(" · "+duration))metadata=metadata.substring(0,metadata.length()-duration.length()-3);
+            else if(metadata.equals(duration))metadata="";
+            else if(data instanceof XTimeline.Row)metadata=metadata.replace(" · "+duration+" · "," · ");
+        }
+        card.detail.setText(metadata);card.detail.setVisibility(metadata.isEmpty()?View.GONE:View.VISIBLE);
+    }
     public void updateDetail(StreamList list,int logical,String text){
         View row=list.row(layout.row(logical));
-        if(row instanceof Row&&((Row)row).mode==layout)((Card)((Row)row).getChildAt(logical%layout.columns)).detail.setText(text);
+        if(row instanceof Row&&((Row)row).mode==layout&&logical<size())bindTiming((Card)((Row)row).getChildAt(logical%layout.columns),logical,text);
     }
     public void refreshSubtitleBadges(StreamList list){
         for(int pos=list.first();pos<=list.last();pos++){

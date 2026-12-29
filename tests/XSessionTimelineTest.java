@@ -43,7 +43,7 @@ final class XSessionTimelineTest{
         XTimeline.Page p=XTimeline.parse(home,XTimeline.Mode.FOR_YOU);
         check(p.rows.size()==1&&p.rows.get(0).url.endsWith(id+"/video/1")&&p.cursor.equals("next"),"home dedup and cursor");
         check(p.rows.get(0).cover.equals("https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/test.jpg"),"timeline cover");
-        check(p.rows.get(0).multilingual()&&p.rows.get(0).originalTitle().equals("Example")&&p.rows.get(0).detail().contains("0:03"),"video text distinct from author/duration");
+        check(p.rows.get(0).multilingual()&&p.rows.get(0).originalTitle().equals("Example")&&p.rows.get(0).detail().contains("0:03")&&p.rows.get(0).durationLabel().equals("0:03"),"video text distinct from author/duration");
         check(XTimeline.parse(home,XTimeline.Mode.FOLLOWING).rows.size()==1,"following");
         JSONObject likes=new JSONObject().put("data",new JSONObject().put("user",new JSONObject().put("result",new JSONObject().put("timeline_v2",new JSONObject().put("timeline",home.getJSONObject("data").getJSONObject("home").getJSONObject("home_timeline_urt"))))));
         JSONObject bookmarks=wrap("bookmark_timeline_v2","timeline","",entries);
