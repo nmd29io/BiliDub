@@ -39,7 +39,7 @@ public abstract class VideoRows extends BaseAdapter {
     protected final void titleAction(TextView link,String key,String original,String translated,boolean eligible,boolean loading,Runnable request){
         boolean show=translated!=null&&!original.equals(translated);
         link.setVisibility(show||eligible?View.VISIBLE:View.GONE);
-        if(link instanceof PlayerIconButton){PlayerIconButton icon=(PlayerIconButton)link;icon.busy(loading);icon.crossed(show&&!originals.contains(key));}
+        if(link instanceof PlayerIconButton){PlayerIconButton icon=(PlayerIconButton)link;icon.busy(loading);icon.crossed(!loading&&(!show||originals.contains(key)));icon.setTextColor(loading||show&&!originals.contains(key)?UiStyle.accent(link.getContext()):UiStyle.inactive(link.getContext()));}
         else{link.setText(loading?"":show?(originals.contains(key)?"Dịch":"Gốc"):"Dịch");UiStyle.busy(link,loading,"Đang dịch tiêu đề");}
         if(!loading)link.setContentDescription(show?(originals.contains(key)?"Xem bản dịch":"Xem bản gốc"):"Dịch tiêu đề này");
         link.setEnabled(!loading);link.setOnClickListener(v->{if(show){if(!originals.add(key))originals.remove(key);notifyDataSetChanged();}else if(request!=null){originals.remove(key);request.run();}});
@@ -66,7 +66,7 @@ public abstract class VideoRows extends BaseAdapter {
     public static PlayerIconButton autoTranslate(Activity a,String key,Runnable refresh){
         PlayerIconButton b=new PlayerIconButton(a,PlayerIconButton.TRANSLATE,"Tự dịch tiêu đề");b.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         Runnable state=()->{boolean on=io.nmd29.wvttsbridge.history_storage.TitleRepository.enabled(a,key);
-            b.crossed(!on);b.setTextColor(on?UiStyle.accent(a):UiStyle.secondary(a));b.setContentDescription((on?"Tắt":"Bật")+" tự dịch danh sách · giữ để chỉnh bộ dịch");b.setTooltipText(b.getContentDescription());};
+            b.crossed(!on);b.setTextColor(on?UiStyle.accent(a):UiStyle.inactive(a));b.setContentDescription((on?"Tắt":"Bật")+" tự dịch danh sách · giữ để chỉnh bộ dịch");b.setTooltipText(b.getContentDescription());};
         b.setOnClickListener(v->{io.nmd29.wvttsbridge.history_storage.TitleRepository.setEnabled(a,key,!io.nmd29.wvttsbridge.history_storage.TitleRepository.enabled(a,key));state.run();refresh.run();});
         b.setOnLongClickListener(v->{io.nmd29.wvttsbridge.narration.TtsChoices.quickTranslation(a,()->{state.run();refresh.run();});return true;});
         b.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){AutoCloseable subscription;
@@ -107,17 +107,8 @@ public abstract class VideoRows extends BaseAdapter {
                 card.title.setOnClickListener(v->{if(index<size())click.accept(index);});
             }
             bindToggle(index,card.toggle);card.updateTitleInsets();Object data=entry(index);
-            int watched=watchedPercent(index);
-            card.watched.setVisibility(watched>0?View.VISIBLE:View.GONE);card.watched.setProgress(watched);
             card.setBackgroundColor(selected(index)?UiStyle.surface(host):android.graphics.Color.TRANSPARENT);
-            String duration=data instanceof BiliFeed.Item?((BiliFeed.Item)data).duration:data instanceof SeriesInfo.Episode&&((SeriesInfo.Episode)data).seconds>0?BiliFeed.clock(((SeriesInfo.Episode)data).seconds):"";
-            boolean badge=!duration.isEmpty()&&hasCoverSlot(index);
-            card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE);
-            card.durationBadge.setText(duration);
-            String metadata=detail(index);
-            if(badge&&metadata.endsWith(" · "+duration))metadata=metadata.substring(0,metadata.length()-duration.length()-3);
-            else if(badge&&metadata.equals(duration))metadata="";
-            card.detail.setText(metadata);card.detail.setVisibility(metadata.isEmpty()?View.GONE:View.VISIBLE);card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index),data);
+            bindTiming(card,index,detail(index));card.coverFrame.setVisibility(hasCoverSlot(index)?View.VISIBLE:View.GONE);cover(index,card.image);card.subtitle(subtitleState(index),data);
             boolean individual=layout==VideoLayout.GRID&&click!=null;
             card.setOnClickListener(individual?v->{if(index<size())click.accept(index);}:null);
             card.setOnLongClickListener(individual&&longClick!=null?v->{if(index>=size())return false;longClick.accept(index);return true;}:null);
@@ -135,9 +126,25 @@ public abstract class VideoRows extends BaseAdapter {
         int top=child==null?0:child.getTop();
         layout=next;notifyDataSetChanged();if(size()>0)restore(list,item,top);
     }
+    private void bindTiming(Card card,int index,String metadata){
+        Object data=entry(index);
+        int watched=watchedPercent(index);
+        card.watched.setVisibility(watched>0?View.VISIBLE:View.GONE);card.watched.setProgress(watched);
+        String duration=data instanceof VideoListItem?((VideoListItem)data).durationLabel():
+            data instanceof WatchEntry&&((WatchEntry)data).duration>0?BiliFeed.clock((long)((WatchEntry)data).duration):
+            data instanceof SeriesInfo.Episode&&((SeriesInfo.Episode)data).seconds>0?BiliFeed.clock(((SeriesInfo.Episode)data).seconds):"";
+        boolean badge=!duration.isEmpty()&&hasCoverSlot(index);
+        card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE);card.durationBadge.setText(duration);
+        if(badge){
+            if(metadata.endsWith(" · "+duration))metadata=metadata.substring(0,metadata.length()-duration.length()-3);
+            else if(metadata.equals(duration))metadata="";
+            else if(data instanceof XTimeline.Row)metadata=metadata.replace(" · "+duration+" · "," · ");
+        }
+        card.detail.setText(metadata);card.detail.setVisibility(metadata.isEmpty()?View.GONE:View.VISIBLE);
+    }
     public void updateDetail(StreamList list,int logical,String text){
         View row=list.row(layout.row(logical));
-        if(row instanceof Row&&((Row)row).mode==layout)((Card)((Row)row).getChildAt(logical%layout.columns)).detail.setText(text);
+        if(row instanceof Row&&((Row)row).mode==layout&&logical<size())bindTiming((Card)((Row)row).getChildAt(logical%layout.columns),logical,text);
     }
     public void refreshSubtitleBadges(StreamList list){
         for(int pos=list.first();pos<=list.last();pos++){

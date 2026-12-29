@@ -1,0 +1,29 @@
+package io.nmd29.wvttsbridge.shell;
+
+import org.json.*;
+import java.util.*;
+
+/** Data-only companion to the existing Dynamic UI profile. */
+final class AppearanceProfile {
+    static final String ORIGINAL="original";
+    static final String[] ICONS={"play","pause","translate","captions","volume","fullscreen","collapse","transcript","down","close","settings","search","link","share","text_edit","series","sync","asr","refresh","audio_only","favorite","bookmark","user_add","user_check","up","comments","thumb_up","playback_speed","video_quality","pinyin","tts","pip","previous","next","back","explore","following","history","account","captions_off","asr_off","volume_off","tts_off","translate_off","pinyin_off","audio_only_off"};
+    static final Set<String> IDS=new HashSet<>(Arrays.asList(ICONS));
+    static final Set<String> COLORS=new HashSet<>(Arrays.asList("primary","secondary","tertiary","background","surface","text","muted","outline","inactive","loading","error","onPrimary"));
+    static final String DEFAULT="{\"pack\":\"original\",\"palette\":{},\"overrides\":{},\"text\":{},\"iconDp\":24,\"strokeScale\":1,\"slashDp\":2.5,\"loadingStyle\":\"ring\",\"loadingMs\":1000,\"loadingDp\":1.9,\"fadeMs\":150,\"cornerDp\":16,\"textSp\":13}";
+    final JSONObject json,palette,overrides,text;
+    final String pack,loadingStyle;final int iconDp,loadingMs,fadeMs,cornerDp,textSp;final float strokeScale,slashDp,loadingDp;
+    AppearanceProfile(String raw)throws JSONException{
+        if(raw==null||raw.length()>24000)throw new IllegalArgumentException("Cấu hình quá lớn");
+        JSONObject defaults=new JSONObject(DEFAULT),in=new JSONObject(raw);for(Iterator<String> it=in.keys();it.hasNext();){String k=it.next();if(!defaults.has(k))throw new IllegalArgumentException("Thuộc tính lạ: "+k);defaults.put(k,in.get(k));}
+        json=defaults;pack=id(json.getString("pack"));palette=json.getJSONObject("palette");overrides=json.getJSONObject("overrides");text=json.getJSONObject("text");
+        for(Iterator<String> it=palette.keys();it.hasNext();){String k=it.next();if(!COLORS.contains(k)||!palette.getString(k).matches("#[0-9a-fA-F]{6}"))throw new IllegalArgumentException("Màu không hợp lệ: "+k);}
+        for(Iterator<String> it=overrides.keys();it.hasNext();){String k=it.next();if(!IDS.contains(k))throw new IllegalArgumentException("Icon ID: "+k);id(overrides.getString(k));}
+        for(Iterator<String> it=text.keys();it.hasNext();){String k=it.next();if(!Arrays.asList("playback_speed","video_quality","pinyin").contains(k)||!Arrays.asList("text","icon","both").contains(text.getString(k)))throw new IllegalArgumentException("Kiểu chữ: "+k);}
+        iconDp=(int)range("iconDp",16,32,true);strokeScale=(float)range("strokeScale",.5,2,false);slashDp=(float)range("slashDp",1,4,false);
+        loadingStyle=json.getString("loadingStyle");if(!Arrays.asList("ring","pulse","blink","none").contains(loadingStyle))throw new IllegalArgumentException("loadingStyle");
+        loadingMs=(int)range("loadingMs",400,3000,true);loadingDp=(float)range("loadingDp",1,4,false);fadeMs=(int)range("fadeMs",0,500,true);cornerDp=(int)range("cornerDp",0,32,true);textSp=(int)range("textSp",11,18,true);
+    }
+    static String id(String value){if(!value.matches("[a-z0-9][a-z0-9_-]{0,39}"))throw new IllegalArgumentException("ID không hợp lệ");return value;}
+    private double range(String key,double min,double max,boolean integer)throws JSONException{Object v=json.get(key);if(!(v instanceof Number))throw new IllegalArgumentException(key);double n=((Number)v).doubleValue();if(!Double.isFinite(n)||n<min||n>max||integer&&n!=Math.floor(n))throw new IllegalArgumentException(key);return n;}
+    static AppearanceProfile defaults(){try{return new AppearanceProfile(DEFAULT);}catch(JSONException e){throw new AssertionError(e);}}
+}

@@ -104,6 +104,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         browse.view.setVisibility(android.view.View.VISIBLE);browse.active(resumed);
     }
+    public void appearanceChanged(){UiStyle.window(this);if(player!=null)player.refreshAppearance();if(browse!=null)browse.refreshAppearance();}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);UiAppearance.result(this,request,result,data);}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);receiveShare(intent);}
 
     @Override public void onCreate(Bundle state){

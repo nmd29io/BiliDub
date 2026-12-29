@@ -31,6 +31,12 @@ import java.util.function.Consumer;
 public final class BrowsePanel {
     public static final int EXPLORE=0,FOLLOWING=1,HISTORY=2,SETTINGS=3;
     public final LinearLayout view;
+    private android.graphics.drawable.Drawable navIcon(int index){
+        String[] ids={"explore","following","history","account"};
+        android.graphics.drawable.Drawable icon=UiAppearance.drawable(a,ids[index]);
+        return icon!=null?icon:a.getDrawable(new int[]{io.nmd29.wvttsbridge.R.drawable.browse_explore,io.nmd29.wvttsbridge.R.drawable.browse_following,io.nmd29.wvttsbridge.R.drawable.browse_history,io.nmd29.wvttsbridge.R.drawable.browse_personal}[index]);
+    }
+    public void refreshAppearance(){if(navFrame==null)return;navFrame.setBackgroundColor(UiStyle.surface(a));android.content.res.ColorStateList colors=new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{UiStyle.accent(a),UiStyle.secondary(a)});navFrame.setItemIconTintList(colors);navFrame.setItemTextColor(colors);for(int i=0;i<4;i++){android.view.MenuItem item=navFrame.getMenu().findItem(i+1);if(item!=null)item.setIcon(navIcon(i));}}
     private final FrameLayout content;
     private final BrowseHeader scrollingHeader;
     private final Activity a;
@@ -77,14 +83,14 @@ public final class BrowsePanel {
         navFrame.setBackgroundColor(UiStyle.surface(a));
         navFrame.setItemHorizontalTranslationEnabled(false);
         navFrame.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
-        for(int i=0;i<labels.length;i++)if(i!=HISTORY)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(new int[]{io.nmd29.wvttsbridge.R.drawable.browse_explore,io.nmd29.wvttsbridge.R.drawable.browse_following,io.nmd29.wvttsbridge.R.drawable.browse_history,io.nmd29.wvttsbridge.R.drawable.browse_personal}[i]);
+        for(int i=0;i<labels.length;i++)if(i!=HISTORY)navFrame.getMenu().add(0,i+1,i,labels[i]).setIcon(navIcon(i));
         navFrame.setOnItemReselectedListener(item->{if(!syncingNav)scrollTop();});
         navFrame.setOnItemSelectedListener(item->{if(!syncingNav)select(item.getItemId()-1);return true;});
         view.addView(navFrame,new LinearLayout.LayoutParams(-1,dp(UiStyle.COMPACT_NAV)));
         recent=new RecentShelf(a,open,this::libraryPage);
         LinearLayout personalLibrary=new LinearLayout(a);personalLibrary.setOrientation(LinearLayout.VERTICAL);
-        personalLibrary.addView(button("Thư viện",()->select(HISTORY)),new LinearLayout.LayoutParams(-1,dp(48)));
-        personalLibrary.addView(recent.view);settings.addShelf(personalLibrary);
+        TextView libraryHeading=new TextView(a);libraryHeading.setText("Thư viện  ›");libraryHeading.setTextSize(19);libraryHeading.setTypeface(null,Typeface.BOLD);libraryHeading.setGravity(Gravity.CENTER_VERTICAL);libraryHeading.setOnClickListener(v->select(HISTORY));personalLibrary.addView(libraryHeading,new LinearLayout.LayoutParams(-1,dp(48)));
+        personalLibrary.addView(recent.view);settings.addShelf(personalLibrary);settings.onNavigationChanged(this::searchChrome);refreshAppearance();
         style();
     }
     private void libraryPage(int tab){
@@ -106,7 +112,7 @@ public final class BrowsePanel {
         try{navFrame.setSelectedItemId((page==HISTORY?SETTINGS:page)+1);}finally{syncingNav=false;}
     }
     private boolean searchOpen(){return page==EXPLORE&&!webPlatform&&(xPlatform?xFeed!=null&&xFeed.searching():feed!=null&&feed.searching());}
-    private void searchChrome(){navFrame.setVisibility(searchOpen()?View.GONE:View.VISIBLE);scrollingHeader.searchMode(searchOpen());if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);}
+    private void searchChrome(){navFrame.setVisibility(searchOpen()?View.GONE:View.VISIBLE);scrollingHeader.searchMode(searchOpen()||page==SETTINGS&&settings.settingsOpen());if(!searchOpen())scrollingHeader.allow(page!=SETTINGS);}
     private void scrollTop(){
         if(!searchOpen())scrollingHeader.reveal();
         if(page==EXPLORE){if(webPlatform&&webFeed!=null)webFeed.scrollTop();else if(xPlatform&&xFeed!=null)xFeed.scrollTop();else if(!xPlatform&&feed!=null)feed.scrollTop();}
@@ -157,7 +163,7 @@ public final class BrowsePanel {
                 if(!xPlatform&&history==null)history=new LibraryPanel(a,open,false);
                 LibraryPanel current=library();if(current.view.getParent()!=content){content.removeAllViews();content.addView(current.view,new FrameLayout.LayoutParams(-1,-1));}current.inset(bottomInset+dp(56));current.active(true);
             }
-            else {settings.refresh();recent.show(xPlatform);if(settings.view.getParent()!=content){content.removeAllViews();content.addView(settings.view,new FrameLayout.LayoutParams(-1,-1));}}
+            else {settings.platform(xPlatform,webPlatform);settings.refresh();recent.show(xPlatform);if(settings.view.getParent()!=content){content.removeAllViews();content.addView(settings.view,new FrameLayout.LayoutParams(-1,-1));}}
         }
     }
 

@@ -11,6 +11,7 @@ public interface HistoryMedia {
     boolean isWeb();
     String title();
     double duration();
+    default boolean preview(){return false;}
     String cover();
     String aid();
     String cid();

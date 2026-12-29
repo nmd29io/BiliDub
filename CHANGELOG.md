@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.13.30 · Build 170
+- Shared inactive tint for title translation and Pinyin, stable speed slot, distinct narration and original-volume icons.
+- Watched and X thumbnail duration in shared video rows, including cached X lists and in-place history updates.
+- Account-authorized exclusive Bilibili preview playback with independently validated playable/full timelines, no access bypass or full-history/raw-cache overwrite.
+
+## 0.13.29 · Build 169 (review)
+- Single DURL metadata discrepancy with verified playurl/CID is checked by MPV rather than triggering an identical request; truly incomplete media remains rejected.
+- Persistent sheet content fits the visible viewport while dragging; transcript sync remains reachable and can target the prior cue in silent gaps.
+- Regression fixture for BV1gUCjzoErc and sheet viewport/gap checks.
+
+## 0.13.28 · Build 168 (review)
+- Transcript sync follows visible cue geometry regardless of follow/pause state; text-only action restores the current cue.
+- Multi-DURL ordered segment lengths form the verified full CID timeline, including explicit MPV EDL durations; no timeline-triggered source re-request for segmented responses.
+- Add regression tests for the 6h01m15s fixture and previous UI fixes.
+
+## 0.13.27 · Build 167 (review)
+- Real pack-specific disabled glyphs, official Material Pinyin icon, title translation state without a generated slash.
+- Visual appearance and player layout editors; JSON reserved for import/export.
+- Platform-aware personal page and compact shared settings navigation.
+- Preserve MPV, ASR, TTS, package, signing and existing data.
+
+## 0.13.26 · Build 166 (review)
+- Native transcript header drag, consistent hit areas, Pinyin strike-through and out-of-view sync action.
+- Dynamic UI appearance registry: built-in icon packs, bounded local SVG ZIP imports, palette, presets, per-icon overrides, text modes and loading styles.
+- No playback, recognition, synthesis, runtime or existing data migration changes.
+
 ## 0.13.25 · Build 165
 - Persistent account/CID subtitle metadata, skip repeated confirmed-empty CC queries; manual refresh remains available.
 - Show translation badge only for saved translations; use shared video rows for episodes, publication metadata, progress and current episode.

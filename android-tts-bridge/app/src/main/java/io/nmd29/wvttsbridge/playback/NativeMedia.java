@@ -59,6 +59,11 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     }
     public int originalSubtitleState(){return originalSubtitleState;}
     public volatile double duration;
+    private final boolean exclusive,preview;
+    private final double fullDuration;
+    public boolean exclusive(){return exclusive;}
+    public boolean preview(){return preview;}
+    public double fullDuration(){return preview?fullDuration:duration;}
     public String historyScope(){return historyScope;}
     public SessionTrace historyTrace(){return trace;}
     public String id(){return id;}
@@ -96,6 +101,10 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
     public NativeMedia(String id,String route,JSONObject metadata,JSONObject stream)throws Exception {
         TrackInfo info=new TrackInfo(metadata,route);
         this.id=id;this.route=route;isX="x".equals(metadata.optString("platform"));isWeb="web".equals(metadata.optString("platform"));videoId=isWeb?VideoId.web(metadata.getString("page")):VideoId.fromRoute(route);if(isWeb&&!route.equals(videoId.route()))throw new IllegalArgumentException("Web identity mismatch");webFormat=isWeb?stream.optString("format"):"";if(isWeb&&!java.util.Arrays.asList("file","HLS","DASH").contains(webFormat))throw new IllegalArgumentException("Invalid web format");description=isWeb?TrackInfo.bounded(metadata.optString("description"),1800):TrackInfo.bounded(metadata.optString("description"),16000);title=info.title;displayTitle=title;aid=info.aid;cid=info.cid;bvid=info.bvid;duration=info.duration;hasSubtitles=!"none".equals(info.method);originalSubtitleState=hasSubtitles?1:isX||isWeb?2:0;activeSubtitleTrack=info.track;
+        exclusive=!isX&&!isWeb&&metadata.optBoolean("exclusive");preview=exclusive&&metadata.optBoolean("preview");
+        fullDuration=preview?metadata.getDouble("fullDuration"):duration;
+        if(metadata.optBoolean("preview")!=preview||preview&&(!Double.isFinite(fullDuration)||fullDuration<=duration+3||!Double.isFinite(stream.optDouble("previewDuration",Double.NaN))||Math.abs(stream.getDouble("previewDuration")-duration)>.01))throw new IllegalArgumentException("Invalid preview timeline");
+        if(!preview&&stream.has("previewDuration"))throw new IllegalArgumentException("Unexpected preview timeline");
         cover=isWeb?WebStreamResolver.clean(metadata.optString("cover","")):isX?XMetadata.cover(metadata.optString("cover","")):BiliFeed.cover(metadata.optString("cover",""));
         xAvatar=isX?XMetadata.cover(metadata.optString("xAvatar")):"";authorAvatar=isX?xAvatar:BiliFeed.cover(metadata.optString("ownerAvatar"));xHandle=isX?metadata.optString("xHandle"):"";xText=isX?metadata.optString("xText"):"";
         biliLikes=metadata.optLong("likes",-1);biliReplies=metadata.optLong("replies",-1);
@@ -104,6 +113,7 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
         String mid=metadata.optString("ownerMid");ownerMid=mid.matches("[1-9][0-9]{0,19}")?mid:"";
         portraitVideo=metadata.optBoolean("portraitVideo",false);views=metadata.optLong("views",-1);published=metadata.optLong("published");
         segments=isWeb||isX?java.util.Collections.emptyList():segments(stream);
+        if(!segments.isEmpty()){double total=0;for(Segment part:segments)total+=part.duration;if(!matches(total))throw new IllegalArgumentException("DURL timeline mismatch");}
         video=isWeb?webCdn(stream.getString("video")):isX?xCdn(stream.getString("video")):videoStream(stream);
         webReferrer=isWeb?WebStreamResolver.checkedReferrer(stream.optString("webReferrer","")):"";
         if(isWeb&&!cid.equals(CueContext.hash("web-stream-v1",video)))throw new IllegalArgumentException("Web stream identity mismatch");
@@ -134,7 +144,7 @@ public final class NativeMedia implements PlayerMediaView,HistoryMedia {
         StringBuilder edl=new StringBuilder("edl://");
         for(Segment part:parts){
             if(edl.length()>6)edl.append(';');
-            edl.append('%').append(part.url.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).append('%').append(part.url);
+            edl.append('%').append(part.url.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).append('%').append(part.url).append(",0,").append(java.math.BigDecimal.valueOf(part.duration).stripTrailingZeros().toPlainString());
         }
         return edl.toString();
     }

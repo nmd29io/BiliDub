@@ -144,6 +144,15 @@ final class XTimeline {
             }catch(NumberFormatException ignored){}
             return value;
         }
+        // Existing v1 snapshots preserve the Entry.label() suffix, so old cached
+        // videos gain the badge without a cache migration or network request.
+        public String durationLabel(){
+            if(url.isEmpty()||!handle.isEmpty())return "";
+            int separator=label.lastIndexOf(" · ");
+            if(separator<=label.lastIndexOf('\n')||separator<0)return "";
+            String value=label.substring(separator+3);
+            return value.matches("(?:[0-9]{1,2}:)?[0-9]{1,2}:[0-5][0-9]")?value:"";
+        }
         public String url(){return url;}
         public String cover(){return cover;}
         public String authorKey(){return authorKey;}public String authorName(){return authorName;}public String authorAvatar(){return authorAvatar;}

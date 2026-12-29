@@ -47,6 +47,7 @@ public final class BiliFeed {
         public String key(){return id;}
         public String title(){return title;}
         public String detail(){return metadata(author,views,published,duration); }
+        public String durationLabel(){return duration;}
         public String url(){return "https://www.bilibili.com/video/"+id+"/";}
         public String cover(){return cover;}
         public String authorKey(){return authorMid;}public String authorName(){return author;}public String authorAvatar(){return avatar;}

@@ -65,8 +65,11 @@ if len(sys.argv)>1:
         assert b'onnxruntime' not in helper and b'GNU GENERAL PUBLIC LICENSE' in z.read('assets/espeak-ng-COPYING.txt')
         for n in ['classes.dex','AndroidManifest.xml','resources.arsc','assets/cacert.pem','okhttp3/internal/publicsuffix/publicsuffixes.gz','kotlin/kotlin.kotlin_builtins','META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory']:
             assert n in names,n
-        for f in (app/'src/main/assets').iterdir():
-            assert z.read('assets/'+f.name)==f.read_bytes(),f.name
+        assets=app/'src/main/assets'
+        for f in sorted(assets.rglob('*')):
+            if f.is_file():
+                entry='assets/'+f.relative_to(assets).as_posix()
+                assert z.read(entry)==f.read_bytes(),entry
 print('PASS single player host, independent browse/overlay, serialized MPV owner and Base package contract')
 service=(java/'PlaybackService.java').read_text()
 assert 'new PlaybackSession(' in service and 'new PlaybackSession(' not in overlay
@@ -237,7 +240,7 @@ assert 'bindings.get(img)!=token' in covers and 'bindAttempt(ref,url,key,epoch,t
 assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
 assert 'Spinner audio;' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
 assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
-assert 'rules.setOnClickListener' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
+assert 'sheet.setHeadingAction(page==PlayerContentTabs.TRANSCRIPT?()->runUiAction("textRules"):null)' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
 assert 'setHeadingAction(null)' in overlay and 'behavior.setState(BottomSheetBehavior.STATE_COLLAPSED)' in sheet
 assert 'boolean follow=!s.canScrollVertically(1)' in choices and 'dialog.setOnDismissListener(d->ui.removeCallbacks(refresh))' in choices
 print('PASS review 105 cover fallback/recycle guards, cache UI, interactive gestures, sheet and log follow')
@@ -314,7 +317,7 @@ assert 'fullscreenPanelTouch()' in overlay and 'transcript.setTranslationY(offse
 assert 'lockHold();mode[0]=10' in overlay and 'if(!holdLocked||action==MotionEvent.ACTION_CANCEL)endHold()' in overlay
 assert 'setCustomSelectionActionModeCallback' in overlay and 'markAt(text,a)' in overlay
 assert 'onDestroyActionMode' in popup and 'editMarked' in popup and 'setSelectionActive(true)' in popup
-assert 'PlayerIconButton.FOLLOW' in overlay and 'Switch followBox' not in overlay
+assert 'PlayerIconButton.FOLLOW' not in overlay and 'syncTranscript()' in overlay and 'PlayerUiState.showTranscriptSync(' in overlay and 'Switch followBox' not in overlay
 community=(java/'CommunityPanel.java').read_text()
 assert 'community-comment-v1' in community and 'translationAllowed.getAsBoolean()' in community
 assert 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay and 'source.comments(new JSONArray().put(row.message))' in community
@@ -337,7 +340,7 @@ assert 'sheetMode=SheetMode.PAGE' in overlay and 'page==PlayerContentTabs.TRANSC
 assert 'openDynamicPage(PlayerContentTabs.TRANSCRIPT)' in overlay
 assert 'contentPage==PlayerContentTabs.TRANSCRIPT' in overlay and 'seriesActive=page==PlayerContentTabs.SERIES' in overlay
 assert 'if(!transcriptActive()||linesAdapter==null' in overlay and 'if(!transcriptActive()||!query.equals(transcriptQuery())' in overlay
-assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in overlay and 'hideTranscriptInput()' in overlay
+assert 'PlayerIconButton.TEXT_EDIT,"Xử lý văn bản"' in sheet and 'setHeadingAction(page==PlayerContentTabs.TRANSCRIPT?' in overlay and 'hideTranscriptInput()' in overlay
 print('PASS retained transcript sheet, active-only work, preserved controls and one fullscreen handle')
 
 # 113: rail is a sibling at the video/tab boundary, not a translated/clipped child.
@@ -394,7 +397,7 @@ svc=(java/'SubtitlePipeline.java').read_text()
 assert bili.index('early.accept(subtitleIdentity("/bangumi/') < bili.index('JSONObject media=playComplete(fetch,"player/web/playurl')
 # Check the UGC method in isolation, including both early and confirmed-retry handoffs.
 ugc=bili.split('public static JSONObject resolveVideoMedia(Video v,Fetcher fetch,Consumer<String> progress,int qn,Consumer<JSONObject> early)',1)[1].split('private static String exactVideoPath',1)[0]
-assert ugc.index('String route="/video/"') < ugc.index('early.accept(subtitleIdentity(route,meta))') < ugc.index('JSONObject media=playComplete(fetch,"player/wbi/playurl')
+assert ugc.index('String route="/video/"') < ugc.index('if(!exclusive)early.accept(subtitleIdentity(route,meta))') < ugc.index('JSONObject media=playComplete(fetch,path')
 assert ugc.index('JSONObject media=playRecovery(fetch,') < ugc.index('early.accept(subtitleIdentity(route,confirmed))') < ugc.index('return mediaPayload(route,confirmed,media)')
 assert 'next.equals(identityKey)' in prefetch and prefetch.index('task.cancel(true)') < prefetch.index('identityKey=next') < prefetch.index('source=request')
 assert 'session().wbiKey()' in bili and 'prefetch::start' in resolution
@@ -461,7 +464,7 @@ print('PASS X shared settings routing and ASR non-speech cue gate')
 # Compact settings index reuses existing pages and preferences; back is local to Settings.
 for name in ('Tài khoản và nền tảng','Trình phát','Dịch thuật','Giọng đọc','Nhận dạng âm thanh (ASR)','Phụ đề','Dữ liệu và bộ nhớ','Chẩn đoán'):
     assert name in general,name
-assert len(re.findall(r'\bgroup\("',general))==7
+assert len(re.findall(r'\bgroup\("',general))==8
 assert 'category("Nhận dạng âm thanh (ASR)"' in general
 assert 'row("Buffer thích ứng"' not in general and 'row("Model Piper"' not in general
 assert 'PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE' in general
@@ -713,3 +716,60 @@ assert 'social.compact(avatar,share,media.likes())' in overlay
 assert 'playback.translatingRange(),playback.rowCount(id)' in session
 assert 'cueCountText(f)' in overlay and 'countText(media.replies())' in overlay
 print('PASS build 160 subtitle source sentinel, manual ASR, compact details and actual counts')
+
+# Build 168: preserve build 166/167 UI contract and complete DURL timeline.
+appearance=(java/'UiAppearance.java').read_text()
+icons=(java/'PlayerIconButton.java').read_text()
+native=(java/'NativeMedia.java').read_text()
+source=(java/'BiliSource.java').read_text()
+assert 'PlayerUiState.showTranscriptSync(' in overlay and '&&!follow&&offset' not in overlay
+assert 'child.getLocalVisibleRect(visibleRect)' in overlay and 'linesList.addOnLayoutChangeListener' in overlay
+assert 'transcriptSync.setText("Đồng bộ với video")' in overlay and 'transcriptSync.setIcon(' not in overlay
+assert 'follow=true;lastActive=-2;' in overlay and 'linesList.smoothScrollToPositionFromTop(offset,y,300)' in overlay
+assert 'if(!selected.segments.isEmpty())return false;' in (java/'PlaybackSession.java').read_text()
+assert 'if(multiDurl(result))throw' in source and 'orderedDurl(durl)' in source
+assert '.append(",0,").append(java.math.BigDecimal.valueOf(part.duration)' in native
+assert 'UiAppearance.drawable(getContext(),key,crossed)' in icons and 'if(crossed){paint.setStyle' not in icons
+assert 'id.equals("pinyin")?"icon":"text"' in appearance
+assert 'Tùy chỉnh icon, chữ và chuyển động' in appearance and 'Tùy chỉnh từng icon / chữ / animation (JSON)' not in appearance
+assert 'settings.platform(xPlatform,webPlatform)' in (java/'BrowsePanel.java').read_text()
+print('PASS build 168 transcript visibility, no segmented re-request, explicit EDL and retained appearance/platform fixes')
+
+# Build 169: single DURL with matching playurl duration is verified by MPV,
+# not rejected on advisory piece length; panel content tracks visible bottom.
+sheet_host=(java/'PlayerSheetHost.java').read_text()
+assert 'onSlide(View view,float offset){updateBodyViewport();}' in sheet_host
+assert 'body.setPadding(0,0,0,inset)' in sheet_host and 'super.onLayout(changed,l,t,r,b);updateBodyViewport();' in sheet_host
+assert 'int offset=syncTranscriptOffset(),first=' in overlay and 'PlayerUiState.cueAtOrBefore(' in overlay
+assert 'metadata đoạn lệch · kiểm tra thời lượng thực tế bằng MPV' in source and 'Math.abs(play-expected)<=3' in source
+assert 'if(selected.audio.isEmpty()&&!media.isWeb&&!media.isX)return false;' in (java/'PlaybackSession.java').read_text()
+print('PASS build 169 actual sheet viewport, gap sync, and deferred single DURL validation')
+
+# Shared inactive tint, one glyph owner and stable speed slot across display modes.
+style=(java/'UiStyle.java').read_text()
+text_button=(java/'AppearanceTextButton.java').read_text()
+assert 'public static int inactive(Context c)' in style and 'UiStyle.inactive(getContext())' in icons
+assert 'titleIcon.crossed(!busy&&(!available||originalTitle))' in overlay
+assert 'off?UiStyle.inactive(getContext()):UiStyle.accent(getContext())' in text_button
+assert 'setIconGravity(ICON_GRAVITY_TEXT_START)' in text_button and 'setIcon(custom)' in text_button
+assert 'MeasureSpec.makeMeasureSpec(resolveSize(width,w),MeasureSpec.EXACTLY)' in text_button
+assert 'getPaint().measureText(rate)' in text_button and '"1.75×"' in text_button
+assert 'super.onDraw(c)' not in icons
+print('PASS neutral inactive titles/Pinyin, single glyph and stable rate slot wiring')
+
+assert '((VideoListItem)data).durationLabel()' in videoRows
+assert 'data instanceof WatchEntry&&((WatchEntry)data).duration>0' in videoRows
+assert 'bindTiming((Card)((Row)row).getChildAt(logical%layout.columns),logical,text)' in videoRows
+assert 'card.durationBadge.setVisibility(badge?View.VISIBLE:View.GONE)' in videoRows
+assert 'card.watched.setProgress(watched)' in videoRows
+print('PASS watched/X thumbnail duration and in-place history row update wiring')
+
+assert 'is_upower_exclusive' in source and 'is_upower_preview' in source and 'is_upower_play' in source
+assert 'if(!full&&!trial)throw new IOException' in source and 'previewLength(result,duration)' in source
+assert 'if(!exclusive)early.accept(subtitleIdentity(route,meta))' in source
+assert 'meta.put("preview",true).put("fullDuration",meta.getDouble("duration")).put("duration",length).put("expected",length)' in source
+assert 'if(media.preview())return false;' in session and '!media.matches(duration)' in session
+assert 'media.preview()||media.videoId()==null' in (java/'HistoryRepository.java').read_text()
+assert '!data.getJSONObject("metadata").optBoolean("preview")' in resolution
+assert 'metadata").optBoolean("preview")' in (java/'SubtitleCache.java').read_text()
+print('PASS exclusive preview uses validated playable timeline and protects full history/cache')

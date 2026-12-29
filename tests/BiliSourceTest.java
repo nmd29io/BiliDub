@@ -20,6 +20,72 @@ class BiliSourceTest {
      .put("quality",32).put("durl",new JSONArray().put(new JSONObject().put("length",Math.round(seconds*1000))
      .put("url","https://test.bilivideo.com/video.mp4"))));
  }
+ static void singleDurlMetadataMismatch()throws Exception{
+   long cid=44328619463L;
+   BiliSource.Video video=new BiliSource.Video("BV1gUCjzoErc",1);
+   int[] plays={0},views={0};
+   JSONObject result=BiliSource.resolveVideoMedia(video,(u,max)->{
+     if(u.encodedPath().endsWith("/view")){
+       views[0]++;
+       return new JSONObject().put("code",0).put("data",new JSONObject().put("bvid","BV1gUCjzoErc").put("aid",123)
+         .put("duration",35056).put("title","Reported DURL case").put("pages",new JSONArray().put(part(1,cid,35056))));
+     }
+     ok(u.encodedPath().endsWith("/playurl"),"no identity refresh for matching CID/playurl");
+     ok(++plays[0]==1&&Long.toString(cid).equals(u.queryParameter("cid")),"one playurl for exact CID");
+     JSONObject response=play(35055.33,cid);
+     response.getJSONObject("data").put("quality",80).getJSONArray("durl").getJSONObject(0).put("length",939990);
+     return response;
+   },x->{},80);
+   JSONObject stream=result.getJSONObject("media");
+   NativeMedia media=new NativeMedia("test",result.getString("route"),result.getJSONObject("metadata"),stream);
+   ok(views[0]==1&&plays[0]==1&&media.duration==35056&&media.segments.isEmpty(),"keep full CID and hand single URL to MPV");
+   ok(media.video.equals("https://test.bilivideo.com/video.mp4"),"single progressive URL, not synthetic EDL");
+   ok(media.matches(35055.33)&&!media.matches(939.99),"MPV still rejects a genuinely incomplete container");
+ }
+ static void segmentedTimeline()throws Exception{
+   BiliSource.Video selected=new BiliSource.Video("BV1hLUhzVEgE",2);
+   JSONArray pages=new JSONArray().put(part(1,456,200)).put(part(2,789,21675));
+   for(int mode=0;mode<5;mode++){
+     final int scenario=mode;int[] plays={0},views={0};
+     JSONArray pieces=new JSONArray();
+     // 13 full pieces plus a short tail: 6h01m15s in total, not 1664.99s.
+     for(int n=14;n>=1;n--){
+       long ms=n==14?30130:1664990;
+       if(scenario==1&&n==14)ms=100;
+       JSONObject item=new JSONObject().put("order",scenario==2&&n==14?13:n).put("length",ms)
+         .put("url","https://test.bilivideo.com/s"+n+".mp4?sig=a,b;c");
+       if(scenario==3&&n==14)item.remove("length");
+       pieces.put(item);
+     }
+     JSONObject body;
+     try{
+       body=BiliSource.resolveVideoMedia(selected,(u,max)->{
+         if(u.encodedPath().endsWith("/view")){views[0]++;return view(pages);}
+         ok(u.encodedPath().endsWith("/playurl"),"segmented response must not fetch pagelist");
+         plays[0]++;ok(plays[0]==1,"segmented response must never request again");
+         JSONObject result=new JSONObject().put("cid",scenario==4?999:789).put("quality",32)
+           .put("timelength",1664990).put("dash",new JSONObject().put("duration",1665)).put("durl",pieces);
+         return new JSONObject().put("code",0).put("data",result);
+       },x->{},32);
+     }catch(java.io.IOException expected){ok(scenario!=0,"valid full segmented timeline: "+expected);ok(plays[0]==1&&views[0]==1,"invalid segments rejected without recovery");continue;}
+     ok(scenario==0,"invalid segments/identity must be rejected");
+     JSONObject stream=body.getJSONObject("media");
+     NativeMedia media=new NativeMedia("test",body.getString("route"),body.getJSONObject("metadata"),stream);
+     ok(media.duration==21675&&media.segments.size()==14,"retain verified full CID and segments");
+     double total=0;StringBuilder edl=new StringBuilder("edl://");
+     for(int i=0;i<media.segments.size();i++){
+       NativeMedia.Segment segment=media.segments.get(i);String url="https://test.bilivideo.com/s"+(i+1)+".mp4?sig=a,b;c";
+       ok(url.equals(segment.url),"explicit segment order and signed URL");
+       total+=segment.duration;if(i>0)edl.append(';');
+       edl.append('%').append(url.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).append('%').append(url).append(",0,").append(i==13?"30.13":"1664.99");
+     }
+     ok(Math.abs(total-21675)<.001&&media.video.equals(edl.toString()),"MPV EDL explicit duration and global timeline");
+     io.nmd29.wvttsbridge.playback.StreamQuality quality=new io.nmd29.wvttsbridge.playback.StreamQuality(stream);
+     ok(quality.video.equals(media.video)&&quality.segments.size()==14,"quality switch preserves EDL");
+     try{BiliSource.playRecovery((u,max)->{throw new AssertionError("segmented MPV mismatch must not request");},"BV1hLUhzVEgE","123","789",32,21675,x->{},quality,false);throw new AssertionError("must refuse retry");}catch(java.io.IOException expected){}
+     ok(views[0]==1&&plays[0]==1,"one initial request");
+   }
+ }
  static void timelineRecovery()throws Exception{
    BiliSource.Video selected=new BiliSource.Video("BV1hLUhzVEgE",2);
    JSONArray initial=new JSONArray().put(part(1,456,200)).put(part(2,789,21675));
@@ -101,8 +167,43 @@ class BiliSourceTest {
    },x->{},32);
    ok(opened.getJSONObject("metadata").getDouble("duration")==1665,"ignore aggregate duration");
  }
+ static void exclusivePreview()throws Exception{
+   BiliSource.Video v=new BiliSource.Video("BV1hLUhzVEgE",1);
+   for(int scenario=0;scenario<9;scenario++){
+     final int mode=scenario;int[] plays={0};java.util.List<JSONObject> early=new java.util.ArrayList<>();
+     try{
+       JSONObject opened=BiliSource.resolveVideoMedia(v,(u,max)->{
+         if(u.encodedPath().endsWith("/view")){
+           JSONObject root=view(new JSONArray().put(part(1,456,600)));
+           root.getJSONObject("data").put("is_upower_exclusive",true).put("is_upower_play",mode==0)
+               .put("is_upower_preview",mode!=2);return root;
+         }
+         ok(++plays[0]==1&&u.encodedPath().endsWith("/playurl")&&"456".equals(u.queryParameter("cid"))&&"123".equals(u.queryParameter("avid")),"one exact authorized playurl");
+         JSONObject response=play(mode==0||mode==3?600:30,mode==5?999:456);
+         JSONObject data=response.getJSONObject("data");
+         if(mode==1||mode==3||mode==4||mode==5||mode==6||mode==7)data.put("is_preview",1);
+         if(mode==4)data.put("is_drm",true);
+         if(mode==6)data.getJSONArray("durl").getJSONObject(0).put("length",20000);
+         if(mode==7){data.remove("timelength");data.getJSONArray("durl").getJSONObject(0).remove("length");}
+         return response;
+       },x->{},32,early::add);
+       ok(mode==0||mode==1||mode==8,"restricted or contradictory preview must fail: "+mode);
+       NativeMedia media=new NativeMedia("fixture",opened.getString("route"),opened.getJSONObject("metadata"),opened.getJSONObject("media"));
+       ok(media.exclusive()&&media.preview()==(mode!=0)&&media.fullDuration()==600,"exclusive access and distinct timelines");
+       ok(media.duration()==(mode==0?600:30)&&media.matches(mode==0?600:30)&&!media.matches(mode==0?30:600),"MPV validates only playable timeline");
+       ok(early.size()==1&&early.get(0).getJSONObject("metadata").getDouble("duration")==media.duration(),"subtitle handoff uses final preview/full duration");
+     }catch(java.io.IOException expected){ok(mode>=2&&mode<=7,"unexpected exclusive failure: "+mode+" "+expected);ok(early.isEmpty(),"no subtitle request for denied source");}
+     ok(plays[0]==(mode==2?0:1),"no access or timeline retry");
+   }
+   JSONObject dash=new JSONObject().put("timelength",30000).put("dash",new JSONObject().put("duration",30));
+   ok(BiliSource.previewLength(dash,600)==30,"consistent DASH preview length");
+   System.out.println("PASS exclusive authorization, explicit/metadata preview, denied, DRM, identity and timeline isolation");
+ }
  public static void main(String[] args)throws Exception{
+   exclusivePreview();
    timelineRecovery();
+   segmentedTimeline();
+   singleDurlMetadataMismatch();
    String base="https://test.bilivideo.com/";
    io.nmd29.wvttsbridge.playback.StreamQuality failed=new io.nmd29.wvttsbridge.playback.StreamQuality(
        new JSONObject().put("video",base+"v").put("audio",base+"a").put("codec","avc1").put("qn",16));

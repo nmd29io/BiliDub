@@ -8,6 +8,7 @@ public interface VideoListItem extends TitleRef {
     String detail();
     String url();
     String cover();
+    default String durationLabel(){return "";}
     default boolean webCover(){return false;}
     default String authorKey(){return "";}
     default String authorName(){return "";}

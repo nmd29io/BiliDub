@@ -116,8 +116,8 @@ final class PlayerUiConfig {
     }
     static PlayerUiConfig defaults(){try{return parse(DEFAULT);}catch(JSONException e){throw new AssertionError(e);}}
     Binding binding(String id){Binding b=buttons.get(id);return b!=null?b:new Binding(defaultClick(id),defaultHold(id),"always");}
-    private static List<String> defaultClick(String id){return Arrays.asList(id);}
-    private static List<String> defaultHold(String id){
+    static List<String> defaultClick(String id){return Arrays.asList(id);}
+    static List<String> defaultHold(String id){
         if(id.equals("captions"))return Arrays.asList("subtitleTracks");
         if(id.equals("ttsMute"))return Arrays.asList("ttsVoice");
         if(id.equals("asrToggle"))return Arrays.asList("asrOptions");

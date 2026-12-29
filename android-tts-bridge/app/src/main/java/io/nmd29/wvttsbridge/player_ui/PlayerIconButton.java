@@ -3,22 +3,26 @@ package io.nmd29.wvttsbridge.player_ui;
 import android.content.Context;
 import android.graphics.*;
 import com.google.android.material.button.MaterialButton;
+import io.nmd29.wvttsbridge.shell.UiAppearance;
+import io.nmd29.wvttsbridge.shell.UiStyle;
 
 /** MaterialButton with native vector assets and app-only cache/progress overlays. */
 public final class PlayerIconButton extends MaterialButton {
-    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19, HEADPHONES=20, HEART=21, BOOKMARK=22, USER_ADD=23, USER_CHECK=24, UP=25, COMMENTS=26, THUMB_UP=27;
+    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19, HEADPHONES=20, HEART=21, BOOKMARK=22, USER_ADD=23, USER_CHECK=24, UP=25, COMMENTS=26, THUMB_UP=27, BACK=28;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private int icon;private boolean crossed,busy,filled;private int progress=-1;
     public void progress(int value){if(progress!=value){progress=value;invalidate();}}
     public void filled(boolean value){if(filled!=value){filled=value;invalidate();}}
     public void busy(boolean value){if(busy!=value){busy=value;invalidate();}}
-    public PlayerIconButton(Context c,int icon,String description){super(io.nmd29.wvttsbridge.shell.UiStyle.material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);setInsetTop(0);setInsetBottom(0);setStrokeWidth(0);setBackgroundColor(android.graphics.Color.TRANSPARENT);this.icon=icon;setAllCaps(false);setText("");setContentDescription(description);setTooltipText(description);}
+    public PlayerIconButton(Context c,int icon,String description){super(io.nmd29.wvttsbridge.shell.UiStyle.material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);setInsetTop(0);setInsetBottom(0);setStrokeWidth(0);setBackgroundColor(android.graphics.Color.TRANSPARENT);this.icon=icon;setAllCaps(false);setText("");setIcon(null);setCompoundDrawablesRelative(null,null,null,null);setContentDescription(description);setTooltipText(description);}
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
     public void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
     private int UiStyleColor(){return io.nmd29.wvttsbridge.shell.UiStyle.accent(getContext());}
-    private void line(Canvas c,float x,float y,float a,float b){c.drawLine(x,y,a,b,paint);}
-    private android.graphics.drawable.Drawable glyph;private int glyphResource;
+    private android.graphics.drawable.Drawable glyph;private int glyphResource,glyphRevision=-1;private String glyphKey="",appearanceId;private boolean glyphOff;
+    public void appearanceId(String id){appearanceId=id;glyphRevision=-1;invalidate();}
+    private String key(){String[] keys={"","play","pause","translate","captions","volume","fullscreen","collapse","transcript","down","close","settings","search","link","share","text_edit","series","sync","asr","refresh","audio_only","favorite","bookmark","user_add","user_check","up","comments","thumb_up","back"};return appearanceId!=null?appearanceId:icon>=0&&icon<keys.length?keys[icon]:"";}
     private int resource(){switch(icon){
+        case BACK: return 0;
         case PLAY: return io.nmd29.wvttsbridge.R.drawable.glyph_play;
         case PAUSE: return io.nmd29.wvttsbridge.R.drawable.glyph_pause;
         case TRANSLATE: return io.nmd29.wvttsbridge.R.drawable.glyph_translate;
@@ -49,7 +53,7 @@ public final class PlayerIconButton extends MaterialButton {
         default:return 0;
     }}
     @Override protected void onDraw(Canvas c){
-        super.onDraw(c);float size=Math.min(Math.min(getWidth(),getHeight())*.58f,24*getResources().getDisplayMetrics().density);
+        float size=Math.min(Math.min(getWidth(),getHeight())*.58f,UiAppearance.iconDp(getContext())*getResources().getDisplayMetrics().density);
         if(size<=0)return;
         c.save();
         if(progress>=0){
@@ -59,17 +63,21 @@ public final class PlayerIconButton extends MaterialButton {
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.4f*unit);paint.setColor(0x66777777);c.drawPath(outline,paint);
             if(progress>0){PathMeasure measure=new PathMeasure(outline,true);Path arc=new Path();measure.getSegment(0,measure.getLength()*Math.min(100,progress)/100f,arc,true);paint.setColor(UiStyleColor());c.drawPath(arc,paint);}
         }
-        if(busy&&!crossed){
-            float ring=Math.min(size*.78f,Math.min(getWidth(),getHeight())/2f-2*getResources().getDisplayMetrics().density),cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(getCurrentTextColor());paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(1f,size*.07f));
-            paint.setAlpha(54);c.drawCircle(cx,cy,ring,paint);paint.setAlpha(255);
-            float angle=(android.os.SystemClock.uptimeMillis()%1000)*.36f;c.drawArc(cx-ring,cy-ring,cx+ring,cy+ring,angle,105,false,paint);
-            if(isShown()&&getWindowVisibility()==VISIBLE&&getAlpha()>0f&&android.animation.ValueAnimator.areAnimatorsEnabled())postInvalidateOnAnimation();
+        String loadingStyle=UiAppearance.loadingStyle(getContext());
+        boolean animate=busy&&!crossed&&isShown()&&getWindowVisibility()==VISIBLE&&getAlpha()>0f&&android.animation.ValueAnimator.areAnimatorsEnabled();
+        float phase=animate?(android.os.SystemClock.uptimeMillis()%UiAppearance.loadingMs(getContext()))/(float)UiAppearance.loadingMs(getContext()):0;
+        int stateColor=crossed?UiStyle.inactive(getContext()):getCurrentTextColor();
+        if(busy&&!crossed&&loadingStyle.equals("ring")){
+            float ring=Math.min(size*.78f,Math.min(getWidth(),getHeight())/2f-2*getResources().getDisplayMetrics().density),cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(UiAppearance.color(getContext(),"loading",stateColor));paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(UiAppearance.loadingDp(getContext())*getResources().getDisplayMetrics().density);
+            paint.setAlpha(54);c.drawCircle(cx,cy,ring,paint);paint.setAlpha(255);float angle=phase*360;c.drawArc(cx-ring,cy-ring,cx+ring,cy+ring,angle,105,false,paint);
         }
+        if(animate&&!loadingStyle.equals("none"))postInvalidateOnAnimation();
+        if(busy&&!crossed&&loadingStyle.equals("pulse")){float scale=.82f+.18f*(float)Math.cos(phase*Math.PI*2);c.scale(scale,scale,getWidth()/2f,getHeight()/2f);}
+        if(busy&&!crossed&&loadingStyle.equals("blink"))stateColor=(stateColor&0xffffff)|((int)(150+105*Math.cos(phase*Math.PI*2))<<24);
         c.translate((getWidth()-size)/2,(getHeight()-size)/2);c.scale(size/24,size/24);
-        paint.setColor(getCurrentTextColor());paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(1.9f);paint.setStyle(Paint.Style.STROKE);
-        int id=resource();if(id!=glyphResource){glyphResource=id;glyph=id==0?null:getContext().getDrawable(id);if(glyph!=null)glyph=glyph.mutate();}
-        if(glyph!=null){glyph.setBounds(0,0,24,24);glyph.setTint(getCurrentTextColor());glyph.draw(c);}
-        if(crossed){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.5f);line(c,3,3,21,21);}
+        paint.setColor(stateColor);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(1.9f);paint.setStyle(Paint.Style.STROKE);
+        int id=resource(),revision=UiAppearance.revision(getContext());String key=key();if(id!=glyphResource||revision!=glyphRevision||!key.equals(glyphKey)||glyphOff!=crossed){glyphResource=id;glyphRevision=revision;glyphKey=key;glyphOff=crossed;glyph=filled?null:UiAppearance.drawable(getContext(),key,crossed);if(glyph==null)glyph=id==0?null:getContext().getDrawable(id);if(glyph!=null)glyph=glyph.mutate();}
+        if(glyph!=null){glyph.setBounds(0,0,24,24);glyph.setTint(stateColor);glyph.draw(c);}
         c.restore();
     }
 }
