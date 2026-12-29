@@ -2,6 +2,7 @@ package io.nmd29.wvttsbridge.narration;
 
 import androidx.appcompat.app.AlertDialog;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
+import io.nmd29.wvttsbridge.shell.UiStyle;
 import io.nmd29.wvttsbridge.settings.AndroidPreferenceStore;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
