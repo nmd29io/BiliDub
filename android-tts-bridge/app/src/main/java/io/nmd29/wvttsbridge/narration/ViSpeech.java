@@ -10,8 +10,9 @@ public final class ViSpeech {
         "https?://\\S+|(?<![\\p{L}\\p{N}_./:])(?:"
         +"(?:[Nn]gày +)?(?:[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2})"
         +"|[0-9]{1,2}(?::[0-9]{2}(?::[0-9]{2})?|h[0-9]{2})"
+        +"|[0-9]{1,3}(?:[.][0-9]{3}){1,3}đ|[0-9]{1,9}đ|[0-9]{1,9}×"
         +"|[0-9]{1,9}(?:[.,][0-9]{1,2})?%|[0-9]{1,9}[.,][0-9]{1,2}|AI|CPU|GPU|USB|Wi-Fi"
-        +")(?![\\p{L}\\p{N}_]|[./:][0-9])");
+        +")(?![\\p{L}\\p{N}_]|[./:][0-9])|(?<!\\S)[@#$%&*()](?!\\S)");
     public static String normalize(String text){
         Matcher m=TOKEN.matcher(text);StringBuffer out=new StringBuffer();
         while(m.find())m.appendReplacement(out,Matcher.quoteReplacement(expand(m.group())));
@@ -19,6 +20,14 @@ public final class ViSpeech {
     }
     private static String expand(String token){
         switch(token){
+            case "@":return "a còng";
+            case "#":return "dấu thăng";
+            case "$":return "đô la";
+            case "%":return "phần trăm";
+            case "&":return "và";
+            case "*":return "dấu sao";
+            case "(":return "mở ngoặc";
+            case ")":return "đóng ngoặc";
             case "AI":return "ây ai";
             case "CPU":return "xi pi diu";
             case "GPU":return "gi pi diu";
@@ -26,6 +35,8 @@ public final class ViSpeech {
             case "Wi-Fi":return "quai phai";
         }
         if(token.startsWith("http"))return token;
+        if(token.endsWith("đ"))return token.substring(0,token.length()-1).replace(".","")+" đồng";
+        if(token.endsWith("×"))return token.substring(0,token.length()-1)+" lần";
         if(token.contains("/")||token.contains("-")){
             boolean iso=token.contains("-");
             String[] p=token.substring(token.lastIndexOf(' ')+1).split("[-/]");

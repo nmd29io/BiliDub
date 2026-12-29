@@ -118,9 +118,13 @@ public final class PiperRuntime {
         
         PiperModels.Model model=PiperModels.selected(context);
         int speaker=TtsChoices.prefs(context).getInt("piperSpeaker",0);
-        return synthesize(model,spoken(model,text),speaker);
+        return synthesize(model,text,speaker);
     }
     public byte[] synthesize(PiperModels.Model model,String text,int speaker)throws Exception{
+        return synthesizePrepared(model,spoken(model,text),speaker);
+    }
+    /** Prepared text must also be the text used by the callers for their audio cache key. */
+    public byte[] synthesizePrepared(PiperModels.Model model,String text,int speaker)throws Exception{
         touch();
         Future<byte[]> task=WORK.submit(()->{touch();try{return run(model,text,speaker);}finally{touch();}});
         try{return task.get();}

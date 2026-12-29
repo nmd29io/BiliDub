@@ -822,6 +822,13 @@ assert 'voicePreview.onState(previewState->home.previewState(' in main and 'if(v
 assert 'host.runVoicePreview(text,this::previewMessage)' in overlay
 assert 'previewPiper(voice,speaker,text):previewAndroid(pkg,voice,text)' in tts_preview
 assert 'String.valueOf(speaker),text)' in tts_preview and 'cacheKey(t,pkg,voice,"vi-VN",text)' in tts_preview
-assert 'synthesize(model,text,speaker)' in tts_preview and 'synthesizeToFile(text,' in tts_preview
+assert 'synthesizePrepared(model,text,speaker)' in tts_preview and 'synthesizeToFile(text,' in tts_preview
 assert 'ticket!=generation' in tts_preview and 'output.hasCue(-1)' in tts_preview and 'state(State.IDLE)' in tts_preview
 print('PASS editable TTS samples, exact-text cache identity and stop/restart lifecycle wiring')
+
+assert tts_preview.index("text=PiperRuntime.spoken(model,text)") < tts_preview.index('CueContext.hash("piper-pcm16-v1"')
+assert "synthesizePrepared(model,spoken(model,text),speaker)" in piper
+synthesis=(java/"SpeechSynthesis.java").read_text()
+assert synthesis.index("text=PiperRuntime.spoken(model,text)") < synthesis.index('CueContext.hash("sherpa-piper-v1"')
+assert "piper.synthesizePrepared(model,text,speaker)" in synthesis
+print("PASS Piper normalization shared by preview, model test and playback; cache uses prepared text")

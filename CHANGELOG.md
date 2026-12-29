@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.33 · Build 173 (review)
+- Apply the same Vietnamese speech normalization to playback, editable TTS preview and model preview, preserving existing cache namespaces and keys for unchanged effective text.
+- Normalize explicit VND amounts, multiplication and standalone sample symbols; extend mixed-language phonemizer regression coverage. English pronunciation quality still requires model/device verification.
+
 ## 0.13.32 · Build 172 (review)
 - Shared settings toolbar and content insets; hide browse AppBar without retaining its scrolling offset; configure full-window Material forms before their first frame.
 - Inline history switch, quick TTS merge presets with compact custom controls, and editable single-row TTS preview with Vietnamese/English/symbol/mixed examples, shared TTS glyph and cancellable preview.

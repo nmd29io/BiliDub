@@ -12,7 +12,10 @@ final class ViSpeechTest {
         check("8h30 và 12:00","8 giờ 30 phút và 12 giờ");
         check("AI: 12,05%","ây ai: 12 phẩy 0 5 phần trăm");
         check("https://x.com/12/02/2025 0.12.69","https://x.com/12/02/2025 0.12.69");
-        check("1.500.000đ","1.500.000đ");
+        check("1.500.000đ","1500000 đồng");
+        check("500đ, 2×, 12:30","500 đồng, 2 lần, 12 giờ 30 phút");
+        check("@ # $ % & * ( ) — 3.14, 100%, 12:30.","a còng dấu thăng đô la phần trăm và dấu sao mở ngoặc đóng ngoặc — 3 phẩy 1 4, 100 phần trăm, 12 giờ 30 phút.");
+        check("mail@example.com #tag 1.2.3 08:61","mail@example.com #tag 1.2.3 08:61");
         check("Hello, Việt Nam!","Hello, Việt Nam!");
         System.out.println("PASS Vietnamese dates, times, decimals, abbreviations, URLs and invalid inputs");
     }

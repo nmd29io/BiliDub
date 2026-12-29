@@ -62,7 +62,7 @@ public final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCl
                 text=PiperRuntime.spoken(model,text);
                 String key=CueContext.hash("sherpa-piper-v1",model.id,String.valueOf(speaker),text);
                 audio=ctx!=null&&ctx.force?null:disk.audio(key);
-                if(audio==null){trace.inc(SessionTrace.Count.TTS_SYNTH);audio=piper.synthesize(model,text,speaker);if(!Thread.currentThread().isInterrupted()&&disk.audio(key,audio))trace.inc(SessionTrace.Count.TTS_WRITE);}
+                if(audio==null){trace.inc(SessionTrace.Count.TTS_SYNTH);audio=piper.synthesizePrepared(model,text,speaker);if(!Thread.currentThread().isInterrupted()&&disk.audio(key,audio))trace.inc(SessionTrace.Count.TTS_WRITE);}
                 else{trace.inc(SessionTrace.Count.TTS_HIT);BridgeLog.add("Cache TTS · Piper");}
             }
             else{if(!ready)engineInit.await(8,TimeUnit.SECONDS);
