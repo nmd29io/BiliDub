@@ -27,6 +27,7 @@ public final class ModelManager {
         if(page==Page.ASR)return AsrModels.entries(c);
         return page==Page.TTS?voices(c):Collections.emptyList();
     }
+    public static void translationModel(java.util.function.Consumer<ModelEntry> result,java.util.function.Consumer<String> error){MlKitModels.status(result,error);}
     private static List<ModelEntry> voices(Context c){
         List<ModelEntry> entries=new ArrayList<>();
         for(PiperModels.Model m:PiperModels.list(c))entries.add(entry(c,m));

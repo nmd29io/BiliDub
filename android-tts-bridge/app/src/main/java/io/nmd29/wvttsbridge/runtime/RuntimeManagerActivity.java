@@ -96,7 +96,8 @@ public final class RuntimeManagerActivity extends Activity {
         if(page==ModelManager.Page.TRANSLATION){
             String name;try{name=Settings.load(getFilesDir()).translationLabel();}catch(Exception e){name="Không đọc được cấu hình";}
             SettingsUi.symbolRow(SettingsUi.card(pageBody),"Bộ dịch hiện tại",name,"translate",()->TtsChoices.translation(this,this::renderPage));
-            label(pageBody,"Chưa có model dịch offline tích hợp.",14);
+            label(pageBody,"Thử nghiệm dịch offline · chưa dùng cho phụ đề và lồng tiếng.",14);
+            renderTranslationModel();
             return;
         }
         if(page==ModelManager.Page.TTS){
@@ -121,6 +122,45 @@ public final class RuntimeManagerActivity extends Activity {
         });
         installed.setOnCheckedChangeListener((v,on)->{installedOnly=on;renderEntries(entries);});
         renderEntries(entries);
+    }
+    private void renderTranslationModel(){
+        LinearLayout section=SettingsUi.column(this);pageBody.addView(section);
+        TextView state=label(section,MlKitModels.busy()?"ML Kit đang có tác vụ…":"Đang kiểm tra model ML Kit…",14);
+        if(MlKitModels.busy()){
+            section.postDelayed(()->{if(!isFinishing()&&!isDestroyed()&&section.getParent()==pageBody){pageBody.removeView(section);renderTranslationModel();}},1000);
+            return;
+        }
+        ModelManager.translationModel(item->runOnUiThread(()->{
+            if(isDestroyed()||isFinishing()||section.getParent()!=pageBody)return;
+            section.removeAllViews();
+            ModelCard.add(section,item,"translate",()->mlKitActions(item));
+        }),error->runOnUiThread(()->{
+            if(!isDestroyed()&&!isFinishing()&&section.getParent()==pageBody)state.setText(error);
+        }));
+    }
+    private void mlKitActions(ModelEntry model){
+        if(MlKitModels.busy()){Toast.makeText(this,"ML Kit đang có tác vụ",Toast.LENGTH_SHORT).show();return;}
+        String[] choices=model.installed?new String[]{"Thử dịch","Xóa model"}:new String[]{"Tải model qua Wi-Fi","Xóa model tải dở"};
+        UiDialogs.menu(this).setTitle(model.title).setItems(choices,(d,i)->{
+            java.lang.ref.WeakReference<RuntimeManagerActivity> owner=new java.lang.ref.WeakReference<>(this);
+            java.util.function.Consumer<String> result=message->{
+                RuntimeManagerActivity activity=owner.get();if(activity==null)return;
+                activity.runOnUiThread(()->{if(activity.isDestroyed()||activity.isFinishing())return;
+                    Toast.makeText(activity,message,Toast.LENGTH_LONG).show();if(activity.page==ModelManager.Page.TRANSLATION)activity.renderPage();
+                });
+            };
+            if(i==0&&!model.installed){
+                UiDialogs.alert(this).setTitle("Tải model Trung và Việt?").setMessage("ML Kit sẽ tải gói ngôn ngữ qua Wi-Fi. Không thay đổi bộ dịch chính.").setPositiveButton("Tải",(x,y)->{MlKitModels.download(result);renderPage();}).setNegativeButton("Hủy",null).show();
+            }else if(i==0){
+                EditText input=new com.google.android.material.textfield.TextInputEditText(UiStyle.material(this));input.setText("你好，谢谢你。");
+                UiDialogs.alert(this).setTitle("Thử dịch với Google Translate").setView(input).setPositiveButton("Dịch",(x,y)->{
+                    MlKitModels.test(input.getText().toString(),answer->runOnUiThread(()->{
+                        if(isFinishing()||isDestroyed())return;
+                        UiDialogs.alert(this).setTitle("Kết quả dịch thử").setMessage(answer).setPositiveButton("Đóng",null).show();
+                    }));
+                }).setNegativeButton("Hủy",null).show();
+            }else UiDialogs.alert(this).setTitle("Xóa model ML Kit?").setMessage("Không ảnh hưởng MPV, Sherpa hay dữ liệu dịch hiện có.").setPositiveButton("Xóa",(x,y)->{MlKitModels.delete(result);renderPage();}).setNegativeButton("Hủy",null).show();
+        }).setNegativeButton("Đóng",null).show();
     }
     private void renderEntries(List<ModelEntry> entries){
         if(listBody==null)return;listBody.removeAllViews();

@@ -116,3 +116,42 @@ imports, validated installation, selection and deletion ownership; the hub
 routes to them by model ID. Runtime paths, native engines, settings and data
 formats are unchanged. Offline translation adapters are a separate later
 stage; the translation tab exposes only the existing provider configuration.
+
+### Offline translation integration checkpoint
+
+The translation tab now has an experimental Google ML Kit Chinese → Vietnamese
+model pair, with explicit Wi-Fi download, removal, install-status query and
+manual translation. It uses the pinned Android SDK dependency
+`com.google.mlkit:translate:17.0.3`. SDK-private model files are not copied into
+the Piper or ASR stores. ML Kit operations run on a dedicated serialized worker;
+the translator is closed after each manual test. The active subtitle/title/
+comment provider and all existing cache identities are unchanged. The
+experimental screen is **not** a selectable playback provider.
+
+Remaining gates before enabling playback:
+- Verify the Android dependency graph, SDK model downloads, offline inference,
+  APK size, RAM and translation latency on Pixel 4a, plus attribution adjacent
+  to every displayed Google translation per the ML Kit and Google Translate
+  branding guidelines.
+- Hachimi2-30-QT: obtain/verify the exact upstream model revision, files,
+  tokenizer, license and actual tensor contract before packaging it.
+- Hirashiba: upstream `chi-vi/hirashiba-mt-tiny-zh-vi-onnx` publishes Marian ONNX
+  encoder/decoder/decoder-with-past, a merged decoder, source/target
+  SentencePiece models, vocabulary and configs (MPL-2.0). Inspect the actual
+  graphs and verify tokenizer parity and decoder generation before choosing
+  the smallest compatible package, not all duplicate decoder exports.
+- The retained Sherpa 2.0.4 ARM64 JNI library does not export `OrtGetApiBase`
+  or ONNX Runtime Java JNI entry points (checked dynamic symbols of the
+  existing 26,528,000-byte library). Do not pretend the Sherpa speech API is
+  a general Marian execution API. A separate, optionally installed translation
+  runtime or a separately validated unified native build is needed. Preserve
+  the existing Sherpa library and model data while prototyping.
+- Keep translation provider/model cache namespaces independent, cancel stale
+  requests without discarding valid raw translations, release idle sessions
+  safely and do not silently fall back to online providers.
+
+References:
+- https://huggingface.co/ngocdang83/Hachimi2-30-QT
+- https://huggingface.co/chi-vi/hirashiba-mt-tiny-zh-vi-onnx
+- https://developers.google.com/ml-kit/language/translation/android
+- https://developers.google.com/ml-kit/language/translation/translation-terms

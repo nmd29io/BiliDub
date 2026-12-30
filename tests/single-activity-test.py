@@ -919,5 +919,10 @@ assert 'putExtra("modelId",id)' in hub
 for detail in ['PiperModelsActivity.java','AsrModelsActivity.java']:
     source=(java/detail).read_text()
     assert 'ModelCard.add(' in source and 'getStringExtra("modelId")' in source
-assert 'Chưa có model dịch offline tích hợp.' in hub
+assert 'Thử nghiệm dịch offline' in hub and 'ModelManager.translationModel' in hub
 print('PASS unified model hub routes, shared inventory, existing mutation gates')
+
+mlkit=(java/'MlKitModels.java').read_text()
+assert 'requireWifi()' in mlkit and 'isModelDownloaded' in mlkit and 'deleteDownloadedModel' in mlkit
+assert 'client.translate(text)' in mlkit and 'finally{client.close();}' in mlkit
+print('PASS ML Kit explicit lifecycle and isolated translation smoke test wiring')
