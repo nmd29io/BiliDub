@@ -5,6 +5,12 @@ on:
     tags: ['v*']
     paths-ignore: ['**/*.md']
   workflow_dispatch:
+    inputs:
+      shared_ort:
+        description: 'Experimental Hachimi2 shared ONNX Runtime pack (ARM64)'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -13,7 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     outputs:
       version: ${{ steps.version.outputs.name }}
       signed: ${{ steps.sign.outputs.signed }}
@@ -114,6 +120,11 @@ jobs:
         run: |
           echo "DEPS=$RUNNER_TEMP/bilidub-deps" >> "$GITHUB_ENV"
           DEPS="$RUNNER_TEMP/bilidub-deps" bash tools/fetch-build-deps.sh
+      - name: Build optional shared ONNX runtime and matching trusted manifest
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/feature/unified-model-manager') || (github.event_name == 'workflow_dispatch' && inputs.shared_ort)
+        run: |
+          bash tools/fetch-shared-ort-inputs.sh "$RUNNER_TEMP/shared-ort"
+          echo "SHARED_ORT_MANIFEST=$RUNNER_TEMP/shared-ort/pack/shared-ort-manifest.json" >> "$GITHUB_ENV"
       - name: Fetch JVM JSON implementation for Bilibili tests
         run: |
           artifact=org/json/json/20240303/json-20240303.jar
@@ -130,10 +141,15 @@ jobs:
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar"
-          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/Settings.java" "$src/narration/ApiModels.java" "$src/narration/Softsub.java" "$src/narration/CueContext.java" "$src/subtitle_asr/TrackInfo.java" "$src/infrastructure/SessionTrace.java" "$src/infrastructure/StvDns.java" "$src/infrastructure/NetworkCleanup.java" "$src/infrastructure/BridgeLog.java" tests/{ApiModelsTest,TranslationContextTest,StvDnsTest,StvFallbackTest,NetworkCleanupTest}.java
-          for name in ApiModelsTest TranslationContextTest StvDnsTest StvFallbackTest NetworkCleanupTest; do
+          javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/Settings.java" "$src/narration/ApiModels.java" "$src/narration/Softsub.java" "$src/narration/CueContext.java" "$src/subtitle_asr/TrackInfo.java" "$src/infrastructure/SessionTrace.java" "$src/infrastructure/StvDns.java" "$src/infrastructure/NetworkCleanup.java" "$src/infrastructure/BridgeLog.java" tests/{ApiModelsTest,TranslationContextTest,StvDnsTest,StvFallbackTest,NetworkCleanupTest,OfflineTranslationTest}.java
+          for name in ApiModelsTest TranslationContextTest StvDnsTest StvFallbackTest NetworkCleanupTest OfflineTranslationTest; do
             java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "$(sed -n 's/^package \(.*\);/\1/p' "tests/$name.java").$name"
           done
+      - name: Test Hachimi2 model-specific Chinese normalization
+        run: |
+          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
+          javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/runtime/HachimiText.java" tests/HachimiTextTest.java
+          java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.runtime.HachimiTextTest
       - name: Test dynamic player UI schema and dispatcher
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
@@ -249,6 +265,17 @@ jobs:
         with:
           name: BiliDub-${{ steps.version.outputs.name }}-APK
           path: dist/BiliDub-${{ steps.version.outputs.name }}-Base.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload experimental shared runtime separately
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/feature/unified-model-manager') || (github.event_name == 'workflow_dispatch' && inputs.shared_ort)
+        uses: actions/upload-artifact@v4
+        with:
+          name: BiliDub-${{ steps.version.outputs.name }}-shared-ort-arm64
+          path: |
+            ${{ runner.temp }}/shared-ort/pack/BiliDub-shared-ort-arm64.zip
+            ${{ runner.temp }}/shared-ort/pack/shared-ort-manifest.json
+            ${{ runner.temp }}/shared-ort/pack/notices
           if-no-files-found: error
           retention-days: 30
       - name: Upload matching source only

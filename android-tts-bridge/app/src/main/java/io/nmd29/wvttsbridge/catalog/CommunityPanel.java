@@ -146,7 +146,7 @@ public final class CommunityPanel {
         final CatalogPort.Comment row=target;final int token=translationGeneration;final long epoch=FeedCache.epoch();final String scoped=scope,profileKey=profile;
         attempted.add(row.id);pendingComment=row.id;translating=true;
         new Thread(()->{String result=null;Softsub source=null;
-            try{Settings config=manual?Settings.manual(a.getFilesDir()):Settings.load(a.getFilesDir());if(!config.translate||!TitleRepository.supported(config,row.message,isX))return;
+            try{Settings config=manual?Settings.manual(a.getFilesDir()):Settings.online(a.getFilesDir(),false);if(!config.translate||!TitleRepository.supported(config,row.message,isX))return;
                 String key=CueContext.hash("community-comment-v1",scoped,profileKey,row.message);result=FeedCache.title(a,key);
                 if(result==null){if(token!=translationGeneration)return;String secret=ApiSecret.read(a,config);source=new Softsub(config,secret);commentSource=source;if(token!=translationGeneration)return;
                     result=source.comments(new JSONArray().put(row.message)).getString(0).trim();if(result.isEmpty()||result.length()>4000)result=null;

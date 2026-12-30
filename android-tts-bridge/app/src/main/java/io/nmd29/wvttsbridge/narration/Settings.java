@@ -13,7 +13,7 @@ public final class Settings {
     final int indexBatch,customBatch;
     public final boolean context;
     public final boolean translate,stvDoh,apiDoh;
-    public final String target;
+    public final String target, offlineModel;
     public final int batch;
 
     public static synchronized Settings load(File dir) throws Exception {
@@ -23,8 +23,10 @@ public final class Settings {
     public static final String[] TARGETS={"vi","en","zh","ja","ko"};
     public static final String[] TARGET_LABELS={"Tiếng Việt","English","中文","日本語","한국어"};
     public String targetLanguage(){return isApi()?target:"vi";}
+    public boolean isOffline(){return !offlineModel.isEmpty();}
+    public static synchronized Settings online(File dir,boolean manual)throws Exception{JSONObject j=read(dir);j.remove("offlineModel");if(manual)j.put("translate",true);return new Settings(j);}
     String targetName(){return new String[]{"Vietnamese","English","Chinese","Japanese","Korean"}[java.util.Arrays.asList(TARGETS).indexOf(targetLanguage())];}
-    public static synchronized Settings manual(File dir)throws Exception{return new Settings(read(dir).put("translate",true));}
+    public static synchronized Settings manual(File dir)throws Exception{return online(dir,true);}
     public static synchronized void setTranslateEnabled(File dir,boolean enabled)throws Exception{JSONObject j=read(dir).put("translate",enabled);new Settings(j);write(dir,j);}
     public static synchronized void setTarget(File dir,String target)throws Exception{JSONObject j=read(dir).put("targetLanguage",target);new Settings(j);write(dir,j);}
     private static JSONObject read(File dir) throws Exception {
@@ -48,6 +50,8 @@ public final class Settings {
         target=j.optString("targetLanguage","vi");if(!java.util.Arrays.asList(TARGETS).contains(target))throw new IllegalArgumentException("Ngôn ngữ đích không hợp lệ");
         stvDoh=j.optBoolean("stvDoh",true);apiDoh=j.optBoolean("apiDoh",true);
         provider=j.optString("provider","index");
+        offlineModel=j.optString("offlineModel","");
+        if(!offlineModel.isEmpty()&&!offlineModel.matches("[a-z0-9-]{1,100}"))throw new IllegalArgumentException("Invalid offline model");
         if(!"index".equals(provider)&&!"stv".equals(provider)&&!"custom".equals(provider))throw new IllegalArgumentException("Invalid translation provider");
         customName=j.optString("customName","API tùy chỉnh").trim();
         customUrl=j.optString("customUrl","").trim();customModel=j.optString("customModel","").trim();
@@ -60,7 +64,7 @@ public final class Settings {
         customBatch=j.optInt("customBatch",8);
         style=j.optString("style","auto");stylePrompt=j.optString("stylePrompt","").trim();glossary=j.optString("glossary","").trim();context=j.optBoolean("context",true);
         if(java.util.Arrays.asList(STYLE_KEYS).indexOf(style)<0||stylePrompt.length()>2000||glossary.length()>2000||"custom".equals(style)&&stylePrompt.isEmpty())throw new IllegalArgumentException("Phong cách dịch không hợp lệ");
-        batch=isApi()?profileBatch(isIndex()):j.getInt("batch");
+        batch=isOffline()?1:isApi()?profileBatch(isIndex()):j.getInt("batch");
         validateProfile(indexName,indexUrl,indexModel,indexBatch);
         if("custom".equals(provider))validateProfile(customName,customUrl,customModel,customBatch);
         prompt=j.getString("prompt").trim();
@@ -71,7 +75,7 @@ public final class Settings {
     static final String[] TRANSLATORS={"Index Translate","Sáng Tác Việt","Tắt dịch","API tùy chỉnh"};
     String[] translators(){String[] names=TRANSLATORS.clone();names[INDEX]=indexName;names[CUSTOM]=customName.isEmpty()?TRANSLATORS[CUSTOM]:customName;return names;}
     boolean isIndex(){return "index".equals(provider);}
-    public boolean isApi(){return isIndex()||"custom".equals(provider);}
+    public boolean isApi(){return !isOffline()&&(isIndex()||"custom".equals(provider));}
     String profileName(boolean preset){return preset?indexName:customName;}
     String profileUrl(boolean preset){return preset?indexUrl:customUrl;}
     String profileModel(boolean preset){return preset?indexModel:customModel;}
@@ -93,9 +97,12 @@ public final class Settings {
         JSONObject j=read(dir);
         if(choice<0||choice>=TRANSLATORS.length)throw new IllegalArgumentException();
         j.put("translate",choice!=OFF);
-        if(choice!=OFF)j.put("provider",choice==STV?"stv":choice==CUSTOM?"custom":"index");
+        if(choice!=OFF){j.remove("offlineModel");j.put("provider",choice==STV?"stv":choice==CUSTOM?"custom":"index");}
         new Settings(j);
         write(dir,j);
+    }
+    public static synchronized void selectOffline(File dir,String id)throws Exception{
+        JSONObject j=read(dir).put("offlineModel",id).put("translate",true);new Settings(j);write(dir,j);
     }
     public static synchronized void setStvDoh(File dir,boolean enabled)throws Exception{JSONObject j=read(dir);j.put("stvDoh",enabled);new Settings(j);write(dir,j);}
     public static synchronized void setApiDoh(File dir,boolean enabled)throws Exception{JSONObject j=read(dir).put("apiDoh",enabled);new Settings(j);write(dir,j);}
@@ -107,10 +114,11 @@ public final class Settings {
     }
     public int selection(){
         if(!translate)return OFF;
+        if(isOffline())return -1;
         if("stv".equals(provider))return STV;
         return isIndex()?INDEX:CUSTOM;
     }
-    public String translationLabel(){return translate&&isApi()?profileName(isIndex())+" · "+apiModel():TRANSLATORS[selection()];}
+    public String translationLabel(){return translate&&isOffline()?("hachimi2-30-qt-int8-v1".equals(offlineModel)?"Hachimi2-30-QT INT8":offlineModel)+" · Offline":translate&&isApi()?profileName(isIndex())+" · "+apiModel():TRANSLATORS[selection()];}
     public boolean same(Settings other){
         return other!=null&&translate==other.translate&&stvDoh==other.stvDoh&&apiDoh==other.apiDoh&&batch==other.batch
             &&cacheProfile().equals(other.cacheProfile());
@@ -129,7 +137,7 @@ public final class Settings {
     }
     static synchronized void configureApi(File dir,boolean preset,String name,String url,String model,int batch)throws Exception{
         String prefix=preset?"index":"custom";
-        JSONObject j=read(dir);j.put(prefix+"Name",name.trim()).put(prefix+"Url",url.trim()).put(prefix+"Model",model.trim()).put(prefix+"Batch",batch).put("provider",prefix).put("translate",true);
+        JSONObject j=read(dir);j.remove("offlineModel");j.put(prefix+"Name",name.trim()).put(prefix+"Url",url.trim()).put(prefix+"Model",model.trim()).put(prefix+"Batch",batch).put("provider",prefix).put("translate",true);
         new Settings(j);write(dir,j);
     }
     static synchronized void configureCustom(File dir,String name,String url,String model,int batch)throws Exception{
@@ -140,6 +148,7 @@ public final class Settings {
     }
     public String cacheProfile(){
         if(!translate)return "untranslated";
+        if(isOffline())return CueContext.hash("offline-translation-v1",offlineModel,"zh","vi","greedy-1");
         if("stv".equals(provider))return CueContext.hash("profile-v2","stv",String.valueOf(batch));
         String normalized=endpoint(apiUrl());
         // Preserve the legacy default Index cache identity, but isolate any edited endpoint.

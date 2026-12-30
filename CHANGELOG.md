@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.38 · Build 178 (experimental review)
+- Add Hachimi2 INT8 Chinese-to-Vietnamese subtitle model registry, independent model downloads and cache profiles.
+- Optional shared Sherpa/ONNX Runtime ARM64 pack uses existing MPV C++ runtime; the APK contains only a trusted runtime manifest. Keep the static Sherpa runtime for rollback.
+- Preserve online title/comment translation, MPV, signing, and user data. Native runtime, device inference and performance remain review gates.
+
 ## 0.13.37 · Build 177 (review)
 - Unify history, shelf and appearance preview with the native video card; shared rounded watch progress, responsive list width and scoped watched status across Bilibili/X feeds.
 - Native pull-to-refresh uses inactive/armed theme colors; release below threshold cancels.

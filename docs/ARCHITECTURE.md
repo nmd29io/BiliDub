@@ -114,5 +114,41 @@ remains the sole existing RAM-management path and is distinct from file-install
 status. Existing Piper and ASR detail activities retain catalog downloads,
 imports, validated installation, selection and deletion ownership; the hub
 routes to them by model ID. Runtime paths, native engines, settings and data
-formats are unchanged. Offline translation adapters are a separate later
-stage; the translation tab exposes only the existing provider configuration.
+formats are unchanged.
+
+### Hachimi2 offline subtitle translation — experimental stage
+
+The runtime/model hub registers Hachimi2-30-QT INT8 (zh → vi) by immutable model ID
+and revision. It downloads graph files, compact vocabulary, SentencePiece models,
+traditional-to-simplified convention, and license independently from the Base.
+Each file is checked against the author's published SHA-256 before atomic install;
+selection filters installed models and compatible runtime packs. Titles/comments
+continue using the saved online provider; subtitle/TTS consumers use the selected
+subtitle provider and a distinct raw translation cache profile. No online fallback
+or source truncation on local failures.
+
+The existing Sherpa 2.0.4 JNI is statically linked to ONNX Runtime, so the native
+adapter requires the optional shared Sherpa AAR and ONNX Runtime 1.28.2 plus
+SentencePiece 0.2.1. The Base does not bundle the weights or another native library.
+The experimental workflow dispatch input `shared_ort=true` builds a separate ARM64
+ZIP and embeds only a generated SHA-256 manifest in the signed Base. Import the
+matching ZIP via Runtime and model → Runtime → ONNX Runtime chung. The loader uses
+the existing MPV C++ runtime, verifies the native pack prior to loading, and selects
+one runtime regime per process. The static Sherpa install is retained for rollback;
+a process restart is required after installing/removing the optional pack. A normal
+build without the manifest cannot offer an unverified runtime.
+
+The first adapter uses the compact 11,696-ID source/target vocabulary, model-specific
+T2S normalization, encoder cross-KV, decoder past-KV and greedy generation (1 cue,
+2 intra-op threads, 1 inter-op, sequential, no spinning, no CPU arena). It limits
+input to 511 pieces + EOS and output to 256 tokens, rejects uncapped/truncated
+results, checks cancellation between token runs, loads lazily, and releases idle
+sessions after 45 s. These are initial tuning choices, not measured Pixel 4a
+results. Model and cache storage remain independent of RAM residency.
+
+Upstream model: https://huggingface.co/ngocdang83/Hachimi2-30-QT/tree/a66b21fc1e132265059f860e461b06882aa9ef35
+(weights and tokenizer CC BY-SA 4.0). Reference graph contract:
+https://huggingface.co/ngocdang83/Hachimi2-30-QT/blob/main/onnx/README.md.
+The native build and its ABI, tokenizer/decoder parity against upstream outputs,
+offline inference, MPV/Piper/ASR/VAD/PiP Android regression, thermal/RAM measurement
+and signed APK verification remain required. Hirashiba is not registered yet.

@@ -42,7 +42,7 @@ final class AsrClassifier implements AutoCloseable {
             }finally{tmp.delete();}
         }
         if(Files.readAllLines(labels.toPath()).size()!=528)throw new IOException("AudioSet labels không đủ");
-        SherpaLoader.prepare(AsrRuntime.file(c));
+        SherpaLoader.prepare(c);
         AudioTaggingConfig cfg=new AudioTaggingConfig();
         cfg.getModel().setCed(file(c).getPath());cfg.getModel().setNumThreads(1);cfg.getModel().setProvider("cpu");
         cfg.setLabels(labels.getPath());cfg.setTopK(527);

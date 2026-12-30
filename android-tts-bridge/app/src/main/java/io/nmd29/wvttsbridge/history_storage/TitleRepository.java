@@ -49,7 +49,7 @@ public final class TitleRepository {
         public void run(Context c,List<? extends TitleRef> rows,Result result){
             final long epoch=FeedCache.epoch(),revision=AppEvents.titleRevision();
             Softsub source=null;String failure="";try{
-                Settings config=manual||!list.isEmpty()?Settings.manual(c.getFilesDir()):Settings.load(c.getFilesDir());
+                Settings config=manual||!list.isEmpty()?Settings.manual(c.getFilesDir()):Settings.online(c.getFilesDir(),false);
                 if(!manual&&!enabled(c,list))return;if(!config.translate)throw new IOException("Bộ dịch đang tắt");
                 int size=Math.max(1,Math.min(6,config.batch));
                 for(int start=0;start<rows.size()&&valid(c,epoch,revision);start+=size){

@@ -3,6 +3,9 @@ package io.nmd29.wvttsbridge.history_storage;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime;
 import io.nmd29.wvttsbridge.narration.CueContext;
 import io.nmd29.wvttsbridge.runtime.MpvRuntime;
+import io.nmd29.wvttsbridge.runtime.TranslationModels;
+import io.nmd29.wvttsbridge.runtime.SharedOrtPack;
+import io.nmd29.wvttsbridge.runtime.RuntimeAccess;
 import io.nmd29.wvttsbridge.runtime.MpvRuntimePack;
 import io.nmd29.wvttsbridge.runtime.PiperConfig;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
@@ -31,7 +34,8 @@ public final class StorageInventory {
     private static boolean runtimeTemp(String name,String base){return name.matches(java.util.regex.Pattern.quote(base)+"\\.(?:stage|old|deleted)-"+UUID);}
     private static boolean temp(File f,File files,File cache){
         String n=f.getName();File parent=f.getParentFile();
-        if(files.equals(parent))return runtimeTemp(n,MpvRuntimePack.ID)||runtimeTemp(n,PiperNativePack.ID)||"piper-espeak-stage".equals(n)||"settings.tmp".equals(n)||"piperhub-vi.json.tmp".equals(n)||"nghitts-vi.json.tmp".equals(n);
+        if(files.equals(parent))return n.matches("shared-ort-[0-9]+")||runtimeTemp(n,MpvRuntimePack.ID)||runtimeTemp(n,PiperNativePack.ID)||"piper-espeak-stage".equals(n)||"settings.tmp".equals(n)||"piperhub-vi.json.tmp".equals(n)||"nghitts-vi.json.tmp".equals(n);
+        if(new File(files,"translation-models").equals(parent))return n.matches("hachimi-[0-9]+")||runtimeTemp(n,MpvRuntimePack.ID);
         if(new File(files,"piper-models").equals(parent)||new File(files,"asr-models").equals(parent))return n.matches("tmp-"+UUID);
         if(new File(files,"asr-runtime-"+AsrRuntime.VERSION).equals(parent))return n.matches("sherpa-[0-9]+\\.(?:aar|so)");
         if(new File(files,AudioCacheMigration.DIRECTORY).equals(parent)||new File(cache,AudioCacheMigration.DIRECTORY).equals(parent))return n.endsWith(".tmp")||n.endsWith(".new");
@@ -40,7 +44,7 @@ public final class StorageInventory {
     }
     private static List<File> candidates(Context c){
         File files=c.getFilesDir(),cache=c.getCacheDir();List<File> out=new ArrayList<>();
-        for(File dir:new File[]{files,cache,new File(files,"asr-models"),new File(files,"piper-models"),new File(files,"asr-runtime-"+AsrRuntime.VERSION),new File(files,AudioCacheMigration.DIRECTORY),new File(cache,AudioCacheMigration.DIRECTORY)}){
+        for(File dir:new File[]{files,cache,new File(files,"asr-models"),new File(files,"piper-models"),TranslationModels.directory(c),new File(files,"asr-runtime-"+AsrRuntime.VERSION),new File(files,AudioCacheMigration.DIRECTORY),new File(cache,AudioCacheMigration.DIRECTORY)}){
             if(Files.isSymbolicLink(dir.toPath()))continue;
             for(File f:children(dir))if(!Files.isSymbolicLink(f.toPath())&&temp(f,files,cache))out.add(f);
         }
@@ -54,13 +58,13 @@ public final class StorageInventory {
         if(runtimeTemp(n,MpvRuntimePack.ID)&&!n.contains(".deleted-"))return MpvRuntimePack.available(MpvRuntime.directory(c));
         if(runtimeTemp(n,PiperNativePack.ID)&&!n.contains(".deleted-"))return PiperNativePack.available(c);
         // A completed stage or model could be recoverable; don't erase it automatically.
-        if(new File(f,".complete").exists()||new File(f,"verified").exists())return false;
+        if(new File(f,".complete").exists()||new File(f,"verified").exists()||new File(f,"verified-v1").exists())return false;
         if("settings.tmp".equals(n)&&!new File(c.getFilesDir(),"settings.json").isFile())return false;
         return true;
     }
     private static void erase(File f){if(Files.isSymbolicLink(f.toPath()))return;for(File x:children(f))erase(x);f.delete();}
     public static synchronized long clean(Context c){
-        if(PlaybackService.playbackInUse())return 0;
+        if(PlaybackService.playbackInUse()||RuntimeAccess.busy())return 0;
         long n=0,now=System.currentTimeMillis();
         for(File f:candidates(c))if(safe(c,f,now)){long before=bytes(f);erase(f);n+=Math.max(0,before-bytes(f));}
         return n;
@@ -78,8 +82,8 @@ public final class StorageInventory {
         public long get(String name){return amounts.getOrDefault(name,0L);}
         public long sum(String... keys){long n=0;for(String key:keys)n+=get(key);return n;}
         public void put(String name,long size){amounts.put(name,Math.max(0,size));}
-        public long models(){return sum("asrModels","piperModels");}
-        public long runtime(){return sum("mpv","piper","sherpa","espeak");}
+        public long models(){return sum("asrModels","piperModels","translationModels");}
+        public long runtime(){return sum("mpv","piper","sherpa","espeak","sharedOrt");}
     }
     public static Snapshot snapshot(Context c){
         File files=c.getFilesDir(),cache=c.getCacheDir(),root=c.getDataDir();
@@ -87,6 +91,7 @@ public final class StorageInventory {
         long total=bytes(root);s.cache=bytes(cache)+bytes(c.getCodeCacheDir());s.data=Math.max(0,total-s.cache);
         s.put("mpv",bytes(MpvRuntime.directory(c)));s.put("piper",bytes(PiperNativePack.directory(c)));
         s.put("sherpa",bytes(new File(files,"asr-runtime-"+AsrRuntime.VERSION)));s.put("espeak",bytes(new File(files,"piper-espeak-0295dce")));
+        s.put("sharedOrt",bytes(SharedOrtPack.directory(c)));s.put("translationModels",bytes(TranslationModels.directory(c)));
         s.put("asrModels",bytes(new File(files,"asr-models")));s.put("piperModels",bytes(new File(files,"piper-models")));
         Map<String,String> seen=new HashMap<>();
         for(PiperModels.Model model:PiperModels.list(c))try{

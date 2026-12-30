@@ -90,13 +90,21 @@ public final class RuntimeManagerActivity extends Activity {
             for(RuntimeModule module:RuntimeModule.values()){
                 LinearLayout card=SettingsUi.card(pageBody);cards.put(module,new Card(card,module));
             }
-            ModelCard.add(pageBody,new ModelEntry("sherpa","Sherpa-ONNX","TTS / ASR / VAD · "+AsrRuntime.VERSION,AsrRuntime.SIZE,AsrRuntime.installed(this),false),"runtime",()->openDetails(AsrModelsActivity.class,"sherpa"));
+            SettingsUi.symbolRow(SettingsUi.card(pageBody),"ONNX Runtime chung",SharedOrtPack.installed(this)?"Đã cài · Sherpa + MT":SharedOrtPack.supported(this)?"Nhập ZIP runtime riêng":"Chưa có gói runtime được xác minh","runtime",this::sharedOptions);
+            ModelCard.add(pageBody,new ModelEntry("sherpa","Sherpa-ONNX","TTS / ASR / VAD · "+AsrRuntime.VERSION,AsrRuntime.SIZE,AsrRuntime.staticInstalled(this),false),"runtime",()->openDetails(AsrModelsActivity.class,"sherpa"));
             return;
         }
         if(page==ModelManager.Page.TRANSLATION){
             String name;try{name=Settings.load(getFilesDir()).translationLabel();}catch(Exception e){name="Không đọc được cấu hình";}
             SettingsUi.symbolRow(SettingsUi.card(pageBody),"Bộ dịch hiện tại",name,"translate",()->TtsChoices.translation(this,this::renderPage));
-            label(pageBody,"Chưa có model dịch offline tích hợp.",14);
+            for(ModelEntry model:TranslationModels.entries(this)){
+                ModelCard.add(pageBody,model,"translate",()->translationOptions(model));
+            }
+            if(!SharedOrtPack.supported(this))label(pageBody,"Bản APK này chưa có manifest runtime chung đã xác minh. Model có thể tải riêng nhưng chưa chạy được.",14);
+            else if(!SharedOrtPack.installed(this))SettingsUi.symbolRow(SettingsUi.card(pageBody),"Cài runtime chung","Sherpa + ONNX Runtime + dịch","runtime",this::importShared);
+            else if(!SharedOrtPack.cppAvailable(this))label(pageBody,"Cần runtime MPV đã cài để dùng chung thư viện C++ hiện có.",14);
+            else if(!TranslationRuntime.ready(this))label(pageBody,"Buộc dừng rồi mở lại app để dùng runtime chung.",14);
+            else label(pageBody,"Model đã cài và tương thích sẽ xuất hiện trong Bộ dịch phụ đề.",14);
             return;
         }
         if(page==ModelManager.Page.TTS){
@@ -121,6 +129,51 @@ public final class RuntimeManagerActivity extends Activity {
         });
         installed.setOnCheckedChangeListener((v,on)->{installedOnly=on;renderEntries(entries);});
         renderEntries(entries);
+    }
+    private void importShared(){
+        if(!SharedOrtPack.supported(this)){Toast.makeText(this,"APK chưa có manifest runtime chung",Toast.LENGTH_LONG).show();return;}
+        if(!safeMutation())return;
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE),93);
+    }
+    private void sharedOptions(){
+        if(!SharedOrtPack.installed(this)){importShared();return;}
+        UiDialogs.menu(this).setTitle("ONNX Runtime chung").setItems(new String[]{"Kiểm tra SHA-256","Xóa runtime chung"},(d,i)->{
+            if(i==0)translationWork("Kiểm tra runtime",j->SharedOrtPack.verify(this));
+            else UiDialogs.alert(this).setTitle("Xóa runtime chung?").setMessage("Giữ nguyên model và runtime Sherpa cũ. Khởi động lại app sau khi xóa.").setPositiveButton("Xóa",(x,y)->translationWork("Xóa runtime",j->{if(Settings.load(getFilesDir()).isOffline())throw new IOException("Chọn bộ dịch online trước khi xóa runtime");SharedOrtPack.remove(this);})).setNegativeButton("Hủy",null).show();
+        }).show();
+    }
+    private void translationOptions(ModelEntry model){
+        if(task!=null)return;
+        if(!model.installed){
+            UiDialogs.alert(this).setTitle("Tải "+model.title+"?").setMessage("Khoảng 40 MB, tải riêng từ Hugging Face. Trung → Việt · CC BY-SA 4.0. Kiểm tra SHA-256 trước khi cài.").setPositiveButton("Tải",(d,i)->translationWork("Tải Hachimi2",j->TranslationModels.download(this,model.id,j,(n,t)->runOnUiThread(()->{
+                if(task==j&&!isDestroyed()){progress.setIndeterminate(false);progress.setProgress((int)Math.min(100,100*n/Math.max(1,t)));}
+            })))).setNegativeButton("Hủy",null).show();return;
+        }
+        List<String> options=new ArrayList<>();
+        if(TranslationModels.ready(this,model.id)){options.add("Dùng cho phụ đề");options.add("Thử dịch");}
+        options.add("Xóa model");
+        UiDialogs.menu(this).setTitle(model.title).setItems(options.toArray(new String[0]),(d,i)->{
+            if("Dùng cho phụ đề".equals(options.get(i))){
+                try{if(!TranslationModels.ready(this,model.id))throw new IOException("Runtime chưa sẵn sàng");Settings.selectOffline(getFilesDir(),model.id);io.nmd29.wvttsbridge.playback.PlaybackService.refreshSettings(this);renderPage();}
+                catch(Exception e){Toast.makeText(this,"Không chọn được model",Toast.LENGTH_SHORT).show();}
+            }else if("Thử dịch".equals(options.get(i))){
+                EditText input=new com.google.android.material.textfield.TextInputEditText(UiStyle.material(this));input.setText("你好，谢谢你。");
+                UiDialogs.alert(this).setTitle("Thử Hachimi2").setView(input).setPositiveButton("Dịch",(x,y)->{
+                    String text=input.getText().toString().trim();
+                    translationWork("Thử dịch",j->{String out=TranslationModels.translate(this,model.id,text,()->!j.canceled);runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())UiDialogs.alert(this).setTitle("Kết quả · "+model.title).setMessage(out).setPositiveButton("Đóng",null).show();});});
+                }).setNegativeButton("Hủy",null).show();
+            }else UiDialogs.alert(this).setTitle("Xóa model?").setMessage("Giữ nguyên cache bản dịch. Chọn bộ dịch online khác trước khi xóa model đang chọn.").setPositiveButton("Xóa",(x,y)->translationWork("Xóa Hachimi2",j->TranslationModels.remove(this,model.id))).setNegativeButton("Hủy",null).show();
+        }).show();
+    }
+    private void translationWork(String title,Work work){
+        if(!safeMutation()||!RuntimeAccess.beginMutation(sessions.currentMedia()!=null))return;
+        PiperCatalog.Job j=new PiperCatalog.Job();task=j;status.setVisibility(View.VISIBLE);status.setText(title+"…");refresh();progress.setIndeterminate(true);
+        new Thread(()->{
+            String result;
+            try{j.check();work.run(j);result="Hoàn tất";}catch(Exception|LinkageError e){result=j.canceled?"Đã hủy":"Lỗi: "+String.valueOf(e.getMessage()).replaceAll("https?://\\S+","[URL]");}
+            finally{RuntimeAccess.endMutation();}
+            final String note=result;runOnUiThread(()->{if(isDestroyed()||isFinishing()||task!=j)return;task=null;status.setText(title+" · "+note);renderPage();refresh();});
+        },"translation-model").start();
     }
     private void renderEntries(List<ModelEntry> entries){
         if(listBody==null)return;listBody.removeAllViews();
@@ -199,7 +252,9 @@ public final class RuntimeManagerActivity extends Activity {
         String raw=getIntent().getStringExtra("raw");if(raw!=null&&task==null&&MpvRuntime.usable(this)){Intent next=new Intent(this,MainActivity.class).putExtra("raw",raw);double at=getIntent().getDoubleExtra("resumeAt",-1);if(at>=0)next.putExtra("resumeAt",at);startActivity(next);overridePendingTransition(0,0);finish();}
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
-        super.onActivityResult(code,result,data);int index=code-20;
+        super.onActivityResult(code,result,data);
+        if(code==93){if(result==RESULT_OK&&data!=null&&data.getData()!=null)translationWork("Nhập runtime chung",j->{try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException("Không đọc được ZIP");SharedOrtPack.install(this,in,j);}});return;}
+        int index=code-20;
         if(index<0||index>=RuntimeModule.values().length||result!=RESULT_OK||data==null||data.getData()==null||!safeMutation())return;
         Card c=cards.get(RuntimeModule.values()[index]);Uri uri=data.getData();
         run(c,"Đang xác minh…",j->{try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Không đọc được ZIP");c.module.install(this,in,j);}},"Đã sẵn sàng",false,true);

@@ -43,9 +43,10 @@ public final class CacheOptions {
             TextView hint=text("Model, runtime và tài khoản được giữ riêng; cache Android có thể tự dọn khi thiếu bộ nhớ.",12,false);hint.setPadding(0,dp(7),0,0);summary.addView(hint);
             groups=column();box.addView(groups);
             LinearLayout runtime=group("runtime","Runtime",false);
-            item(runtime,"mpv","MPV",null,null);item(runtime,"piper","Piper",null,null);item(runtime,"sherpa","Sherpa",null,null);item(runtime,"espeak","eSpeak riêng",null,null);
+            item(runtime,"mpv","MPV",null,null);item(runtime,"piper","Piper",null,null);item(runtime,"sherpa","Sherpa",null,null);item(runtime,"espeak","eSpeak riêng",null,null);item(runtime,"sharedOrt","ONNX Runtime chung",null,null);
             action(runtime,"Quản lý runtime",()->a.startActivity(new Intent(a,RuntimeManagerActivity.class)));
             LinearLayout models=group("models","Model offline",false);
+            item(models,"translationModels","Dịch offline","Quản lý",()->a.startActivity(ModelManager.intent(a,ModelManager.Page.TRANSLATION)));
             item(models,"asrModels","ASR", "Quản lý",()->a.startActivity(ModelManager.intent(a,ModelManager.Page.ASR)));
             item(models,"piperModels","Giọng Piper","Quản lý",()->TtsChoices.piperModels(a));
             item(models,"duplicates","Trùng hash/config",null,null);

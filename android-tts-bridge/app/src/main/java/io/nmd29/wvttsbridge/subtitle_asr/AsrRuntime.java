@@ -14,7 +14,8 @@ public final class AsrRuntime {
     public static final String SHA="98d8000a40d5593fe0d1d9f513d6ef383c10a912a000a2158fd0869058d981bd";
     public static final long AAR_SIZE=42076452, SIZE=26528000;
     public static File file(Context c){return new File(c.getFilesDir(),"asr-runtime-"+VERSION+"/libsherpa-onnx-jni.so");}
-    public static boolean installed(Context c){return file(c).isFile()&&file(c).length()==SIZE;}
+    public static boolean staticInstalled(Context c){return file(c).isFile()&&file(c).length()==SIZE;}
+    public static boolean installed(Context c){return staticInstalled(c)||io.nmd29.wvttsbridge.runtime.TranslationRuntime.ready(c);}
     public static void install(Context c,PiperCatalog.Job job,PiperCatalog.Progress progress)throws Exception{
         File dst=file(c),dir=dst.getParentFile();if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Không tạo được runtime ASR");
         if(dir.getUsableSpace()<AAR_SIZE+SIZE+8*1024*1024)throw new IOException("Không đủ bộ nhớ trống");

@@ -552,7 +552,7 @@ vad_job=(java/'AsrJob.java').read_text();vad_runtime=(java/'AsrVad.java').read_t
 assert 'vad.select(samples)' in vad_job and 'quiet?java.util.Collections.emptyList()' in vad_job and 'filter.reject(pcm)' in vad_job
 assert vad_job.index('filter.reject(pcm)') < vad_job.index('engine.recognize(pcm)')
 assert 'AsrSegmentCache.scope(app,media,config,false,filter!=null)' in vad_job and 'return vad?CueContext.hash(base,AsrVad.PROFILE):base;' in vad_cache
-assert 'SherpaLoader.prepare(AsrRuntime.file(c))' in vad_runtime and 'config.setNumThreads(1)' in vad_runtime
+assert 'SherpaLoader.prepare(c)' in vad_runtime and 'config.setNumThreads(1)' in vad_runtime
 assert 'vad.reset()' in vad_runtime and 'vad.flush()' in vad_runtime and 'SHA.equals(PiperModels.sha(model))' in vad_runtime
 assert '"OnlineStream", "Vad", "OfflineTts"' in (root/'tools/prepare-sherpa.py').read_text()
 print('PASS VAD before ASR inference, fallback, separate ASR cache and pinned Sherpa loader')
@@ -561,7 +561,7 @@ memory=(java/'ModelMemory.java').read_text();resident=(java/'ResidentModel.java'
 assert 'ModelMemory.startup(getApplicationContext())' in (java/'MainActivity.java').read_text()
 assert not (root/'android-tts-bridge/app/src/main/java/dev/ihorshevchuk/piper/engine/PiperEngine.java').exists()
 assert 'files.publish(probe.getSamples()' in piper and 'PiperRuntime.migrateInstalled(c)' in memory
-assert 'SherpaLoader.prepare(AsrRuntime.file(context))' in piper and 'new OfflineTts(null,cfg)' in piper and 'PiperEngine' not in piper
+assert 'SherpaLoader.prepare(context)' in piper and 'new OfflineTts(null,cfg)' in piper and 'PiperEngine' not in piper
 assert 'PiperRuntime.afterWork' in memory and 'AsrJob.preload' in memory
 assert 'RuntimeAccess.beginMutation(PlaybackService.playbackInUse())' in memory
 assert 'ResidentModel<AsrRecognizer>' in vad_job and 'ResidentModel<AsrVad>' in vad_job
@@ -919,5 +919,21 @@ assert 'putExtra("modelId",id)' in hub
 for detail in ['PiperModelsActivity.java','AsrModelsActivity.java']:
     source=(java/detail).read_text()
     assert 'ModelCard.add(' in source and 'getStringExtra("modelId")' in source
-assert 'Chưa có model dịch offline tích hợp.' in hub
+assert 'TranslationModels.entries(this)' in hub and 'SharedOrtPack.supported(this)' in hub
 print('PASS unified model hub routes, shared inventory, existing mutation gates')
+
+mt_registry=(java/'TranslationModels.java').read_text()
+mt_runtime=(java/'TranslationRuntime.java').read_text()
+mt_pack=(java/'SharedOrtPack.java').read_text()
+mt_loader=(java/'SherpaLoader.java').read_text()
+assert 'REGISTRY' in mt_registry and 'if(ready(c,entry.id))result.add(entry)' in mt_registry
+assert 'PiperModels.sha(out)' in mt_registry and 'ATOMIC_MOVE' in mt_registry
+assert 'shared-ort-manifest.json' in mt_pack and 'PiperModels.sha' in mt_pack
+assert 'sharedFailed=true' in mt_loader and 'shared||!loaded' in mt_loader
+assert 'nativeInfer(handle,input,active)' in mt_runtime and '45,TimeUnit.SECONDS' in mt_runtime
+assert 'TranslationModels.selectable(a)' in (java/'TtsChoices.java').read_text()
+assert 'offline.translate(settings.offlineModel,line,active)' in (java/'Softsub.java').read_text()
+bridge=(root/'tools/offline-mt/bridge.cpp').read_text()
+assert 'SetIntraOpNumThreads(2)' in bridge and 'ORT_SEQUENTIAL' in bridge and 'allow_spinning' in bridge
+assert 'past_kv' in bridge and 'cross_kv' in bridge and 'current();' in bridge
+print('PASS optional shared ONNX runtime, verified model registry and serialized Hachimi2 subtitle adapter')

@@ -38,7 +38,7 @@ public final class CueTranslation implements AutoCloseable {
     public void close(){Softsub s=active;if(s!=null)s.stop();}
     private Softsub translator(Settings config){
         String key="";if(config.isApi())try{key=ApiSecret.read(app,config);}catch(Exception e){BridgeLog.add("API key không đọc được · nhập lại trong Bộ dịch");}
-        return new Softsub(config,key);
+        return new Softsub(config,key,(id,text,current)->io.nmd29.wvttsbridge.runtime.TranslationModels.translate(app,id,text,current));
     }
     private String translateCue(Softsub translator,String language,JSONArray items,CueContext ctx)throws Exception{
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();

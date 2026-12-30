@@ -35,6 +35,11 @@ PYJS
 runtime="$APP/build/runtime"
 rm -rf "$runtime"
 mkdir -p "$runtime/libs" "$runtime/assets" "$runtime/jni/arm64-v8a"
+# Optional trusted manifest from separately verified shared-runtime build. No MT weights or native
+# runtime are packaged here. Without a manifest, the registry correctly remains unavailable.
+if [[ -n "${SHARED_ORT_MANIFEST:-}" ]]; then
+  cp "$SHARED_ORT_MANIFEST" "$runtime/assets/shared-ort-manifest.json"
+fi
 cp "$BUILD"/{jsoup-android,mpv-slim,sherpa}.jar "$DEPS"/{okhttp,okio}.jar "$runtime/libs/"
 if [[ "${COMPILE_ONLY:-0}" == 1 ]]; then
   gradle -p "$ROOT/android-tts-bridge" --build-cache :app:compileReleaseJavaWithJavac :app:testDebugUnitTest --tests '*.Media3Test'

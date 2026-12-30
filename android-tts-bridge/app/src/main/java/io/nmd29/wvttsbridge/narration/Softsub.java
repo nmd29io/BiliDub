@@ -66,11 +66,15 @@ public final class Softsub {
     }
     public final Settings settings;
     private final String apiKey;
+    @FunctionalInterface public interface OfflineBackend {String translate(String id,String text,java.util.function.BooleanSupplier active)throws Exception;}
+    private OfflineBackend offline;
+    public Softsub(Settings settings,String key,OfflineBackend backend){this(settings,key);offline=backend;}
     public Softsub(Settings settings){this(settings,makeClient(settings),"");}
     public Softsub(Settings settings,String key){this(settings,makeClient(settings),key);}
     private static OkHttpClient makeClient(Settings settings){
         OkHttpClient.Builder b=new OkHttpClient.Builder().callTimeout(settings.isApi()&&(!settings.isIndex()||!Settings.endpoint(Settings.INDEX_URL).equals(Settings.endpoint(settings.apiUrl())))?25:15,TimeUnit.SECONDS)
           .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure("stv".equals(settings.provider));
+        if(settings.isOffline())return b.build();
         if("stv".equals(settings.provider)&&settings.stvDoh)b.dns(new StvDns());
         else if(settings.isApi()&&settings.apiDoh)b.dns(new StvDns(HttpUrl.parse(Settings.endpoint(settings.apiUrl())).host()));
         return b.build();
@@ -178,6 +182,25 @@ public final class Softsub {
     private JSONArray batchInternal(JSONArray input,CueContext ctx,boolean force,boolean titleMode,boolean commentMode,String language)throws Exception{
         if(input.length()<1||input.length()>(settings.isApi()?32:8))throw new IllegalArgumentException("Invalid cue count");
         if(!settings.translate)return input;
+        if(settings.isOffline()){
+            if(titleMode||commentMode)throw new IOException("Offline model chỉ dành cho phụ đề");
+            if(!settings.translates(language))return input;
+            if(offline==null)throw new IOException("Runtime dịch offline chưa sẵn sàng");
+            final int token=generation.get();
+            java.util.function.BooleanSupplier active=()->generation.get()==token&&!Thread.currentThread().isInterrupted();
+            synchronized(callLock){if(stopped)throw new IOException("Cancelled");}
+            JSONArray result=new JSONArray();
+            for(int i=0;i<input.length();i++){
+                String line=input.getString(i).trim();
+                if(line.isEmpty()||line.length()>4000)throw new IOException("Invalid cue");
+                if(!active.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
+                String translated=offline.translate(settings.offlineModel,line,active);
+                if(!active.getAsBoolean())throw new java.io.InterruptedIOException("Cancelled");
+                if(translated.trim().isEmpty())throw new IOException("Model trả bản dịch rỗng");
+                result.put(translated);
+            }
+            return result;
+        }
         StringBuilder buf=new StringBuilder();
         for(int i=0;i<input.length();i++){
             String line=input.getString(i).replaceAll("\\s+"," ").trim();

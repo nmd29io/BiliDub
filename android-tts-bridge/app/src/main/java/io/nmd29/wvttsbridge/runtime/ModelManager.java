@@ -25,6 +25,7 @@ public final class ModelManager {
     }
     public static List<ModelEntry> entries(Context c,Page page)throws Exception{
         if(page==Page.ASR)return AsrModels.entries(c);
+        if(page==Page.TRANSLATION)return TranslationModels.entries(c);
         return page==Page.TTS?voices(c):Collections.emptyList();
     }
     private static List<ModelEntry> voices(Context c){

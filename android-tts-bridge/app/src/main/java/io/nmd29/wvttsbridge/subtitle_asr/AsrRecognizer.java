@@ -23,7 +23,7 @@ interface AsrRecognizer extends AutoCloseable {
         AsrModels.Pack pack=null;for(AsrModels.Pack p:AsrModels.list(c))if(p.id.equals(cfg.model)){pack=p;break;}
         if(pack==null||!AsrModels.installed(AsrModels.root(c),pack))throw new IOException("Chưa cài model ASR");
         if(!AsrConfig.compatible(pack,cfg.language))throw new IOException("Model không hỗ trợ ngôn ngữ đã chọn");
-        SherpaLoader.prepare(AsrRuntime.file(c));
+        SherpaLoader.prepare(c);
         return new Local(pack,new File(AsrModels.root(c),pack.id),cfg.language);
     }
     final class Local implements AsrRecognizer {

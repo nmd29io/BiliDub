@@ -177,7 +177,7 @@ public final class PiperRuntime {
         if(!AsrRuntime.installed(context))throw new IOException("Cài runtime Sherpa dùng chung TTS và ASR");
         if(engine!=null&&loaded.equals(model.id))return;
         release("đổi model");
-        SherpaLoader.prepare(AsrRuntime.file(context));
+        SherpaLoader.prepare(context);
         String voice=model.info.phonemeVoice;
         if(!voice.isEmpty()){
             File data=stageEspeak(context);

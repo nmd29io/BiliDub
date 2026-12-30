@@ -32,10 +32,14 @@ public final class ModelMemory {
         AsrJob.preload(app,()->asrGeneration.get()==ag,()->vadGeneration.get()==vg);
     }
     /** Close models only while idle; opening another video cannot overtake release. */
-    public static boolean unload(boolean piper,boolean asr,boolean vad,Runnable complete){
+    public static boolean unload(boolean piper,boolean asr,boolean vad,Runnable complete){return unload(piper,asr,vad,false,complete);}
+    private static boolean unload(boolean piper,boolean asr,boolean vad,boolean mt,Runnable complete){
         if(!RuntimeAccess.beginMutation(PlaybackService.playbackInUse()))return false;
         if(asr)asrGeneration.incrementAndGet();if(vad)vadGeneration.incrementAndGet();
-        Runnable finish=()->{RuntimeAccess.endMutation();MAIN.post(complete);};
+        Runnable finish=()->{
+            if(mt)new Thread(()->{try{TranslationRuntime.unload();}finally{RuntimeAccess.endMutation();MAIN.post(complete);}},"mt-unload").start();
+            else{RuntimeAccess.endMutation();MAIN.post(complete);}
+        };
         Runnable next=()->{if(asr||vad)AsrJob.unload(asr,vad,finish);else finish.run();};
         if(piper)PiperRuntime.unloadSelected(next);else next.run();
         return true;
@@ -58,7 +62,7 @@ public final class ModelMemory {
         }));
         return true;
     }
-    public static void trimIdle(){if(!PlaybackService.playbackInUse()){asrGeneration.incrementAndGet();vadGeneration.incrementAndGet();AsrJob.trimIdle();}}
+    public static void trimIdle(){if(!PlaybackService.playbackInUse()){new Thread(TranslationRuntime::unload,"mt-trim").start();asrGeneration.incrementAndGet();vadGeneration.incrementAndGet();AsrJob.trimIdle();}}
     public static void show(Activity a){
         LinearLayout box=new LinearLayout(a);box.setOrientation(LinearLayout.VERTICAL);int p=Math.round(20*a.getResources().getDisplayMetrics().density);box.setPadding(p,p/2,p,p/2);
         TextView status=new TextView(a);box.addView(status);
@@ -68,21 +72,25 @@ public final class ModelMemory {
         Button piper=button(a,box,"Giải phóng Piper",()->release(a,true,false,false,message));
         Button asr=button(a,box,"Giải phóng ASR",()->release(a,false,true,false,message));
         Button vad=button(a,box,"Giải phóng VAD",()->release(a,false,false,true,message));
-        Button all=button(a,box,"Giải phóng tất cả",()->release(a,true,true,true,message));
+        Button mt=button(a,box,"Giải phóng dịch offline",()->release(a,false,false,false,true,message));
+        Button all=button(a,box,"Giải phóng tất cả",()->release(a,true,true,true,true,message));
         AlertDialog dialog=UiDialogs.alert(a).setTitle("Model trong RAM").setView(box).setNegativeButton("Đóng",null).create();
         if(!UiDialogs.show(a,dialog))return;
         Runnable poll=new Runnable(){public void run(){
             if(!dialog.isShowing())return;
-            status.setText("Piper · "+PiperRuntime.memoryStatus()+"\nASR offline · "+AsrJob.status()+"\nVAD · "+AsrJob.vadStatus());
+            status.setText("Piper · "+PiperRuntime.memoryStatus()+"\nASR offline · "+AsrJob.status()+"\nVAD · "+AsrJob.vadStatus()+"\nDịch offline · "+TranslationRuntime.memoryStatus());
             load.setEnabled(!RuntimeAccess.busy());
-            boolean idle=!PlaybackService.playbackInUse();for(Button b:new Button[]{piper,asr,vad,all})b.setEnabled(idle);
+            boolean idle=!PlaybackService.playbackInUse();for(Button b:new Button[]{piper,asr,vad,mt,all})b.setEnabled(idle);
             MAIN.postDelayed(this,400);
         }};
         dialog.setOnDismissListener(d->MAIN.removeCallbacks(poll));poll.run();
     }
     private static Button button(Activity a,LinearLayout box,String label,Runnable action){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));b.setAllCaps(false);b.setText(label);box.addView(b);b.setOnClickListener(v->action.run());return b;}
     private static void release(Activity a,boolean piper,boolean asr,boolean vad,TextView message){
-        if(unload(piper,asr,vad,()->message.setText("Đã giải phóng model. Không xóa dữ liệu.")))message.setText("Đang giải phóng…");
+        release(a,piper,asr,vad,false,message);
+    }
+    private static void release(Activity a,boolean piper,boolean asr,boolean vad,boolean mt,TextView message){
+        if(unload(piper,asr,vad,mt,()->message.setText("Đã giải phóng model. Không xóa dữ liệu.")))message.setText("Đang giải phóng…");
         else Toast.makeText(a,"Đóng video trước khi giải phóng model.",Toast.LENGTH_SHORT).show();
     }
 }

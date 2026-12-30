@@ -34,7 +34,7 @@ final class AsrVad implements AutoCloseable {
         if(!AsrRuntime.installed(c)||!installed(c))throw new IOException("Chưa cài runtime/model VAD");
         File model=file(c);
         if(!SHA.equals(PiperModels.sha(model)))throw new IOException("Model VAD sai SHA-256");
-        SherpaLoader.prepare(AsrRuntime.file(c));
+        SherpaLoader.prepare(c);
         VadModelConfig config=new VadModelConfig();config.setSampleRate(VadWindow.RATE);config.setNumThreads(1);config.setProvider("cpu");
         SileroVadModelConfig silero=config.getSileroVadModelConfig();silero.setModel(model.getPath());silero.setWindowSize(VadWindow.FRAME);
         // Favor speech recall over maximum filtering; a separate classifier is not implemented.

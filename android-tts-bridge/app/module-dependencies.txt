@@ -626,3 +626,15 @@ subtitle_asr/AsrModels.java -> io.nmd29.wvttsbridge.runtime.ModelEntry
 subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelCard
 subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelEntry
 subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelManager
+SherpaLoader.java -> io.nmd29.wvttsbridge.runtime.SharedOrtPack
+narration/CueTranslation.java -> io.nmd29.wvttsbridge.runtime.TranslationModels
+narration/TranslationTest.java -> io.nmd29.wvttsbridge.runtime.TranslationModels
+narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.ModelEntry
+narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.TranslationModels
+runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.playback.PlaybackService
+runtime/TranslationModels.java -> io.nmd29.wvttsbridge.narration.Settings
+runtime/TranslationRuntime.java -> io.nmd29.wvttsbridge.SherpaLoader
+subtitle_asr/AsrRuntime.java -> io.nmd29.wvttsbridge.runtime.TranslationRuntime
+history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.TranslationModels
+history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.SharedOrtPack
+history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.RuntimeAccess

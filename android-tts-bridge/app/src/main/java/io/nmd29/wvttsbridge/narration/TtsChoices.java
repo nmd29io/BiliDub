@@ -135,6 +135,7 @@ public final class TtsChoices {
             com.google.android.material.bottomsheet.BottomSheetDialog dialog=UiDialogs.sheet(a,"Dịch",scroll,null);
             SettingsUi.menuCard(body,"Bộ dịch / model",cfg.translationLabel(),"translate",false,false,()->{dialog.dismiss();translation(a,changed);});
             SettingsUi.menuCard(body,"Quản lý model","Runtime và model","runtime",false,false,()->{dialog.dismiss();a.startActivity(ModelManager.intent(a,ModelManager.Page.TRANSLATION));});
+            if(!cfg.isOffline())SettingsUi.menuCard(body,"DNS","DNS bộ dịch online","",false,false,()->{dialog.dismiss();stvDns(a,changed);});
             int target=Arrays.asList(Settings.TARGETS).indexOf(cfg.targetLanguage());
             SettingsUi.menuCard(body,"Ngôn ngữ đích",target<0?"Tiếng Việt":Settings.TARGET_LABELS[target],"",false,false,cfg.isApi()?()->{
                 dialog.dismiss();UiDialogs.menu(a).setTitle("Ngôn ngữ dịch").setSingleChoiceItems(Settings.TARGET_LABELS,Arrays.asList(Settings.TARGETS).indexOf(cfg.target),(d,k)->{try{Settings.setTarget(a.getFilesDir(),Settings.TARGETS[k]);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}catch(Exception e){Toast.makeText(a,"Không lưu được ngôn ngữ",Toast.LENGTH_SHORT).show();}}).show();
@@ -143,11 +144,19 @@ public final class TtsChoices {
         }catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
     }
     public static void translation(Activity a,Runnable changed){
-        try{Settings c=Settings.load(a.getFilesDir());UiDialogs.menu(a).setTitle("Bộ dịch").setSingleChoiceItems(c.translators(),c.selection(),(d,i)->{
+        try{Settings c=Settings.load(a.getFilesDir());
+            List<io.nmd29.wvttsbridge.runtime.ModelEntry> models=io.nmd29.wvttsbridge.runtime.TranslationModels.selectable(a);
+            List<String> names=new ArrayList<>(Arrays.asList(c.translators()));int selected=c.selection();
+            for(io.nmd29.wvttsbridge.runtime.ModelEntry m:models){if(c.translate&&m.id.equals(c.offlineModel))selected=names.size();names.add(m.title+" · Offline");}
+            UiDialogs.menu(a).setTitle("Bộ dịch phụ đề").setSingleChoiceItems(names.toArray(new String[0]),selected,(d,i)->{
             if(i==Settings.INDEX||i==Settings.CUSTOM){d.dismiss();TranslationOptions.api(a,i==Settings.INDEX,changed);return;}
-            try{Settings.select(a.getFilesDir(),i);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
+            try{if(i>=c.translators().length){
+                String id=models.get(i-c.translators().length).id;
+                if(io.nmd29.wvttsbridge.runtime.TranslationModels.selectable(a).stream().noneMatch(m->m.id.equals(id)))throw new IllegalStateException("Model chưa sẵn sàng");
+                Settings.selectOffline(a.getFilesDir(),id);
+            }else Settings.select(a.getFilesDir(),i);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
             catch(Exception e){Toast.makeText(a,"Không lưu được bộ dịch",Toast.LENGTH_SHORT).show();}
-        }).setNeutralButton("DNS", (d,i)->stvDns(a,changed)).setNegativeButton("Đóng",null).show();}catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
+        }).setNeutralButton(c.isOffline()?"Model":"DNS", (d,i)->{if(c.isOffline())a.startActivity(ModelManager.intent(a,ModelManager.Page.TRANSLATION));else stvDns(a,changed);}).setNegativeButton("Đóng",null).show();}catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
     }
     static void stvDns(Activity a,Runnable changed){
         try{
