@@ -164,7 +164,7 @@ public final class AsrModelsActivity extends Activity {
         model.setSingleLine();model.setHint("Model ASR");model.setText(c.apiModel);box.addView(model);
         key.setSingleLine();key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);key.setHint("API key (để trống nếu không cần)");
         try{if(!c.url.isEmpty())key.setText(ApiSecret.readAsr(this,c.url));}catch(Exception ignored){}box.addView(key);
-        AlertDialog d=UiDialogs.form(this).setTitle("API nhận dạng").setView(box).setPositiveButton("Lưu và chọn",null).setNegativeButton("Hủy",null).create();d.show();
+        AlertDialog d=UiDialogs.form(this).setTitle("API nhận dạng").setView(box).setPositiveButton("Lưu và chọn",null).setNegativeButton("Hủy",null).create();if(!UiDialogs.show(this,d))return;
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
             String u=url.getText().toString().trim(),m=model.getText().toString().trim();AsrConfig.endpoint(u);if(!Settings.validModel(m))throw new IllegalArgumentException("Model không hợp lệ");
             ApiSecret.saveAsr(this,u,key.getText().toString().trim());
@@ -173,13 +173,13 @@ public final class AsrModelsActivity extends Activity {
     }
     private com.google.android.material.progressindicator.LinearProgressIndicator downloadIndicator(){
         com.google.android.material.progressindicator.LinearProgressIndicator bar=new com.google.android.material.progressindicator.LinearProgressIndicator(UiStyle.material(this));
-        bar.setMax(1000);bar.setIndeterminate(false);return bar;
+        UiStyle.tintWidget(bar);bar.setMax(1000);bar.setIndeterminate(false);return bar;
     }
     private AlertDialog showDownload(String title,PiperCatalog.Job task,com.google.android.material.progressindicator.LinearProgressIndicator bar){
         LinearLayout box=new LinearLayout(UiStyle.material(this));box.setOrientation(1);box.setPadding(dp(22),dp(12),dp(22),dp(12));
         TextView status=text("Đang tải…",14);box.addView(status);box.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         AlertDialog dialog=UiDialogs.alert(this).setTitle(title).setView(box).setCancelable(false).setNegativeButton("Hủy tải",null).create();
-        loading=dialog;dialog.show();dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{task.cancel();status.setText("Đang hủy…");dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
+        loading=dialog;if(!UiDialogs.show(this,dialog))task.cancel();else dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{task.cancel();status.setText("Đang hủy…");dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
         return dialog;
     }
     private void downloadVad(){

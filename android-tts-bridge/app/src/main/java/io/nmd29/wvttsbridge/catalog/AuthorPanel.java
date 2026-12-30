@@ -28,7 +28,7 @@ public final class AuthorPanel implements AutoCloseable {
     public AuthorPanel(Activity host,SocialProvider provider,String handle,String initialName,String initialAvatar,Consumer<String> open){
         this.host=host;this.open=open;this.provider=provider;this.x="x".equals(provider.platform());view=new LinearLayout(host);view.setOrientation(1);
         AuthorHeader header=new AuthorHeader(host);view.addView(header);avatar=header.avatar;name=header.name;bio=header.bio;counts=header.counts;actions=header.actions;
-        tabs=new TabLayout(UiStyle.material(host));view.addView(tabs);
+        tabs=new TabLayout(UiStyle.material(host));UiStyle.tintWidget(tabs);view.addView(tabs);
         Consumer<VideoListItem> select=r->{if(!r.url().isEmpty())open.accept(r.url());else if(x&&!r.handle().isEmpty())selectProfile(r.handle());};
         list=x?new PlatformVideoPanel(host,CatalogMode.Platform.X,CatalogMode.PROFILE,select):new PlatformVideoPanel(host,handle,select);
         view.addView(list.view,new LinearLayout.LayoutParams(-1,0,1));

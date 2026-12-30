@@ -30,7 +30,7 @@ public final class AppearancePreview extends LinearLayout {
     private int dp(int n){return UiStyle.dp(owner,n);}
     public void refresh(){
         removeAllViews();setBackgroundColor(UiStyle.bg(owner));
-        TabLayout tabs=new TabLayout(UiStyle.material(owner));tabs.setTabMode(TabLayout.MODE_FIXED);
+        TabLayout tabs=new TabLayout(UiStyle.material(owner));tabs.setTabMode(TabLayout.MODE_FIXED);UiStyle.tintWidget(tabs);
         tabs.setTabGravity(TabLayout.GRAVITY_FILL);tabs.setTabRippleColor(ColorStateList.valueOf(Color.TRANSPARENT));
         tabs.setSelectedTabIndicatorColor(UiStyle.accent(owner));
         tabs.setTabTextColors(UiStyle.secondary(owner),UiStyle.accent(owner));
@@ -132,8 +132,7 @@ public final class AppearancePreview extends LinearLayout {
         BottomNavigationView navigation=new BottomNavigationView(UiStyle.material(owner));navigation.setBackgroundColor(UiStyle.surface(owner));
         navigation.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
         navigation.setItemHorizontalTranslationEnabled(false);navigation.setItemIconSize(dp(UiAppearance.iconDp(owner)));
-        ColorStateList tint=new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{UiStyle.accent(owner),UiStyle.secondary(owner)});
-        navigation.setItemTextColor(tint);navigation.setItemIconTintList(tint);
+        UiStyle.navigation(navigation,owner);
         String[] names={"Khám phá","Theo dõi","Thư viện","Cá nhân"};
         for(int i=0;i<names.length;i++)if(i!=2)navigation.getMenu().add(0,i+1,i,names[i]).setIcon(UiAppearance.navigationIcon(owner,i));
         navigation.setSelectedItemId(nav+1);navigation.setOnItemSelectedListener(item->{nav=item.getItemId()-1;return true;});

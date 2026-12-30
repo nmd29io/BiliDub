@@ -141,7 +141,7 @@ public final class TtsChoices {
                 dialog.dismiss();UiDialogs.menu(a).setTitle("Ngôn ngữ dịch").setSingleChoiceItems(Settings.TARGET_LABELS,Arrays.asList(Settings.TARGETS).indexOf(cfg.target),(d,k)->{try{Settings.setTarget(a.getFilesDir(),Settings.TARGETS[k]);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}catch(Exception e){Toast.makeText(a,"Không lưu được ngôn ngữ",Toast.LENGTH_SHORT).show();}}).show();
             }:null);
             UiDialogs.show(a,dialog);
-        }catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
+        }catch(Exception e){for(String line:io.nmd29.wvttsbridge.infrastructure.CrashLog.describe(e).split("\n"))BridgeLog.add("UI · "+line);Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
     }
     public static void translation(Activity a,Runnable changed){
         try{Settings c=Settings.load(a.getFilesDir());
@@ -156,7 +156,7 @@ public final class TtsChoices {
                 Settings.selectOffline(a.getFilesDir(),id);
             }else Settings.select(a.getFilesDir(),i);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
             catch(Exception e){Toast.makeText(a,"Không lưu được bộ dịch",Toast.LENGTH_SHORT).show();}
-        }).setNeutralButton(c.isOffline()?"Model":"DNS", (d,i)->{if(c.isOffline())a.startActivity(ModelManager.intent(a,ModelManager.Page.TRANSLATION));else stvDns(a,changed);}).setNegativeButton("Đóng",null).show();}catch(Exception e){Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
+        }).setNeutralButton(c.isOffline()?"Model":"DNS", (d,i)->{if(c.isOffline())a.startActivity(ModelManager.intent(a,ModelManager.Page.TRANSLATION));else stvDns(a,changed);}).setNegativeButton("Đóng",null).show();}catch(Exception e){for(String line:io.nmd29.wvttsbridge.infrastructure.CrashLog.describe(e).split("\n"))BridgeLog.add("UI · "+line);Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
     }
     static void stvDns(Activity a,Runnable changed){
         try{

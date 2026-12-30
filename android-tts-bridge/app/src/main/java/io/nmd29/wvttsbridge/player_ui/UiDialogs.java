@@ -17,13 +17,13 @@ import io.nmd29.wvttsbridge.settings.SettingsUi;
 /** Material components only; lifecycle guard shared with the single player activity. */
 public final class UiDialogs {
     public static MaterialAlertDialogBuilder alert(Activity owner){
-        return new MaterialAlertDialogBuilder(UiStyle.material(owner)){
+        return new MaterialAlertDialogBuilder(UiStyle.dialogContext(owner)){
             @Override public AlertDialog show(){AlertDialog dialog=create();UiStyle.show(owner,dialog);return dialog;}
         };
     }
     /** Long configuration pages use a full-window native Material form, not a nested sheet. */
     public static MaterialAlertDialogBuilder form(Activity owner){
-        MaterialAlertDialogBuilder builder=new MaterialAlertDialogBuilder(UiStyle.material(owner),io.nmd29.wvttsbridge.R.style.BiliSettingsForm){
+        MaterialAlertDialogBuilder builder=new MaterialAlertDialogBuilder(UiStyle.dialogContext(owner),io.nmd29.wvttsbridge.R.style.BiliSettingsForm){
             private CharSequence title="";
             @Override public MaterialAlertDialogBuilder setTitle(CharSequence value){title=value;return super.setTitle(value);}
             @Override public MaterialAlertDialogBuilder setTitle(int resId){return setTitle(owner.getText(resId));}
@@ -60,7 +60,7 @@ public final class UiDialogs {
         return sheet(owner,title,view,close,desiredHeightDp,null,null);
     }
     private static BottomSheetDialog sheet(Activity owner,String title,View view,CharSequence close,int desiredHeightDp,String refreshLabel,DialogInterface.OnClickListener refresh){
-        BottomSheetDialog dialog=new BottomSheetDialog(UiStyle.material(owner));
+        BottomSheetDialog dialog=new BottomSheetDialog(UiStyle.dialogContext(owner));
         LinearLayout root=new LinearLayout(dialog.getContext());root.setOrientation(LinearLayout.VERTICAL);
         root.addView(new BottomSheetDragHandleView(dialog.getContext()),new LinearLayout.LayoutParams(-1,UiStyle.dp(owner,24)));
         if(title!=null&&!title.isEmpty()){TextView heading=new TextView(dialog.getContext());heading.setText(title);heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);heading.setTextColor(UiStyle.text(owner));int p=UiStyle.dp(owner,20);heading.setPadding(p,p/2,p,p/2);LinearLayout header=new LinearLayout(dialog.getContext());header.setGravity(Gravity.CENTER_VERTICAL);header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));if(refresh!=null){PlayerIconButton icon=new PlayerIconButton(dialog.getContext(),PlayerIconButton.REFRESH,refreshLabel);icon.setTextColor(UiStyle.accent(owner));icon.setOnClickListener(v->{dialog.dismiss();refresh.onClick(dialog,DialogInterface.BUTTON_NEUTRAL);});header.addView(icon,new LinearLayout.LayoutParams(UiStyle.dp(owner,48),UiStyle.dp(owner,48)));}root.addView(header);}
@@ -91,7 +91,7 @@ public final class UiDialogs {
         public Menu setPositiveButton(CharSequence label,DialogInterface.OnClickListener action){return button(label,DialogInterface.BUTTON_POSITIVE,action);}
         public Menu setOnDismissListener(DialogInterface.OnDismissListener l){dismiss=l;return this;}
         public BottomSheetDialog show(){
-            Context c=UiStyle.material(owner);LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
+            Context c=UiStyle.dialogContext(owner);LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
             EditText filter=null;
             if(searchable){filter=new EditText(c);filter.setTextSize(15);filter.setSingleLine(true);filter.setHint("Tìm kiếm");UiStyle.field(filter);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.setMargins(UiStyle.dp(c,16),0,UiStyle.dp(c,16),UiStyle.dp(c,8));box.addView(filter,fp);}
             if(preview!=null){TextView hint=new TextView(c);hint.setText("Nút phát: chọn giọng và nghe thử");hint.setTextColor(UiStyle.secondary(c));hint.setTextSize(12);hint.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,20),UiStyle.dp(c,6));box.addView(hint);}

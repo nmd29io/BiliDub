@@ -14,7 +14,7 @@ import io.nmd29.wvttsbridge.subtitle_asr.AsrSegmentCache;
 import io.nmd29.wvttsbridge.narration.TtsChoices;
 public final class BiliApplication extends android.app.Application {
     @Override public void onCreate(){super.onCreate();com.google.android.material.color.DynamicColors.applyToActivitiesIfAvailable(this);BridgeLog.init(this);CrashLog.install(this);BridgeLog.add("BiliDub · khởi động");
-        new Thread(()->{LegacyVideoCache.clear(new java.io.File(getCacheDir(),"video-ranges"));TtsChoices.prefs(this).edit().remove("videoCacheMB").remove("mpvBufferMB").apply();new SubtitleCache(new java.io.File(getCacheDir(),"raw-subtitles")).trim(new AndroidPreferenceStore(this).get(PreferenceStore.SUBTITLE_CACHE_MB));DiskCache.get(this).migrateAudio();AsrSegmentCache.migrate(this);StorageInventory.clean(this);},"cache-migration").start();}
+        new Thread(()->{LegacyVideoCache.clear(new java.io.File(getCacheDir(),"video-ranges"));TtsChoices.prefs(this).edit().remove("videoCacheMB").remove("mpvBufferMB").apply();new SubtitleCache(new java.io.File(getCacheDir(),"raw-subtitles")).trim(new AndroidPreferenceStore(this).get(PreferenceStore.SUBTITLE_CACHE_MB));DiskCache.get(this).migrateAudio();AsrSegmentCache.migrate(this);StorageInventory.clean(this);DiskCache.get(this).trim();DiskCache.get(this).compactTranslation();},"cache-migration").start();}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);
         if(level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE){PiperRuntime.trimMemory("trim "+level);ModelMemory.trimIdle();}
     }

@@ -136,7 +136,6 @@ public final class HomePanel {
         saveHistory=HistoryOptions.addTo(target);
         row("Quản lý bộ nhớ",()->CacheOptions.show(a)).setText("Quản lý");
         category("Runtime và model","MPV · Sherpa · eSpeak",()->a.startActivity(new android.content.Intent(a,RuntimeManagerActivity.class)));
-        row("Model trong RAM",()->ModelMemory.show(a)).setText("Nạp / giải phóng");
 
         group("Giao diện","Chủ đề · bảng màu · icon · chuyển động",false);
         io.nmd29.wvttsbridge.shell.UiAppearance.populate(a,target);

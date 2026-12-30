@@ -638,3 +638,12 @@ subtitle_asr/AsrRuntime.java -> io.nmd29.wvttsbridge.runtime.TranslationRuntime
 history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.TranslationModels
 history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.SharedOrtPack
 history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.RuntimeAccess
+
+# Build 179: shared UI diagnostics, safe cache mutation and selected translation warmup.
+history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+history_storage/StorageAccess.java -> io.nmd29.wvttsbridge.playback.PlaybackService
+history_storage/StorageAccess.java -> io.nmd29.wvttsbridge.runtime.RuntimeAccess
+narration/TtsChoices.java -> io.nmd29.wvttsbridge.infrastructure.CrashLog
+playback/PlaybackService.java -> io.nmd29.wvttsbridge.runtime.ModelMemory
+runtime/ModelMemory.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
+shell/UiStyle.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog

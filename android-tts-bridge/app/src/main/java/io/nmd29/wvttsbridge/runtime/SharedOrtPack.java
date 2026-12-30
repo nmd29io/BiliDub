@@ -13,8 +13,9 @@ public final class SharedOrtPack {
     public static final String[] LIBRARIES={"libonnxruntime.so","libsherpa-onnx-jni.so","libbilidub-mt.so"};
     public static final String ID="shared-ort-sherpa-2.0.4-v1";
     public static File directory(Context c){return new File(c.getFilesDir(),ID);}
-    private static JSONObject manifest(Context c)throws Exception{
-        try(InputStream in=c.getAssets().open("shared-ort-manifest.json")){
+    private static JSONObject manifest(Context c)throws Exception{return manifest(c,"shared-ort-manifest.json");}
+    private static JSONObject manifest(Context c,String asset)throws Exception{
+        try(InputStream in=c.getAssets().open(asset)){
             ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buffer=new byte[1024];int n;while((n=in.read(buffer))!=-1){if(out.size()+n>8192)throw new IOException("Manifest quá lớn");out.write(buffer,0,n);}byte[] bytes=out.toByteArray();
             JSONObject result=new JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));
             if(!"sherpa-2.0.4-mt-v1".equals(result.getString("abi")))throw new IOException("Runtime không tương thích");
@@ -31,8 +32,15 @@ public final class SharedOrtPack {
         return true;
     }
     private static void verify(Context c,File dir)throws Exception{
-        JSONObject hashes=manifest(c);
-        for(String lib:LIBRARIES)if(!hashes.getString(lib).equals(PiperModels.sha(new File(dir,lib))))throw new IOException("Runtime sai SHA-256: "+lib);
+        JSONObject current=manifest(c),previous=null;
+        try{previous=manifest(c,"shared-ort-compat-178.json");}catch(Exception ignored){}
+        boolean matchesCurrent=true,matchesPrevious=previous!=null;
+        for(String lib:LIBRARIES){
+            String hash=PiperModels.sha(new File(dir,lib));
+            matchesCurrent&=current.getString(lib).equals(hash);
+            if(previous!=null)matchesPrevious&=previous.getString(lib).equals(hash);
+        }
+        if(!matchesCurrent&&!matchesPrevious)throw new IOException("Runtime sai SHA-256 hoặc không cùng bộ thư viện");
     }
     public static boolean cppAvailable(Context c){
         return new File(MpvRuntime.directory(c),"libc++_shared.so").isFile();

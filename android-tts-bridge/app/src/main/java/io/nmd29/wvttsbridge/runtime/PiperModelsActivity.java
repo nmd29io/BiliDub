@@ -101,7 +101,7 @@ public final class PiperModelsActivity extends Activity {
     private void sampleActions(PiperCatalog.Voice voice){
         if(importing)return;String info=voice.detail+"\nMẫu đã tải.";
         AlertDialog d=UiDialogs.alert(this).setTitle(voice.name).setMessage(info).setNeutralButton("Nghe thử",null).setPositiveButton("Cài giọng",(x,i)->installSampleVoice(voice)).setNegativeButton("Đóng",null).create();
-        d.setOnDismissListener(x->{if(sampleDialog==d)stopSample();});d.show();d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(x->{if(sampleDialog==d)stopSample();else playSample(d,voice,info);});playSample(d,voice,info);
+        d.setOnDismissListener(x->{if(sampleDialog==d)stopSample();});if(!UiDialogs.show(this,d))return;d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(x->{if(sampleDialog==d)stopSample();else playSample(d,voice,info);});playSample(d,voice,info);
     }
     private void modelActions(PiperModels.Model m){
         if(importing)return;
@@ -188,7 +188,7 @@ public final class PiperModelsActivity extends Activity {
                 playSample(choice,voice,info);
             });
         });
-        dialog.show();dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->load.accept(true));load.accept(false);
+        if(!UiDialogs.show(this,dialog))return;dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->load.accept(true));load.accept(false);
     }
     private void stopSample(){
         sampleJob.cancel();android.media.MediaPlayer p=samplePlayer;samplePlayer=null;
@@ -225,8 +225,8 @@ public final class PiperModelsActivity extends Activity {
     private void download(PiperCatalog.Voice v){
         if(importing||downloadJob.busy())return;importing=true;refreshButtons();PiperCatalog.Job task=downloadJob.begin();message.setText("Đang tải "+v.name+"…");BridgeLog.add(v.source+" · bắt đầu tải "+v.name);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(24),dp(12),dp(24),dp(12));TextView status=text("Đang tải và kiểm tra JSON…",15);box.addView(status);
-        ProgressBar bar=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(this));bar.setIndeterminate(true);bar.setMax(100);box.addView(bar);
-        AlertDialog dialog=UiDialogs.alert(this).setTitle(v.name).setView(box).setNegativeButton("Hủy tải",null).setCancelable(false).create();dialog.show();dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(x->{task.cancel();status.setText("Đang hủy…");dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
+        ProgressBar bar=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(this));io.nmd29.wvttsbridge.shell.UiStyle.tintWidget(bar);bar.setIndeterminate(true);bar.setMax(100);box.addView(bar);
+        AlertDialog dialog=UiDialogs.alert(this).setTitle(v.name).setView(box).setNegativeButton("Hủy tải",null).setCancelable(false).create();if(!UiDialogs.show(this,dialog))task.cancel();else dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(x->{task.cancel();status.setText("Đang hủy…");dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
         Context context=getApplicationContext();worker.execute(()->{
             try{PiperModels.Model m=PiperModels.download(context,v,task,(bytes,total)->runOnUiThread(()->{if(!dialog.isShowing()||task.canceled)return;bar.setIndeterminate(total<=0);if(total>0)bar.setProgress((int)(bytes*100/total));status.setText(String.format(Locale.US,"%.1f MB%s",bytes/1048576.0,total>0?String.format(Locale.US," / %.1f MB",total/1048576.0):""));}));
                 runOnUiThread(()->{if(!downloadJob.complete(task)||isDestroyed())return;dialog.dismiss();importing=false;render();message.setText("Đã tải "+m.label+(nativeMode()?" · chạm để sử dụng hoặc nghe thử.":" · chạm để nhập vào Piper."));BridgeLog.add(v.source+" · đã cài "+m.label);});

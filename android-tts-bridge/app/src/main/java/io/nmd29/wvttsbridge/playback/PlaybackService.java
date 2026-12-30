@@ -59,6 +59,7 @@ public final class PlaybackService extends Service {
     }
     public static void refreshSettings(android.content.Context c)throws Exception{
         Settings cfg=Settings.load(c.getFilesDir());
+        io.nmd29.wvttsbridge.runtime.ModelMemory.translationSettingsChanged(c);
         AppEvents.publish(AppEvents.Change.TITLES);
         PlaybackService s=activeService;if(s==null)return;
         synchronized(s.nativeLock){synchronized(s.playback){

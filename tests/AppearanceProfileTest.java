@@ -15,6 +15,10 @@ public final class AppearanceProfileTest {
         check(new AppearanceProfile("{\"overrides\":{\"asr_off\":\"lucide\"}}").overrides.getString("asr_off").equals("lucide"));
         check(AppearanceProfile.IDS.containsAll(java.util.Arrays.asList("storage","runtime","appearance","diagnostics","about","theme","icon_pack","motion","dictionary","chevron","typography","save")));
         reject("{\"pack\":\"../outside\"}");reject("{\"palette\":{\"primary\":\"url(https://example.com)\"}}");reject("{\"overrides\":{\"bad\":\"lucide\"}}");reject("{\"loadingMs\":0}");reject("{\"iconDp\":100}");reject("{\"slashDp\":5}");reject("{\"text\":{\"pinyin\":\"script\"}}");reject("{\"code\":\"execute\"}");
+        AppearanceProfile oldDark=new AppearanceProfile("{\"palette\":{\"surface\":\"#211122\",\"text\":\"#F7E6F0\"}}");
+        check(oldDark.paletteFor(true,false).has("surface")&&!oldDark.paletteFor(false,false).has("surface"));
+        AppearanceProfile separated=new AppearanceProfile("{\"lightPalette\":{\"primary\":\"#663399\"},\"darkPalette\":{\"primary\":\"#FF99BB\"},\"amoledPalette\":{\"background\":\"#000000\"}}");
+        check(separated.paletteFor(false,false).getString("primary").equals("#663399")&&separated.paletteFor(true,false).getString("primary").equals("#FF99BB")&&separated.paletteFor(true,true).has("background"));
         System.out.println("PASS appearance profile validation and default migration");
     }
 }

@@ -44,7 +44,7 @@ public final class WebStreamDialog {
         choices=new LinearLayout(a);choices.setOrientation(1);box.addView(choices);
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
         dialog=UiDialogs.alert(a).setTitle(item.title).setView(scroll).setNeutralButton("Sao chép trang",(d,i)->copy()).setNegativeButton("Đóng",null).create();
-        dialog.setOnDismissListener(d->{closed=true;cancel();if(detector!=null)detector.dismiss();});dialog.show();if(a instanceof MainActivity)((MainActivity)a).trackUiDialog(dialog);discover(item);
+        dialog.setOnDismissListener(d->{closed=true;cancel();if(detector!=null)detector.dismiss();});if(!UiDialogs.show(a,dialog)){closed=true;return;}discover(item);
     }
     private int dp(int n){return UiStyle.dp(host,n);}
     private void copy(){ClipboardManager c=(ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);if(c!=null)c.setPrimaryClip(ClipData.newPlainText("Trang video",item.page));}
@@ -68,7 +68,7 @@ public final class WebStreamDialog {
             ArrayList<WebStreamResolver.Episode> eps=new ArrayList<>(page.episodes);choices.addView(button("Danh sách tập ("+eps.size()+")",()->{
                 String[] labels=new String[eps.size()];for(int i=0;i<labels.length;i++)labels[i]=eps.get(i).title+(eps.get(i).page.equals(item.page)?" · hiện tại":"");
                 AlertDialog list=UiDialogs.alert(host).setTitle("Chọn tập").setItems(labels,(d,i)->{WebStreamResolver.Episode e=eps.get(i);discover(new WebVideoMetadata.Item(e.page,e.title,item.cover,item.description,"","Web",""));}).setNegativeButton("Đóng",null).show();
-                if(host instanceof MainActivity)((MainActivity)host).trackUiDialog(list);
+
             }));
         }
         for(int i=0;i<page.candidates.size();i++){String u=page.candidates.get(i);String type=page.kind(u);choices.addView(button("Phát MPV · "+(type.isEmpty()?"media":type)+" "+(i+1)+(page.depth(u)>0?" · iframe":""),()->validate(u)));}
@@ -86,7 +86,7 @@ public final class WebStreamDialog {
         if(page==null)return;
         if(WebStreamResolver.clean(item.page).isEmpty())return;
         AlertDialog consent=UiDialogs.alert(host).setTitle("Phát hiện media").setMessage("Mở trang trong WebView. Chạm nút phát trên trang rồi chọn luồng công khai phát bằng MPV. Không đăng nhập, nhập thông tin cá nhân hoặc sử dụng nội dung không có quyền truy cập.").setNegativeButton("Hủy",null).setPositiveButton("Mở WebView",(d,i)->detect()).show();
-        if(host instanceof MainActivity)((MainActivity)host).trackUiDialog(consent);
+
     }
     private void detect(){
         if(closed)return;
@@ -145,9 +145,9 @@ public final class WebStreamDialog {
                 if(latest!=null&&!done.get()&&current(ticket)){browser.dismiss();validate(latest.url,latest.referrer,latest.kind);}
                 else if(!done.get())hint.setText("Trang đã thay đổi · chọn lại luồng");
             }).setNegativeButton("Hủy",null).show();
-            if(host instanceof MainActivity)((MainActivity)host).trackUiDialog(pick);
+
         });
-        browser.show();if(host instanceof MainActivity)((MainActivity)host).trackUiDialog(browser);
+        if(!UiDialogs.show(host,browser)){done.set(true);web.destroy();return;}
         if(browser.getWindow()!=null)browser.getWindow().setLayout(-1,Math.round(host.getResources().getDisplayMetrics().heightPixels*.8f));
         web.loadUrl(webPage);
     }

@@ -33,3 +33,7 @@
 - Verified upstream Sherpa shared AAR release metadata and its Android aarch64 CMake dependency: ORT 1.28.2; pinned the exact AAR SHA and official Android distribution SHA. CI now uses headers from that distribution rather than downloading the entire ORT repository.
 - C++17 syntax and warning-as-error verification passed for bridge.cpp with actual ONNX Runtime 1.28.2 commit headers, SentencePiece 0.2.1 commit header and OpenJDK 21 JNI headers. Synthetic ZIP extraction passed for root and wrapped header directories.
 - Still requires NDK link, device inference, signed APK and regression tests. No claim of native runtime or CPU/RAM measurements.
+
+## Build 179 consolidation
+- Base remote: db2c89df65515f47495546469999823c070d6609. User approved branch push and Build 179 only.
+- See docs/releases/v0.13.39.md for staged scope, local evidence, compatibility and remaining device checks. Build 178 Hachimi2 test on Pixel 4a succeeded; user reported BadTokenException in UI.

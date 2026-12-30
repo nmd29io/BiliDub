@@ -111,14 +111,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){@Override public void handleOnBackPressed(){if(player!=null)player.onBackPressed();else if(!browse.back()){setEnabled(false);try{getOnBackPressedDispatcher().onBackPressed();}finally{setEnabled(true);}}}});
-        com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this);UiStyle.window(this);
+        UiStyle.window(this);
         mediaOpen=new AndroidMediaOpenAccess(this);
         voicePreview=new TtsPreview(this);
         home=new HomePanel(this,this::preview,()->TranslationTest.run(this,home),this::togglePreview);
         voicePreview.onState(previewState->home.previewState(previewState!=TtsPreview.State.IDLE,previewState==TtsPreview.State.SYNTHESIZING));
         browse=new BrowsePanel(this,home,this::openLink);browse.onChromeChanged(()->{if(player!=null)player.onBrowseChromeChanged();});root=new android.widget.FrameLayout(this);root.addView(browse.view,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);
         if(state!=null)home.restoreSettingsRoute(state.getString("settingsRoute"));
-        root.post(()->ModelMemory.startup(getApplicationContext()));
+
         String retained=playerSessions.retainedId();
         lifecycleTrace("create restored="+(state!=null)+" retained="+(retained!=null));
         if(retained!=null){openPlayer(new Intent().putExtra("session",retained));if(player!=null&&state!=null)player.restorePresentation(state.getBoolean("playerMini"),state.getInt("playerContent",0));}
@@ -155,7 +155,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     @Override protected void onDestroy(){lifecycleTrace("destroy config="+isChangingConfigurations()+" finishing="+isFinishing());dismissUiDialogs();if(player!=null){player.onDestroy(!isFinishing()||player.retainOnAudioExit());player=null;}browse.close();if(voicePreview!=null)voicePreview.close();super.onDestroy();}
     @Override protected void onStart(){super.onStart();started=true;if(player!=null)player.onStart();}
-    @Override protected void onResume(){super.onResume();resumed=true;home.refresh();if(player!=null)player.onResume();else browse.active(true);}
+    @Override protected void onResume(){super.onResume();resumed=true;root.post(()->ModelMemory.startup(getApplicationContext()));home.refresh();if(player!=null)player.onResume();else browse.active(true);}
     @Override protected void onPause(){resumed=false;dismissUiDialogs();if(player!=null)player.onPause();browse.active(false);stopVoicePreview();super.onPause();}
     @Override protected void onStop(){started=false;if(player!=null)player.onStop();super.onStop();}
     @Override protected void onUserLeaveHint(){super.onUserLeaveHint();if(player!=null)player.onUserLeaveHint();}

@@ -56,7 +56,7 @@ public final class PlayerContentTabs extends LinearLayout {
     public PlayerContentTabs(Context c,View[] pages,String[] names,Runnable beforeSelect,IntConsumer selected){
         super(c);setOrientation(VERTICAL);this.beforeSelect=beforeSelect;this.selected=selected;
         this.pages=pages;
-        bar=new TabLayout(UiStyle.material(c));
+        bar=new TabLayout(UiStyle.material(c));UiStyle.tintWidget(bar);
         bar.setTabMode(TabLayout.MODE_FIXED);bar.setTabGravity(TabLayout.GRAVITY_FILL);
         bar.setBackgroundColor(UiStyle.bg(c));bar.setSelectedTabIndicatorColor(UiStyle.accent(c));
         bar.setTabTextColors(UiStyle.dark(c)?0xffe4e9ea:0xff273138,UiStyle.accent(c));

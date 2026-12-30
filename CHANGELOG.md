@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.39 · Build 179 (review)
+- Route dialogs through the Activity window owner, remove direct presentation paths and record invalid-window errors. Resolve Material and custom palette through the same Activity and separate light/dark/AMOLED overrides.
+- Reuse navigation, indicator and tab color bindings in preview and actual UI. Remove manual model-in-RAM controls; warm selected translation alongside TTS/ASR and retain it until idle memory pressure or provider change.
+- Simplify storage into read-only sizes and one scoped disposable-cache action. Keep persistent translations, ASR, history, account, dictionary, model and runtime data. Maintain cache and migration automatically.
+- Trust the exact complete Build 178 runtime hash set for in-place upgrades, without changing native binaries or ABI.
+
 ## 0.13.38 · Build 178 (experimental review)
 - Add Hachimi2 INT8 Chinese-to-Vietnamese subtitle model registry, independent model downloads and cache profiles.
 - Optional shared Sherpa/ONNX Runtime ARM64 pack uses existing MPV C++ runtime; the APK contains only a trusted runtime manifest. Keep the static Sherpa runtime for rollback.

@@ -10,8 +10,8 @@ import java.io.IOException;
 /** Both Sherpa wrappers and offline MT use exactly one runtime regime per process. */
 public final class SherpaLoader {
     private static String path;
-    private static boolean loaded,shared,sharedFailed;
-    public static synchronized boolean sharedAllowed(){return !sharedFailed&&(shared||!loaded);}
+    private static volatile boolean loaded,shared,sharedFailed;
+    public static boolean sharedAllowed(){return !sharedFailed&&(shared||!loaded);}
     public static synchronized void prepare(Context c)throws Exception{
         if(loaded)return;
         if(SharedOrtPack.installed(c)&&SharedOrtPack.cppAvailable(c)&&sharedAllowed()){
@@ -34,12 +34,11 @@ public final class SherpaLoader {
         SharedOrtPack.verify(c);
         File dir=SharedOrtPack.directory(c);
         // Never revert to the statically linked Sherpa after a partial dynamic load.
-        sharedFailed=true;
         try{
             System.load(SharedOrtPack.cpp(c).getCanonicalPath());
             for(String lib:SharedOrtPack.LIBRARIES)System.load(new File(dir,lib).getCanonicalPath());
-            path=new File(dir,"libsherpa-onnx-jni.so").getCanonicalPath();loaded=true;shared=true;sharedFailed=false;
-        }catch(LinkageError e){throw new IOException("Runtime chung không tương thích; cần khởi động lại",e);}
+            path=new File(dir,"libsherpa-onnx-jni.so").getCanonicalPath();shared=true;loaded=true;sharedFailed=false;
+        }catch(Exception|LinkageError e){sharedFailed=true;throw new IOException("Runtime chung không tương thích; cần khởi động lại",e);}
     }
     public static synchronized void loadLibrary(String name){
         if(!"sherpa-onnx-jni".equals(name)||path==null||sharedFailed)throw new UnsatisfiedLinkError("ASR runtime not prepared");

@@ -228,7 +228,14 @@ assert 'host.dismissUiDialogs();' in overlay.split('private void hidePipChrome()
 assert 'onPause(){resumed=false;dismissUiDialogs();' in main and 'if(pip)dismissUiDialogs();' in main
 assert 'new android.app.AlertDialog.Builder(host)' not in overlay
 managed=(java/'UiDialogs.java').read_text()
-assert 'UiStyle.show(owner,dialog)' in managed and 'host.canShowUiDialog()' in (java/'UiStyle.java').read_text() and 'host.trackUiDialog(dialog)' in (java/'UiStyle.java').read_text()
+assert 'UiStyle.dialogContext(owner)' in managed
+dialog_style=(java/'UiStyle.java').read_text()
+assert 'owner.getWindowManager()' in dialog_style and 'decor.getWindowToken()==null' in dialog_style
+assert 'catch(android.view.WindowManager.BadTokenException' in dialog_style
+assert dialog_style.index('dialog.show();') < dialog_style.index('host.trackUiDialog(dialog)')
+for name in ('BiliAccountActivity.java','WebSourcePanel.java','WebStreamDialog.java','PiperModelsActivity.java','AsrModelsActivity.java'):
+    assert not re.search(r'\b(?:dialog|browser|d)\.show\(\)',(java/name).read_text()),name
+assert 'UiStyle.show(owner,dialog)' in managed and '((MainActivity)a).canShowUiDialog()' in (java/'UiStyle.java').read_text() and 'host.trackUiDialog(dialog)' in (java/'UiStyle.java').read_text()
 for name in ('TtsChoices.java','TranslationOptions.java','SpeechTextOptions.java'):
     assert 'new AlertDialog.Builder(a)' not in (java/name).read_text()
 print('PASS independent DASH video suspension, managed dialog dismissal and late popup guard')
@@ -238,7 +245,7 @@ covers=(java/'CoverLoader.java').read_text();cache=(java/'CacheOptions.java').re
 assert 'CoverPath.thumbnail(u.encodedPath())' in covers and 'fetch(app,thumb,url,epoch,web)' in covers
 assert 'bindings.get(img)!=token' in covers and 'bindAttempt(ref,url,key,epoch,token,1,web)' in covers
 assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
-assert 'Spinner audio;' in cache and 'Spinner translations=' not in cache and 'Spinner samples=' not in cache and 'Spinner sub=' not in cache
+assert 'Spinner audio;' not in cache and 'storage.clearCache()' in cache
 assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
 assert 'sheet.setHeadingAction(page==PlayerContentTabs.TRANSCRIPT?()->runUiAction("textRules"):null)' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
 assert 'setHeadingAction(null)' in overlay and 'behavior.setState(BottomSheetBehavior.STATE_COLLAPSED)' in sheet
@@ -500,14 +507,14 @@ assert 'FeedCache.usable(cacheEpoch)' in x_panel and 'scope.equals(accountScope(
 assert 'getSharedPreferences("platform_nav",0)' in xp and 'getSharedPreferences("platform_nav",0)' in library
 assert 'AsrSegmentCache.read(' in (java/'AsrJob.java').read_text() and 'AsrSegmentCache.save(' in (java/'AsrJob.java').read_text()
 storage=(java/'StorageAccess.java').read_text()
-assert 'storage.snapshot()' in cache and 'StorageInventory.snapshot(app)' in storage and 'compactTranslation()' in cache
+assert 'storage.snapshot()' in cache and 'StorageInventory.snapshot(app)' in storage and 'compactTranslation()' in (java/'BiliApplication.java').read_text() and 'storage.clearCache()' in cache
 assert 'StorageInventory.clean(this)' in (java/'BiliApplication.java').read_text()
 print("PASS persistent platform navigation, snapshot guards, ASR cache and storage inventory wiring")
 # v0.12.60: disposable audio is physically in Android cache, with legacy migration and separate accounting.
 disk=(java/"DiskCache.java").read_text()
 assert 'new File(c.getCacheDir(),AudioCacheMigration.DIRECTORY)' in disk
 assert 'new File(c.getFilesDir(),AudioCacheMigration.DIRECTORY)' in disk
-assert 'storage.migrateAudio()' in cache and 'disk.migrateAudio();return StorageInventory.snapshot(app)' in storage
+assert 'storage.migrateAudio()' not in cache and 'Snapshot snapshot(){return StorageInventory.snapshot(app);}' in storage and 'migrateAudio()' in (java/'BiliApplication.java').read_text()
 # v0.12.61: separate web-source configuration, bounded cache and no playback engine changes.
 web=(java/'WebSourcePanel.java').read_text();web_source=(java/'WebSource.java').read_text();web_cache=(java/'WebSnapshot.java').read_text()
 assert 'new WebSourcePanel(a,open)' in browse and 'putBoolean("browseWeb",webPlatform)' in browse
@@ -567,8 +574,9 @@ assert 'RuntimeAccess.beginMutation(PlaybackService.playbackInUse())' in memory
 assert 'ResidentModel<AsrRecognizer>' in vad_job and 'ResidentModel<AsrVad>' in vad_job
 assert 'if(engine!=null&&!"offline".equals(config.mode))engine.close()' in vad_job
 assert 'catch(InterruptedException e){throw e;}' in vad_job
-assert 'release("thủ công")' in piper and 'Giải phóng tất cả' in memory
-print('PASS model startup warmup, serial retention, idle manual unload and playback gate')
+assert 'Giải phóng tất cả' not in memory and 'warmTranslation(app,mg)' in memory and 'TranslationModels.warmSelected(app)' in memory
+assert 'needsWarm.set(true)' in memory and 'TranslationRuntime.unload()' in memory
+print('PASS model startup warmup, serial retention, automatic idle trim and playback gate')
 
 checks=(java/'SubtitleFeedChecks.java').read_text();status=(java/'SubtitleStatus.java').read_text();feed=(java/'PlatformVideoPanel.java').read_text()
 assert 'newFixedThreadPool(2' in checks and 'active.size()>=2' in checks
@@ -851,6 +859,10 @@ settings_ui=(java/'SettingsUi.java').read_text();appearance=(java/'UiAppearance.
 assert 'UiAppearance.populate(a,target)' in home and 'row("Theme & Icon"' not in home
 assert 'appearanceId(symbol)' in settings_ui and 'appearanceId("chevron")' in settings_ui
 assert 'BiliMaterialDark:R.style.BiliMaterialLight' in style
+assert 'owner!=null?owner:' in style and 'setItemActiveIndicatorColor' in style
+assert 'UiStyle.navigation(navFrame,a)' in browse and 'UiStyle.navigation(navigation,owner)' in (java/'AppearancePreview.java').read_text()
+assert 'UiStyle.tintWidget(openingSpinner)' in overlay
+assert 'paletteFor(UiStyle.dark(c)' in appearance
 assert 'restoreSettingsRoute(state.getString("settingsRoute"))' in main
 assert 'setNavigationBarColor(UiStyle.surface(owner))' in (java/'UiDialogs.java').read_text()
 assert 'withOverrides(csv)' in (java/'PiperRuntime.java').read_text() and 'SpeechTextOptions.dictionary(a,samplePreview)' in home
@@ -913,7 +925,7 @@ hub=(java/'RuntimeManagerActivity.java').read_text()
 manager=(java/'ModelManager.java').read_text()
 assert 'TabLayout' in hub and 'new String[]{"TTS","Dịch","ASR","Runtime"}' in hub
 assert 'ModelManager.entries(this,page)' in hub and 'item.matches(search,installedOnly)' in hub
-assert 'ModelMemory.show(this)' in hub and 'RuntimeAccess.beginMutation' in hub
+assert 'ModelMemory.show(this)' not in hub and 'ModelMemory.show(a)' not in home and 'RuntimeAccess.beginMutation' in hub
 assert 'AsrModels.entries(c)' in manager and 'PiperModels.list(c)' in manager
 assert 'putExtra("modelId",id)' in hub
 for detail in ['PiperModelsActivity.java','AsrModelsActivity.java']:
@@ -930,10 +942,18 @@ assert 'REGISTRY' in mt_registry and 'if(ready(c,entry.id))result.add(entry)' in
 assert 'PiperModels.sha(out)' in mt_registry and 'ATOMIC_MOVE' in mt_registry
 assert 'shared-ort-manifest.json' in mt_pack and 'PiperModels.sha' in mt_pack
 assert 'sharedFailed=true' in mt_loader and 'shared||!loaded' in mt_loader
-assert 'nativeInfer(handle,input,active)' in mt_runtime and '45,TimeUnit.SECONDS' in mt_runtime
+assert 'nativeInfer(handle,input,active)' in mt_runtime and '45,TimeUnit.SECONDS' not in mt_runtime and 'static synchronized void warm' in mt_runtime
 assert 'TranslationModels.selectable(a)' in (java/'TtsChoices.java').read_text()
 assert 'offline.translate(settings.offlineModel,line,active)' in (java/'Softsub.java').read_text()
 bridge=(root/'tools/offline-mt/bridge.cpp').read_text()
 assert 'SetIntraOpNumThreads(2)' in bridge and 'ORT_SEQUENTIAL' in bridge and 'allow_spinning' in bridge
 assert 'past_kv' in bridge and 'cross_kv' in bridge and 'current();' in bridge
 print('PASS optional shared ONNX runtime, verified model registry and serialized Hachimi2 subtitle adapter')
+
+# Build 179: read-only storage estimates and complete-set shared-runtime compatibility.
+assert 'clearTranslation()' not in storage and 'clearAsr()' not in storage and 'clearLog()' not in storage
+assert 'disk.clearAudio();disk.clearSamples();FeedCache.clearAll(app);subtitles.clear()' in storage
+assert 'RuntimeAccess.beginMutation' in storage and 'RuntimeAccess.endMutation()' in storage
+assert 'shared-ort-compat-178.json' in mt_pack and '!matchesCurrent&&!matchesPrevious' in mt_pack
+assert 'public static boolean sharedAllowed()' in mt_loader
+print('PASS automatic model/cache maintenance and preserved Build 178 runtime hashes')

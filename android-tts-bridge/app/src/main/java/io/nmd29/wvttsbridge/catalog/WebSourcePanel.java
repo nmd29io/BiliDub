@@ -120,7 +120,7 @@ public final class WebSourcePanel {
         url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
         TextView hint=new TextView(host);hint.setText("CSS selector tùy chọn. Để trống mục video để tự nhận diện RSS / JSON-LD / HTML.");box.addView(hint);
         EditText item=field(box,"Mục video, ví dụ .video-card",old==null?"":old.selectors.item),title=field(box,"Tiêu đề, ví dụ h3",old==null?"":old.selectors.title),link=field(box,"Liên kết, ví dụ a[href]",old==null?"":old.selectors.link),image=field(box,"Ảnh, ví dụ img",old==null?"":old.selectors.image);
-        ScrollView scroll=new ScrollView(host);scroll.addView(box);AlertDialog dialog=UiDialogs.alert(host).setTitle(old==null?"Thêm nguồn web":"Sửa nguồn").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();dialog.show();
+        ScrollView scroll=new ScrollView(host);scroll.addView(box);AlertDialog dialog=UiDialogs.alert(host).setTitle(old==null?"Thêm nguồn web":"Sửa nguồn").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();if(!UiDialogs.show(host,dialog))return;
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
             WebSource.Config c=new WebSource.Config(old==null?UUID.randomUUID().toString():old.id,name.getText().toString(),url.getText().toString().trim(),new WebVideoMetadata.Selectors(item.getText().toString(),title.getText().toString(),link.getText().toString(),image.getText().toString()));
             if(old==null)sources.add(c);else{int at=sources.indexOf(old);if(at<0)return;sources.set(at,c);}

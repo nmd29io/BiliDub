@@ -16,18 +16,47 @@ public final class UiStyle {
         for(int i=0;i<root.getChildCount();i++)fade.excludeChildren(root.getChildAt(i),true);
         android.transition.TransitionManager.beginDelayedTransition(root,fade);
     }
+    /** Every dialog is attached to its actual Activity window, even with a theme wrapper. */
+    public static Context dialogContext(android.app.Activity owner){
+        Context palette=material(owner);
+        return new android.content.ContextWrapper(palette){
+            @Override public Object getSystemService(String name){
+                return Context.WINDOW_SERVICE.equals(name)?owner.getWindowManager():super.getSystemService(name);
+            }
+        };
+    }
     public static boolean show(android.app.Activity a,android.app.Dialog dialog){
-        if(a.isFinishing()||a.isDestroyed())return false;
-        if(a instanceof MainActivity){
-            MainActivity host=(MainActivity)a;
-            if(!host.canShowUiDialog())return false;
-            host.trackUiDialog(dialog);
+        if(android.os.Looper.myLooper()!=android.os.Looper.getMainLooper()||a.isFinishing()||a.isDestroyed())return false;
+        View decor=a.getWindow().getDecorView();
+        if(!decor.isAttachedToWindow()||decor.getWindowToken()==null)return false;
+        if(a instanceof MainActivity&&!((MainActivity)a).canShowUiDialog())return false;
+        if(dialog.isShowing())return true;
+        dialog.setOwnerActivity(a);
+        try{
+            dialog.show();
+            if(dialog.getWindow()!=null)tintTree(dialog.getWindow().getDecorView());
+        }catch(android.view.WindowManager.BadTokenException e){
+            io.nmd29.wvttsbridge.infrastructure.BridgeLog.add("UI · BadTokenException · "+a.getClass().getSimpleName()+" · "+dialog.getClass().getSimpleName());
+            return false;
         }
-        dialog.show();if(dialog instanceof com.google.android.material.bottomsheet.BottomSheetDialog){android.view.Window w=dialog.getWindow();if(w!=null){int color=surface(a);w.setNavigationBarColor(color);if(android.os.Build.VERSION.SDK_INT>=29)w.setNavigationBarContrastEnforced(false);androidx.core.view.WindowCompat.getInsetsController(w,w.getDecorView()).setAppearanceLightNavigationBars(android.graphics.Color.luminance(color)>.5f);}}return true;
+        if(a instanceof MainActivity){MainActivity host=(MainActivity)a;host.trackUiDialog(dialog);}
+        if(dialog instanceof com.google.android.material.bottomsheet.BottomSheetDialog){android.view.Window w=dialog.getWindow();if(w!=null){int color=surface(a);w.setNavigationBarColor(color);if(android.os.Build.VERSION.SDK_INT>=29)w.setNavigationBarContrastEnforced(false);androidx.core.view.WindowCompat.getInsetsController(w,w.getDecorView()).setAppearanceLightNavigationBars(android.graphics.Color.luminance(color)>.5f);}}
+        return true;
+    }
+    private static android.app.Activity activity(Context c){
+        for(int i=0;i<16&&c!=null;i++){
+            if(c instanceof android.app.Activity)return (android.app.Activity)c;
+            if(!(c instanceof android.content.ContextWrapper))break;
+            Context base=((android.content.ContextWrapper)c).getBaseContext();if(base==c)break;c=base;
+        }
+        return null;
     }
     public static Context material(Context c){
-        Context wrapped=new androidx.appcompat.view.ContextThemeWrapper(themed(c),dark(c)?R.style.BiliMaterialDark:R.style.BiliMaterialLight);
-        Context dynamic=com.google.android.material.color.DynamicColors.wrapContextIfAvailable(wrapped);return theme(c)==3?new androidx.appcompat.view.ContextThemeWrapper(dynamic,R.style.BiliAmoled):dynamic;
+        // Activity already owns Material3, configuration and DynamicColors. Never rewrap its
+        // theme with an independent light/dark palette. Non-window contexts use a fallback.
+        android.app.Activity owner=activity(c);
+        Context base=owner!=null?owner:new androidx.appcompat.view.ContextThemeWrapper(c,dark(c)?R.style.BiliMaterialDark:R.style.BiliMaterialLight);
+        return theme(c)==3?new androidx.appcompat.view.ContextThemeWrapper(base,R.style.BiliAmoled):base;
     }
     public static final String[] THEMES={"Theo hệ thống","Sáng","Tối","AMOLED"};
     public static int theme(Context c){return Math.max(0,Math.min(3,TtsChoices.prefs(c).getInt("uiTheme",0)));}
@@ -72,7 +101,7 @@ public final class UiStyle {
         });
     }
     public static boolean dark(Context c){int mode=theme(c);if(mode!=0)return mode!=1;return (c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
-    private static int color(Context c,int attr,int fallback){return com.google.android.material.color.MaterialColors.getColor(c,attr,fallback);}
+    private static int color(Context c,int attr,int fallback){return com.google.android.material.color.MaterialColors.getColor(material(c),attr,fallback);}
     public static int bg(Context c){return UiAppearance.color(c,"background",theme(c)==3?0xff000000:color(c,com.google.android.material.R.attr.colorSurface,dark(c)?0xff141318:0xfffffbff));}
     public static int surface(Context c){return UiAppearance.color(c,"surface",theme(c)==3?0xff161616:color(c,com.google.android.material.R.attr.colorSurfaceContainer,dark(c)?0xff28262f:0xffefedf5));}
     public static int accent(Context c){return UiAppearance.color(c,"primary",color(c,androidx.appcompat.R.attr.colorPrimary,dark(c)?0xffd0bcff:0xff6245a3));}
@@ -82,11 +111,34 @@ public final class UiStyle {
         layout.setOnChildScrollUpCallback((v,child)->!enabled.getAsBoolean()||BrowseHeader.hidden(list)||list.canScrollVertically(-1));
         layout.setOnRefreshListener(()->{if(enabled.getAsBoolean())refresh.run();else layout.setRefreshing(false);});return layout;
     }
-    public static com.google.android.material.slider.Slider slider(Context c,int min,int max,int value){com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(material(c));slider.setValueFrom(min);slider.setValueTo(max);slider.setStepSize(1);slider.setTickVisible(false);slider.setValue(Math.max(min,Math.min(max,value)));return slider;}
+    public static com.google.android.material.slider.Slider slider(Context c,int min,int max,int value){com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(material(c));slider.setValueFrom(min);slider.setValueTo(max);slider.setStepSize(1);slider.setTickVisible(false);slider.setValue(Math.max(min,Math.min(max,value)));tintWidget(slider);return slider;}
+    public static void navigation(com.google.android.material.bottomnavigation.BottomNavigationView nav,Context c){
+        int primary=accent(c);
+        ColorStateList tint=new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{primary,secondary(c)});
+        nav.setBackgroundColor(surface(c));nav.setItemIconTintList(tint);nav.setItemTextColor(tint);
+        nav.setItemActiveIndicatorColor(ColorStateList.valueOf(androidx.core.graphics.ColorUtils.blendARGB(surface(c),primary,.22f)));
+    }
+    public static void tintWidget(View v){
+        Context c=v.getContext();ColorStateList tint=ColorStateList.valueOf(accent(c));
+        if(v instanceof com.google.android.material.progressindicator.BaseProgressIndicator)
+            ((com.google.android.material.progressindicator.BaseProgressIndicator<?>)v).setIndicatorColor(accent(c));
+        if(v instanceof com.google.android.material.tabs.TabLayout){
+            com.google.android.material.tabs.TabLayout tabs=(com.google.android.material.tabs.TabLayout)v;
+            tabs.setSelectedTabIndicatorColor(accent(c));tabs.setTabTextColors(secondary(c),accent(c));
+        }
+        if(v instanceof com.google.android.material.bottomnavigation.BottomNavigationView)navigation((com.google.android.material.bottomnavigation.BottomNavigationView)v,c);
+        if(v instanceof com.google.android.material.slider.Slider){
+            com.google.android.material.slider.Slider slider=(com.google.android.material.slider.Slider)v;
+            slider.setThumbTintList(tint);slider.setTrackActiveTintList(tint);
+        }
+    }
+    public static void tintTree(View v){
+        tintWidget(v);if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)tintTree(g.getChildAt(i));}
+    }
     public static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
     public static GradientDrawable rounded(Context c,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}
     public static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}
-    public static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(ColorStateList.valueOf(dark(c)?0x3382d7ca:0x26146d63),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
+    public static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent(c),dark(c)?51:38)),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
     public static final int COMPACT_GUTTER=8,COMPACT_NAV=76,COMPACT_TAB=40;
     public static int text(Context c){return UiAppearance.color(c,"text",color(c,com.google.android.material.R.attr.colorOnSurface,dark(c)?0xffe7e3e9:0xff24232a));}
     public static int outline(Context c){return UiAppearance.color(c,"outline",color(c,com.google.android.material.R.attr.colorOutlineVariant,dark(c)?0xff49454f:0xffcac4d0));}

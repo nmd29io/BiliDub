@@ -127,7 +127,7 @@ public final class PlayerOverlay {
     private EditText search;private TextView transcriptNotice,titleSwitch;private PlayerIconButton transcriptSource,transcriptTranslation,transcriptAsr;
     private String translatedTitle="";
     private boolean originalTitle,translationEnabled;
-    public void refreshAppearance(){if(!playerInitialized)return;if(sheet!=null)sheet.refreshAppearance();if(linesList!=null){linesList.setBackgroundColor(UiStyle.bg(host));if(linesAdapter!=null)linesAdapter.notifyDataSetChanged();}if(transcriptSync!=null){transcriptSync.setBackgroundTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));transcriptSync.setTextColor(io.nmd29.wvttsbridge.shell.UiAppearance.onPrimary(host));}if(thinProgress!=null)thinProgress.setIndicatorColor(UiStyle.accent(host));if(seek!=null){android.content.res.ColorStateList tint=android.content.res.ColorStateList.valueOf(UiStyle.accent(host));seek.setProgressTintList(tint);seek.setThumbTintList(tint);}refreshDynamicState();}
+    public void refreshAppearance(){if(!playerInitialized)return;if(sheet!=null)sheet.refreshAppearance();if(linesList!=null){linesList.setBackgroundColor(UiStyle.bg(host));if(linesAdapter!=null)linesAdapter.notifyDataSetChanged();}if(transcriptSync!=null){transcriptSync.setBackgroundTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));transcriptSync.setTextColor(io.nmd29.wvttsbridge.shell.UiAppearance.onPrimary(host));}if(openingSpinner!=null)UiStyle.tintWidget(openingSpinner);if(thinProgress!=null)thinProgress.setIndicatorColor(UiStyle.accent(host));if(seek!=null){android.content.res.ColorStateList tint=android.content.res.ColorStateList.valueOf(UiStyle.accent(host));seek.setProgressTintList(tint);seek.setThumbTintList(tint);}refreshDynamicState();}
     private void refreshQuickSettings(){translationEnabled=TtsChoices.translationEnabled(host);refreshDynamicState();}
     private final boolean[] transcriptLayers={true,true,false};
     private final TranscriptPinyin pinyin=new TranscriptPinyin();
@@ -264,7 +264,7 @@ public final class PlayerOverlay {
         videoRoot=videoFrame();videoRoot.setBackgroundColor(Color.BLACK);
         int height=host.getResources().getDisplayMetrics().widthPixels*9/16;
         shell.addView(videoRoot,new FrameLayout.LayoutParams(-1,height));
-        openingSpinner=new com.google.android.material.progressindicator.CircularProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(host));openingSpinner.setIndeterminate(true);
+        openingSpinner=new com.google.android.material.progressindicator.CircularProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(host));openingSpinner.setIndeterminate(true);UiStyle.tintWidget(openingSpinner);
         videoRoot.addView(openingSpinner,new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER));
         videoRoot.setOnClickListener(v->{if(mini)setMini(false);});
         videoRoot.setOnTouchListener(miniTouch());
@@ -367,7 +367,7 @@ public final class PlayerOverlay {
         root.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->updateCaptionPosition());
         play=miniIcon(PlayerIconButton.PLAY,"Phát hoặc tạm dừng",this::togglePlayback);play.setTextColor(Color.WHITE);
-        if(openingSpinner==null)openingSpinner=new com.google.android.material.progressindicator.CircularProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(host));openingSpinner.setIndeterminate(true);root.addView(openingSpinner,new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER));
+        if(openingSpinner==null)openingSpinner=new com.google.android.material.progressindicator.CircularProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(host));openingSpinner.setIndeterminate(true);UiStyle.tintWidget(openingSpinner);root.addView(openingSpinner,new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER));
         settingsIcon=miniIcon(PlayerIconButton.SETTINGS,"Cài đặt trình phát",this::playerSettings);settingsIcon.setTextColor(Color.WHITE);root.addView(settingsIcon,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.TOP|Gravity.RIGHT));
         subIcon=miniIcon(PlayerIconButton.CAPTIONS,"Bật/tắt phụ đề",this::toggleCaptions);subIcon.setTextColor(Color.WHITE);subIcon.crossed(!showCaptions);
         FrameLayout.LayoutParams cc=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.TOP|Gravity.RIGHT);cc.rightMargin=dp(44);root.addView(subIcon,cc);

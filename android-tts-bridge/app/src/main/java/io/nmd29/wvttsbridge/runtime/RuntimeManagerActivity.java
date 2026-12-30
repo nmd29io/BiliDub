@@ -53,13 +53,12 @@ public final class RuntimeManagerActivity extends Activity {
         if("PIPER".equals(getIntent().getStringExtra("module"))&&state==null)page=ModelManager.Page.RUNTIME;
         if(state!=null){search=state.getString("search","");installedOnly=state.getBoolean("installedOnly");}
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout root=SettingsUi.column(this);scroll.addView(root);SettingsUi.screen(this,scroll,"Runtime và model");
-        SettingsUi.symbolRow(SettingsUi.card(root),"Model trong RAM","Nạp / giải phóng","runtime",()->{if(task==null)ModelMemory.show(this);});
-        tabs=new com.google.android.material.tabs.TabLayout(UiStyle.material(this));
+        tabs=new com.google.android.material.tabs.TabLayout(UiStyle.material(this));UiStyle.tintWidget(tabs);
         tabs.setTabMode(com.google.android.material.tabs.TabLayout.MODE_FIXED);
         for(String name:new String[]{"TTS","Dịch","ASR","Runtime"})tabs.addTab(tabs.newTab().setText(name));
         root.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
         status=label(root,"",14);status.setVisibility(View.GONE);
-        progress=new com.google.android.material.progressindicator.LinearProgressIndicator(UiStyle.material(this));progress.setMax(100);root.addView(progress);
+        progress=new com.google.android.material.progressindicator.LinearProgressIndicator(UiStyle.material(this));UiStyle.tintWidget(progress);progress.setMax(100);root.addView(progress);
         cancel=button(root,"Hủy tác vụ",()->{if(task!=null){task.cancel();cancel.setEnabled(false);status.setText("Đang hủy…");}},false);
         pageBody=SettingsUi.column(this);root.addView(pageBody);
         continueButton=button(root,"Mở video",this::continueVideo,false);
@@ -133,7 +132,7 @@ public final class RuntimeManagerActivity extends Activity {
     private void importShared(){
         if(!SharedOrtPack.supported(this)){Toast.makeText(this,"APK chưa có manifest runtime chung",Toast.LENGTH_LONG).show();return;}
         if(!safeMutation())return;
-        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE),93);
+        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE),93);}catch(android.content.ActivityNotFoundException|SecurityException e){Toast.makeText(this,"Không mở được trình chọn tệp",Toast.LENGTH_SHORT).show();}
     }
     private void sharedOptions(){
         if(!SharedOrtPack.installed(this)){importShared();return;}

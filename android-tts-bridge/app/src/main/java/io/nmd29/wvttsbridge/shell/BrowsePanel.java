@@ -32,7 +32,7 @@ public final class BrowsePanel {
     public static final int EXPLORE=0,FOLLOWING=1,HISTORY=2,SETTINGS=3;
     public final LinearLayout view;
     private android.graphics.drawable.Drawable navIcon(int index){return UiAppearance.navigationIcon(a,index);}
-    public void refreshAppearance(){if(navFrame==null)return;navFrame.setItemIconSize(dp(UiAppearance.iconDp(a)));navFrame.setBackgroundColor(UiStyle.surface(a));android.content.res.ColorStateList colors=new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{UiStyle.accent(a),UiStyle.secondary(a)});navFrame.setItemIconTintList(colors);navFrame.setItemTextColor(colors);for(int i=0;i<4;i++){android.view.MenuItem item=navFrame.getMenu().findItem(i+1);if(item!=null)item.setIcon(navIcon(i));}}
+    public void refreshAppearance(){if(navFrame==null)return;navFrame.setItemIconSize(dp(UiAppearance.iconDp(a)));UiStyle.navigation(navFrame,a);for(int i=0;i<4;i++){android.view.MenuItem item=navFrame.getMenu().findItem(i+1);if(item!=null)item.setIcon(navIcon(i));}}
     private final FrameLayout content;
     private final BrowseHeader scrollingHeader;
     private final Activity a;

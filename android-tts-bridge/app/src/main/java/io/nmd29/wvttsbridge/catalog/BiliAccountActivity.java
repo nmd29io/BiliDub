@@ -90,7 +90,7 @@ public final class BiliAccountActivity extends Activity {
         if(Build.VERSION.SDK_INT>=26)input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),0,dp(20),0);TextView note=new TextView(this);note.setText("Dán Cookie header của tài khoản Bilibili của bạn. Cần SESSDATA; các cookie khác là tùy chọn. Không gửi cookie cho người khác.");box.addView(note);box.addView(input);
         AlertDialog d=UiDialogs.alert(this).setTitle("Nhập cookie").setView(box).setPositiveButton("Kiểm tra và lưu",null).setNegativeButton("Hủy",null).create();
-        d.setOnDismissListener(v->input.setText(""));d.show();if(d.getWindow()!=null)d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        d.setOnDismissListener(v->input.setText(""));if(!UiDialogs.show(this,d)){input.setText("");return;}if(d.getWindow()!=null)d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try{String cookie=BiliCookie.normalize(input.getText().toString());input.setText("");d.dismiss();verify(cookie,true);}
             catch(IllegalArgumentException e){input.setError(e.getMessage());}
         });

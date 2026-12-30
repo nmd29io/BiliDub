@@ -82,6 +82,12 @@ public final class TranslationModels {
         Settings s=Settings.load(c.getFilesDir());if(id.equals(s.offlineModel))throw new IOException("Chọn bộ dịch khác trước khi xóa");
         TranslationRuntime.unload();MpvRuntimePack.delete(spec.dir(c));
     }
+    static synchronized void warmSelected(Context c)throws Exception{
+        Settings settings=Settings.load(c.getFilesDir());
+        if(!settings.translate||!settings.isOffline()){TranslationRuntime.unload();return;}
+        Spec spec=spec(settings.offlineModel);
+        if(ready(c,spec.id))TranslationRuntime.warm(c,spec.dir(c),()->verify(spec.dir(c),spec));
+    }
     public static synchronized String translate(Context c,String id,String text,BooleanSupplier active)throws Exception{
         if(text.trim().isEmpty()||text.length()>4000)throw new IOException("Nhập 1–4000 ký tự");
         Spec spec=spec(id);if(!ready(c,id))throw new IOException("Model hoặc runtime dịch offline chưa sẵn sàng");

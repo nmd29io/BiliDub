@@ -1,0 +1,8 @@
+{
+  "abi": "sherpa-2.0.4-mt-v1",
+  "files": {
+    "libonnxruntime.so": "33847ad43bffe204699fd4a27f7f3603452a8cdaf2f9a44983a0bc31ffcf2da1",
+    "libsherpa-onnx-jni.so": "1df70a2f964d0a5d0ecc91c68fb989c2d3e65a012da20d64e7118994dac49853",
+    "libbilidub-mt.so": "52c89f59f0e9b64a4a30493c362521aa82c17f3c87f7119348e7eedbb7ac791f"
+  }
+}
