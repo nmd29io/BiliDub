@@ -3,6 +3,9 @@ package io.nmd29.wvttsbridge.runtime;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.settings.SettingsUi;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity;
+import io.nmd29.wvttsbridge.subtitle_asr.AsrConfig;
+import io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime;
+import io.nmd29.wvttsbridge.narration.Settings;
 import io.nmd29.wvttsbridge.shell.MainActivity;
 import io.nmd29.wvttsbridge.playback.PlayerSessionAccess;
 import io.nmd29.wvttsbridge.playback.ServicePlayerSessionAccess;
@@ -26,7 +29,13 @@ public final class RuntimeManagerActivity extends Activity {
     private final EnumMap<RuntimeModule,Card> cards=new EnumMap<>(RuntimeModule.class);
     private final PlayerSessionAccess<android.view.Surface> sessions=new ServicePlayerSessionAccess();
     private PiperCatalog.Job task;
-    private Button cancel,continueButton,asr,models;
+    private Button cancel,continueButton;
+    private LinearLayout pageBody,filterBody,listBody;
+    private com.google.android.material.tabs.TabLayout tabs;
+    private ModelManager.Page page=ModelManager.Page.RUNTIME;
+    private String search="";
+    private boolean installedOnly;
+    private boolean restoring;
     private ProgressBar progress;
     private TextView status;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -40,22 +49,87 @@ public final class RuntimeManagerActivity extends Activity {
     private void divider(LinearLayout root){View line=new View(this);line.setBackgroundColor(0x33777777);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.setMargins(0,dp(12),0,dp(12));root.addView(line,p);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);UiStyle.window(this);
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout root=SettingsUi.column(this);scroll.addView(root);SettingsUi.screen(this,scroll,"Quản lý runtime");
-        label(root,"Cài một lần, giữ lại khi cập nhật BiliDub.",14);
+        page=ModelManager.page(state==null?getIntent().getStringExtra("modelPage"):state.getString("page"));
+        if("PIPER".equals(getIntent().getStringExtra("module"))&&state==null)page=ModelManager.Page.RUNTIME;
+        if(state!=null){search=state.getString("search","");installedOnly=state.getBoolean("installedOnly");}
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(UiStyle.bg(this));LinearLayout root=SettingsUi.column(this);scroll.addView(root);SettingsUi.screen(this,scroll,"Runtime và model");
+        SettingsUi.symbolRow(SettingsUi.card(root),"Model trong RAM","Nạp / giải phóng","runtime",()->{if(task==null)ModelMemory.show(this);});
+        tabs=new com.google.android.material.tabs.TabLayout(UiStyle.material(this));
+        tabs.setTabMode(com.google.android.material.tabs.TabLayout.MODE_FIXED);
+        for(String name:new String[]{"TTS","Dịch","ASR","Runtime"})tabs.addTab(tabs.newTab().setText(name));
+        root.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
         status=label(root,"",14);status.setVisibility(View.GONE);
-        progress=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(this));progress.setMax(100);root.addView(progress);
+        progress=new com.google.android.material.progressindicator.LinearProgressIndicator(UiStyle.material(this));progress.setMax(100);root.addView(progress);
         cancel=button(root,"Hủy tác vụ",()->{if(task!=null){task.cancel();cancel.setEnabled(false);status.setText("Đang hủy…");}},false);
-        for(RuntimeModule module:RuntimeModule.values()){
-            LinearLayout card=SettingsUi.card(root);cards.put(module,new Card(card,module));
-            if(module==RuntimeModule.PIPER)models=button(card,"Quản lý model Piper",()->TtsChoices.piperModels(this),false);
-        }
-        LinearLayout shared=SettingsUi.card(root);label(shared,"Sherpa-ONNX · TTS / ASR / VAD",18);asr=button(shared,"Runtime dùng chung và model ASR",()->startActivity(new Intent(this,AsrModelsActivity.class)),false);
+        pageBody=SettingsUi.column(this);root.addView(pageBody);
         continueButton=button(root,"Mở video",this::continueVideo,false);
-        refresh();
-        if("PIPER".equals(getIntent().getStringExtra("module")))scroll.post(()->scroll.smoothScrollTo(0,((View)cards.get(RuntimeModule.PIPER).heading.getParent().getParent()).getTop()));
+        tabs.selectTab(tabs.getTabAt(page.ordinal()));
+        tabs.addOnTabSelectedListener(new com.google.android.material.tabs.TabLayout.OnTabSelectedListener(){
+            public void onTabSelected(com.google.android.material.tabs.TabLayout.Tab tab){
+                if(restoring)return;
+                if(task!=null){restoring=true;tabs.selectTab(tabs.getTabAt(page.ordinal()));restoring=false;return;}
+                page=ModelManager.Page.values()[tab.getPosition()];search="";renderPage();refresh();
+            }
+            public void onTabUnselected(com.google.android.material.tabs.TabLayout.Tab tab){}
+            public void onTabReselected(com.google.android.material.tabs.TabLayout.Tab tab){}
+        });
+        renderPage();refresh();
     }
-    public static Intent piperIntent(Context c){return new Intent(c,RuntimeManagerActivity.class).putExtra("module","PIPER");}
-    @Override protected void onResume(){super.onResume();refresh();}
+    @Override protected void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);state.putString("page",page.name());state.putString("search",search);state.putBoolean("installedOnly",installedOnly);
+    }
+    public static Intent piperIntent(Context c){return ModelManager.intent(c,ModelManager.Page.RUNTIME).putExtra("module","PIPER");}
+    @Override protected void onResume(){super.onResume();if(pageBody!=null&&task==null)renderPage();refresh();}
+    private void openDetails(Class<?> destination,String id){
+        if(task!=null)return;
+        Intent intent=new Intent(this,destination);if(id!=null)intent.putExtra("modelId",id);startActivity(intent);
+    }
+    private void renderPage(){
+        pageBody.removeAllViews();cards.clear();filterBody=null;listBody=null;
+        if(page==ModelManager.Page.RUNTIME){
+            for(RuntimeModule module:RuntimeModule.values()){
+                LinearLayout card=SettingsUi.card(pageBody);cards.put(module,new Card(card,module));
+            }
+            ModelCard.add(pageBody,new ModelEntry("sherpa","Sherpa-ONNX","TTS / ASR / VAD · "+AsrRuntime.VERSION,AsrRuntime.SIZE,AsrRuntime.installed(this),false),"runtime",()->openDetails(AsrModelsActivity.class,"sherpa"));
+            return;
+        }
+        if(page==ModelManager.Page.TRANSLATION){
+            String name;try{name=Settings.load(getFilesDir()).translationLabel();}catch(Exception e){name="Không đọc được cấu hình";}
+            SettingsUi.symbolRow(SettingsUi.card(pageBody),"Bộ dịch hiện tại",name,"translate",()->TtsChoices.translation(this,this::renderPage));
+            label(pageBody,"Chưa có model dịch offline tích hợp.",14);
+            return;
+        }
+        if(page==ModelManager.Page.TTS){
+            SettingsUi.symbolRow(SettingsUi.card(pageBody),"Bộ máy TTS",TtsChoices.engineLabel(this)+" · "+TtsChoices.voiceLabel(this),"tts",()->TtsChoices.engines(this,this::renderPage,()->{},()->tabs.selectTab(tabs.getTabAt(ModelManager.Page.RUNTIME.ordinal()))));
+            SettingsUi.symbolRow(SettingsUi.card(pageBody),"Kho giọng / nhập model","PiperHub · NghiTTS · ONNX + JSON","runtime",()->openDetails(PiperModelsActivity.class,null));
+        }else{
+            SettingsUi.symbolRow(SettingsUi.card(pageBody),"Nguồn và ngôn ngữ",AsrConfig.read(this).summary(this),"asr",()->openDetails(AsrModelsActivity.class,null));
+        }
+        filterBody=SettingsUi.column(this);pageBody.addView(filterBody);
+        EditText query=new com.google.android.material.textfield.TextInputEditText(UiStyle.material(this));query.setSingleLine(true);query.setHint("Tìm model");query.setText(search);
+        filterBody.addView(query,new LinearLayout.LayoutParams(-1,-2));
+        com.google.android.material.checkbox.MaterialCheckBox installed=new com.google.android.material.checkbox.MaterialCheckBox(UiStyle.material(this));installed.setText("Chỉ model đã cài");installed.setChecked(installedOnly);filterBody.addView(installed);
+        listBody=SettingsUi.column(this);pageBody.addView(listBody);
+        // Snapshot once per page/resume; filtering never rescans files or contacts a catalogue.
+        final List<ModelEntry> entries;
+        try{entries=ModelManager.entries(this,page);}
+        catch(Exception e){label(listBody,"Không đọc được danh mục model.",14);return;}
+        query.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){search=s.toString();renderEntries(entries);}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        installed.setOnCheckedChangeListener((v,on)->{installedOnly=on;renderEntries(entries);});
+        renderEntries(entries);
+    }
+    private void renderEntries(List<ModelEntry> entries){
+        if(listBody==null)return;listBody.removeAllViews();
+        int count=0;for(ModelEntry item:entries)if(item.matches(search,installedOnly)){
+            count++;Class<?> target=page==ModelManager.Page.TTS?PiperModelsActivity.class:AsrModelsActivity.class;
+            ModelCard.add(listBody,item,page==ModelManager.Page.TTS?"tts":"asr",()->openDetails(target,item.id));
+        }
+        if(count==0)label(listBody,"Không có model phù hợp.",14);
+    }
     private final class Card {
         final RuntimeModule module;
         final TextView heading,state;
@@ -76,7 +150,7 @@ public final class RuntimeManagerActivity extends Activity {
     private void refresh(){
         if(cancel==null)return;
         for(Card c:cards.values())c.refresh();
-        boolean busy=task!=null;models.setEnabled(!busy);asr.setEnabled(!busy);
+        boolean busy=task!=null;
         cancel.setVisibility(busy?View.VISIBLE:View.GONE);cancel.setEnabled(busy);progress.setVisibility(busy?View.VISIBLE:View.GONE);
         continueButton.setVisibility(MpvRuntime.available(this)&&getIntent().getStringExtra("raw")!=null?View.VISIBLE:View.GONE);continueButton.setEnabled(!busy&&MpvRuntime.usable(this));
     }

@@ -105,3 +105,14 @@ CoverLoader owns cached-only series previews; PiP audio-only keeps the existing
 action value in PlayerSessionPort. See MODULAR-REFACTOR.md for remaining integration seams.
 
 
+### Unified model hub — stage 1
+`RuntimeManagerActivity` is the common entry point for TTS, translation, ASR and
+runtime management. `ModelManager` aggregates immutable `ModelEntry` snapshots
+from the existing voice and ASR stores; `ModelCard` presents their shared
+installed/selected status. Filtering is local to the snapshot. `ModelMemory`
+remains the sole existing RAM-management path and is distinct from file-install
+status. Existing Piper and ASR detail activities retain catalog downloads,
+imports, validated installation, selection and deletion ownership; the hub
+routes to them by model ID. Runtime paths, native engines, settings and data
+formats are unchanged. Offline translation adapters are a separate later
+stage; the translation tab exposes only the existing provider configuration.

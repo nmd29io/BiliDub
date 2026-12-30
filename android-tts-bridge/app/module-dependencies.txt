@@ -611,3 +611,18 @@ catalog/PlatformVideoRows.java -> io.nmd29.wvttsbridge.playback.VideoId
 catalog/RecentShelf.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
 catalog/RecentShelf.java -> io.nmd29.wvttsbridge.player_ui.VideoLayout
 player_ui/AppearancePreview.java -> io.nmd29.wvttsbridge.catalog.VideoRows
+
+# Shared model catalogue and settings navigation.
+history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.runtime.ModelManager
+infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.runtime.ModelManager
+narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.ModelManager
+runtime/ModelCard.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+runtime/ModelManager.java -> io.nmd29.wvttsbridge.narration.TtsChoices
+runtime/ModelManager.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModels
+runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.narration.Settings
+runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrConfig
+runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime
+subtitle_asr/AsrModels.java -> io.nmd29.wvttsbridge.runtime.ModelEntry
+subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelCard
+subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelEntry
+subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelManager

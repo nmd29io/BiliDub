@@ -2,7 +2,7 @@ package io.nmd29.wvttsbridge.history_storage;
 
 import androidx.appcompat.app.AlertDialog;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
-import io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity;
+import io.nmd29.wvttsbridge.runtime.ModelManager;
 import io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity;
 import io.nmd29.wvttsbridge.narration.TtsChoices;
 import io.nmd29.wvttsbridge.shell.UiStyle;
@@ -46,7 +46,7 @@ public final class CacheOptions {
             item(runtime,"mpv","MPV",null,null);item(runtime,"piper","Piper",null,null);item(runtime,"sherpa","Sherpa",null,null);item(runtime,"espeak","eSpeak riêng",null,null);
             action(runtime,"Quản lý runtime",()->a.startActivity(new Intent(a,RuntimeManagerActivity.class)));
             LinearLayout models=group("models","Model offline",false);
-            item(models,"asrModels","ASR", "Quản lý",()->a.startActivity(new Intent(a,AsrModelsActivity.class)));
+            item(models,"asrModels","ASR", "Quản lý",()->a.startActivity(ModelManager.intent(a,ModelManager.Page.ASR)));
             item(models,"piperModels","Giọng Piper","Quản lý",()->TtsChoices.piperModels(a));
             item(models,"duplicates","Trùng hash/config",null,null);
             LinearLayout caches=group("cache","Cache Android",true);

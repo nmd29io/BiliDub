@@ -36,6 +36,7 @@ public final class PiperModelsActivity extends Activity {
 
         if(state!=null){modelUri=state.getParcelable("model");configUri=state.getParcelable("config");}
         render();
+        if(state==null){String id=getIntent().getStringExtra("modelId");if(id!=null)for(PiperModels.Model m:PiperModels.list(this))if(id.equals(m.id)){getWindow().getDecorView().post(()->{if(!isFinishing()&&!isDestroyed())modelActions(m);});break;}}
     }
     @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putParcelable("model",modelUri);state.putParcelable("config",configUri);}
     private boolean nativeMode(){return PiperRuntime.available(this);}
@@ -68,11 +69,10 @@ public final class PiperModelsActivity extends Activity {
         body.addView(text(list.size()+" model · "+(total/1048576)+" MB",14));
         if(list.isEmpty())body.addView(text("Chưa có model. Chọn kho giọng ở trên hoặc nhập file.",14));
         for(PiperModels.Model model:list){
-            LinearLayout card=SettingsUi.card(body);LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-            boolean chosen=PiperModels.ENGINE.equals(TtsChoices.prefs(this).getString("ttsEngine",""))&&model.id.equals(TtsChoices.prefs(this).getString("ttsVoice",""));
-            boolean interrupted=new File(model.model.getParentFile(),".sherpa-probe").isFile();
-            TextView label=text((chosen?"✓  ":"")+model.display()+(interrupted?" · Nghe thử để tiếp tục chuyển giọng":""),16);label.setPadding(0,dp(12),0,dp(12));row.addView(label,new LinearLayout.LayoutParams(0,-2,1));label.setOnClickListener(v->{if(!importing)chooseModel(model);});
-            io.nmd29.wvttsbridge.player_ui.PlayerIconButton more=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(this,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.MORE,"Tùy chọn "+model.label);more.setTextColor(UiStyle.accent(this));more.setOnClickListener(v->modelActions(model));row.addView(more,new LinearLayout.LayoutParams(dp(44),dp(48)));card.addView(row);
+            ModelEntry item=ModelManager.entry(this,model);
+            if(new File(model.model.getParentFile(),".sherpa-probe").isFile())
+                item=new ModelEntry(item.id,item.title,item.detail+" · Nghe thử để tiếp tục chuyển giọng",item.bytes,item.installed,item.selected);
+            ModelCard.add(body,item,"tts",()->modelActions(model));
         }
         addCachedSamples();
     }

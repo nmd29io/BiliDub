@@ -33,7 +33,7 @@ jobs:
             "$src/playback/PlaybackController.java" tests/PlaybackControllerTest.java \
             "$src/narration/SpeechTextRules.java" "$src/narration/TextRuleConfig.java" tests/SpeechTextRulesTest.java tests/TextRuleConfigTest.java \
             "$src/infrastructure/SessionTrace.java" tests/SessionTraceTest.java \
-            "$src/runtime/PiperRetention.java" "$src/runtime/ResidentModel.java" tests/{PiperRetentionTest,ResidentModelTest}.java \
+            "$src/runtime/PiperRetention.java" "$src/runtime/ResidentModel.java" "$src/runtime/ModelEntry.java" tests/{PiperRetentionTest,ResidentModelTest,ModelEntryTest}.java \
             "$src/history_storage/AudioCacheMigration.java" tests/AudioCacheMigrationTest.java \
             "$src/player_ui/GesturePolicy.java" "$src/player_ui/SeekDrag.java" "$src/player_ui/FloatingMiniPolicy.java" tests/GesturePolicyTest.java \
             "$src/playback/PlaybackTiming.java" tests/PlaybackTimingTest.java \
@@ -60,6 +60,7 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.infrastructure.SessionTraceTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.PiperRetentionTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.ResidentModelTest
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.ModelEntryTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.AudioCacheMigrationTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.player_ui.GesturePolicyTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.PlaybackTimingTest

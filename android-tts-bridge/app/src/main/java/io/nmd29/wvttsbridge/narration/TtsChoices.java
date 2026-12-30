@@ -7,7 +7,7 @@ import io.nmd29.wvttsbridge.shell.UiStyle;
 import io.nmd29.wvttsbridge.settings.AndroidPreferenceStore;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
-import io.nmd29.wvttsbridge.runtime.PiperModelsActivity;
+import io.nmd29.wvttsbridge.runtime.ModelManager;
 import io.nmd29.wvttsbridge.runtime.PiperRuntime;
 import io.nmd29.wvttsbridge.playback.PlaybackService;
 
@@ -58,18 +58,21 @@ public final class TtsChoices {
         SettingsUi.menuCard(layout,"Sherpa và eSpeak","Runtime và model","runtime",false,false,()->a.startActivity(RuntimeManagerActivity.piperIntent(a)));
     }
     public static void engines(Activity a,Runnable changed){
+        engines(a,changed,()->piperModels(a),()->a.startActivity(RuntimeManagerActivity.piperIntent(a)));
+    }
+    public static void engines(Activity a,Runnable changed,Runnable piperAction,Runnable runtimeAction){
         List<String> keys=new ArrayList<>(),labels=new ArrayList<>();engineChoices(a,keys,labels);
         int selected=keys.indexOf(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE));
         UiDialogs.menu(a).setTitle("Bộ máy TTS").setSingleChoiceItems(labels.toArray(new String[0]),selected,(d,i)->{
             if(!keys.get(i).equals(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE)))new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_ENGINE,keys.get(i)).remove(PreferenceStore.TTS_VOICE).apply();
             changed.run();d.dismiss();
-            if(PiperModels.ENGINE.equals(keys.get(i)))piperModels(a);else PiperRuntime.releaseMemory();
-        }).setNeutralButton("Sherpa và eSpeak",(d,i)->a.startActivity(RuntimeManagerActivity.piperIntent(a))).setNegativeButton("Hủy",null).show();
+            if(PiperModels.ENGINE.equals(keys.get(i)))piperAction.run();else PiperRuntime.releaseMemory();
+        }).setNeutralButton("Sherpa và eSpeak",(d,i)->runtimeAction.run()).setNegativeButton("Hủy",null).show();
     }
     public static void installPiper(Activity a){
         UiDialogs.alert(a).setTitle("Cài Piper riêng").setMessage("Tải APK chính thức, xác nhận cài đặt Android, chọn model trong Piper rồi quay lại chọn bộ máy TTS. BiliDub không cần bản Full.").setPositiveButton("Mở trang tải",(d,i)->{try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/piper-tts-apps/piper-app-android/releases/tag/latest")));}catch(Exception e){Toast.makeText(a,"Không mở được trang tải Piper",Toast.LENGTH_LONG).show();}}).setNegativeButton("Hủy",null).show();
     }
-    public static void piperModels(Activity a){a.startActivity(new Intent(a,PiperModelsActivity.class));}
+    public static void piperModels(Activity a){a.startActivity(ModelManager.intent(a,ModelManager.Page.TTS));}
     public static void voices(Activity a,Runnable changed){voices(a,changed,null);}
     public static void voices(Activity a,Runnable changed,Runnable preview){
         String pkg=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE);
@@ -131,6 +134,7 @@ public final class TtsChoices {
             android.widget.ScrollView scroll=new android.widget.ScrollView(a);scroll.addView(body);
             com.google.android.material.bottomsheet.BottomSheetDialog dialog=UiDialogs.sheet(a,"Dịch",scroll,null);
             SettingsUi.menuCard(body,"Bộ dịch / model",cfg.translationLabel(),"translate",false,false,()->{dialog.dismiss();translation(a,changed);});
+            SettingsUi.menuCard(body,"Quản lý model","Runtime và model","runtime",false,false,()->{dialog.dismiss();a.startActivity(ModelManager.intent(a,ModelManager.Page.TRANSLATION));});
             int target=Arrays.asList(Settings.TARGETS).indexOf(cfg.targetLanguage());
             SettingsUi.menuCard(body,"Ngôn ngữ đích",target<0?"Tiếng Việt":Settings.TARGET_LABELS[target],"",false,false,cfg.isApi()?()->{
                 dialog.dismiss();UiDialogs.menu(a).setTitle("Ngôn ngữ dịch").setSingleChoiceItems(Settings.TARGET_LABELS,Arrays.asList(Settings.TARGETS).indexOf(cfg.target),(d,k)->{try{Settings.setTarget(a.getFilesDir(),Settings.TARGETS[k]);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}catch(Exception e){Toast.makeText(a,"Không lưu được ngôn ngữ",Toast.LENGTH_SHORT).show();}}).show();

@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge.subtitle_asr;
 
 import io.nmd29.wvttsbridge.runtime.PiperCatalog;
+import io.nmd29.wvttsbridge.runtime.ModelEntry;
 import io.nmd29.wvttsbridge.runtime.PiperConfig;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
 
@@ -10,7 +11,7 @@ import java.io.*;
 import java.util.*;
 
 /** Pinned model packages. Model loading is owned by AsrJob. */
-final class AsrModels {
+public final class AsrModels {
     static final long MAX_FILE=512L*1024*1024, MAX_PACK=1024L*1024*1024;
     static final class Part {
         final String name,sha;final long size;
@@ -39,6 +40,18 @@ final class AsrModels {
             out.add(new Pack(id,j.getString("name"),j.getString("languages"),j.getString("mode"),repo,rev,list,total));
         }
         return out;
+    }
+    public static List<ModelEntry> entries(Context c)throws Exception{
+        AsrConfig config=AsrConfig.read(c);
+        List<ModelEntry> entries=new ArrayList<>();
+        for(Pack p:list(c))entries.add(entry(c,p,config));
+        entries.add(new ModelEntry("vad","Silero VAD","Phát hiện tiếng nói",AsrVad.SIZE,AsrVad.installed(c),config.vad));
+        entries.add(new ModelEntry("classifier","CED-mini","Phân loại âm thanh · INT8",AsrClassifier.SIZE,AsrClassifier.installed(c),config.classifier));
+        return entries;
+    }
+    static ModelEntry entry(Context c,Pack p,AsrConfig config){
+        String detail=p.languages+" · "+p.mode+(AsrConfig.compatible(p,config.language)?"":" · Không tương thích ngôn ngữ");
+        return new ModelEntry(p.id,p.name,detail,p.size,installed(root(c),p),"offline".equals(config.mode)&&p.id.equals(config.model));
     }
     static List<Pack> list(Context c)throws Exception{return parse(PiperCatalog.read(c.getAssets().open("asr-models.json"),PiperCatalog.CATALOG_LIMIT));}
     static File root(Context c){return new File(c.getFilesDir(),"asr-models");}

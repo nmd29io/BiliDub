@@ -473,7 +473,8 @@ assert 'menu.setVisibility(View.GONE)' in general and 'menu.setVisibility(View.V
 assert 'asrSummary.setText(AsrConfig.read(a).summary(a))' in general
 asr_options=(java/'AsrModelsActivity.java').read_text()
 assert 'compatible=AsrConfig.compatible(p,config.language)' in asr_options
-assert 'choose.setEnabled(compatible)' in asr_options
+assert 'if(compatible)labels.add("Chọn model")' in asr_options
+assert 'AsrConfig.compatible(p,config.language)' in asr_options
 print("PASS compact settings navigation and ASR model compatibility gate")
 
 # Shared account video library, device history separated by platform, read-only upstream calls.
@@ -908,3 +909,15 @@ assert 'GesturePolicy.sidePaneAxis' in overlay and 'GesturePolicy.sidePaneCommit
 assert 'sidePanelHidden=!open' in overlay and 'View.INVISIBLE:View.VISIBLE' in overlay
 assert 'transcript.setTranslationX(offset);sheet.setTranslationX(offset)' in overlay
 print('PASS Build 177 shared cards, native pull threshold, stable buffer and retained landscape swipe')
+hub=(java/'RuntimeManagerActivity.java').read_text()
+manager=(java/'ModelManager.java').read_text()
+assert 'TabLayout' in hub and 'new String[]{"TTS","Dịch","ASR","Runtime"}' in hub
+assert 'ModelManager.entries(this,page)' in hub and 'item.matches(search,installedOnly)' in hub
+assert 'ModelMemory.show(this)' in hub and 'RuntimeAccess.beginMutation' in hub
+assert 'AsrModels.entries(c)' in manager and 'PiperModels.list(c)' in manager
+assert 'putExtra("modelId",id)' in hub
+for detail in ['PiperModelsActivity.java','AsrModelsActivity.java']:
+    source=(java/detail).read_text()
+    assert 'ModelCard.add(' in source and 'getStringExtra("modelId")' in source
+assert 'Chưa có model dịch offline tích hợp.' in hub
+print('PASS unified model hub routes, shared inventory, existing mutation gates')

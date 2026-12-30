@@ -3,7 +3,7 @@ package io.nmd29.wvttsbridge.infrastructure;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.settings.AndroidPreferenceStore;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrConfig;
-import io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity;
+import io.nmd29.wvttsbridge.runtime.ModelManager;
 import io.nmd29.wvttsbridge.catalog.BiliAccountActivity;
 import io.nmd29.wvttsbridge.catalog.BiliAccountStore;
 import io.nmd29.wvttsbridge.history_storage.CacheOptions;
@@ -124,7 +124,7 @@ public final class HomePanel {
         mergeStyle=row("Gộp câu TTS",this::chooseMerge);
         adaptiveSlow=toggle("Giảm tốc video khi TTS chậm",PreferenceStore.ADAPTIVE_SLOW);
 
-        asrSummary=category("Nhận dạng âm thanh (ASR)","",()->a.startActivity(new android.content.Intent(a,AsrModelsActivity.class)));
+        asrSummary=category("Nhận dạng âm thanh (ASR)","",()->a.startActivity(ModelManager.intent(a,ModelManager.Page.ASR)));
 
         group("Phụ đề","Hiển thị, kích thước, vị trí");
         defaultCaptions=toggle("Hiển thị phụ đề",PreferenceStore.CAPTIONS);
