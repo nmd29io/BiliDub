@@ -42,17 +42,22 @@ if [[ -n "${SHARED_ORT_MANIFEST:-}" ]]; then
   cp "$SHARED_ORT_MANIFEST" "$runtime/assets/shared-ort-manifest.json"
 fi
 cp "$BUILD"/{jsoup-android,mpv-slim,sherpa}.jar "$DEPS"/{okhttp,okio}.jar "$runtime/libs/"
+python3 - "$runtime/libs/mpv-slim.jar" "$runtime/libs/sherpa.jar" <<'PYKOTLIN'
+import sys,zipfile
+for jar in sys.argv[1:]:
+    with zipfile.ZipFile(jar) as z:
+        classes=[z.read(n) for n in z.namelist() if n.endswith('.class')]
+        for prefix in (b'kotlin/',b'kotlinx/coroutines/',b'kotlinx/atomicfu/'):
+            print(jar.rsplit('/',1)[-1],prefix.decode(),sum(prefix in c for c in classes),'class references')
+PYKOTLIN
 if [[ "${COMPILE_ONLY:-0}" == 1 ]]; then
-  gradle -p "$ROOT/android-tts-bridge" --build-cache :app:compileReleaseJavaWithJavac :app:testDebugUnitTest --tests '*.Media3Test'
+  gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:compileReleaseJavaWithJavac :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest'
   exit
 fi
 cp "$BUILD/libbilidub_g2p.so" "$runtime/jni/arm64-v8a/"
 cp "$BUILD/espeak/COPYING" "$runtime/assets/espeak-ng-COPYING.txt"
 unzip -p "$DEPS/mpv.aar" assets/cacert.pem > "$runtime/assets/cacert.pem"
-if [[ "${GITHUB_REF:-}" == refs/heads/main || "${GITHUB_REF:-}" == refs/heads/review/v0.13.4-mpv ]]; then
-  gradle -p "$ROOT/android-tts-bridge" --build-cache :app:testDebugUnitTest --tests '*.Media3Test'
-fi
-gradle -p "$ROOT/android-tts-bridge" --build-cache :app:assembleRelease :app:releaseTestClasspath
+gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest' :app:assembleRelease :app:releaseTestClasspath
 # R8 can inline ServiceLoader lookups. Keep the original provider declarations
 # for runtime discovery and verify the registered classes before signing.
 cp "$APP/build/outputs/apk/release/app-release-unsigned.apk" "$BUILD/unsigned.apk"

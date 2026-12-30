@@ -6,8 +6,8 @@ android {
         applicationId 'io.nmd29.bilidub'
         minSdk 26
         targetSdk 34
-        versionCode 180
-        versionName '0.13.40'
+        versionCode 181
+        versionName '0.13.41'
         ndk { abiFilters 'arm64-v8a' }
     }
     sourceSets.main {
@@ -32,7 +32,6 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.media3:media3-session:1.8.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
     implementation 'com.google.android.material:material:1.13.0'
@@ -44,6 +43,20 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation 'org.jetbrains.kotlinx:atomicfu-jvm:0.27.0'
     implementation fileTree(dir: 'build/runtime/libs', include: ['*.jar'])
+}
+
+// Report the actual resolved graph. Transitive Kotlin dependencies used by the
+// pinned native Java wrappers are not removed on the basis of source imports.
+tasks.register('verifyReleaseDependencyGraph') {
+    doLast {
+        def modules = configurations.getByName('releaseRuntimeClasspath').incoming.resolutionResult.allComponents
+            .collect { it.moduleVersion }.findAll { it != null }.toSet()
+        if (modules.any { it.group == 'androidx.media3' }) {
+            throw new GradleException('Media3 must not be present in the MPV-only application')
+        }
+        println 'Resolved release modules (dependency audit):'
+        modules.collect { it.toString() }.sort().each { println it }
+    }
 }
 
 // The integration tests use the same javac output and dependency graph as the APK.

@@ -18,16 +18,18 @@ public final class XSource implements AutoCloseable {
     private final OkHttpClient client;
     private final XSession session;
     private String guest;
-    private final boolean signing;
+    private final boolean productionClient;
+    private static final OkHttpClient TRANSPORT=new OkHttpClient.Builder().followRedirects(false)
+        .followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(12,TimeUnit.SECONDS).build();
     private static volatile XTransactionId transaction;
     private static volatile long transactionAt,signingFailedAt;
     private static final long SIGN_TTL=6*60*60*1000L;
 
     public XSource(){this((XSession)null);}
-    public XSource(XSession session){this(new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(12,TimeUnit.SECONDS).build(),session,true);}
+    public XSource(XSession session){this(NetworkCleanup.scopedClient(TRANSPORT),session,true);}
     public XSource(OkHttpClient client){this(client,null);}
     public XSource(OkHttpClient client,XSession session){this(client,session,false);}
-    private XSource(OkHttpClient client,XSession session,boolean signing){this.client=client;this.session=session;this.signing=signing;}
+    private XSource(OkHttpClient client,XSession session,boolean productionClient){this.client=client;this.session=session;this.productionClient=productionClient;}
     public static String[] identity(String raw){
         if(raw==null||raw.length()>8192)return null;Matcher m=URL.matcher(raw);
         while(m.find()){
@@ -55,7 +57,7 @@ public final class XSource implements AutoCloseable {
     private Request auth(Request request)throws Exception{
         if(session!=null){
             Request authorized=session.attach(request);
-            String tid=signing?transactionId(request):"";
+            String tid=productionClient?transactionId(request):"";
             if(closed)throw new IOException("X · đã hủy");
             return tid.isEmpty()?authorized:authorized.newBuilder().header("x-client-transaction-id",tid).build();
         }
@@ -159,7 +161,8 @@ public final class XSource implements AutoCloseable {
     public synchronized void close(){
         if(closed)return;
         closed=true;
-        NetworkCleanup.close(client,running);
+        if(productionClient)NetworkCleanup.closeRetainingPool(client,running);
+        else NetworkCleanup.close(client,running); // Injected test/client ownership is unchanged.
     }
 }
 

@@ -152,22 +152,14 @@ public final class PlayerOverlay {
     }
     private int activeTranscriptOffset(){
         if(!hasActiveTranscriptCue()||linesAdapter==null)return -1;
-        int active=latestFrame.active;
-        // Unfiltered entries have cue indices as positions, except the temporary ASR marker.
-        if(transcriptQuery().isEmpty()){
-            int offset=active+(linesAdapter.asrIndex>=0&&active>=linesAdapter.asrIndex?1:0);
-            return offset<linesAdapter.items.size()&&linesAdapter.items.get(offset).index==active?offset:-1;
-        }
-        // Filtered rows retain original cue indices, not their adapter positions.
-        int lo=0,hi=linesAdapter.items.size();
-        while(lo<hi){int mid=(lo+hi)/2;if(linesAdapter.items.get(mid).index<active)lo=mid+1;else hi=mid;}
-        return lo<linesAdapter.items.size()&&linesAdapter.items.get(lo).index==active?lo:-1;
+        return PlayerUiState.activeCueOffset(latestFrame.active,linesAdapter.items.size(),linesAdapter.asrIndex,
+            !transcriptQuery().isEmpty(),i->linesAdapter.items.get(i).index);
     }
     private int syncTranscriptOffset(){
         int active=activeTranscriptOffset();
         if(active>=0||hasActiveTranscriptCue()||latestFrame==null||linesAdapter==null||lastRevision!=latestFrame.revision||!transcriptQuery().isEmpty())return active;
         int index=PlayerUiState.cueAtOrBefore(linesAdapter.actual.size(),latestFrame.position,i->{PlayerSessionPort.TranscriptRow row=linesAdapter.actual.get(i).row;return row==null?Double.NaN:row.start;});
-        return index<0?-1:index+(linesAdapter.asrIndex>=0&&index>=linesAdapter.asrIndex?1:0);
+        return PlayerUiState.asrOffset(index,linesAdapter.asrIndex);
     }
     private void updateSyncButton(){
         if(transcriptSync==null||linesList==null)return;
@@ -213,7 +205,13 @@ public final class PlayerOverlay {
     private boolean automaticResume,openingFailed;
     private PlayerIconButton play,rotate,subIcon,settingsIcon;
     private LinearLayout progressRow;private TextView qualityLabel,rateLabel;
-    private PlayerUiConfig playerUi=PlayerUiConfig.defaults();
+    private PlayerUiConfig playerUi=PlayerUiConfig.defaults(),rendererConfig;
+    private PlayerUiRenderer uiRenderer;
+    private final java.text.NumberFormat countFormatter=java.text.NumberFormat.getIntegerInstance(new Locale("vi","VN"));
+    private double displayedRate=Double.NaN;
+    private String displayedRateText="";
+    private long framePositionSecond=-1,frameDurationSecond=-1;
+    private String frameClock="";
     private final Map<String,View> mainUi=new LinkedHashMap<>(),miniUi=new LinkedHashMap<>(),floatingUi=new LinkedHashMap<>();
     private LinearLayout topLeft,topRight;private View topShade;
     private String appliedProfile="";
@@ -303,7 +301,7 @@ public final class PlayerOverlay {
     }
     private void openingError(Exception error){
         if(closed||closing||host.isFinishing())return;
-        openingFailed=true;layoutOpening();openingSpinner.setVisibility(View.GONE);openingStatus.setText("Không mở được video · "+safe(error.getMessage())+(mediaOpen.isX(raw)?" · Chạm để thử lại":" · Chạm để chọn lại chất lượng"));
+        openingFailed=true;layoutOpening();openingSpinner.setVisibility(View.GONE);openingStatus.setText("Không mở được video · "+BridgeLog.shortError(error.getMessage())+(mediaOpen.isX(raw)?" · Chạm để thử lại":" · Chạm để chọn lại chất lượng"));
         BridgeLog.add(openingStatus.getText().toString());
 
     }
@@ -457,7 +455,13 @@ public final class PlayerOverlay {
         scroller.addView(progressRow,new FrameLayout.LayoutParams(-2,-1));panel.addView(scroller,index,new LinearLayout.LayoutParams(-1,dp(40)));
         applyDynamicProfile();
     }
-    private PlayerUiRenderer renderer(){return new PlayerUiRenderer(host,playerUi,mainUi,miniUi,floatingUi,this::runUiAction);}
+    private PlayerUiRenderer renderer(){
+        if(uiRenderer==null||rendererConfig!=playerUi){
+            rendererConfig=playerUi;
+            uiRenderer=new PlayerUiRenderer(host,playerUi,mainUi,miniUi,floatingUi,this::runUiAction);
+        }
+        return uiRenderer;
+    }
     private void applyDynamicProfile(){
         if(topLeft==null||topRight==null)return;
         String name=immersive()?"fullscreen":"portrait";
@@ -487,20 +491,21 @@ public final class PlayerOverlay {
             subIcon.crossed(crossed);subIcon.busy(showCaptions&&ccPending);
             int color=crossed?UiStyle.inactive(host):io.nmd29.wvttsbridge.shell.UiAppearance.color(host,"primary",Color.WHITE);if(subIcon.getCurrentTextColor()!=color)subIcon.setTextColor(color);
             String label=(media.subtitleSwitching()?"Đang đổi nguồn":!sourceActive?(media.originalSubtitleState()==0?"Chưa xác minh CC":"Không có phụ đề"):showCaptions?"Ẩn phụ đề":"Hiện phụ đề")+" · giữ để chọn nguồn";
-            if(!label.contentEquals(subIcon.getContentDescription()==null?"":subIcon.getContentDescription())){subIcon.setContentDescription(label);subIcon.setTooltipText(label);}
+            UiStyle.describe(subIcon,label,true);
             if(transcriptSource!=null){
                 boolean layer=transcriptLayers[0];transcriptSource.crossed(!layer||!sourceActive);
-                transcriptSource.setTextColor(layer&&sourceActive?UiStyle.accent(host):UiStyle.inactive(host));
+                UiStyle.tintText(transcriptSource,layer&&sourceActive?UiStyle.accent(host):UiStyle.inactive(host));
                 transcriptSource.busy(ccPending);
-                transcriptSource.setContentDescription("Lời gốc · "+label);transcriptSource.setTooltipText("Lời gốc · "+label);
+                UiStyle.describe(transcriptSource,"Lời gốc · "+label,true);
             }
         }
         quickState("asrToggle",asrEnabled,asrBusy,"ASR","ngôn ngữ / model ASR");
         if(transcriptAsr!=null){
-            transcriptAsr.setVisibility(asrVisible||media.asrSelectionPending()?View.VISIBLE:View.GONE);
+            int visibility=asrVisible||media.asrSelectionPending()?View.VISIBLE:View.GONE;
+            if(transcriptAsr.getVisibility()!=visibility)transcriptAsr.setVisibility(visibility);
             transcriptAsr.crossed(!asrEnabled);transcriptAsr.busy(asrEnabled&&asrBusy);
-            transcriptAsr.setTextColor(asrEnabled?UiStyle.accent(host):UiStyle.inactive(host));
-            transcriptAsr.setContentDescription((asrEnabled?"Tắt":"Bật")+" ASR · giữ để chỉnh model");transcriptAsr.setTooltipText(transcriptAsr.getContentDescription());
+            UiStyle.tintText(transcriptAsr,asrEnabled?UiStyle.accent(host):UiStyle.inactive(host));
+            UiStyle.describe(transcriptAsr,(asrEnabled?"Tắt":"Bật")+" ASR · giữ để chỉnh model",true);
         }
         quickState("ttsMute",preferences.get(PreferenceStore.VOICE_VOLUME)>0,latestFrame!=null&&latestFrame.synthesizing,"TTS","bộ máy TTS");
         quickState("translateToggle",translationEnabled,latestFrame!=null&&latestFrame.translating,"Dịch","bộ dịch / ngôn ngữ đích");
@@ -508,7 +513,7 @@ public final class PlayerOverlay {
     }
     private void quickState(String key,boolean enabled,boolean busy,String label,String option){
         View view=mainUi.get(key);if(!(view instanceof PlayerIconButton))return;PlayerIconButton icon=(PlayerIconButton)view;
-        icon.crossed(!enabled);icon.busy(enabled&&busy);int color=enabled?io.nmd29.wvttsbridge.shell.UiAppearance.color(host,"primary",Color.WHITE):UiStyle.inactive(host);if(icon.getCurrentTextColor()!=color)icon.setTextColor(color);String desc=(busy&&enabled?"Đang xử lý "+label+" · ":"")+(enabled?"Tắt ":"Bật ")+label+" · giữ để chỉnh "+option;if(!desc.contentEquals(icon.getContentDescription()==null?"":icon.getContentDescription())){icon.setContentDescription(desc);icon.setTooltipText(desc);}
+        icon.crossed(!enabled);icon.busy(enabled&&busy);int color=enabled?io.nmd29.wvttsbridge.shell.UiAppearance.color(host,"primary",Color.WHITE):UiStyle.inactive(host);if(icon.getCurrentTextColor()!=color)icon.setTextColor(color);String desc=(busy&&enabled?"Đang xử lý "+label+" · ":"")+(enabled?"Tắt ":"Bật ")+label+" · giữ để chỉnh "+option;UiStyle.describe(icon,desc,true);
     }
     private void fadeUi(View v,boolean show,boolean immediate){if(v!=null)NativeMotion.fade(v,show,immediate,playerUi.fadeMs);}
     private void dispatchUi(List<String> actions){PlayerUiConfig.dispatch(actions,this::runUiAction);}
@@ -575,7 +580,7 @@ public final class PlayerOverlay {
             PlayerUiConfig next=PlayerUiConfig.parse(root.toString());
             if(!preferences.edit().put(PreferenceStore.key(PlayerUiConfig.KEY,PlayerUiConfig.DEFAULT),next.json).commit())throw new IOException("Không lưu được cấu hình");
             playerUi=next;appliedProfile="";applyDynamicProfile();showControls(true);
-        }catch(Exception e){Toast.makeText(host,"Cấu hình: "+safe(e.getMessage()),Toast.LENGTH_LONG).show();}
+        }catch(Exception e){Toast.makeText(host,"Cấu hình: "+BridgeLog.shortError(e.getMessage()),Toast.LENGTH_LONG).show();}
     }
     private void editPlayerUi(){
         if(!allowsDialogs())return;
@@ -596,7 +601,7 @@ public final class PlayerOverlay {
                         ((android.content.ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("BiliDub layout",playerUi.json));Toast.makeText(host,"Đã sao chép JSON",Toast.LENGTH_SHORT).show();break;
                     case 6: UiDialogs.alert(host).setTitle("Khôi phục bố cục mặc định?").setPositiveButton("Khôi phục",(x,y)->{try{applyPlayerUi(new JSONObject(PlayerUiConfig.DEFAULT));}catch(Exception ignored){}}).setNegativeButton("Hủy",null).show();break;
                 }
-            }catch(Exception e){Toast.makeText(host,safe(e.getMessage()),Toast.LENGTH_LONG).show();}
+            }catch(Exception e){Toast.makeText(host,BridgeLog.shortError(e.getMessage()),Toast.LENGTH_LONG).show();}
         }).setNegativeButton("Đóng",null).show();
     }
     private void playerLayoutEditor(JSONObject root){
@@ -645,7 +650,7 @@ public final class PlayerOverlay {
                     if(n==2){ArrayList<String> conditions=new ArrayList<>(PlayerUiConfig.CONDITIONS);Collections.sort(conditions);UiDialogs.menu(host).setTitle("Hiện khi").setItems(conditions.toArray(new String[0]),(y,v)->{try{selected.put("when",conditions.get(v));applyPlayerUi(root);}catch(Exception ignored){}}).setNegativeButton("Hủy",null).show();return;}
                     String key=n==0?"click":"hold";if(!selected.has(key)){List<String> defaults=current==null?(n==0?PlayerUiConfig.defaultClick(id):PlayerUiConfig.defaultHold(id)):(n==0?current.click:current.hold);selected.put(key,new org.json.JSONArray(defaults));}
                     arrayEditor(root,selected,key,PlayerUiConfig.ACTIONS,4,n==0?"Chạm":"Nhấn giữ");
-                }catch(Exception e){Toast.makeText(host,safe(e.getMessage()),Toast.LENGTH_LONG).show();}
+                }catch(Exception e){Toast.makeText(host,BridgeLog.shortError(e.getMessage()),Toast.LENGTH_LONG).show();}
             }).setNegativeButton("Hủy",null).show();
         }).setNegativeButton("Hủy",null).show();
     }
@@ -1123,12 +1128,19 @@ public final class PlayerOverlay {
         boolean loading=label.startsWith("Đang ");String text=loading?"":label;
         String subStatus=controlsVisible?media.subtitleLabel():"";if(subStatus.startsWith("Đang ")||subStatus.startsWith("ASR · Đang "))subStatus="";if(!subStatus.isEmpty())text+=(text.isEmpty()?"":" · ")+subStatus;
         if(retry.startsWith("Đang"))status.setContentDescription(retry);
-        if(controlsVisible&&!error.isEmpty())text+=(text.isEmpty()?"":"\n")+safe(error);
+        if(controlsVisible&&!error.isEmpty())text+=(text.isEmpty()?"":"\n")+BridgeLog.shortError(error);
         if(mini||pipChromeHidden())return;
         openingSpinner.setVisibility(loading||!session.ready()&&!session.failed()?View.VISIBLE:View.GONE);openingSpinner.setContentDescription(label);
         if(!text.contentEquals(status.getText()))status.setText(text);int vis=text.isEmpty()?View.GONE:View.VISIBLE;if(status.getVisibility()!=vis)status.setVisibility(vis);
     }
-    private String rateText(){return java.math.BigDecimal.valueOf(session.speed()).stripTrailingZeros().toPlainString()+"×";}
+    private String rateText(){
+        double rate=session.speed();
+        if(Double.compare(rate,displayedRate)!=0){
+            displayedRateText=java.math.BigDecimal.valueOf(rate).stripTrailingZeros().toPlainString()+"×";
+            displayedRate=rate;
+        }
+        return displayedRateText;
+    }
     private void speedMenu(){
         String[] names={"0.5×","0.75×","1× · Bình thường","1.25×","1.5×","1.75×","2×"};
         double[] values={.5,.75,1,1.25,1.5,1.75,2};int checked=-1;for(int i=0;i<values.length;i++)if(Math.abs(session.speed()-values[i])<.01)checked=i;
@@ -1412,7 +1424,7 @@ public final class PlayerOverlay {
         else toggle.setPaintFlags(transcriptLayers[k]?toggle.getPaintFlags()&~android.graphics.Paint.STRIKE_THRU_TEXT_FLAG:toggle.getPaintFlags()|android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
         toggle.setSelected(transcriptLayers[k]);
     }
-    private static String countText(long value){return value<0?"—":java.text.NumberFormat.getIntegerInstance(new Locale("vi","VN")).format(value);}
+    private String countText(long value){return value<0?"—":countFormatter.format(value);}
     private static String relativePublished(long seconds){
         long age=Math.max(0,System.currentTimeMillis()/1000-seconds);
         if(age<60)return "vừa xong";if(age<3600)return age/60+" phút trước";if(age<86400)return age/3600+" giờ trước";
@@ -2085,10 +2097,6 @@ public final class PlayerOverlay {
     /** Browse chrome changes only affect mini-player presentation geometry. */
     public void onBrowseChromeChanged(){if(closed||!mini||shell==null)return;if(playerInitialized)layoutMode();else if(videoRoot!=null&&openingStatus!=null&&openingClose!=null)layoutOpening();}
     public void previewFromSettings(String text){previewVoice(text);}
-    private static String safe(String s){
-        if(s==null)return "";
-        return s.replaceAll("https?://\\S+","[URL]").substring(0,Math.min(160,s.replaceAll("https?://\\S+","[URL]").length()));
-    }
     private static String stamp(double seconds){return MediaClock.format((long)seconds);}
 
     private void renderFrame(PlayerSessionPort.Frame f){
@@ -2101,24 +2109,30 @@ public final class PlayerOverlay {
         }
         if(!foreground)return;
         updateCueCount(f);refreshDynamicState();
-        if(rateLabel!=null&&!rateText().contentEquals(rateLabel.getText()))rateLabel.setText(rateText());
+        if(rateLabel!=null){String rate=rateText();if(!rate.contentEquals(rateLabel.getText()))rateLabel.setText(rate);}
         refreshPipParams();
         if(was!=f.running&&!mini)showControls(true);
-        String clock=stamp(f.position)+" / "+stamp(media.duration());
+        long seconds=(long)f.position,totalSeconds=(long)media.duration();
+        if(frameClock.isEmpty()||framePositionSecond!=seconds||frameDurationSecond!=totalSeconds){
+            framePositionSecond=seconds;frameDurationSecond=totalSeconds;
+            frameClock=MediaClock.format(seconds)+" / "+MediaClock.format(totalSeconds);
+        }
+        String clock=frameClock;
         int progress=(int)Math.max(0,Math.min(10000,f.position/media.duration()*10000));
         if(mini){
             if(!miniDragging){if(miniProgress.getProgress()!=progress)miniProgress.setProgress(progress);if(!clock.contentEquals(miniTime.getText()))miniTime.setText(clock);}
             miniPlay.icon(f.stopped?PlayerIconButton.PLAY:PlayerIconButton.PAUSE);floatPlay.icon(f.stopped?PlayerIconButton.PLAY:PlayerIconButton.PAUSE);
-            miniPlay.setContentDescription(f.stopped?"Phát":"Tạm dừng");
+            UiStyle.describe(miniPlay,f.stopped?"Phát":"Tạm dừng",false);
             return;
         }
         if(thinProgress!=null&&thinProgress.getProgress()!=progress)thinProgress.setProgress(progress);if(!dragging){if(seek.getProgress()!=progress)seek.setProgress(progress);if(!clock.contentEquals(time.getText()))time.setText(clock);}
         play.icon(f.stopped?PlayerIconButton.PLAY:PlayerIconButton.PAUSE);
-        play.setContentDescription(f.stopped?"Phát":"Tạm dừng");
+        UiStyle.describe(play,f.stopped?"Phát":"Tạm dừng",false);
         String retry=f.retry;if(!retry.isEmpty()&&!retry.equals(retryShown)){retryShown=retry;if(!retry.startsWith("Đang"))Toast.makeText(host,retry,Toast.LENGTH_SHORT).show();}
         updateStatus(f.ended?"Kết thúc":f.buffering?"Đang tải…":f.seeking?"Đang tua…":"",retry,f.error);
         if(!f.caption.contentEquals(caption.getText()))caption.setText(f.caption);
-        caption.setVisibility(showCaptions&&!f.caption.isEmpty()?View.VISIBLE:View.GONE);
+        int captionVisibility=showCaptions&&!f.caption.isEmpty()?View.VISIBLE:View.GONE;
+        if(caption.getVisibility()!=captionVisibility)caption.setVisibility(captionVisibility);
         updateTranscript();
     }
     public boolean retainOnAudioExit(){return audioExit;}

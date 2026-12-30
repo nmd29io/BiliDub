@@ -5,7 +5,7 @@ Native ARM64 Android 8.0+ player for Bilibili, supported X videos and public web
 [Signed APK releases](https://github.com/nmd29io/BiliDub/releases/latest) · [CI artifacts](https://github.com/nmd29io/BiliDub/actions)
 
 ## Features
-- Native MPV playback on current main (Media3 Session for system media controls); mini-player, fullscreen, PiP, background audio, history, search, series and related videos.
+- Native MPV playback (Android platform MediaSession for system media controls); mini-player, fullscreen, PiP, background audio, history, search, series and related videos.
 - Bilibili/X accounts, feeds and supported public media; web RSS/HTML sources with optional WebView media detection. No access restriction bypass or DRM support.
 - Validated soft subtitles, transcript search/selection, dictionary lookup, original/translated text and offline Pinyin (Android 10+).
 - Optional Sherpa offline ASR/VAD or explicitly configured transcription API when subtitles are absent.
@@ -20,7 +20,7 @@ Native ARM64 Android 8.0+ player for Bilibili, supported X videos and public web
 5. Existing Piper voices may migrate once to Sherpa-compatible format; allow one model plus 8 MiB free. External imports are untouched. Retry interrupted verification with voice preview.
 
 ## Troubleshooting
-- Missing subtitles: optional ASR; expired cues are skipped, not played late. Segment timing only; no OCR or guaranteed realtime.
+- Missing subtitles: optional ASR. Segment timing only; no OCR or guaranteed realtime.
 - Use the subtitle API test and diagnostics log; report video/part, quality, account state and safe error category.
 - Clear only the affected cache in Data and storage. Do not uninstall to fix signature mismatch; consult signing guidance.
 
@@ -30,6 +30,6 @@ Native ARM64 Android 8.0+ player for Bilibili, supported X videos and public web
 Gradle defines the version; CI builds and signs compact Base with R8. Sherpa inference and model weights remain separate.
 
 ## Upstream and licenses
-[Media3](https://github.com/androidx/media), [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx), [Piper notices](PIPER-NOTICES.md). Player: [MPV wrapper](https://github.com/abdallahmehiz/mpv-android), [mpv](https://github.com/mpv-player/mpv), [FFmpeg](https://ffmpeg.org/).
+[Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx), [Piper notices](PIPER-NOTICES.md). Player: [MPV wrapper](https://github.com/abdallahmehiz/mpv-android), [mpv](https://github.com/mpv-player/mpv), [FFmpeg](https://ffmpeg.org/).
 The bundled eSpeak NG helper uses [1.52.0 source](https://github.com/espeak-ng/espeak-ng/tree/4870adfa25b1a32b4361592f1be8a40337c58d6c), [build instructions](tools/phones/build.sh), [JNI source](tools/phones/bridge.c) and GPLv3 notice in assets/espeak-ng-COPYING.txt. Downloaded models retain their licenses.
 

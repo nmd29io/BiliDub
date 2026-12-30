@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.41 · Build 181 (review)
+- Fix the Build 180 Material error attribute and consolidate branch CI into mutually exclusive verification or one signed release assembly, with independent APK/source/runtime artifacts and exact-hash native cache reuse.
+- Keep MPV as the only playback clock; replace the residual Media3 Session dependency with Android platform MediaSession. Conservative R8/JNI gates and byte-identical icon deduplication; retire unused CED labels.
+- Reuse scoped TLS connections, renderer, glyph state and model-download UI; trim only decoded thumbnail RAM under pressure and avoid repeated display formatting. Preserve signing, model/runtime compatibility, storage, and user data.
+- Review-only signed CI authorized on the feature branch. No main merge or release; signed packaging and device regression pending.
+
 ## 0.13.40 · Build 180 (review)
 - One shared ONNX runtime for Piper TTS, SenseVoice ASR, Silero VAD and offline translation. Retire static Sherpa, CED and Zipformer; retain existing installed data, MPV and Hachimi2. No Rich Transcription or emotion/event filtering.
 - Open model actions, import and settings forms directly in host-owned dialogs rather than intermediary pages. Centralize native text inputs, floating labels, placeholders, error and palette states.

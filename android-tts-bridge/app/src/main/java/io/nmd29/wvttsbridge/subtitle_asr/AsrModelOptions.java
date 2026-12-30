@@ -134,36 +134,23 @@ public final class AsrModelOptions {
             TtsChoices.prefs(host).edit().putString("asrMode","api").putString("asrUrl",u).putString("asrApiModel",m).apply();changed(host);d.dismiss();render("Đã lưu API ASR");
         }catch(Exception e){UiStyle.inputError(url,"Kiểm tra URL, model và key");}});
     }
-    private com.google.android.material.progressindicator.LinearProgressIndicator downloadIndicator(){
-        com.google.android.material.progressindicator.LinearProgressIndicator bar=new com.google.android.material.progressindicator.LinearProgressIndicator(UiStyle.material(host));
-        UiStyle.tintWidget(bar);bar.setMax(1000);bar.setIndeterminate(false);return bar;
-    }
-    private AlertDialog showDownload(String title,PiperCatalog.Job task,com.google.android.material.progressindicator.LinearProgressIndicator bar){
-        LinearLayout box=new LinearLayout(UiStyle.material(host));box.setOrientation(1);box.setPadding(dp(22),dp(12),dp(22),dp(12));
-        TextView status=text("Đang tải…",14);box.addView(status);box.addView(bar,new LinearLayout.LayoutParams(-1,-2));
-        AlertDialog dialog=UiDialogs.alert(host).setTitle(title).setView(box).setCancelable(false).setNegativeButton("Hủy tải",null).create();
-        loading=dialog;if(!UiDialogs.show(host,dialog))task.cancel();else dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{task.cancel();status.setText("Đang hủy…");dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
-        return dialog;
-    }
     private void downloadVad(){
         if(slot.busy())return;PiperCatalog.Job task=slot.begin();
-        com.google.android.material.progressindicator.LinearProgressIndicator bar=downloadIndicator();AlertDialog d=showDownload("Silero VAD",task,bar);
-        worker.execute(()->{String result;try{AsrVad.install(host.getApplicationContext(),task,(bytes,total)->host.runOnUiThread(()->{if(d.isShowing()&&!task.canceled)bar.setProgress((int)(bytes*1000/AsrVad.SIZE));}));result="Đã cài Silero VAD · có thể dùng từ video tiếp theo";}catch(Exception e){result=task.canceled?"Đã hủy tải":"Lỗi tải model VAD";}final String note=result;host.runOnUiThread(()->{if(!slot.complete(task)||host.isDestroyed())return;d.dismiss();loading=null;if(note.startsWith("Đã cài"))changed(host);render(note);});});
+        UiDialogs.DownloadProgress view=UiDialogs.downloadProgress(host,"Silero VAD","Đang tải…",false,task::cancel);
+        AlertDialog d=view.dialog;loading=d;view.show();
+        worker.execute(()->{String result;try{AsrVad.install(host.getApplicationContext(),task,(bytes,total)->host.runOnUiThread(()->{if(!task.canceled)view.update(bytes,AsrVad.SIZE,null);}));result="Đã cài Silero VAD · có thể dùng từ video tiếp theo";}catch(Exception e){result=task.canceled?"Đã hủy tải":"Lỗi tải model VAD";}final String note=result;host.runOnUiThread(()->{if(!slot.complete(task)||host.isDestroyed())return;d.dismiss();loading=null;if(note.startsWith("Đã cài"))changed(host);render(note);});});
     }
     private void confirm(AsrModels.Pack p){
         UiDialogs.alert(host).setTitle("Tải "+p.name+"?").setMessage(p.languages+"\n"+p.parts.size()+" file · "+(p.size/1048576)+" MiB. Chỉ lưu trên máy, dùng khi chọn Sherpa offline.").setPositiveButton("Tải",(d,i)->download(p)).setNegativeButton("Hủy",null).show();
     }
     private void download(AsrModels.Pack p){
         if(slot.busy())return;PiperCatalog.Job task=slot.begin();
-        LinearLayout box=new LinearLayout(host);box.setOrientation(1);box.setPadding(dp(22),dp(12),dp(22),dp(12));
-        TextView status=text("Đang chuẩn bị tải…",14);box.addView(status);
-        ProgressBar bar=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(host));bar.setMax(1000);box.addView(bar);
-        AlertDialog progress=UiDialogs.alert(host).setTitle(p.name).setView(box).setCancelable(false).setNegativeButton("Hủy tải",null).create();
-        loading=progress;if(!UiDialogs.show(host,progress))task.cancel();else progress.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{task.cancel();status.setText("Đang hủy…");progress.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
+        UiDialogs.DownloadProgress view=UiDialogs.downloadProgress(host,p.name,"Đang chuẩn bị tải…",false,task::cancel);
+        AlertDialog progress=view.dialog;loading=progress;view.show();
         File root=AsrModels.root(host.getApplicationContext());BridgeLog.add("ASR · bắt đầu tải "+p.name);
         worker.execute(()->{
             try{
-                AsrModels.install(root,p,task,(part,i,n,bytes,total)->host.runOnUiThread(()->{if(task.canceled||!progress.isShowing())return;bar.setProgress((int)(bytes*1000/total));status.setText("File "+i+"/"+n+" · "+part+"\n"+String.format(Locale.US,"%.1f / %.1f MiB",bytes/1048576.0,total/1048576.0));}));
+                AsrModels.install(root,p,task,(part,i,n,bytes,total)->host.runOnUiThread(()->{if(task.canceled||!progress.isShowing())return;view.update(bytes,total,"File "+i+"/"+n+" · "+part+"\n"+String.format(Locale.US,"%.1f / %.1f MiB",bytes/1048576.0,total/1048576.0));}));
                 host.runOnUiThread(()->{if(!slot.complete(task)||host.isDestroyed())return;progress.dismiss();loading=null;changed(host);render("Đã cài "+p.name);BridgeLog.add("ASR · đã cài "+p.name);});
             }catch(Exception e){host.runOnUiThread(()->{if(!slot.complete(task)||host.isDestroyed())return;progress.dismiss();loading=null;String error=task.canceled?"Đã hủy tải":"Lỗi tải ASR · "+e.getMessage();render(error);BridgeLog.add(error);if(!task.canceled&&!host.isFinishing())UiDialogs.alert(host).setTitle("Không tải được model").setMessage(error).setPositiveButton("Thử lại",(d,i)->download(p)).setNegativeButton("Đóng",null).show();});}
         });

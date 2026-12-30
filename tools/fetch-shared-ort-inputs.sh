@@ -20,6 +20,10 @@ import re,subprocess,sys
 def jni(path):
     return set(re.findall(r'Java_com_k2fsa_sherpa_onnx_[A-Za-z0-9_]+',subprocess.check_output([sys.argv[1],'--dyn-syms','--wide',path],text=True)))
 old,new=jni(sys.argv[2]),jni(sys.argv[3])
+# This pinned JNI exports named Java_* functions. A new registration-based ABI
+# requires reviewing the retired wrapper shrink rules before signing an APK.
+symbols=subprocess.check_output([sys.argv[1],'--dyn-syms','--wide',sys.argv[3]],text=True)
+assert not re.search(r'\bJNI_OnLoad\b',symbols), "Unexpected JNI_OnLoad: review Sherpa wrapper reachability"
 assert old and not old-new, f'Sherpa wrapper ABI missing: {old-new}'
 PYABI
 ORT_REV=33ca9628233dc8f002435e868d4c2e9f82766ca1

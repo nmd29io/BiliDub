@@ -53,6 +53,39 @@ public final class UiDialogs {
         return builder.setBackgroundInsetStart(0).setBackgroundInsetEnd(0).setBackgroundInsetTop(0).setBackgroundInsetBottom(0);
     }
     public static boolean show(Activity owner,android.app.Dialog dialog){return UiStyle.show(owner,dialog);}
+    /** One cancellable Material download dialog; the caller still owns the task and its mutations. */
+    public static final class DownloadProgress {
+        public final AlertDialog dialog;
+        private final Activity owner;
+        private final Runnable cancel;
+        private final TextView status;
+        private final com.google.android.material.progressindicator.LinearProgressIndicator bar;
+        private DownloadProgress(Activity owner,CharSequence title,CharSequence initial,boolean indeterminate,Runnable cancel){
+            this.owner=owner;this.cancel=cancel;
+            LinearLayout box=new LinearLayout(UiStyle.material(owner));box.setOrientation(LinearLayout.VERTICAL);
+            int p=UiStyle.dp(owner,22),v=UiStyle.dp(owner,12);box.setPadding(p,v,p,v);
+            status=new TextView(box.getContext());status.setTextSize(14);status.setText(initial);box.addView(status);
+            bar=new com.google.android.material.progressindicator.LinearProgressIndicator(box.getContext());
+            UiStyle.tintWidget(bar);bar.setMax(1000);bar.setIndeterminate(indeterminate);
+            box.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+            dialog=UiDialogs.alert(owner).setTitle(title).setView(box).setCancelable(false).setNegativeButton("Hủy tải",null).create();
+        }
+        public void show(){
+            if(!UiDialogs.show(owner,dialog)){cancel.run();return;}
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{
+                cancel.run();status.setText("Đang hủy…");dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+            });
+        }
+        public void update(long bytes,long total,CharSequence message){
+            if(!dialog.isShowing())return;
+            bar.setIndeterminate(total<=0);
+            if(total>0)bar.setProgress((int)Math.max(0,Math.min(1000,bytes*1000d/total)));
+            if(message!=null)status.setText(message);
+        }
+    }
+    public static DownloadProgress downloadProgress(Activity owner,CharSequence title,CharSequence initial,boolean indeterminate,Runnable cancel){
+        return new DownloadProgress(owner,title,initial,indeterminate,cancel);
+    }
     public static BottomSheetDialog sheet(Activity owner,String title,View view,CharSequence close){
         return sheet(owner,title,view,close,Integer.MAX_VALUE);
     }

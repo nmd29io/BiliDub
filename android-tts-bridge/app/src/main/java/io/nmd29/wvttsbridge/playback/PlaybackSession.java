@@ -767,11 +767,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
             final String text=row==null?"":MusicCue.display(row.original,row.text,row.music)+(row.failed?" · Lỗi dịch/TTS":"");
             Frame next=new Frame(position,run,paused||eof,eof,Boolean.TRUE.equals(buffering),waiting&&timing.requested(),text,ready,playback.retryStatus(),playback.renderError(),playback.activeRow(id),playback.transcriptRevision(id),playback.translating(),playback.synthesizing(),playback.translatingRange(),playback.rowCount(id));
             latestFrame=next;postFrame();
-        }catch(Throwable e){fail("MPV · "+e.getClass().getSimpleName()+": "+safe(e.getMessage()));}finally{if(trace.enabled())diagnostics.workerEnd(SystemClock.elapsedRealtime()-tickStart);}
-    }
-    private static String safe(String s){
-        if(s==null)return "";
-        return s.replaceAll("https?://\\S+","[URL]").substring(0,Math.min(160,s.replaceAll("https?://\\S+","[URL]").length()));
+        }catch(Throwable e){fail("MPV · "+e.getClass().getSimpleName()+": "+BridgeLog.shortError(e.getMessage()));}finally{if(trace.enabled())diagnostics.workerEnd(SystemClock.elapsedRealtime()-tickStart);}
     }
     private void fail(String reason){
         if(failed||closed)return;if(!media.isX&&!media.isWeb&&(lastMpvHttp>0||mpvEndError||mpvAudioError||!everReady))StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);saveHistory();failed=true;ready=false;pauseSampling();BridgeLog.add(reason);if(selected!=null)BridgeLog.add("MPV · chẩn đoán cuối · host "+NativeMedia.cdnHost(selected.video)+" · HTTP "+lastMpvHttp+" · TLS "+lastMpvTls+" · file "+mpvFileLoaded+" · timeline "+verified+" · audio "+audioAdded+" · "+lastMpvIssue);trace.failed();BridgeLog.flushNow();

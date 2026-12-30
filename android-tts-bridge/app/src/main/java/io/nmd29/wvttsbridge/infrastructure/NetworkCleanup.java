@@ -26,7 +26,11 @@ public final class NetworkCleanup {
             safe(()->client.dispatcher().executorService().shutdown());
         });
     }
-    /** A BiliSource owns its dispatcher, but idle TLS connections belong to the shared pool. */
+    /** Each operation owns cancellation; only the same transport's idle TLS pool is shared. */
+    public static OkHttpClient scopedClient(OkHttpClient transport){
+        return transport.newBuilder().dispatcher(new Dispatcher()).build();
+    }
+    /** The operation owns its dispatcher, but idle TLS connections belong to the shared pool. */
     public static void closeRetainingPool(OkHttpClient client,Call tracked){
         run(()->{if(tracked!=null)safe(tracked::cancel);safe(()->client.dispatcher().cancelAll());safe(()->client.dispatcher().executorService().shutdown());});
     }

@@ -25,13 +25,25 @@ public final class BridgeLog {
         }catch(IOException ignored){}
     }
     private static void append(String value){if(rows.size()==LIMIT)rows.removeFirst();rows.addLast(value);}
+    private static final java.util.regex.Pattern[] REDACT={
+        java.util.regex.Pattern.compile("[\\r\\n]+"),
+        java.util.regex.Pattern.compile("(?i)https?://\\S+"),
+        java.util.regex.Pattern.compile("(?i)\\b(?:cookie|authorization)\\s*[:=].*"),
+        java.util.regex.Pattern.compile("(?i)\\b(?:SESSDATA|bili_jct|DedeUserID|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|sign)\\s*[:=]\\s*[^\\s;,]+"),
+        java.util.regex.Pattern.compile("(?i)\\bbearer\\s+\\S+"),
+        java.util.regex.Pattern.compile("(?i)\\b[a-f0-9]{64}\\b")
+    };
+    private static final String[] REDACT_WITH={" ","[URL]","[credential]","[credential]","[credential]","[token]"};
+    private static final java.util.regex.Pattern ERROR_URL=java.util.regex.Pattern.compile("https?://\\S+");
     static String redact(String message){
-        String value=message.replaceAll("[\\r\\n]+"," ").replaceAll("(?i)https?://\\S+","[URL]")
-            .replaceAll("(?i)\\b(?:cookie|authorization)\\s*[:=].*","[credential]")
-            .replaceAll("(?i)\\b(?:SESSDATA|bili_jct|DedeUserID|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|sign)\\s*[:=]\\s*[^\\s;,]+","[credential]")
-            .replaceAll("(?i)\\bbearer\\s+\\S+","[credential]")
-            .replaceAll("(?i)\\b[a-f0-9]{64}\\b","[token]");
+        String value=message;
+        for(int i=0;i<REDACT.length;i++)value=REDACT[i].matcher(value).replaceAll(REDACT_WITH[i]);
         return value.length()>240?value.substring(0,240):value;
+    }
+    public static String shortError(String message){
+        if(message==null)return "";
+        String value=ERROR_URL.matcher(message).replaceAll("[URL]");
+        return value.substring(0,Math.min(160,value.length()));
     }
     public static synchronized void add(String message){
         if(message==null)return;

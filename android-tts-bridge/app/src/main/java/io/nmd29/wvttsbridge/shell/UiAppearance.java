@@ -26,6 +26,7 @@ public final class UiAppearance {
     private static java.lang.ref.WeakReference<LinearLayout> openForm=new java.lang.ref.WeakReference<>(null);
     private static final Map<String,IconArtwork> artwork=new HashMap<>();
     private static final Set<String> missing=new HashSet<>();
+    private static final Map<String,JSONObject> builtinIcons=new HashMap<>();
     private UiAppearance(){}
     private static android.content.SharedPreferences prefs(Context c){return c.getApplicationContext().getSharedPreferences("dynamic_ui_appearance_v1",Context.MODE_PRIVATE);}
     private static void init(Context c){
@@ -77,7 +78,20 @@ public final class UiAppearance {
             if(p!=null)data=p.getJSONObject("icons").getString(id);
             else{
                 if(!Arrays.asList(BUILTIN).contains(pack))return null;
-                try(InputStream in=c.getAssets().open("iconpacks/"+pack+"/"+id+".svg")){data=read(in,IconArtwork.MAX_SVG);}
+                JSONObject manifest=builtinIcons.get(pack);
+                if(manifest==null){
+                    try(InputStream in=c.getAssets().open("iconpacks/"+pack+"/manifest.json")){
+                        manifest=new JSONObject(read(in,32768)).getJSONObject("icons");
+                    }
+                    builtinIcons.put(pack,manifest);
+                }
+                String path=manifest.getString(id);
+                // Only trusted, packaged manifests can resolve shared SVGs. Imported packs
+                // continue to use their validated in-memory icon map unchanged.
+                if(path.matches("shared/[a-f0-9]{16}\\.svg"))path="iconpacks/"+path;
+                else if(path.equals(id+".svg"))path="iconpacks/"+pack+"/"+path;
+                else throw new IOException("Invalid built-in icon path");
+                try(InputStream in=c.getAssets().open(path)){data=read(in,IconArtwork.MAX_SVG);}
             }
             IconArtwork a=IconArtwork.parse(data);artwork.put(key,a);return a;
         }catch(Exception e){missing.add(key);return null;}

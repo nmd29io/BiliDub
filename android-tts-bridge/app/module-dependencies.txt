@@ -126,6 +126,7 @@ catalog/XSocialRefresh.java -> io.nmd29.wvttsbridge.shell.AppEvents
 catalog/XSource.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 catalog/XSource.java -> io.nmd29.wvttsbridge.infrastructure.NetworkCleanup
 history_storage/BiliHistoryApi.java -> io.nmd29.wvttsbridge.catalog.BiliLogin
+history_storage/BiliHistoryApi.java -> io.nmd29.wvttsbridge.infrastructure.NetworkCleanup
 history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
 history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity
@@ -421,11 +422,10 @@ runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.shell.UiStyle
 runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModelOptions
 runtime/SherpaPiperFiles.java -> io.nmd29.wvttsbridge.narration.VoiceCommit
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.history_storage.DiskCache
-shell/BiliApplication.java -> io.nmd29.wvttsbridge.history_storage.LegacyVideoCache
+shell/BiliApplication.java -> io.nmd29.wvttsbridge.history_storage.FeedCovers
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.history_storage.StorageInventory
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.infrastructure.CrashLog
-shell/BiliApplication.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.runtime.ModelMemory
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.runtime.PiperRuntime
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.settings.AndroidPreferenceStore

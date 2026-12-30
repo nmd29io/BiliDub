@@ -4,6 +4,12 @@ import io.nmd29.wvttsbridge.shared.MediaClock;
 
 final class HistoryScopePolicyTest {
     static void check(boolean ok,String label){if(!ok)throw new AssertionError(label);}
+    static void compareClock(long value){
+        long s=Math.max(0,value);
+        String expected=s<3600?String.format(java.util.Locale.ROOT,"%d:%02d",s/60,s%60):
+            String.format(java.util.Locale.ROOT,"%d:%02d:%02d",s/3600,s/60%60,s%60);
+        check(MediaClock.format(value).equals(expected),"clock parity: "+value);
+    }
     public static void main(String[] args){
         check(HistoryScopePolicy.LOCAL.equals("local"),"legacy local scope");
         check(HistoryScopePolicy.suppressDelete("uid:1","uid:1",true),"delete active video");
@@ -23,6 +29,10 @@ final class HistoryScopePolicyTest {
         check(MediaClock.format(3600).equals("1:00:00"),"hour");
         check(MediaClock.format(3661).equals("1:01:01"),"mixed time");
         check(MediaClock.format(90000).equals("25:00:00"),"no rollover");
+        for(long value=-60;value<=86400;value+=13)compareClock(value);
+        compareClock(Long.MIN_VALUE);compareClock(Long.MAX_VALUE);
+        java.util.Random random=new java.util.Random(180);
+        for(int i=0;i<2048;i++)compareClock(random.nextLong());
         System.out.println("PASS history active-session suppression, account/platform isolation and shared media clock");
     }
 }

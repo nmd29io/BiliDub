@@ -6,12 +6,18 @@ import android.util.LruCache;
 
 /** Shared decoded thumbnail cache across Explore and Related; disk bytes survive dialog dismissal. */
 public final class FeedCovers {
-    private static final LruCache<String,Bitmap> MEMORY=new LruCache<String,Bitmap>(8*1024*1024){
+    private static final int MEMORY_LIMIT=8*1024*1024;
+    private static final LruCache<String,Bitmap> MEMORY=new LruCache<String,Bitmap>(MEMORY_LIMIT){
         protected int sizeOf(String k,Bitmap v){return v.getByteCount();}
     };
     public static Bitmap get(String key){return MEMORY.get(key);}
     public static synchronized void put(String key,Bitmap bmp,long epoch){if(FeedCache.usable(epoch))MEMORY.put(key,bmp);}
     static synchronized void clearMemory(){MEMORY.evictAll();}
+    /** Release only cache references; visible views may still own the same immutable bitmap. */
+    public static synchronized void trimMemory(boolean critical){
+        if(critical)MEMORY.evictAll();
+        else MEMORY.trimToSize(MEMORY_LIMIT/2);
+    }
     public static Bitmap decode(byte[] bytes){
         if(bytes==null||bytes.length==0||bytes.length>1024*1024)return null;
         try{

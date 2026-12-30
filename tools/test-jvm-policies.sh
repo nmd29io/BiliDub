@@ -20,8 +20,9 @@ javac -d "$RUNNER_TEMP/bilidub-tests" "$src/playback/StartupDeadline.java" tests
   "$src/player_ui/VideoLayout.java" tests/VideoLayoutTest.java \
   "$src/catalog/SocialRepository.java" tests/SocialRepositoryTest.java \
   "$src/subtitle_asr/AsrCacheFiles.java" tests/AsrCacheFilesTest.java "$src/subtitle_asr/AsrCoverage.java" tests/AsrCoverageTest.java
-javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiState.java" "$src/playback/PlayerSessionPort.java" "$src/catalog/CatalogMode.java" "$src/catalog/CatalogPort.java" "$src/catalog/VideoListItem.java" "$src/history_storage/TitleRef.java" tests/ModularBoundaryTest.java
+javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiState.java" "$src/playback/PlayerSessionPort.java" "$src/catalog/CatalogMode.java" "$src/catalog/CatalogPort.java" "$src/catalog/VideoListItem.java" "$src/history_storage/TitleRef.java" tests/ModularBoundaryTest.java tests/TranscriptOffsetTest.java
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.catalog.ModularBoundaryTest
+java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.player_ui.TranscriptOffsetTest
 javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/settings/PreferenceStore.java" "$src/narration/SpeechRuleSettings.java" tests/PreferenceStoreTest.java
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.settings.PreferenceStoreTest
 javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/playback/VideoOpenPolicy.java" "$src/playback/MediaOpenAccess.java" "$src/runtime/RuntimeAccess.java" tests/VideoOpenPolicyTest.java

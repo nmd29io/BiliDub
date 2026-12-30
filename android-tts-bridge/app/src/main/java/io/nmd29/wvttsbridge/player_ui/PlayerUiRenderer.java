@@ -12,10 +12,11 @@ import java.util.*;
 final class PlayerUiRenderer {
     private final Activity host;
     private final Map<String,View> mainUi,miniUi,floatingUi;
+    private final List<Map<String,View>> registries;
     private final PlayerUiConfig playerUi;
     private final PlayerUiConfig.ActionHost actions;
     PlayerUiRenderer(Activity host,PlayerUiConfig config,Map<String,View> main,Map<String,View> mini,Map<String,View> floating,PlayerUiConfig.ActionHost actions){
-        this.host=host;playerUi=config;mainUi=main;miniUi=mini;floatingUi=floating;this.actions=actions;
+        this.host=host;playerUi=config;mainUi=main;miniUi=mini;floatingUi=floating;this.actions=actions;registries=Arrays.asList(main,mini,floating);
     }
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
     private View dynamicButton(Map<String,View> registry,String name){
@@ -60,12 +61,12 @@ final class PlayerUiRenderer {
         for(int i=0;i<floating.size();i++){String key=floating.get(i);View v=dynamicButton(floatingUi,key);bindUi(v,key);floatControls.addView(v,new FrameLayout.LayoutParams(dp(36),dp(36),Gravity.TOP|(i==0?Gravity.LEFT:Gravity.RIGHT)));}
     }
     void refresh(PlayerUiState state){
-        for(Map<String,View> registry:Arrays.asList(mainUi,miniUi,floatingUi))for(Map.Entry<String,View> e:registry.entrySet()){
+        for(Map<String,View> registry:registries)for(Map.Entry<String,View> e:registry.entrySet()){
             View v=e.getValue();if(v.getParent()==null)continue;
             boolean supported=state.supported(e.getKey());
             boolean visible=supported&&PlayerUiConfig.visible(playerUi.binding(e.getKey()).when,state.ready,state.playing,state.video,state.captions);
             int visibility=visible?View.VISIBLE:View.GONE;if(v.getVisibility()!=visibility)v.setVisibility(visibility);
-            if(e.getKey().equals("ttsMute"))v.setSelected(state.muted);
+            if(e.getKey().equals("ttsMute")&&v.isSelected()!=state.muted)v.setSelected(state.muted);
         }
     }
 }

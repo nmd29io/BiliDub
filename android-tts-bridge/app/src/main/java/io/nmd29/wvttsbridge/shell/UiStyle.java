@@ -119,7 +119,7 @@ public final class UiStyle {
         wrapper.setDefaultHintTextColor(inputStates(c,secondary(c),accent(c)));
         wrapper.setHintTextColor(ColorStateList.valueOf(accent(c)));
         wrapper.setPlaceholderTextColor(inputStates(c,secondary(c),secondary(c)));
-        int error=color(c,com.google.android.material.R.attr.colorError,0xffba1a1a);
+        int error=color(c,androidx.appcompat.R.attr.colorError,0xffba1a1a);
         wrapper.setErrorTextColor(ColorStateList.valueOf(error));
         wrapper.setBoxStrokeErrorColor(ColorStateList.valueOf(error));
     }
@@ -222,6 +222,12 @@ public final class UiStyle {
         java.text.DecimalFormat f=new java.text.DecimalFormat("0.#",java.text.DecimalFormatSymbols.getInstance(new java.util.Locale("vi","VN")));
         return f.format(n/scale)+(scale==1000d?"K":"M");
     }
+    /** Skip duplicate accessibility notifications and tooltip updates on periodic UI frames. */
+    public static void describe(View view,String description,boolean tooltip){
+        if(!android.text.TextUtils.equals(view.getContentDescription(),description))view.setContentDescription(description);
+        if(tooltip&&!android.text.TextUtils.equals(view.getTooltipText(),description))view.setTooltipText(description);
+    }
+    public static void tintText(TextView view,int color){if(view.getCurrentTextColor()!=color)view.setTextColor(color);}
     public static void busy(TextView v,boolean loading,String description){
         android.graphics.drawable.Drawable old=v.getCompoundDrawablesRelative()[0];
         if(loading){
@@ -230,7 +236,7 @@ public final class UiStyle {
                 d.setColorSchemeColors(v.getCurrentTextColor());d.setStrokeWidth(dp(v.getContext(),2));d.setCenterRadius(dp(v.getContext(),7));d.setBounds(0,0,dp(v.getContext(),20),dp(v.getContext(),20));
                 v.setCompoundDrawablesRelative(d,null,null,null);v.setCompoundDrawablePadding(dp(v.getContext(),4));d.start();
             }
-            v.setContentDescription(description);
+            describe(v,description,false);
         }else if(old instanceof androidx.swiperefreshlayout.widget.CircularProgressDrawable){
             ((androidx.swiperefreshlayout.widget.CircularProgressDrawable)old).stop();v.setCompoundDrawablesRelative(null,null,null,null);v.setContentDescription(null);
         }

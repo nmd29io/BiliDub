@@ -1,6 +1,7 @@
 package io.nmd29.wvttsbridge.history_storage;
 
 import io.nmd29.wvttsbridge.catalog.BiliLogin;
+import io.nmd29.wvttsbridge.infrastructure.NetworkCleanup;
 import okhttp3.*;
 import org.json.*;
 import java.io.IOException;
@@ -9,7 +10,8 @@ import java.util.concurrent.TimeUnit;
 
 /** Exact Bilibili history endpoints only; credentials are never attached to CDN URLs. */
 final class BiliHistoryApi implements AutoCloseable {
-    private final OkHttpClient client=new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(15,TimeUnit.SECONDS).build();
+    private static final OkHttpClient TRANSPORT=new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(15,TimeUnit.SECONDS).build();
+    private final OkHttpClient client=NetworkCleanup.scopedClient(TRANSPORT);
     private final String cookie;
     BiliHistoryApi(String cookie){this.cookie=cookie;}
     static String cookieValue(String raw,String key){for(String item:raw.split(";")){String t=item.trim();if(t.startsWith(key+"="))return t.substring(key.length()+1);}return "";}
@@ -54,5 +56,5 @@ final class BiliHistoryApi implements AutoCloseable {
             request("/x/v2/history/report",new FormBody.Builder().add("aid",e.aid).add("cid",e.cid).add("progress",String.valueOf((long)e.position)).add("csrf",csrf).add("platform","android").build());
         }
     }
-    public void close(){client.dispatcher().executorService().shutdown();client.connectionPool().evictAll();}
+    public void close(){NetworkCleanup.closeRetainingPool(client,null);}
 }

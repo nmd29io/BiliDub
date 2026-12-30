@@ -11,8 +11,9 @@ import okhttp3.*;
 
 /** HTTP Range transport only for the existing validated Bilibili audio URL. */
 final class AsrHttpDataSource extends MediaDataSource {
-    private final OkHttpClient client=new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private static final OkHttpClient TRANSPORT=new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(8,TimeUnit.SECONDS).readTimeout(10,TimeUnit.SECONDS).callTimeout(12,TimeUnit.SECONDS).build();
+    private final OkHttpClient client=NetworkCleanup.scopedClient(TRANSPORT);
     private final AsrRangeReader reader=new AsrRangeReader(this::fetch);
     private final HttpUrl url;
     private volatile Call active;
@@ -49,5 +50,5 @@ final class AsrHttpDataSource extends MediaDataSource {
         try{return reader.read(pos,b,offset,size);}catch(IOException e){failure=e;throw e;}
     }
     void check()throws IOException{if(failure!=null)throw failure;}
-    @Override public synchronized void close(){if(closed)return;closed=true;NetworkCleanup.close(client,active);}
+    @Override public synchronized void close(){if(closed)return;closed=true;NetworkCleanup.closeRetainingPool(client,active);}
 }

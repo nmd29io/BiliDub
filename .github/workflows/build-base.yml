@@ -1,10 +1,17 @@
-name: BiliDub Base
+name: BiliDub CI
 on:
   push:
-    branches: [main, feature/unified-model-manager, feature/theme-icon-engine, review/build-153-ui-asr, review/v0.13.7-modular-final, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
+    branches: [main, feature/unified-model-manager, review/v0.13.8-packages, feature/theme-icon-engine, review/build-153-ui-asr, review/v0.13.7-modular-final, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
     tags: ['v*']
     paths-ignore: ['**/*.md']
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Fast code verification or full signed APK build'
+        type: choice
+        options: [verify, build]
+        required: true
+        default: build
 permissions:
   contents: read
 concurrency:
@@ -12,8 +19,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    # Integration pushes are code-only unless the user explicitly approves an APK build.
-    if: github.event_name != 'push' || github.ref != 'refs/heads/feature/unified-model-manager' || contains(github.event.head_commit.message, '[build-apk]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
@@ -23,6 +28,15 @@ jobs:
       source_sha256: ${{ steps.source.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
+      - name: Select mutually exclusive CI mode
+        id: mode
+        env:
+          REQUESTED_MODE: ${{ inputs.mode }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          bash tests/ci-mode-test.sh
+          mode=$(bash tools/ci-mode.sh "$GITHUB_EVENT_NAME" "$GITHUB_REF" "$REQUESTED_MODE" "$HEAD_MESSAGE")
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,6 +50,9 @@ jobs:
           python3 tools/audit-native-ui.py
           python3 tests/single-activity-test.py
           python3 tests/cache-sqlite-test.py
+          python3 tests/icon-assets-test.py
+          python3 tests/shared-ort-cache-test.py
+          node --test tests/native-handoff-test.mjs
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:
@@ -55,10 +72,12 @@ jobs:
           gradle-version: '8.13'
           cache-read-only: false
       - name: Identify native toolchain
+        if: steps.mode.outputs.mode == 'build'
         run: |
           echo "PHONE_CACHE=$RUNNER_TEMP/phones" >> "$GITHUB_ENV"
           echo "PHONE_NDK=$(basename "$ANDROID_NDK_HOME")" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
+        if: steps.mode.outputs.mode == 'build'
         with:
           path: ${{ runner.temp }}/phones
           key: phones-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.PHONE_NDK }}-${{ hashFiles('tools/phones/**') }}
@@ -70,23 +89,56 @@ jobs:
         run: |
           echo "DEPS=$RUNNER_TEMP/bilidub-deps" >> "$GITHUB_ENV"
           DEPS="$RUNNER_TEMP/bilidub-deps" bash tools/fetch-build-deps.sh
-      - name: Build shared ONNX runtime and matching trusted manifest
+      - name: Compile Java and run platform session regression (verify mode)
+        if: steps.mode.outputs.mode == 'verify'
         run: |
-          bash tools/fetch-shared-ort-inputs.sh "$RUNNER_TEMP/shared-ort"
-          echo "SHARED_ORT_MANIFEST=$RUNNER_TEMP/shared-ort/pack/shared-ort-manifest.json" >> "$GITHUB_ENV"
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar" \
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0" COMPILE_ONLY=1 bash tools/build-compact-base.sh
+      - name: Restore previously verified shared runtime (exact inputs)
+        id: shared-runtime
+        if: steps.mode.outputs.mode == 'build'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/shared-ort/pack/BiliDub-shared-ort-arm64.zip
+            ${{ runner.temp }}/shared-ort/pack/shared-ort-manifest.json
+            ${{ runner.temp }}/shared-ort/pack/notices
+          key: shared-ort-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.PHONE_NDK }}-${{ hashFiles('tools/fetch-build-deps.sh', 'tools/fetch-shared-ort-inputs.sh', 'tools/build-shared-ort-pack.sh', 'tools/offline-mt/**', 'tools/verify-shared-ort-cache.py', 'android-tts-bridge/app/src/main/assets/shared-ort-compat-178.json') }}
+      - name: Reuse verified native runtime or build it once
+        id: native-runtime
+        if: steps.mode.outputs.mode == 'build'
+        env:
+          CACHE_HIT: ${{ steps.shared-runtime.outputs.cache-hit }}
+        run: |
+          pack="$RUNNER_TEMP/shared-ort/pack"
+          if [[ "$CACHE_HIT" == true ]] && python3 tools/verify-shared-ort-cache.py "$pack"; then
+            echo 'Reused exact previously verified runtime and ABI'
+            echo 'cacheable=true' >> "$GITHUB_OUTPUT"
+          else
+            rm -rf "$RUNNER_TEMP/shared-ort"
+            bash tools/fetch-shared-ort-inputs.sh "$RUNNER_TEMP/shared-ort"
+            # Only bytes matching the preapproved compatibility manifest are reusable.
+            if python3 tools/verify-shared-ort-cache.py "$pack"; then
+              echo 'cacheable=true' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          echo "SHARED_ORT_MANIFEST=$pack/shared-ort-manifest.json" >> "$GITHUB_ENV"
       - name: Fetch JVM JSON implementation for Bilibili tests
+        if: steps.mode.outputs.mode == 'build'
         run: |
           artifact=org/json/json/20240303/json-20240303.jar
           curl -fsSL --max-time 45 "https://repo.maven.apache.org/maven2/$artifact" -o "$RUNNER_TEMP/json.jar" ||
             curl -fsSL --max-time 45 "https://maven-central.storage-download.googleapis.com/maven2/$artifact" -o "$RUNNER_TEMP/json.jar"
           echo "BILI_TEST_JSON_JAR=$RUNNER_TEMP/json.jar" >> "$GITHUB_ENV"
       - name: Test subtitle discovery, raw cache and legacy migration
+        if: steps.mode.outputs.mode == 'build'
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar"
           javac -cp "$cp" -d "$RUNNER_TEMP/bilidub-tests" "$src/subtitle_asr/BiliSubtitle.java" "$src/subtitle_asr/SubtitleCache.java" "$src/catalog/BiliWbi.java" "$src/catalog/BiliCookie.java" "$src/subtitle_asr/TrackInfo.java" "$src/narration/MusicCue.java" "$src/history_storage/LegacyVideoCache.java" tests/SubtitleResolverTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$cp" io.nmd29.wvttsbridge.subtitle_asr.SubtitleResolverTest
       - name: Test OpenAI model discovery, presets and translation context
+        if: steps.mode.outputs.mode == 'build'
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar"
@@ -95,11 +147,13 @@ jobs:
             java -cp "$RUNNER_TEMP/bilidub-tests:$cp" "$(sed -n 's/^package \(.*\);/\1/p' "tests/$name.java").$name"
           done
       - name: Test Hachimi2 model-specific Chinese normalization
+        if: steps.mode.outputs.mode == 'build'
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/runtime/HachimiText.java" tests/HachimiTextTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.runtime.HachimiTextTest
       - name: Test dynamic player UI schema and dispatcher
+        if: steps.mode.outputs.mode == 'build'
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiConfig.java" "$src/player_ui/PlayerUiState.java" tests/PlayerUiConfigTest.java
@@ -107,11 +161,13 @@ jobs:
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/shell/AppearanceProfile.java" tests/AppearanceProfileTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.shell.AppearanceProfileTest
       - name: Test Vietnamese speech normalization and pronunciation dictionary
+        if: steps.mode.outputs.mode == 'build'
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           javac -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/NghiLexicon.java" "$src/narration/NghiTransliterator.java" "$src/narration/ViSpeech.java" tests/ViSpeechTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.narration.ViSpeechTest
       - name: Test adaptive dubbing scheduler and playback lifecycle
+        if: steps.mode.outputs.mode == 'build'
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/AdaptiveDubScheduler.java" "$src/narration/CueMergePolicy.java" "$src/narration/SpeechSync.java" "$src/narration/Playback.java" "$src/playback/PlaybackTiming.java" "$src/narration/CueContext.java" "$src/subtitle_asr/TrackInfo.java" "$src/narration/MusicCue.java" "$src/infrastructure/SessionTrace.java" "$src/narration/SpeechTextRules.java" "$src/player_ui/SeekFeedback.java" "$src/narration/TextRuleConfig.java" tests/SpeechSyncTest.java tests/AdaptivePlaybackTest.java tests/SpeechTextRulesTest.java tests/SeekFeedbackTest.java tests/TextRulePlaybackTest.java
@@ -120,17 +176,20 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.player_ui.SeekFeedbackTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.narration.TextRulePlaybackTest
       - name: Test bounded ASR timeline and seek cancellation
+        if: steps.mode.outputs.mode == 'build'
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           javac -cp "$BILI_TEST_JSON_JAR:$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/subtitle_asr/AsrWindow.java" "$src/subtitle_asr/AsrRangeReader.java" tests/AsrPlaybackTest.java tests/AsrRangeReaderTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.subtitle_asr.AsrPlaybackTest
           java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.AsrRangeReaderTest
       - name: Test public X metadata and profile feed
+        if: steps.mode.outputs.mode == 'build'
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/catalog/XMetadata.java" "$src/subtitle_asr/TrackInfo.java" tests/XMetadataTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.catalog.XMetadataTest
       - name: Test X session, timeline and title language policy (standalone)
+        if: steps.mode.outputs.mode == 'build'
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
           cp="$BILI_TEST_JSON_JAR:$DEPS/okhttp.jar:$DEPS/okio.jar:$ANDROID_HOME/platforms/android-34/android.jar:$RUNNER_TEMP/bilidub-tests"
@@ -140,6 +199,7 @@ jobs:
           done
       # XSourceTest depends on the full application graph; build-compact-base.sh compiles and runs it against the actual app classes, alongside XSessionTimelineTest and TitleLanguageTest, before creating the APK.
       - name: Build Gradle release and test application classes
+        if: steps.mode.outputs.mode == 'build'
         shell: bash
         run: |
           set -euo pipefail
@@ -149,8 +209,10 @@ jobs:
           OUTPUT="$PWD/dist/BiliDub-${{ steps.version.outputs.name }}-Base-unsigned.apk" \
           bash tools/build-compact-base.sh
       - name: Verify Base packaging
+        if: steps.mode.outputs.mode == 'build'
         run: python3 tests/single-activity-test.py "dist/BiliDub-${{ steps.version.outputs.name }}-Base-unsigned.apk"
       - name: Sign with BiliDub release identity
+        if: steps.mode.outputs.mode == 'build'
         id: sign
         env:
           KEYSTORE_B64: ${{ secrets.BILIDUB_KEYSTORE_B64 }}
@@ -175,6 +237,8 @@ jobs:
           echo "Verified signing certificate SHA-256: $actual"
           "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 "dist/BiliDub-$VERSION-Base.apk"
           python3 tests/single-activity-test.py "dist/BiliDub-$VERSION-Base.apk"
+          cmp <(unzip -p "dist/BiliDub-$VERSION-Base.apk" assets/shared-ort-manifest.json) "$SHARED_ORT_MANIFEST"
+          python3 tests/apk-shrink-test.py "dist/BiliDub-$VERSION-Base.apk"
           "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "dist/BiliDub-$VERSION-Base.apk" | sed -n '/^package:/p'
           rm "dist/BiliDub-$VERSION-Base-unsigned.apk"
           hash=$(sha256sum "dist/BiliDub-$VERSION-Base.apk" | cut -d' ' -f1)
@@ -182,6 +246,7 @@ jobs:
           stat -c 'Signed APK bytes %s' "dist/BiliDub-$VERSION-Base.apk"
           echo 'signed=true' >> "$GITHUB_OUTPUT"
       - name: Export and verify exact source
+        if: steps.mode.outputs.mode == 'build'
         id: source
         env:
           VERSION: ${{ steps.version.outputs.name }}
@@ -206,6 +271,7 @@ jobs:
           PYZIP
           echo "sha256=$(sha256sum "$archive" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Upload signed APK only
+        if: steps.mode.outputs.mode == 'build'
         uses: actions/upload-artifact@v4
         with:
           name: BiliDub-${{ steps.version.outputs.name }}-APK
@@ -213,6 +279,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Upload shared runtime separately
+        if: steps.mode.outputs.mode == 'build'
         uses: actions/upload-artifact@v4
         with:
           name: BiliDub-${{ steps.version.outputs.name }}-shared-ort-arm64
@@ -223,12 +290,22 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Upload matching source only
+        if: steps.mode.outputs.mode == 'build'
         uses: actions/upload-artifact@v4
         with:
           name: BiliDub-${{ steps.version.outputs.name }}-source
           path: dist/BiliDub-${{ steps.version.outputs.name }}-source.zip
           if-no-files-found: error
           retention-days: 30
+      - name: Cache native runtime only after all signed build checks
+        if: steps.mode.outputs.mode == 'build' && steps.native-runtime.outputs.cacheable == 'true' && steps.shared-runtime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/shared-ort/pack/BiliDub-shared-ort-arm64.zip
+            ${{ runner.temp }}/shared-ort/pack/shared-ort-manifest.json
+            ${{ runner.temp }}/shared-ort/pack/notices
+          key: ${{ steps.shared-runtime.outputs.cache-primary-key }}
   release:
     needs: build
     if: needs.build.outputs.signed == 'true' && startsWith(github.ref, 'refs/tags/v')

@@ -88,7 +88,7 @@ final class PlayerSheetHost extends CoordinatorLayout {
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){super.onSizeChanged(w,h,oldW,oldH);setLowerTop(lowerTop);}
     void collapse(){if(opened)behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);}
     void setSelectionActive(boolean value){behavior.selection(value);}
-    void setHeading(String heading){title.setText(heading);}
+    void setHeading(String heading){if(!heading.contentEquals(title.getText()))title.setText(heading);}
     void refreshAppearance(){Context c=getContext();panel.setBackground(UiStyle.rounded(c,UiStyle.bg(c),io.nmd29.wvttsbridge.shell.UiAppearance.cornerDp(c)));header.setBackgroundColor(UiStyle.bg(c));title.setTextColor(UiStyle.text(c));divider.setBackgroundColor(UiStyle.outline(c));}
     void setHeadingAction(Runnable run){action.setVisibility(run==null?GONE:VISIBLE);action.setOnClickListener(run==null?null:v->run.run());}
     void show(String heading,View view){title.setText(heading);if(view.getParent()!=body){if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);body.removeAllViews();body.addView(view,new FrameLayout.LayoutParams(-1,-1));enableNestedLists(view);}opened=true;setVisibility(VISIBLE);setLowerTop(lowerTop);if(sidePane)behavior.setState(BottomSheetBehavior.STATE_EXPANDED);else behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);}

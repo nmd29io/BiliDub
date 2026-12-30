@@ -17,6 +17,20 @@ public final class PlayerUiState {
     public static int sheetBottomInset(int hostHeight,int panelTop,int panelHeight,int bodyHeight){
         return Math.max(0,Math.min(bodyHeight,panelTop+panelHeight-hostHeight));
     }
+    /** Map cue indices to adapter rows without treating the transient ASR marker as a cue. */
+    public static int asrOffset(int index,int marker){
+        return index<0?-1:index+(marker>=0&&index>=marker?1:0);
+    }
+    public static int activeCueOffset(int active,int count,int marker,boolean filtered,java.util.function.IntUnaryOperator indexAt){
+        if(active<0||count<=0)return -1;
+        if(!filtered){
+            int offset=asrOffset(active,marker);
+            return offset<count&&indexAt.applyAsInt(offset)==active?offset:-1;
+        }
+        int lo=0,hi=count;
+        while(lo<hi){int mid=(lo+hi)/2;if(indexAt.applyAsInt(mid)<active)lo=mid+1;else hi=mid;}
+        return lo<count&&indexAt.applyAsInt(lo)==active?lo:-1;
+    }
     /** In a silent gap target the preceding cue, or the first cue before speech begins. */
     public static int cueAtOrBefore(int count,double position,java.util.function.IntToDoubleFunction start){
         if(count<=0||!Double.isFinite(position))return -1;

@@ -167,11 +167,17 @@ assert 'new PlayerSheetHost(host,this::closeSheet)' in overlay and 'linesList=ne
 assert 'new StreamList(host,adapter,header,footer,null)' in related and 'relatedPanel=new PlatformVideoPanel(host,media,about,relatedHeading' in overlay
 assert 'sheet.show(' in overlay and 'BottomSheetBehavior' in sheet and 'dispatchTouchEvent' not in sheet
 projection=(java/'SessionPlayer.java').read_text()
-assert 'extends SimpleBasePlayer' in projection and 'setArtworkData' in projection and 'handleSeek(' in projection
+assert 'new MediaSession(context,"BiliDub")' in projection and 'METADATA_KEY_ART' in projection
+assert 'session.setCallback(callback,new Handler(Looper.getMainLooper()))' in projection
+assert 'onSeekTo(long position)' in projection and 'ACTION_SEEK_TO' in projection
 assert 'session.seekAbsolute(position/1000.0)' in service and 'CoverLoader.load(this,m.cover' in service
-assert 'androidx.media3.session.MediaSession.Builder' in service and 'getPlatformToken()' in service
+assert 'sessionPlayer.token()' in service and 'new SessionPlayer(this,action->' in service
 assert 'sessionPlayer.release()' in service and 'sessionPlayer.update(state,seconds,speed)' in service
-assert 'media3-exoplayer' not in (root/'android-tts-bridge/app/build.gradle').read_text()
+gradle=(root/'android-tts-bridge/app/build.gradle').read_text()
+assert 'androidx.media3:' not in gradle and 'verifyReleaseDependencyGraph' in gradle
+assert "it.group == 'androidx.media3'" in gradle
+assert 'SimpleBasePlayer' not in projection and 'androidx.media3' not in service
+assert 'setActive(false)' in projection and 'STATE_NONE' in projection
 picture=(java/'PictureControls.java').read_text()
 assert 'builder.setActions(actions)' in picture and 'PendingIntent.getService' in picture and 'FLAG_IMMUTABLE' in picture
 assert 'AUDIO_ONLY' in picture and 'putExtra("session",id)' in picture
@@ -455,6 +461,34 @@ assert 'UiStyle.pullRefresh(host,list' in x_panel
 assert 'videos[page].active(false);page=index' in xp and 'if(resumed&&!searching)videos[page].active(true)' in xp
 x_source=(java/'XSource.java').read_text()
 assert 'NetworkCleanup.close(client,running)' in x_source and 'client.connectionPool().evictAll()' not in x_source
+assert 'NetworkCleanup.scopedClient(TRANSPORT)' in x_source and 'NetworkCleanup.closeRetainingPool(client,running)' in x_source
+for name in ('AsrHttpDataSource.java','BiliHistoryApi.java'):
+    scoped=(java/name).read_text()
+    assert 'NetworkCleanup.scopedClient(TRANSPORT)' in scoped and 'NetworkCleanup.closeRetainingPool(client,' in scoped
+    assert 'client.connectionPool().evictAll()' not in scoped
+cleanup=(java/'NetworkCleanup.java').read_text()
+assert 'transport.newBuilder().dispatcher(new Dispatcher()).build()' in cleanup
+assert 'connectionPool().evictAll()' not in cleanup.split('public static void closeRetainingPool',1)[1].split('public static void close(',1)[0]
+app=(java/'BiliApplication.java').read_text()
+covers_memory=(java/'FeedCovers.java').read_text().split('public static synchronized void trimMemory',1)[1].split('public static Bitmap decode',1)[0]
+assert 'FeedCovers.trimMemory(true)' in app and 'FeedCovers.trimMemory(false)' in app and 'ModelMemory.trimIdle()' in app
+assert 'LegacyVideoCache.clear(' not in app and '.remove("videoCacheMB")' not in app and '.remove("mpvBufferMB")' not in app
+assert 'MEMORY.evictAll()' in covers_memory and 'MEMORY.trimToSize(MEMORY_LIMIT/2)' in covers_memory
+assert '.recycle(' not in covers_memory and 'FeedCache.' not in covers_memory
+assert 'if(!heading.contentEquals(title.getText()))title.setText(heading)' in (java/'PlayerSheetHost.java').read_text()
+assert 'UiStyle.describe(play,f.stopped?' in overlay and 'UiStyle.describe(miniPlay,f.stopped?' in overlay
+assert 'if(caption.getVisibility()!=captionVisibility)' in overlay
+assert 'if(transcriptAsr.getVisibility()!=visibility)' in overlay
+assert 'rendererConfig!=playerUi' in overlay and 'return uiRenderer' in overlay
+assert 'framePositionSecond!=seconds||frameDurationSecond!=totalSeconds' in overlay
+assert 'Double.compare(rate,displayedRate)!=0' in overlay
+icons=(java/'PlayerIconButton.java').read_text()
+assert 'private static final String[] KEYS=' in icons and 'glyphTint!=stateColor' in icons
+assert 'hasGlyphTint=false;glyph=' in icons
+covers_io=(java/'CoverLoader.java').read_text()
+assert 'pool.allowCoreThreadTimeOut(true)' in covers_io and 'new ArrayBlockingQueue<>(64)' in covers_io
+assert 'BridgeLog.shortError(' in overlay and 'BridgeLog.shortError(' in session
+
 assert 'if(closed)return;' in x_source.split('public synchronized void close(){',1)[1]
 print('PASS X async cleanup, persistent swipe tabs, refresh and portrait animation')
 
@@ -876,7 +910,8 @@ for pack in ('material-rounded','material-outlined','material-sharp','lucide'):
     pack_dir=asset_root/pack
     manifest=json.loads((pack_dir/'manifest.json').read_text())
     for id in 'storage runtime appearance diagnostics about theme icon_pack motion preset import export chevron dictionary reset typography save'.split():
-        svg=ET.parse(pack_dir/manifest['icons'][id]).getroot()
+        path=manifest['icons'][id]
+        svg=ET.parse((asset_root if path.startswith('shared/') else pack_dir)/path).getroot()
         assert svg.tag.endswith('svg') and len(svg)>0,(pack,id)
         for part in svg:
             assert part.tag.rsplit('}',1)[-1] in ('path','circle','ellipse','rect','line','polyline','polygon'),(pack,id)
@@ -976,15 +1011,21 @@ assert 'model=MODEL' in asr_config and 'defaultLanguage(previous,mode)' in asr_c
 assert '.remove("asrClassifier")' in asr_config and 'putString("asrLanguage",config.language)' in asr_config
 assert 'getSenseVoice()' in asr_engine and 'OnlineRecognizer' not in asr_engine
 assert not (root/'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/subtitle_asr/AsrClassifier.java').exists()
+assert not (root/'android-tts-bridge/app/src/main/assets/ced-audioset-labels.csv').exists()
 assert 'SherpaLoader.ready(c)' in asr_runtime and 'SherpaLoader.ready(c)' in mt_runtime
 assert 'SherpaLoader.prepare(c)' in mt_runtime and 'SharedOrtPack.verify(c)' in mt_loader
 assert 'System.load(path)' not in mt_loader and 'staticInstalled' not in asr_runtime
 assert 'removeSherpa' not in memory and 'downloadCed' not in asr_options and 'downloadRuntime' not in asr_options
 assert 'new ModelEntry("sherpa"' not in hub
-assert 'feature/unified-model-manager' in (root/'.github/workflows/verify-packages.yml').read_text()
-assert "github.ref != 'refs/heads/feature/unified-model-manager'" in (root/'.github/workflows/build-base.yml').read_text()
-assert "contains(github.event.head_commit.message, '[build-apk]')" in (root/'.github/workflows/build-base.yml').read_text()
-assert 'COMPILE_ONLY=1' in (root/'.github/workflows/verify-packages.yml').read_text()
+ci=(root/'.github/workflows/build-base.yml').read_text()
+ci_mode=(root/'tools/ci-mode.sh').read_text()
+assert not (root/'.github/workflows/verify-packages.yml').exists()
+assert 'feature/unified-model-manager' in ci and 'review/v0.13.8-packages' in ci
+assert '[build-apk]' in ci_mode and 'COMPILE_ONLY=1' in ci
+assert "steps.mode.outputs.mode == 'verify'" in ci and "steps.mode.outputs.mode == 'build'" in ci
+assert ci.count('bash tools/test-jvm-policies.sh')==1
+assert ci.count('node --test tests/native-handoff-test.mjs')==1
+assert 'Upload signed APK only' in ci and 'Upload matching source only' in ci
 print('PASS single shared native runtime, retired ASR paths, preference/cache preservation and code-only CI')
 
 
@@ -997,7 +1038,10 @@ assert 'UiDialogs.alert(a).setTitle("Xử lý văn bản")' in speech_options
 assert 'SpeechTextRules.create(replace.isChecked(),r,o)' in speech_options
 assert 'Settings.validateProfile(n,u,m,count)' in translation_options and 'NetworkCleanup.cancel(active.get())' in translation_options
 assert 'UiDialogs.alert(host).setTitle("API nhận dạng")' in asr_options
-assert 'UiDialogs.show(host,progress)' in asr_options
+assert 'UiDialogs.downloadProgress(host,p.name' in asr_options and 'UiDialogs.downloadProgress(host,"Silero VAD"' in asr_options
+assert 'UiDialogs.downloadProgress(host,v.name' in (java/'PiperModelOptions.java').read_text()
+assert 'if(!UiDialogs.show(owner,dialog)){cancel.run();return;}' in dialogs
+assert 'cancel.run();status.setText("Đang hủy…")' in dialogs
 print('PASS direct model menus, in-place forms, nonoverlapping API labels and parent lifecycle')
 
 

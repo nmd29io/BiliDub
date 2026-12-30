@@ -17,7 +17,12 @@ import okhttp3.*;
 /** All screens and MediaSession share two workers, decoded/disk cache and one flight per URL/epoch. */
 public final class CoverLoader {
     private static final Handler UI=new Handler(Looper.getMainLooper());
-    private static final ExecutorService IO=new ThreadPoolExecutor(2,2,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64));
+    private static final ExecutorService IO=workers();
+    private static ExecutorService workers(){
+        ThreadPoolExecutor pool=new ThreadPoolExecutor(2,2,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64));
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
     private static final OkHttpClient HTTP=new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(12,TimeUnit.SECONDS).build();
     private static final Map<String,List<Consumer<Bitmap>>> pending=new HashMap<>();
     private static final LinkedHashMap<String,Long> failed=new LinkedHashMap<>();

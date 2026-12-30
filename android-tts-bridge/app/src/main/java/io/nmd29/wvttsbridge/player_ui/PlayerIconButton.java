@@ -19,9 +19,10 @@ public final class PlayerIconButton extends MaterialButton {
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
     public void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
     private int UiStyleColor(){return io.nmd29.wvttsbridge.shell.UiStyle.accent(getContext());}
-    private android.graphics.drawable.Drawable glyph;private int glyphResource,glyphRevision=-1;private String glyphKey="",appearanceId;private boolean glyphOff;
+    private android.graphics.drawable.Drawable glyph;private int glyphResource,glyphRevision=-1,glyphTint;private boolean hasGlyphTint;private String glyphKey="",appearanceId;private boolean glyphOff;
     public void appearanceId(String id){appearanceId=id;glyphRevision=-1;invalidate();}
-    private String key(){String[] keys={"","play","pause","translate","captions","volume","fullscreen","collapse","transcript","down","close","settings","search","link","share","text_edit","series","sync","asr","refresh","audio_only","favorite","bookmark","user_add","user_check","up","comments","thumb_up","back",""};return appearanceId!=null?appearanceId:icon>=0&&icon<keys.length?keys[icon]:"";}
+    private static final String[] KEYS={"","play","pause","translate","captions","volume","fullscreen","collapse","transcript","down","close","settings","search","link","share","text_edit","series","sync","asr","refresh","audio_only","favorite","bookmark","user_add","user_check","up","comments","thumb_up","back",""};
+    private String key(){return appearanceId!=null?appearanceId:icon>=0&&icon<KEYS.length?KEYS[icon]:"";}
     private int resource(){switch(icon){
         case MORE: return io.nmd29.wvttsbridge.R.drawable.glyph_more_vertical;
         case BACK: return io.nmd29.wvttsbridge.R.drawable.glyph_back;
@@ -81,8 +82,12 @@ public final class PlayerIconButton extends MaterialButton {
         if(busy&&!crossed&&loadingStyle.equals("blink"))stateColor=(stateColor&0xffffff)|((int)(150+105*Math.cos(phase*Math.PI*2))<<24);
         c.translate((getWidth()-size)/2,(getHeight()-size)/2);c.scale(size/24,size/24);
         paint.setColor(stateColor);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(1.9f);paint.setStyle(Paint.Style.STROKE);
-        int id=resource(),revision=UiAppearance.revision(getContext());String key=key();if(id!=glyphResource||revision!=glyphRevision||!key.equals(glyphKey)||glyphOff!=crossed){glyphResource=id;glyphRevision=revision;glyphKey=key;glyphOff=crossed;glyph=filled?null:UiAppearance.drawable(getContext(),key,crossed);if(glyph==null)glyph=id==0?null:getContext().getDrawable(id);if(glyph!=null)glyph=glyph.mutate();}
-        if(glyph!=null){glyph.setBounds(0,0,24,24);glyph.setTint(stateColor);glyph.draw(c);}
+        int id=resource(),revision=UiAppearance.revision(getContext());String key=key();if(id!=glyphResource||revision!=glyphRevision||!key.equals(glyphKey)||glyphOff!=crossed){glyphResource=id;glyphRevision=revision;glyphKey=key;glyphOff=crossed;hasGlyphTint=false;glyph=filled?null:UiAppearance.drawable(getContext(),key,crossed);if(glyph==null)glyph=id==0?null:getContext().getDrawable(id);if(glyph!=null)glyph=glyph.mutate();}
+        if(glyph!=null){
+            glyph.setBounds(0,0,24,24);
+            if(!hasGlyphTint||glyphTint!=stateColor){glyph.setTint(stateColor);glyphTint=stateColor;hasGlyphTint=true;}
+            glyph.draw(c);
+        }
         c.restore();
     }
 }

@@ -1,67 +1,79 @@
 package io.nmd29.wvttsbridge.playback;
 
-import android.os.Looper;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.media.AudioAttributes;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
-import androidx.media3.common.*;
-import com.google.common.util.concurrent.Futures;
-import com.google.common.util.concurrent.ListenableFuture;
-import java.util.Collections;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 
-/** Main-looper projection of the service timeline, including narration with no video renderer. */
-final class SessionPlayer extends SimpleBasePlayer {
+/** Android system-control projection only. MPV remains the sole playback clock. */
+final class SessionPlayer {
+    private final MediaSession session;
     private final Consumer<String> control;
     private final LongConsumer seek;
-    private MediaItemData item;
-    private int status=Player.STATE_IDLE;
-    private float speed=1;
-    private long at;
-    private boolean playing;
-    private static final Player.Commands COMMANDS=new Player.Commands.Builder()
-        .addAll(COMMAND_PLAY_PAUSE,COMMAND_STOP,COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
-            COMMAND_GET_CURRENT_MEDIA_ITEM,COMMAND_GET_TIMELINE,COMMAND_GET_METADATA,COMMAND_RELEASE).build();
+    private boolean hasItem;
+    private long durationMs;
+    private static final long TRANSPORT=PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE
+        |PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_STOP;
 
-    SessionPlayer(Consumer<String> control,LongConsumer seek){
-        super(Looper.getMainLooper());this.control=control;this.seek=seek;
+    // Bound to the main looper; the service resolves commands against its retained MPV session.
+    final MediaSession.Callback callback=new MediaSession.Callback(){
+        @Override public void onPlay(){if(hasItem)control.accept("PLAY");}
+        @Override public void onPause(){if(hasItem)control.accept("PAUSE");}
+        @Override public void onStop(){if(hasItem)control.accept("STOP");}
+        @Override public void onSeekTo(long position){if(hasItem&&durationMs>0)seek.accept(Math.max(0,position));}
+    };
+
+    SessionPlayer(Context context,Consumer<String> control,LongConsumer seek){
+        this.control=control;this.seek=seek;
+        session=new MediaSession(context,"BiliDub");
+        session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS|MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        session.setPlaybackToLocal(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build());
+        session.setCallback(callback,new Handler(Looper.getMainLooper()));
+        clearItem();
     }
+    MediaSession.Token token(){return session.getSessionToken();}
+    MediaController controller(){return session.getController();}
+    void setSessionActivity(PendingIntent open){session.setSessionActivity(open);}
     void clearItem(){
-        item=null;status=Player.STATE_IDLE;at=0;playing=false;speed=1;invalidateState();
+        hasItem=false;durationMs=0;
+        session.setActive(false);
+        session.setMetadata(null);
+        session.setPlaybackState(new PlaybackState.Builder().setActions(0)
+            .setState(PlaybackState.STATE_NONE,0,0f,SystemClock.elapsedRealtime()).build());
     }
-    void metadata(NativeMedia m,byte[] art){
+    void metadata(NativeMedia m,Bitmap art){
         metadata(m.id,m.displayTitle,m.author,m.duration,art);
     }
-    void metadata(String id,String title,String author,double duration,byte[] art){
-        MediaMetadata.Builder meta=new MediaMetadata.Builder().setTitle(title).setArtist(author);
-        if(art!=null)meta.setArtworkData(art,MediaMetadata.PICTURE_TYPE_FRONT_COVER);
-        MediaItem value=new MediaItem.Builder().setMediaId(id).setMediaMetadata(meta.build()).build();
-        item=new MediaItemData.Builder(id).setMediaItem(value).setMediaMetadata(value.mediaMetadata)
-            .setDurationUs(duration>0?(long)(duration*1000000):C.TIME_UNSET).setIsSeekable(duration>0).build();
-        invalidateState();
+    void metadata(String id,String title,String author,double duration,Bitmap art){
+        hasItem=true;durationMs=duration>0?Math.round(duration*1000):0;
+        MediaMetadata.Builder meta=new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_MEDIA_ID,id)
+            .putString(MediaMetadata.METADATA_KEY_TITLE,title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST,author);
+        if(durationMs>0)meta.putLong(MediaMetadata.METADATA_KEY_DURATION,durationMs);
+        if(art!=null)meta.putBitmap(MediaMetadata.METADATA_KEY_ART,art);
+        session.setMetadata(meta.build());
+        if(!session.isActive())session.setActive(true);
     }
     void update(int state,double seconds,double rate){
-        if(item==null)return;
-        at=Math.max(0,Math.round(seconds*1000));speed=rate>0?(float)rate:1;
-        playing=state==PlaybackState.STATE_PLAYING||state==PlaybackState.STATE_BUFFERING;
-        status=state==PlaybackState.STATE_BUFFERING?Player.STATE_BUFFERING:
-            state==PlaybackState.STATE_STOPPED?Player.STATE_ENDED:Player.STATE_READY;
-        invalidateState();
+        if(!hasItem)return;
+        long at=Math.max(0,Math.round(seconds*1000));
+        // State/position are MPV snapshots, not an independent advancing narration clock.
+        float speed=rate>0?(float)rate:1f;
+        float projectedSpeed=state==PlaybackState.STATE_PLAYING?speed:0f;
+        session.setPlaybackState(new PlaybackState.Builder()
+            .setActions(TRANSPORT|(durationMs>0?PlaybackState.ACTION_SEEK_TO:0))
+            .setState(state,at,projectedSpeed,SystemClock.elapsedRealtime()).build());
     }
-    @Override protected State getState(){
-        State.Builder s=new State.Builder().setAvailableCommands(COMMANDS);
-        if(item!=null)s.setPlaylist(Collections.singletonList(item)).setCurrentMediaItemIndex(0)
-            .setContentPositionMs(at).setPlaybackState(status).setPlaybackParameters(new PlaybackParameters(speed))
-            .setPlayWhenReady(playing,Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST);
-        return s.build();
-    }
-    @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean value){
-        control.accept(value?"PLAY":"PAUSE");return Futures.immediateVoidFuture();
-    }
-    @Override protected ListenableFuture<?> handleSeek(int index,long positionMs,int command){
-        if(index==0)seek.accept(Math.max(0,positionMs));return Futures.immediateVoidFuture();
-    }
-    @Override protected ListenableFuture<?> handleStop(){
-        control.accept("STOP");return Futures.immediateVoidFuture();
-    }
-    @Override protected ListenableFuture<?> handleRelease(){return Futures.immediateVoidFuture();}
+    void release(){clearItem();session.setCallback(null);session.release();}
 }
