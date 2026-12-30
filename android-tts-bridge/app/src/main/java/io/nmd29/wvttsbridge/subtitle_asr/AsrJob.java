@@ -99,7 +99,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
         media.asrStage(epoch,"Đang chuẩn bị ASR…");
         BridgeLog.add("ASR · "+config.mode+" · "+("offline".equals(config.mode)?config.model:"API")+" · "+config.language+" · "+stage);
         BridgeLog.flushNow(); // preserve the stage before entering native model loading
-        AsrRecognizer engine=null;AsrAudio audio=null;AsrVad vad=null;AsrClassifier filter=null;
+        AsrRecognizer engine=null;AsrAudio audio=null;AsrVad vad=null;
         try{
             if(!"offline".equals(config.mode))LOCAL.clear();
             else if(!LOCAL.matches(key(config)))LOCAL.clear();
@@ -108,11 +108,8 @@ public final class AsrJob implements Runnable,AutoCloseable {
                 vad=vad(app);BridgeLog.add("VAD · Silero offline · sẵn sàng");
             }catch(Exception|LinkageError e){BridgeLog.add("VAD · không nạp được model · dùng ASR thường");}
             else if(config.vad)BridgeLog.add("VAD · chưa cài model/runtime · dùng ASR thường");
-            if(config.classifier&&AsrRuntime.installed(app)&&AsrClassifier.installed(app))try{
-                long t=SystemClock.elapsedRealtime();filter=AsrClassifier.open(app);BridgeLog.add("CED · nạp model "+(SystemClock.elapsedRealtime()-t)+" ms");
-            }catch(Exception|LinkageError e){BridgeLog.add("CED · không nạp được · giữ ASR");}
             double chunk=vad!=null?AsrWindow.ADAPTIVE:AsrWindow.CHUNK;
-            String badgeAccount=AsrSegmentCache.account(app,media);String cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null,filter!=null);long cacheEpoch=AsrSegmentCache.epoch();
+            String badgeAccount=AsrSegmentCache.account(app,media);String cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null);long cacheEpoch=AsrSegmentCache.epoch();
             if(!valid())return;
             long generation=-1;double cursor=0,cost=0;boolean first=true,loggedCache=false;
             synchronized(media){if(epoch!=media.asrEpoch||stopped)return;media.subtitleError="";}
@@ -139,20 +136,13 @@ public final class AsrJob implements Runnable,AutoCloseable {
                     java.util.List<VadWindow> windows=quiet?java.util.Collections.emptyList():java.util.Collections.singletonList(VadWindow.whole(samples.length));
                     if(!quiet&&vad!=null)try{windows=vad.select(samples);}catch(InterruptedException e){throw e;}catch(Exception|LinkageError e){
                         VAD.clear();vad=null;chunk=AsrWindow.CHUNK;
-                        cacheScope=AsrSegmentCache.scope(app,media,config,false,filter!=null);
+                        cacheScope=AsrSegmentCache.scope(app,media,config,false);
                         cursor=AsrWindow.grid(position,chunk);BridgeLog.add("VAD · lỗi nhận diện · trở về ASR thường");continue;
                     }
                     java.util.List<AsrSegmentCache.Segment> results=new java.util.ArrayList<>();
-                    long filterMs=0;int rejected=0;boolean classifierFailed=false;
                     for(VadWindow window:windows){
                         if(!valid()||generation!=playback.asrGeneration(media.id))continue timeline;
                         float[] pcm=window.audio(samples);
-                        if(filter!=null&&!VadWindow.probe(start)){
-                            media.asrStage(epoch,"ASR · Lọc âm thanh…");long t=SystemClock.elapsedRealtime();
-                            try{if(filter.reject(pcm)){rejected++;filterMs+=SystemClock.elapsedRealtime()-t;continue;}}
-                            catch(InterruptedException e){throw e;}catch(Exception|LinkageError e){filter.close();filter=null;classifierFailed=true;BridgeLog.add("CED · lỗi lọc · giữ ASR");}
-                            filterMs+=SystemClock.elapsedRealtime()-t;
-                        }
                         if(engine==null){stage="nạp runtime/model";media.asrStage(epoch,"ASR · Đang chuẩn bị model/engine…");engine="offline".equals(config.mode)?local(app,config):AsrRecognizer.open(app,config);recognizer=engine;if(!valid())return;BridgeLog.add("ASR · model/engine sẵn sàng");}
                         double[] working=window.bounds(start,end);media.asrWindow(epoch,working[0],working[1]);stage="nhận dạng";media.asrStage(epoch,"Đang nhận dạng giọng nói (ASR)…");
                         String value,detected=config.language;
@@ -166,11 +156,9 @@ public final class AsrJob implements Runnable,AutoCloseable {
                         }
                     }
                     if(!valid()||generation!=playback.asrGeneration(media.id))continue;
-                    if(filterMs>0||rejected>0)BridgeLog.add("CED · "+filterMs+" ms · bỏ "+rejected+"/"+windows.size()+" đoạn");
                     if(first){BridgeLog.add("ASR · PCM "+samples.length+" mẫu · "+results.size()+" câu");first=false;}
                     if(!badgeAccount.equals(AsrSegmentCache.account(app,media)))return;
-                    if(!classifierFailed){AsrSegmentCache.save(app,cacheScope,start,end,results,cacheEpoch);AsrSegmentCache.noteMedia(app,media,badgeAccount,cacheScope,start,end,cacheEpoch,results);}
-                    else cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null,false);
+                    AsrSegmentCache.save(app,cacheScope,start,end,results,cacheEpoch);AsrSegmentCache.noteMedia(app,media,badgeAccount,cacheScope,start,end,cacheEpoch,results);
                 }
                 double elapsed=(SystemClock.elapsedRealtime()-started)/1000.0;cost=cost==0?elapsed:.75*cost+.25*elapsed;
                 media.asrWindow(epoch,0,0);synchronized(media){if(epoch==media.asrEpoch&&!stopped){media.asrStage="";media.subtitlePending=false;}}cursor=end;
@@ -178,7 +166,7 @@ public final class AsrJob implements Runnable,AutoCloseable {
         }catch(InterruptedException e){if(valid())fail(stage,e);Thread.currentThread().interrupt();}
         catch(Exception|LinkageError e){if(e instanceof LinkageError&&"offline".equals(config.mode))LOCAL.clear();if(valid()){
             fail(stage,e);
-        }}finally{media.asrWindow(epoch,0,0);recognizer=null;audioRange=null;try{if(audio!=null)audio.close();}finally{try{if(engine!=null&&!"offline".equals(config.mode))engine.close();}finally{if(filter!=null)filter.close();}}}
+        }}finally{media.asrWindow(epoch,0,0);recognizer=null;audioRange=null;try{if(audio!=null)audio.close();}finally{if(engine!=null&&!"offline".equals(config.mode))engine.close();}}
     }
 }
 

@@ -1,5 +1,6 @@
 package io.nmd29.wvttsbridge.catalog;
 
+import io.nmd29.wvttsbridge.shell.UiStyle;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.settings.SettingsUi;
 import android.app.Activity;
@@ -86,13 +87,13 @@ public final class BiliAccountActivity extends Activity {
         b.setPixels(pixels,0,size,0,0,size,size);return b;
     }
     private void manual(){
-        EditText input=new EditText(this);input.setSingleLine(true);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);input.setHint("SESSDATA=...; bili_jct=...");input.setSaveEnabled(false);input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        EditText input=UiStyle.input(this);input.setSingleLine(true);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);input.setHint("SESSDATA=...; bili_jct=...");input.setSaveEnabled(false);input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         if(Build.VERSION.SDK_INT>=26)input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),0,dp(20),0);TextView note=new TextView(this);note.setText("Dán Cookie header của tài khoản Bilibili của bạn. Cần SESSDATA; các cookie khác là tùy chọn. Không gửi cookie cho người khác.");box.addView(note);box.addView(input);
         AlertDialog d=UiDialogs.alert(this).setTitle("Nhập cookie").setView(box).setPositiveButton("Kiểm tra và lưu",null).setNegativeButton("Hủy",null).create();
         d.setOnDismissListener(v->input.setText(""));if(!UiDialogs.show(this,d)){input.setText("");return;}if(d.getWindow()!=null)d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try{String cookie=BiliCookie.normalize(input.getText().toString());input.setText("");d.dismiss();verify(cookie,true);}
-            catch(IllegalArgumentException e){input.setError(e.getMessage());}
+            catch(IllegalArgumentException e){UiStyle.inputError(input,e.getMessage());}
         });
     }
     private void verifySaved(){verify(null,false);}

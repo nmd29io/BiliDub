@@ -9,23 +9,25 @@ import android.content.SharedPreferences;
 public final class AsrConfig {
     static final String[] LANGUAGES={"auto","zh","en","ja","ko","yue","vi"};
     static final String[] LANGUAGE_LABELS={"Tự phát hiện","Tiếng Trung","Tiếng Anh","Tiếng Nhật","Tiếng Hàn","Tiếng Quảng Đông","Tiếng Việt"};
-    public final String mode,model,language,url,apiModel;public final boolean vad,classifier;
-    public AsrConfig(SharedPreferences p,String defaultModel){
-        vad=p.getBoolean("asrVad",true);classifier=p.getBoolean("asrClassifier",false);mode=p.getString("asrMode","offline");model=p.getString("asrModel",defaultModel);
-        language=p.getString("asrLanguage",defaultLanguage(model,mode));url=p.getString("asrUrl","");apiModel=p.getString("asrApiModel","whisper-1");
+    public static final String MODEL="sensevoice-int8";
+    public final String mode,model,language,url,apiModel;public final boolean vad;
+    public AsrConfig(SharedPreferences p){
+        vad=p.getBoolean("asrVad",true);mode=p.getString("asrMode","offline");model=MODEL;
+        // Preserve the implicit language of older preferences as well as explicit selections.
+        String previous=p.getString("asrModel","zipformer-zh-int8");
+        language=p.getString("asrLanguage",defaultLanguage(previous,mode));url=p.getString("asrUrl","");apiModel=p.getString("asrApiModel","whisper-1");
     }
     public static AsrConfig read(Context c){
-        SharedPreferences p=TtsChoices.prefs(c);String lang=p.getString("asrLanguage",defaultLanguage(p.getString("asrModel","zipformer-zh-int8"),p.getString("asrMode","offline")));
-        String fallback="ko".equals(lang)?"zipformer-ko-int8":"en".equals(lang)?"zipformer-zh-en-int8":"zh".equals(lang)?"zipformer-zh-int8":"sensevoice-int8";
-        if(!p.contains("asrModel"))try{
-            String other=null;for(AsrModels.Pack pack:AsrModels.list(c))if(compatible(pack,lang)&&AsrModels.installed(AsrModels.root(c),pack)){
-                if(pack.id.equals(fallback)){other=fallback;break;}if(other==null)other=pack.id;
-            }if(other!=null)fallback=other;
-        }catch(Exception ignored){}
-        return new AsrConfig(p,fallback);
+        SharedPreferences p=TtsChoices.prefs(c);AsrConfig config=new AsrConfig(p);
+        if(!MODEL.equals(p.getString("asrModel",""))||p.contains("asrClassifier")){
+            SharedPreferences.Editor e=p.edit().putString("asrModel",MODEL).remove("asrClassifier");
+            if(!p.contains("asrLanguage"))e.putString("asrLanguage",config.language);
+            e.apply();
+        }
+        return config;
     }
     private static String defaultLanguage(String model,String mode){return "api".equals(mode)||model.startsWith("sensevoice")||model.contains("-zh-en-")?"auto":model.contains("-ko-")?"ko":"zh";}
-    String languageLabel(){
+    public String languageLabel(){
         int i=java.util.Arrays.asList(LANGUAGES).indexOf(language);return i<0?language:LANGUAGE_LABELS[i];
     }
     public String summary(Context c){
@@ -48,11 +50,8 @@ public final class AsrConfig {
         String v=value==null?"":value.trim().toLowerCase(java.util.Locale.ROOT).replace("<|","").replace("|>","");
         switch(v){case "chinese":case "cmn":return "zh";case "english":case "eng":return "en";case "japanese":case "jpn":return "ja";case "korean":case "kor":return "ko";case "cantonese":return "yue";case "vietnamese":case "vie":return "vi";default:return language(v)?v:"auto";}
     }
-    static String bilingual(String text){return text.codePoints().anyMatch(c->Character.UnicodeScript.of(c)==Character.UnicodeScript.HAN)?"zh":text.codePoints().anyMatch(c->Character.UnicodeScript.of(c)==Character.UnicodeScript.LATIN)?"en":"auto";}
     public static boolean language(String s){return java.util.Arrays.asList(LANGUAGES).contains(s);}
     static boolean compatible(AsrModels.Pack p,String lang){
-        if(p.id.startsWith("sensevoice"))return !"vi".equals(lang);
-        if(p.id.contains("-zh-en-"))return "auto".equals(lang)||"zh".equals(lang)||"en".equals(lang);
-        return p.id.contains("-zh-")?"zh".equals(lang):p.id.contains("-ko-")&&"ko".equals(lang);
+        return MODEL.equals(p.id)&&language(lang)&&!"vi".equals(lang);
     }
 }

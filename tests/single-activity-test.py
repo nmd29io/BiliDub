@@ -233,7 +233,7 @@ dialog_style=(java/'UiStyle.java').read_text()
 assert 'owner.getWindowManager()' in dialog_style and 'decor.getWindowToken()==null' in dialog_style
 assert 'catch(android.view.WindowManager.BadTokenException' in dialog_style
 assert dialog_style.index('dialog.show();') < dialog_style.index('host.trackUiDialog(dialog)')
-for name in ('BiliAccountActivity.java','WebSourcePanel.java','WebStreamDialog.java','PiperModelsActivity.java','AsrModelsActivity.java'):
+for name in ('BiliAccountActivity.java','WebSourcePanel.java','WebStreamDialog.java','PiperModelOptions.java','AsrModelOptions.java'):
     assert not re.search(r'\b(?:dialog|browser|d)\.show\(\)',(java/name).read_text()),name
 assert 'UiStyle.show(owner,dialog)' in managed and '((MainActivity)a).canShowUiDialog()' in (java/'UiStyle.java').read_text() and 'host.trackUiDialog(dialog)' in (java/'UiStyle.java').read_text()
 for name in ('TtsChoices.java','TranslationOptions.java','SpeechTextOptions.java'):
@@ -478,7 +478,7 @@ assert 'PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GO
 assert 'if(page==SETTINGS&&settings.back())return true;' in (java/'BrowsePanel.java').read_text()
 assert 'menu.setVisibility(View.GONE)' in general and 'menu.setVisibility(View.VISIBLE)' in general
 assert 'asrSummary.setText(AsrConfig.read(a).summary(a))' in general
-asr_options=(java/'AsrModelsActivity.java').read_text()
+asr_options=(java/'AsrModelOptions.java').read_text()
 assert 'compatible=AsrConfig.compatible(p,config.language)' in asr_options
 assert 'if(compatible)labels.add("Chọn model")' in asr_options
 assert 'AsrConfig.compatible(p,config.language)' in asr_options
@@ -556,9 +556,9 @@ print('PASS native X profile/interaction UI, account-scope refresh and confirmed
 
 # VAD changes only ASR input and preserves existing cache identities when unavailable/off.
 vad_job=(java/'AsrJob.java').read_text();vad_runtime=(java/'AsrVad.java').read_text();vad_cache=(java/'AsrSegmentCache.java').read_text()
-assert 'vad.select(samples)' in vad_job and 'quiet?java.util.Collections.emptyList()' in vad_job and 'filter.reject(pcm)' in vad_job
-assert vad_job.index('filter.reject(pcm)') < vad_job.index('engine.recognize(pcm)')
-assert 'AsrSegmentCache.scope(app,media,config,false,filter!=null)' in vad_job and 'return vad?CueContext.hash(base,AsrVad.PROFILE):base;' in vad_cache
+assert 'vad.select(samples)' in vad_job and 'quiet?java.util.Collections.emptyList()' in vad_job and 'filter.reject(pcm)' not in vad_job
+assert vad_job.index('vad.select(samples)') < vad_job.index('engine.recognize(pcm)')
+assert 'AsrSegmentCache.scope(app,media,config,false)' in vad_job and 'return vad?CueContext.hash(base,AsrVad.PROFILE):base;' in vad_cache
 assert 'SherpaLoader.prepare(c)' in vad_runtime and 'config.setNumThreads(1)' in vad_runtime
 assert 'vad.reset()' in vad_runtime and 'vad.flush()' in vad_runtime and 'SHA.equals(PiperModels.sha(model))' in vad_runtime
 assert '"OnlineStream", "Vad", "OfflineTts"' in (root/'tools/prepare-sherpa.py').read_text()
@@ -795,7 +795,7 @@ print('PASS consistent thumbnail overlay and independent ASR duration progress')
 # Settings route is independent of catalogue browsing and uses a fixed toolbar.
 assert 'settings.root.getParent()!=content' in browse and 'searchOpen()||inSettings?View.GONE:View.VISIBLE' in browse
 assert 'SettingsUi.toolbar(a,"Cài đặt",this::back)' in general and 'filterSettings(s.toString())' in general
-assert 'SettingsUi.screen(this,scroll' in (java/'AsrModelsActivity.java').read_text() and 'SettingsUi.screen(this,scroll' in (java/'RuntimeManagerActivity.java').read_text()
+assert 'SettingsUi.screen(this,scroll' in (java/'RuntimeManagerActivity.java').read_text() and 'SettingsUi.screen(' not in (java/'AsrModelOptions.java').read_text()
 assert 'public static MaterialAlertDialogBuilder form(Activity owner)' in dialogs
 print('PASS personal/settings split, fixed headers, real search and native subpages')
 
@@ -927,10 +927,14 @@ assert 'TabLayout' in hub and 'new String[]{"TTS","Dịch","ASR","Runtime"}' in 
 assert 'ModelManager.entries(this,page)' in hub and 'item.matches(search,installedOnly)' in hub
 assert 'ModelMemory.show(this)' not in hub and 'ModelMemory.show(a)' not in home and 'RuntimeAccess.beginMutation' in hub
 assert 'AsrModels.entries(c)' in manager and 'PiperModels.list(c)' in manager
-assert 'putExtra("modelId",id)' in hub
-for detail in ['PiperModelsActivity.java','AsrModelsActivity.java']:
+assert 'piperOptions.open(item.id)' in hub and 'asrOptions.open(item.id)' in hub
+assert 'openDetails(' not in hub and 'putExtra("modelId",id)' not in hub
+for detail in ['PiperModelOptions.java','AsrModelOptions.java']:
     source=(java/detail).read_text()
-    assert 'ModelCard.add(' in source and 'getStringExtra("modelId")' in source
+    assert 'extends Activity' not in source and 'SettingsUi.screen(' not in source
+assert 'piperOptions.result(code,result,data)' in hub and 'piperOptions.destroy()' in hub and 'asrOptions.destroy()' in hub
+assert 'piperOptions.pause()' in hub and 'piperOptions.resume()' in hub
+assert 'asrOptions::configure' in hub and 'asrOptions::chooseLanguage' in hub
 assert 'TranslationModels.entries(this)' in hub and 'SharedOrtPack.supported(this)' in hub
 print('PASS unified model hub routes, shared inventory, existing mutation gates')
 
@@ -941,7 +945,7 @@ mt_loader=(java/'SherpaLoader.java').read_text()
 assert 'REGISTRY' in mt_registry and 'if(ready(c,entry.id))result.add(entry)' in mt_registry
 assert 'PiperModels.sha(out)' in mt_registry and 'ATOMIC_MOVE' in mt_registry
 assert 'shared-ort-manifest.json' in mt_pack and 'PiperModels.sha' in mt_pack
-assert 'sharedFailed=true' in mt_loader and 'shared||!loaded' in mt_loader
+assert 'sharedFailed=true' in mt_loader and 'AsrRuntime.file' not in mt_loader
 assert 'nativeInfer(handle,input,active)' in mt_runtime and '45,TimeUnit.SECONDS' not in mt_runtime and 'static synchronized void warm' in mt_runtime
 assert 'TranslationModels.selectable(a)' in (java/'TtsChoices.java').read_text()
 assert 'offline.translate(settings.offlineModel,line,active)' in (java/'Softsub.java').read_text()
@@ -955,8 +959,58 @@ assert 'clearTranslation()' not in storage and 'clearAsr()' not in storage and '
 assert 'disk.clearAudio();disk.clearSamples();FeedCache.clearAll(app);subtitles.clear()' in storage
 assert 'RuntimeAccess.beginMutation' in storage and 'RuntimeAccess.endMutation()' in storage
 assert 'shared-ort-compat-178.json' in mt_pack and '!matchesCurrent&&!matchesPrevious' in mt_pack
-assert 'public static boolean sharedAllowed()' in mt_loader
+assert 'public static boolean ready(Context c)' in mt_loader
 print('PASS automatic model/cache maintenance and preserved Build 178 runtime hashes')
 
 assert 'b.setIconTint(tint)' in style and 'UiStyle.tintWidget(b)' in (java/'RecentShelf.java').read_text()
 assert 'bar.setTabTextColors(UiStyle.dark(c)' not in (java/'PlayerContentTabs.java').read_text()
+
+# Shared runtime only: one source, no legacy installers, SenseVoice and VAD remain.
+import json
+asr_config=(java/'AsrConfig.java').read_text()
+asr_engine=(java/'AsrRecognizer.java').read_text()
+asr_runtime=(java/'AsrRuntime.java').read_text()
+catalog=json.loads((root/'android-tts-bridge/app/src/main/assets/asr-models.json').read_text())
+assert [pack['id'] for pack in catalog]==['sensevoice-int8']
+assert 'model=MODEL' in asr_config and 'defaultLanguage(previous,mode)' in asr_config
+assert '.remove("asrClassifier")' in asr_config and 'putString("asrLanguage",config.language)' in asr_config
+assert 'getSenseVoice()' in asr_engine and 'OnlineRecognizer' not in asr_engine
+assert not (root/'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/subtitle_asr/AsrClassifier.java').exists()
+assert 'SherpaLoader.ready(c)' in asr_runtime and 'SherpaLoader.ready(c)' in mt_runtime
+assert 'SherpaLoader.prepare(c)' in mt_runtime and 'SharedOrtPack.verify(c)' in mt_loader
+assert 'System.load(path)' not in mt_loader and 'staticInstalled' not in asr_runtime
+assert 'removeSherpa' not in memory and 'downloadCed' not in asr_options and 'downloadRuntime' not in asr_options
+assert 'new ModelEntry("sherpa"' not in hub
+assert 'feature/unified-model-manager' in (root/'.github/workflows/verify-packages.yml').read_text()
+assert "github.ref != 'refs/heads/feature/unified-model-manager'" in (root/'.github/workflows/build-base.yml').read_text()
+assert "contains(github.event.head_commit.message, '[build-apk]')" in (root/'.github/workflows/build-base.yml').read_text()
+assert 'COMPILE_ONLY=1' in (root/'.github/workflows/verify-packages.yml').read_text()
+print('PASS single shared native runtime, retired ASR paths, preference/cache preservation and code-only CI')
+
+
+# Direct settings forms retain existing validation, lifecycle and save callbacks.
+translation_options=(java/'TranslationOptions.java').read_text()
+speech_options=(java/'SpeechTextOptions.java').read_text()
+assert 'UiDialogs.alert(a).setTitle(preset?' in translation_options
+assert 'UiStyle.outlinedInput(box,label,value,hint,type)' in translation_options
+assert 'UiDialogs.alert(a).setTitle("Xử lý văn bản")' in speech_options
+assert 'SpeechTextRules.create(replace.isChecked(),r,o)' in speech_options
+assert 'Settings.validateProfile(n,u,m,count)' in translation_options and 'NetworkCleanup.cancel(active.get())' in translation_options
+assert 'UiDialogs.alert(host).setTitle("API nhận dạng")' in asr_options
+assert 'UiDialogs.show(host,progress)' in asr_options
+print('PASS direct model menus, in-place forms, nonoverlapping API labels and parent lifecycle')
+
+
+# Every application text field shares one creation/tint policy; Material alone owns its floating label.
+input_style=(java/'UiStyle.java').read_text()
+assert 'new androidx.appcompat.widget.AppCompatEditText(material(context))' in input_style
+assert 'wrapper.setHint(label)' in input_style and 'wrapper.setPlaceholderText(placeholder' in input_style
+assert 'field.setHint(' not in input_style[input_style.index('public static EditText outlinedInput'):input_style.index('private static ColorStateList inputStates')]
+assert 'wrapper.setBoxStrokeColorStateList(inputStates' in input_style
+assert 'if(v instanceof EditText)tintInput' in input_style
+assert 'bili_rounded_input' in input_style and 'field.setBackgroundTintList(null)' in input_style
+assert 'UiStyle.outlinedInput(box,"Base URL"' in asr_options
+for source in (root/'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge').rglob('*.java'):
+    if source.name=='UiStyle.java':continue
+    assert not re.search(r'new\s+(?:[\w.]+\.)?(?:EditText|AppCompatEditText|TextInputEditText|TextInputLayout)\s*\(',source.read_text()),source
+print('PASS global native input factory, floating-label/placeholder ownership and live palette states')

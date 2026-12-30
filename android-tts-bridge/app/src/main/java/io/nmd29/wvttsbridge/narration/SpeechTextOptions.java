@@ -20,17 +20,17 @@ public final class SpeechTextOptions {
         com.google.android.material.materialswitch.MaterialSwitch music=new com.google.android.material.materialswitch.MaterialSwitch(io.nmd29.wvttsbridge.shell.UiStyle.material(a));music.setText("Bỏ đọc lời nhạc / tiếng hát");music.setChecked(p.get(PreferenceStore.SKIP_MUSIC));box.addView(music);
         com.google.android.material.materialswitch.MaterialSwitch replace=new com.google.android.material.materialswitch.MaterialSwitch(io.nmd29.wvttsbridge.shell.UiStyle.material(a));replace.setText("Thay thế từ / cụm từ");replace.setChecked(p.get(REPLACE));box.addView(replace);
         TextView hint=new TextView(a);hint.setText("Mỗi dòng: từ gốc => từ thay thế. Áp dụng cho bản dịch và giọng đọc.");box.addView(hint);
-        EditText rules=new EditText(a);rules.setText(p.get(RULES));rules.setHint("tiểu tỷ tỷ => chị gái");rules.setMinLines(3);rules.setGravity(android.view.Gravity.TOP);rules.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8000)});box.addView(rules);
+        EditText rules=UiStyle.input(a);rules.setText(p.get(RULES));rules.setHint("tiểu tỷ tỷ => chị gái");rules.setMinLines(3);rules.setGravity(android.view.Gravity.TOP);rules.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8000)});box.addView(rules);
         rules.setEnabled(replace.isChecked());replace.setOnCheckedChangeListener((b,v)->rules.setEnabled(v));
         TextView label=new TextView(a);label.setText("Bỏ đọc từ / cụm từ (chỉ TTS)");box.addView(label);
-        EditText omit=new EditText(a);omit.setText(p.get(OMIT));omit.setHint("Mỗi dòng một từ hoặc cụm từ");omit.setMinLines(3);omit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(12000)});box.addView(omit);
+        EditText omit=UiStyle.input(a);omit.setText(p.get(OMIT));omit.setHint("Mỗi dòng một từ hoặc cụm từ");omit.setMinLines(3);omit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(12000)});box.addView(omit);
         String inactive=p.get(INACTIVE);final boolean[] restored={false};
         if(!inactive.isEmpty()){
             Button restore=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));restore.setText("Nhập lại từ từng tắt");box.addView(restore);
             restore.setOnClickListener(v->{omit.setText(TextRuleConfig.merge(omit.getText().toString(),inactive));restored[0]=true;restore.setEnabled(false);});
         }
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
-        AlertDialog dialog=UiDialogs.form(a).setTitle("Xử lý văn bản").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();
+        AlertDialog dialog=UiDialogs.alert(a).setTitle("Xử lý văn bản").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();
         if(!UiDialogs.show(a,dialog))return;dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String r=rules.getText().toString(),o=omit.getText().toString();
             try{SpeechTextRules.create(replace.isChecked(),r,o);}
@@ -57,15 +57,15 @@ public final class SpeechTextOptions {
     }
     private static void editWord(Activity a,String key,String reading,java.util.function.Consumer<String> preview){
         LinearLayout box=new LinearLayout(a);box.setOrientation(1);int pad=UiStyle.dp(a,20);box.setPadding(pad,0,pad,0);
-        EditText word=new EditText(UiStyle.material(a));word.setSingleLine(true);word.setHint("Từ gốc (ví dụ: hello)");word.setText(key);word.setEnabled(key.isEmpty());box.addView(word);
-        EditText value=new EditText(UiStyle.material(a));value.setSingleLine(true);value.setHint("Phiên âm (ví dụ: hê-lô)");value.setText(reading);box.addView(value);
+        EditText word=UiStyle.input(a);word.setSingleLine(true);word.setHint("Từ gốc (ví dụ: hello)");word.setText(key);word.setEnabled(key.isEmpty());box.addView(word);
+        EditText value=UiStyle.input(a);value.setSingleLine(true);value.setHint("Phiên âm (ví dụ: hê-lô)");value.setText(reading);box.addView(value);
         if(preview!=null){Button listen=new com.google.android.material.button.MaterialButton(UiStyle.material(a));listen.setText("Nghe thử phiên âm");listen.setOnClickListener(v->preview.accept(value.getText().toString()));box.addView(listen);}
         com.google.android.material.dialog.MaterialAlertDialogBuilder builder=UiDialogs.alert(a).setTitle(key.isEmpty()?"Thêm từ":"Sửa cách đọc").setView(box).setPositiveButton("Lưu",null).setNegativeButton("Hủy",(d,i)->dictionary(a,preview));
         if(NghiLexicon.overrides(customCsv(a)).containsKey(key))builder.setNeutralButton("Bỏ tùy chỉnh",(d,i)->{try{Map<String,String> map=new TreeMap<>(NghiLexicon.overrides(customCsv(a)));map.remove(key);saveDictionary(a,NghiLexicon.csv(map));dictionary(a,preview);}catch(Exception e){dictionaryError(a,e);}});
         AlertDialog dialog=builder.show();if(!dialog.isShowing())return;dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{
             String k=word.getText().toString().trim().toLowerCase(Locale.ROOT),r=value.getText().toString().trim();
             Map<String,String> map=new TreeMap<>(NghiLexicon.overrides(customCsv(a)));map.put(k,r);saveDictionary(a,NghiLexicon.csv(map));dialog.dismiss();dictionary(a,preview);
-        }catch(Exception e){value.setError(e.getMessage());}});
+        }catch(Exception e){UiStyle.inputError(value,e.getMessage());}});
     }
     private static final int DICTIONARY_IMPORT=8622,DICTIONARY_EXPORT=8623;
     private static void dictionaryData(Activity a,java.util.function.Consumer<String> preview){

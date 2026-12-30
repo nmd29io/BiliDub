@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.40 · Build 180 (review)
+- One shared ONNX runtime for Piper TTS, SenseVoice ASR, Silero VAD and offline translation. Retire static Sherpa, CED and Zipformer; retain existing installed data, MPV and Hachimi2. No Rich Transcription or emotion/event filtering.
+- Open model actions, import and settings forms directly in host-owned dialogs rather than intermediary pages. Centralize native text inputs, floating labels, placeholders, error and palette states.
+- Ordinary integration pushes are code-only; an explicitly approved build marker or workflow dispatch runs the full signed Base build with separate runtime, APK and source artifacts.
+
 ## 0.13.39 · Build 179 (review)
 - Route dialogs through the Activity window owner, remove direct presentation paths and record invalid-window errors. Resolve Material and custom palette through the same Activity and separate light/dark/AMOLED overrides.
 - Reuse navigation, indicator and tab color bindings in preview and actual UI. Remove manual model-in-RAM controls; warm selected translation alongside TTS/ASR and retain it until idle memory pressure or provider change.

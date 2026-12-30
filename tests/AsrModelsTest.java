@@ -10,7 +10,7 @@ public final class AsrModelsTest{
     static void check(boolean yes,String reason){if(!yes)throw new AssertionError(reason);}
     public static void main(String[] args)throws Exception{
         String raw=new String(Files.readAllBytes(Paths.get("project/android-tts-bridge/app/src/main/assets/asr-models.json")),java.nio.charset.StandardCharsets.UTF_8);
-        List<AsrModels.Pack> packs=AsrModels.parse(raw);check(packs.size()==4,"four models");
+        List<AsrModels.Pack> packs=AsrModels.parse(raw);check(packs.size()==1,"only SenseVoice");
         AsrModels.Pack sense=packs.get(0);check(sense.parts.size()==2&&sense.languages.contains("Nhật")&&sense.languages.contains("Hàn")&&sense.languages.contains("Anh")&&sense.languages.contains("Trung"),"four languages");
         check(sense.size==239549735L&&sense.url(sense.parts.get(0)).contains(sense.revision),"size and pinned URL");
         try{AsrModels.parse(raw.replace("sensevoice-int8","../escape"));throw new AssertionError("unsafe ID accepted");}catch(IOException expected){}

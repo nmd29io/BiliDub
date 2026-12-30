@@ -21,7 +21,9 @@ public final class ModelManager {
     }
     public static ModelEntry entry(Context c,PiperModels.Model m){
         long bytes=m.model.length()+m.config.length()+new File(m.model.getParentFile(),"tokens.txt").length();
-        return new ModelEntry(m.id,m.label,m.info.language.isEmpty()?"Piper VITS":m.info.language+" · Piper VITS",bytes,true,selected(c,m));
+        String detail=m.info.language.isEmpty()?"Piper VITS":m.info.language+" · Piper VITS";
+        if(new File(m.model.getParentFile(),".sherpa-probe").isFile())detail+=" · Nghe thử để tiếp tục chuyển giọng";
+        return new ModelEntry(m.id,m.label,detail,bytes,true,selected(c,m));
     }
     public static List<ModelEntry> entries(Context c,Page page)throws Exception{
         if(page==Page.ASR)return AsrModels.entries(c);

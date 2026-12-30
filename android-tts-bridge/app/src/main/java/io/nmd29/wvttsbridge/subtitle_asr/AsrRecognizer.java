@@ -27,33 +27,23 @@ interface AsrRecognizer extends AutoCloseable {
         return new Local(pack,new File(AsrModels.root(c),pack.id),cfg.language);
     }
     final class Local implements AsrRecognizer {
-        private OfflineRecognizer offline;
-        private OnlineRecognizer online;
+        private final OfflineRecognizer offline;
         private final String language;private String detected="auto";
         public String detectedLanguage(){return detected;}
         Local(AsrModels.Pack pack,File dir,String lang)throws Exception{
-            language=lang;if(pack.id.startsWith("sensevoice")){
-                OfflineRecognizerConfig c=new OfflineRecognizerConfig();
-                OfflineModelConfig m=c.getModelConfig();m.setNumThreads(2);m.setProvider("cpu");m.setTokens(new File(dir,"tokens.txt").getPath());
-                m.getSenseVoice().setModel(new File(dir,"model.int8.onnx").getPath());m.getSenseVoice().setLanguage(lang);m.getSenseVoice().setUseInverseTextNormalization(true);
-                offline=new OfflineRecognizer(null,c);
-            }else{
-                OnlineRecognizerConfig c=new OnlineRecognizerConfig();c.setEnableEndpoint(false);c.setDecodingMethod("greedy_search");
-                OnlineModelConfig m=c.getModelConfig();m.setNumThreads(2);m.setProvider("cpu");m.setTokens(new File(dir,"tokens.txt").getPath());
-                OnlineTransducerModelConfig t=m.getTransducer();
-                for(AsrModels.Part p:pack.parts){String f=new File(dir,p.name).getPath();if(p.name.startsWith("encoder"))t.setEncoder(f);else if(p.name.startsWith("decoder"))t.setDecoder(f);else if(p.name.startsWith("joiner"))t.setJoiner(f);}
-                online=new OnlineRecognizer(null,c);
-            }
+            if(!AsrConfig.MODEL.equals(pack.id))throw new IOException("Model ASR không được hỗ trợ");
+            language=lang;
+            OfflineRecognizerConfig c=new OfflineRecognizerConfig();
+            OfflineModelConfig m=c.getModelConfig();m.setNumThreads(2);m.setProvider("cpu");m.setTokens(new File(dir,"tokens.txt").getPath());
+            m.getSenseVoice().setModel(new File(dir,"model.int8.onnx").getPath());m.getSenseVoice().setLanguage(lang);m.getSenseVoice().setUseInverseTextNormalization(true);
+            offline=new OfflineRecognizer(null,c);
         }
         public String recognize(float[] pcm)throws Exception{
-            if(offline!=null){OfflineStream s=offline.createStream();try{s.acceptWaveform(pcm,16000);offline.decode(s);OfflineRecognizerResult result=offline.getResult(s);detected="auto".equals(language)?AsrConfig.detected(result.getLang()):language;return result.getText();}finally{s.release();}}
-            OnlineStream s=online.createStream("");try{
-                s.acceptWaveform(pcm,16000);s.acceptWaveform(new float[4800],16000);s.inputFinished();
-                while(online.isReady(s)){if(Thread.currentThread().isInterrupted())throw new InterruptedException();online.decode(s);}
-                String text=online.getResult(s).getText();detected="auto".equals(language)?AsrConfig.bilingual(text):language;return text;
-            }finally{s.release();}
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            OfflineStream s=offline.createStream();
+            try{s.acceptWaveform(pcm,16000);offline.decode(s);OfflineRecognizerResult result=offline.getResult(s);detected="auto".equals(language)?AsrConfig.detected(result.getLang()):language;return result.getText();}finally{s.release();}
         }
-        public void close(){if(offline!=null)offline.release();if(online!=null)online.release();}
+        public void close(){offline.release();}
     }
     final class Remote implements AsrRecognizer {
         private final String endpoint,model,language,key;

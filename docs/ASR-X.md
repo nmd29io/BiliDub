@@ -10,8 +10,8 @@
 - Offline Sherpa or explicitly configured HTTPS OpenAI-compatible transcription API (16 kHz mono WAV multipart); no automatic remote fallback. Endpoint-bound encrypted key.
 - MediaExtractor/MediaCodec decode source audio, not microphone/TTS. Bilibili HTTPS Range 206 validated, four 256 KiB RAM blocks. Windows up to 4 s, lookahead 18 s, one worker, no disk PCM.
 - Optional Silero VAD trims outer silence and skips non-speech; preserve timestamps. Missing/error VAD falls back to ASR. Segment timing, not word alignment.
-- Seek invalidates old generations and cancels requests. Skip expired cues; never block playback. Cache by account/media/model/language/window. Align windows to absolute 4-second boundaries for stable seeks. SenseVoice uses its emitted language in Auto mode; bilingual ZIPformer uses Han/Latin output detection; auto API requests omit the language hint (use returned language when available). Explicit model/language selections are preserved.
-- Sherpa 2.0.4 static ONNX Runtime, verified ARM64 JNI, separate from Base APK; prepare JVM jar with tools/prepare-sherpa.py. Preserve upstream license.
+- Seek invalidates old generations and cancels requests. Skip expired cues; never block playback. Cache by account/media/model/language/window. Align windows to absolute 4-second boundaries for stable seeks. SenseVoice uses its emitted language in Auto mode; auto API requests omit the language hint (use returned language when available). Legacy model selections migrate to SenseVoice; explicit languages and API settings are preserved.
+- Shared Sherpa 2.0.4 / ONNX Runtime, verified ARM64 JNI, separate from Base APK; prepare JVM jar with tools/prepare-sherpa.py. Preserve upstream license.
 
 ## Verification
 Device JNI, decoding, CDN, lead/lag, pause/seek/PiP and CPU/RAM require ARM64 testing. No guaranteed realtime.

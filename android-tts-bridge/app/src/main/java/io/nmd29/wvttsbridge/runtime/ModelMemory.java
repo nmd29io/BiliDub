@@ -1,7 +1,6 @@
 package io.nmd29.wvttsbridge.runtime;
 
 import io.nmd29.wvttsbridge.subtitle_asr.AsrJob;
-import io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime;
 import io.nmd29.wvttsbridge.playback.PlaybackService;
 
 
@@ -49,17 +48,6 @@ public final class ModelMemory {
         if(!RuntimeAccess.beginMutation(PlaybackService.playbackInUse()))return false;
         asrGeneration.incrementAndGet();vadGeneration.incrementAndGet();
         AsrJob.unload(true,true,()->{try{change.run();}finally{RuntimeAccess.endMutation();MAIN.post(complete);}});
-        return true;
-    }
-    public static boolean removeSherpa(Context c,java.util.function.Consumer<Boolean> complete){
-        if(!RuntimeAccess.beginMutation(PlaybackService.playbackInUse()))return false;
-        Context app=c.getApplicationContext();
-        asrGeneration.incrementAndGet();vadGeneration.incrementAndGet();
-        PiperRuntime.unloadSelected(()->AsrJob.unload(true,true,()->{
-            boolean deleted;
-            try{deleted=AsrRuntime.file(app).delete();}finally{RuntimeAccess.endMutation();}
-            MAIN.post(()->complete.accept(deleted));
-        }));
         return true;
     }
     public static void trimIdle(){

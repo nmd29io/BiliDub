@@ -76,9 +76,73 @@ public final class UiStyle {
         androidx.core.view.WindowInsetsControllerCompat controller=androidx.core.view.WindowCompat.getInsetsController(a.getWindow(),decor);controller.setAppearanceLightStatusBars(!dark(a));controller.setAppearanceLightNavigationBars(!dark(a));
         a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
     }
+    /** All native editable text is created here; callers own only content and input semantics. */
+    public static EditText input(Context context){
+        EditText field=new androidx.appcompat.widget.AppCompatEditText(material(context));
+        tintInput(field);return field;
+    }
+    /** Material owns the floating label and draws the example only while the label is collapsed. */
+    public static EditText outlinedInput(LinearLayout parent,String label,String value,String placeholder,int inputType){
+        Context c=material(parent.getContext());
+        com.google.android.material.textfield.TextInputLayout wrapper=new com.google.android.material.textfield.TextInputLayout(c);
+        wrapper.setBoxBackgroundMode(com.google.android.material.textfield.TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        wrapper.setHint(label);
+        EditText field=new com.google.android.material.textfield.TextInputEditText(wrapper.getContext());
+        field.setInputType(inputType);field.setText(value);
+        wrapper.addView(field,new LinearLayout.LayoutParams(-1,-2));
+        // Never assign a second hint to the child: it can overlap the expanded Material label.
+        wrapper.setPlaceholderText(placeholder==null||placeholder.isEmpty()?null:placeholder);
+        field.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){if(wrapper.getError()!=null)wrapper.setError(null);}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(c,12);
+        parent.addView(wrapper,lp);tintOutlinedInput(wrapper);tintInput(field);return field;
+    }
+    public static void inputError(EditText field,CharSequence message){
+        // TextInputLayout wraps its EditText in an internal FrameLayout.
+        for(android.view.ViewParent parent=field.getParent();parent instanceof View;parent=parent.getParent()){
+            if(parent instanceof com.google.android.material.textfield.TextInputLayout){
+                ((com.google.android.material.textfield.TextInputLayout)parent).setError(message);return;
+            }
+        }
+        field.setError(message);
+    }
+    private static ColorStateList inputStates(Context c,int normal,int focused){
+        int disabled=androidx.core.graphics.ColorUtils.blendARGB(surface(c),normal,.38f);
+        return new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{android.R.attr.state_focused},new int[]{}},new int[]{disabled,focused,normal});
+    }
+    private static void tintOutlinedInput(com.google.android.material.textfield.TextInputLayout wrapper){
+        Context c=wrapper.getContext();
+        wrapper.setBoxStrokeColorStateList(inputStates(c,outline(c),accent(c)));
+        wrapper.setDefaultHintTextColor(inputStates(c,secondary(c),accent(c)));
+        wrapper.setHintTextColor(ColorStateList.valueOf(accent(c)));
+        wrapper.setPlaceholderTextColor(inputStates(c,secondary(c),secondary(c)));
+        int error=color(c,com.google.android.material.R.attr.colorError,0xffba1a1a);
+        wrapper.setErrorTextColor(ColorStateList.valueOf(error));
+        wrapper.setBoxStrokeErrorColor(ColorStateList.valueOf(error));
+    }
+    private static void tintInput(EditText field){
+        Context c=field.getContext();
+        field.setTextColor(inputStates(c,text(c),text(c)));
+        if(!(field instanceof com.google.android.material.textfield.TextInputEditText)){
+            field.setHintTextColor(inputStates(c,secondary(c),secondary(c)));
+            // Compact search/preview controls retain their shape; ordinary inputs use native underline tint.
+            if(Boolean.TRUE.equals(field.getTag(R.id.bili_rounded_input)))field.setBackgroundTintList(null);
+            else field.setBackgroundTintList(inputStates(c,outline(c),accent(c)));
+        }
+        field.setHighlightColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent(c),70));
+        if(android.os.Build.VERSION.SDK_INT>=29){
+            android.graphics.drawable.Drawable cursor=field.getTextCursorDrawable();
+            if(cursor!=null){cursor=cursor.mutate();cursor.setTint(accent(c));field.setTextCursorDrawable(cursor);}
+        }
+    }
     public static void field(EditText field){
         Context c=field.getContext();field.setTextSize(15);field.setMinHeight(dp(c,48));
+        field.setTag(R.id.bili_rounded_input,Boolean.TRUE);field.setBackgroundTintList(null);
         field.setBackground(rounded(c,surface(c),24));field.setPadding(dp(c,16),dp(c,6),dp(c,14),dp(c,6));
+        tintInput(field);
     }
     public static boolean scrollTop(View root){
         if(root==null||root.getVisibility()!=View.VISIBLE)return false;
@@ -120,6 +184,8 @@ public final class UiStyle {
     }
     public static void tintWidget(View v){
         Context c=v.getContext();ColorStateList tint=ColorStateList.valueOf(accent(c));
+        if(v instanceof com.google.android.material.textfield.TextInputLayout)tintOutlinedInput((com.google.android.material.textfield.TextInputLayout)v);
+        if(v instanceof EditText)tintInput((EditText)v);
         if(v instanceof com.google.android.material.progressindicator.BaseProgressIndicator)
             ((com.google.android.material.progressindicator.BaseProgressIndicator<?>)v).setIndicatorColor(accent(c));
         if(v instanceof com.google.android.material.tabs.TabLayout){

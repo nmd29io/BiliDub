@@ -93,7 +93,7 @@ public final class UiDialogs {
         public BottomSheetDialog show(){
             Context c=UiStyle.dialogContext(owner);LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
             EditText filter=null;
-            if(searchable){filter=new EditText(c);filter.setTextSize(15);filter.setSingleLine(true);filter.setHint("Tìm kiếm");UiStyle.field(filter);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.setMargins(UiStyle.dp(c,16),0,UiStyle.dp(c,16),UiStyle.dp(c,8));box.addView(filter,fp);}
+            if(searchable){filter=UiStyle.input(c);filter.setTextSize(15);filter.setSingleLine(true);filter.setHint("Tìm kiếm");UiStyle.field(filter);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.setMargins(UiStyle.dp(c,16),0,UiStyle.dp(c,16),UiStyle.dp(c,8));box.addView(filter,fp);}
             if(preview!=null){TextView hint=new TextView(c);hint.setText("Nút phát: chọn giọng và nghe thử");hint.setTextColor(UiStyle.secondary(c));hint.setTextSize(12);hint.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,20),UiStyle.dp(c,6));box.addView(hint);}
             RecyclerView list=new RecyclerView(c);list.setLayoutManager(columns==1?new LinearLayoutManager(c):new GridLayoutManager(c,columns));list.setPadding(UiStyle.dp(c,12),0,UiStyle.dp(c,12),UiStyle.dp(c,8));list.setClipToPadding(false);
             box.addView(list,new LinearLayout.LayoutParams(-1,0,1));LinearLayout footer=new LinearLayout(c);footer.setGravity(Gravity.END);box.addView(footer);

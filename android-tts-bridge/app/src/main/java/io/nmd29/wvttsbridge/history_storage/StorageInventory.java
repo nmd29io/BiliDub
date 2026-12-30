@@ -1,6 +1,5 @@
 package io.nmd29.wvttsbridge.history_storage;
 
-import io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime;
 import io.nmd29.wvttsbridge.narration.CueContext;
 import io.nmd29.wvttsbridge.runtime.MpvRuntime;
 import io.nmd29.wvttsbridge.runtime.TranslationModels;
@@ -37,14 +36,14 @@ public final class StorageInventory {
         if(files.equals(parent))return n.matches("shared-ort-[0-9]+")||runtimeTemp(n,MpvRuntimePack.ID)||runtimeTemp(n,PiperNativePack.ID)||"piper-espeak-stage".equals(n)||"settings.tmp".equals(n)||"piperhub-vi.json.tmp".equals(n)||"nghitts-vi.json.tmp".equals(n);
         if(new File(files,"translation-models").equals(parent))return n.matches("hachimi-[0-9]+")||runtimeTemp(n,MpvRuntimePack.ID);
         if(new File(files,"piper-models").equals(parent)||new File(files,"asr-models").equals(parent))return n.matches("tmp-"+UUID);
-        if(new File(files,"asr-runtime-"+AsrRuntime.VERSION).equals(parent))return n.matches("sherpa-[0-9]+\\.(?:aar|so)");
+        if(new File(files,"asr-runtime-2.0.4").equals(parent))return n.matches("sherpa-[0-9]+\\.(?:aar|so)");
         if(new File(files,AudioCacheMigration.DIRECTORY).equals(parent)||new File(cache,AudioCacheMigration.DIRECTORY).equals(parent))return n.endsWith(".tmp")||n.endsWith(".new");
         if(cache.equals(parent))return n.matches("(?:mpv-arm64-|piper-range-)[0-9]+\\.part")||n.matches("(?:tts-|tts-preview-|piper-sample-)[0-9]+\\.wav");
         return false;
     }
     private static List<File> candidates(Context c){
         File files=c.getFilesDir(),cache=c.getCacheDir();List<File> out=new ArrayList<>();
-        for(File dir:new File[]{files,cache,new File(files,"asr-models"),new File(files,"piper-models"),TranslationModels.directory(c),new File(files,"asr-runtime-"+AsrRuntime.VERSION),new File(files,AudioCacheMigration.DIRECTORY),new File(cache,AudioCacheMigration.DIRECTORY)}){
+        for(File dir:new File[]{files,cache,new File(files,"asr-models"),new File(files,"piper-models"),TranslationModels.directory(c),new File(files,"asr-runtime-2.0.4"),new File(files,AudioCacheMigration.DIRECTORY),new File(cache,AudioCacheMigration.DIRECTORY)}){
             if(Files.isSymbolicLink(dir.toPath()))continue;
             for(File f:children(dir))if(!Files.isSymbolicLink(f.toPath())&&temp(f,files,cache))out.add(f);
         }
@@ -90,7 +89,7 @@ public final class StorageInventory {
         Snapshot s=new Snapshot();
         long total=bytes(root);s.cache=bytes(cache)+bytes(c.getCodeCacheDir());s.data=Math.max(0,total-s.cache);
         s.put("mpv",bytes(MpvRuntime.directory(c)));s.put("piper",bytes(PiperNativePack.directory(c)));
-        s.put("sherpa",bytes(new File(files,"asr-runtime-"+AsrRuntime.VERSION)));s.put("espeak",bytes(new File(files,"piper-espeak-0295dce")));
+        s.put("sherpa",bytes(new File(files,"asr-runtime-2.0.4")));s.put("espeak",bytes(new File(files,"piper-espeak-0295dce")));
         s.put("sharedOrt",bytes(SharedOrtPack.directory(c)));s.put("translationModels",bytes(TranslationModels.directory(c)));
         s.put("asrModels",bytes(new File(files,"asr-models")));s.put("piperModels",bytes(new File(files,"piper-models")));
         Map<String,String> seen=new HashMap<>();

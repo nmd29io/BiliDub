@@ -43,10 +43,6 @@ public final class AsrSegmentCache {
             media.isWeb?"web-public":media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c),cfg.mode,profile,cfg.language);
         return vad?CueContext.hash(base,AsrVad.PROFILE):base;
     }
-    public static String scope(Context c,NativeMedia m,AsrConfig cfg,boolean vad,boolean filter)throws Exception{
-        String base=scope(c,m,cfg,vad);
-        return filter?CueContext.hash(base,AsrClassifier.PROFILE):base;
-    }
     private static String mediaKey(String route,String account){return CueContext.hash("asr-media-v1",route,account);}
     static String account(Context c,NativeMedia media){return media.isWeb?"web-public":media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c);}
     public static synchronized void noteMedia(Context c,NativeMedia media,String account,String scope,double start,double end,long epoch,List<Segment> segments){

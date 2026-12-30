@@ -173,7 +173,7 @@ public final class PiperRuntime {
     }
     private void ensure(PiperModels.Model model)throws Exception{ensure(model,false);}
     private void ensure(PiperModels.Model model,boolean automatic)throws Exception{
-        if(!AsrRuntime.installed(context))throw new IOException("Cài runtime Sherpa dùng chung TTS và ASR");
+        if(!AsrRuntime.installed(context))throw new IOException("Cài ONNX Runtime chung cho TTS, ASR và dịch");
         if(engine!=null&&loaded.equals(model.id))return;
         release("đổi model");
         SherpaLoader.prepare(context);

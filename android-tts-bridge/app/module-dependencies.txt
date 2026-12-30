@@ -1,6 +1,4 @@
 # Reviewed existing cross-package references. New edges require explicit review.
-SherpaLoader.java -> io.nmd29.wvttsbridge.runtime.PiperModels
-SherpaLoader.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime
 catalog/AuthorHeader.java -> io.nmd29.wvttsbridge.shell.UiStyle
 catalog/AuthorPanel.java -> io.nmd29.wvttsbridge.history_storage.CoverLoader
 catalog/AuthorPanel.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
@@ -132,7 +130,6 @@ history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
 history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity
 history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.shell.UiStyle
-history_storage/CacheOptions.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity
 history_storage/CoverLoader.java -> io.nmd29.wvttsbridge.catalog.BiliFeed
 history_storage/CoverLoader.java -> io.nmd29.wvttsbridge.catalog.WebSource
 history_storage/CoverLoader.java -> io.nmd29.wvttsbridge.catalog.WebVideoMetadata
@@ -185,7 +182,6 @@ history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.MpvRuntime
 history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.PiperConfig
 history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.PiperModels
 history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.PiperNativePack
-history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime
 history_storage/StoreHistoryAccess.java -> io.nmd29.wvttsbridge.catalog.BiliAccountStore
 history_storage/StoreHistoryAccess.java -> io.nmd29.wvttsbridge.catalog.XSessionStore
 history_storage/StoreHistoryAccess.java -> io.nmd29.wvttsbridge.playback.PlaybackService
@@ -221,7 +217,6 @@ infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.settings.AndroidPreference
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.settings.PreferenceStore
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.shell.UiStyle
 infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrConfig
-infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity
 infrastructure/StvDns.java -> io.nmd29.wvttsbridge.narration.Softsub
 narration/AndroidTtsFiles.java -> io.nmd29.wvttsbridge.history_storage.DiskCache
 narration/ApiModels.java -> io.nmd29.wvttsbridge.infrastructure.StvDns
@@ -259,7 +254,6 @@ narration/TtsChoices.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.playback.PlaybackService
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.PiperModels
-narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.PiperModelsActivity
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.PiperRuntime
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity
 narration/TtsChoices.java -> io.nmd29.wvttsbridge.settings.AndroidPreferenceStore
@@ -377,7 +371,7 @@ player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.shell.MainActivity
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.shell.NativeMotion
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.shell.TextActions
 player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.shell.UiStyle
-player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity
+player_ui/PlayerOverlay.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModelOptions
 player_ui/PlayerSheetHost.java -> io.nmd29.wvttsbridge.shell.UiStyle
 player_ui/PlayerTitle.java -> io.nmd29.wvttsbridge.history_storage.TitleRef
 player_ui/PlayerTitle.java -> io.nmd29.wvttsbridge.history_storage.TitleRepository
@@ -397,18 +391,17 @@ runtime/ModelMemory.java -> io.nmd29.wvttsbridge.playback.PlaybackService
 runtime/ModelMemory.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
 runtime/ModelMemory.java -> io.nmd29.wvttsbridge.shell.UiStyle
 runtime/ModelMemory.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrJob
-runtime/ModelMemory.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime
 runtime/MpvRuntimeDownload.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 runtime/PiperCatalog.java -> io.nmd29.wvttsbridge.history_storage.DiskCache
 runtime/PiperCatalog.java -> io.nmd29.wvttsbridge.infrastructure.NetworkCleanup
 runtime/PiperModels.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 runtime/PiperModels.java -> io.nmd29.wvttsbridge.narration.VoiceCommit
-runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.history_storage.DiskCache
-runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
-runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.narration.AudioOutput
-runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.narration.TtsChoices
-runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
-runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.shell.UiStyle
+runtime/PiperModelOptions.java -> io.nmd29.wvttsbridge.history_storage.DiskCache
+runtime/PiperModelOptions.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
+runtime/PiperModelOptions.java -> io.nmd29.wvttsbridge.narration.AudioOutput
+runtime/PiperModelOptions.java -> io.nmd29.wvttsbridge.narration.TtsChoices
+runtime/PiperModelOptions.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
+runtime/PiperModelOptions.java -> io.nmd29.wvttsbridge.shell.UiStyle
 runtime/PiperNativePack.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 runtime/PiperNativePack.java -> io.nmd29.wvttsbridge.narration.VoiceCommit
 runtime/PiperRuntime.java -> io.nmd29.wvttsbridge.PiperPhones
@@ -425,7 +418,7 @@ runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.playback.ServicePlay
 runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
 runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.shell.MainActivity
 runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.shell.UiStyle
-runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity
+runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModelOptions
 runtime/SherpaPiperFiles.java -> io.nmd29.wvttsbridge.narration.VoiceCommit
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.history_storage.DiskCache
 shell/BiliApplication.java -> io.nmd29.wvttsbridge.history_storage.LegacyVideoCache
@@ -481,9 +474,6 @@ subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.catalog.WebStreamResolver
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.playback.NativeMedia
 subtitle_asr/AsrAudio.java -> io.nmd29.wvttsbridge.playback.StreamQuality
-subtitle_asr/AsrClassifier.java -> io.nmd29.wvttsbridge.SherpaLoader
-subtitle_asr/AsrClassifier.java -> io.nmd29.wvttsbridge.runtime.PiperCatalog
-subtitle_asr/AsrClassifier.java -> io.nmd29.wvttsbridge.runtime.PiperModels
 subtitle_asr/AsrConfig.java -> io.nmd29.wvttsbridge.narration.Settings
 subtitle_asr/AsrConfig.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 subtitle_asr/AsrHttpDataSource.java -> io.nmd29.wvttsbridge.catalog.BiliPlaySession
@@ -497,21 +487,18 @@ subtitle_asr/AsrJob.java -> io.nmd29.wvttsbridge.runtime.ResidentModel
 subtitle_asr/AsrModels.java -> io.nmd29.wvttsbridge.runtime.PiperCatalog
 subtitle_asr/AsrModels.java -> io.nmd29.wvttsbridge.runtime.PiperConfig
 subtitle_asr/AsrModels.java -> io.nmd29.wvttsbridge.runtime.PiperModels
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.narration.ApiSecret
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.narration.Settings
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.narration.TtsChoices
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.playback.PlaybackService
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelMemory
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.PiperCatalog
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.PiperRuntime
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.shell.UiStyle
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.narration.ApiSecret
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.narration.Settings
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.narration.TtsChoices
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.playback.PlaybackService
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.player_ui.UiDialogs
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.runtime.ModelMemory
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.runtime.PiperCatalog
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.shell.UiStyle
 subtitle_asr/AsrRecognizer.java -> io.nmd29.wvttsbridge.SherpaLoader
 subtitle_asr/AsrRecognizer.java -> io.nmd29.wvttsbridge.narration.ApiSecret
 subtitle_asr/AsrRecognizer.java -> io.nmd29.wvttsbridge.narration.Settings
-subtitle_asr/AsrRuntime.java -> io.nmd29.wvttsbridge.runtime.PiperCatalog
-subtitle_asr/AsrRuntime.java -> io.nmd29.wvttsbridge.runtime.PiperModels
 subtitle_asr/AsrSegmentCache.java -> io.nmd29.wvttsbridge.catalog.BiliAccountStore
 subtitle_asr/AsrSegmentCache.java -> io.nmd29.wvttsbridge.catalog.XSessionStore
 subtitle_asr/AsrSegmentCache.java -> io.nmd29.wvttsbridge.history_storage.FeedCache
@@ -576,16 +563,16 @@ infrastructure/PersonalPanel.java -> io.nmd29.wvttsbridge.catalog.BiliAccountSto
 infrastructure/PersonalPanel.java -> io.nmd29.wvttsbridge.catalog.XAccountOptions
 infrastructure/PersonalPanel.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 infrastructure/PersonalPanel.java -> io.nmd29.wvttsbridge.settings.SettingsUi
-runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+runtime/PiperModelOptions.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 settings/SettingsUi.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 settings/SettingsUi.java -> io.nmd29.wvttsbridge.shell.UiStyle
 shell/UiAppearance.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 shell/UiAppearance.java -> io.nmd29.wvttsbridge.settings.SettingsUi
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.settings.SettingsUi
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.settings.SettingsUi
 # Native X account form and shared model action.
 catalog/XAccountOptions.java -> io.nmd29.wvttsbridge.settings.SettingsUi
-runtime/PiperModelsActivity.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
+runtime/PiperModelOptions.java -> io.nmd29.wvttsbridge.player_ui.PlayerIconButton
 
 # Shared full-screen form toolbar and inline history control.
 player_ui/UiDialogs.java -> io.nmd29.wvttsbridge.settings.SettingsUi
@@ -621,11 +608,8 @@ runtime/ModelManager.java -> io.nmd29.wvttsbridge.narration.TtsChoices
 runtime/ModelManager.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrModels
 runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.narration.Settings
 runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrConfig
-runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime
 subtitle_asr/AsrModels.java -> io.nmd29.wvttsbridge.runtime.ModelEntry
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelCard
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelEntry
-subtitle_asr/AsrModelsActivity.java -> io.nmd29.wvttsbridge.runtime.ModelManager
+subtitle_asr/AsrModelOptions.java -> io.nmd29.wvttsbridge.runtime.ModelManager
 SherpaLoader.java -> io.nmd29.wvttsbridge.runtime.SharedOrtPack
 narration/CueTranslation.java -> io.nmd29.wvttsbridge.runtime.TranslationModels
 narration/TranslationTest.java -> io.nmd29.wvttsbridge.runtime.TranslationModels
@@ -634,7 +618,6 @@ narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.TranslationModels
 runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.playback.PlaybackService
 runtime/TranslationModels.java -> io.nmd29.wvttsbridge.narration.Settings
 runtime/TranslationRuntime.java -> io.nmd29.wvttsbridge.SherpaLoader
-subtitle_asr/AsrRuntime.java -> io.nmd29.wvttsbridge.runtime.TranslationRuntime
 history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.TranslationModels
 history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.SharedOrtPack
 history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.RuntimeAccess
@@ -647,3 +630,5 @@ narration/TtsChoices.java -> io.nmd29.wvttsbridge.infrastructure.CrashLog
 playback/PlaybackService.java -> io.nmd29.wvttsbridge.runtime.ModelMemory
 runtime/ModelMemory.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 shell/UiStyle.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
+subtitle_asr/AsrRuntime.java -> io.nmd29.wvttsbridge.SherpaLoader
+runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.SherpaLoader

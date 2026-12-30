@@ -16,8 +16,6 @@ final class VadWindowTest {
         java.util.List<VadWindow> spans=VadWindow.segments(128000,java.util.List.of(new long[]{1000,18000},new long[]{20000,30000},new long[]{80000,120000}));
         check(spans.size()==2&&spans.get(0).first==0&&spans.get(0).last==33200&&spans.get(1).first==76800,"adaptive merge and split");
         check(VadWindow.segments(128000,java.util.List.of()).isEmpty(),"silence");
-        check(VadWindow.nonSpeech(.01f,.9f)&&!VadWindow.nonSpeech(.2f,.95f)&&!VadWindow.nonSpeech(.01f,.3f),"conservative CED");
-        check(VadWindow.probe(24)&&!VadWindow.probe(16),"periodic probe");
         check(AsrWindow.grid(19,8)==16&&AsrWindow.end(16,21,8)==21,"adaptive absolute grid and EOF");
         System.out.println("PASS VAD silence gate, conservative speech padding, absolute times, short-window fallback and invalid offsets");
     }

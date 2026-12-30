@@ -2,9 +2,8 @@ package io.nmd29.wvttsbridge.runtime;
 
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.settings.SettingsUi;
-import io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity;
+import io.nmd29.wvttsbridge.subtitle_asr.AsrModelOptions;
 import io.nmd29.wvttsbridge.subtitle_asr.AsrConfig;
-import io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime;
 import io.nmd29.wvttsbridge.narration.Settings;
 import io.nmd29.wvttsbridge.shell.MainActivity;
 import io.nmd29.wvttsbridge.playback.PlayerSessionAccess;
@@ -29,6 +28,8 @@ public final class RuntimeManagerActivity extends Activity {
     private final EnumMap<RuntimeModule,Card> cards=new EnumMap<>(RuntimeModule.class);
     private final PlayerSessionAccess<android.view.Surface> sessions=new ServicePlayerSessionAccess();
     private PiperCatalog.Job task;
+    private PiperModelOptions piperOptions;
+    private AsrModelOptions asrOptions;
     private Button cancel,continueButton;
     private LinearLayout pageBody,filterBody,listBody;
     private com.google.android.material.tabs.TabLayout tabs;
@@ -66,36 +67,37 @@ public final class RuntimeManagerActivity extends Activity {
         tabs.addOnTabSelectedListener(new com.google.android.material.tabs.TabLayout.OnTabSelectedListener(){
             public void onTabSelected(com.google.android.material.tabs.TabLayout.Tab tab){
                 if(restoring)return;
-                if(task!=null){restoring=true;tabs.selectTab(tabs.getTabAt(page.ordinal()));restoring=false;return;}
+                if(task!=null||modelBusy()){restoring=true;tabs.selectTab(tabs.getTabAt(page.ordinal()));restoring=false;return;}
                 page=ModelManager.Page.values()[tab.getPosition()];search="";renderPage();refresh();
             }
             public void onTabUnselected(com.google.android.material.tabs.TabLayout.Tab tab){}
             public void onTabReselected(com.google.android.material.tabs.TabLayout.Tab tab){}
         });
+        piperOptions=new PiperModelOptions(this,this::renderPage,this::modelNote,state);
+        asrOptions=new AsrModelOptions(this,n->{modelNote(n);renderPage();});
         renderPage();refresh();
     }
     @Override protected void onSaveInstanceState(Bundle state){
-        super.onSaveInstanceState(state);state.putString("page",page.name());state.putString("search",search);state.putBoolean("installedOnly",installedOnly);
+        super.onSaveInstanceState(state);state.putString("page",page.name());state.putString("search",search);state.putBoolean("installedOnly",installedOnly);if(piperOptions!=null)piperOptions.save(state);
     }
     public static Intent piperIntent(Context c){return ModelManager.intent(c,ModelManager.Page.RUNTIME).putExtra("module","PIPER");}
-    @Override protected void onResume(){super.onResume();if(pageBody!=null&&task==null)renderPage();refresh();}
-    private void openDetails(Class<?> destination,String id){
-        if(task!=null)return;
-        Intent intent=new Intent(this,destination);if(id!=null)intent.putExtra("modelId",id);startActivity(intent);
-    }
+    @Override protected void onResume(){super.onResume();if(piperOptions!=null)piperOptions.resume();if(pageBody!=null&&task==null)renderPage();refresh();}
+    @Override protected void onPause(){if(piperOptions!=null)piperOptions.pause();super.onPause();}
+    private void modelNote(String note){if(!isDestroyed()&&!isFinishing()&&status!=null){status.setText(note);status.setVisibility(note.isEmpty()?View.GONE:View.VISIBLE);}}
+    private boolean modelBusy(){return (piperOptions!=null&&piperOptions.busy())||(asrOptions!=null&&asrOptions.busy());}
+    private void whenIdle(Runnable action){if(task==null&&!modelBusy())action.run();}
     private void renderPage(){
         pageBody.removeAllViews();cards.clear();filterBody=null;listBody=null;
         if(page==ModelManager.Page.RUNTIME){
             for(RuntimeModule module:RuntimeModule.values()){
                 LinearLayout card=SettingsUi.card(pageBody);cards.put(module,new Card(card,module));
             }
-            SettingsUi.symbolRow(SettingsUi.card(pageBody),"ONNX Runtime chung",SharedOrtPack.installed(this)?"Đã cài · Sherpa + MT":SharedOrtPack.supported(this)?"Nhập ZIP runtime riêng":"Chưa có gói runtime được xác minh","runtime",this::sharedOptions);
-            ModelCard.add(pageBody,new ModelEntry("sherpa","Sherpa-ONNX","TTS / ASR / VAD · "+AsrRuntime.VERSION,AsrRuntime.SIZE,AsrRuntime.staticInstalled(this),false),"runtime",()->openDetails(AsrModelsActivity.class,"sherpa"));
+            SettingsUi.symbolRow(SettingsUi.card(pageBody),"ONNX Runtime chung",SharedOrtPack.installed(this)?(io.nmd29.wvttsbridge.SherpaLoader.isLoaded()?"Đang dùng · TTS / ASR / VAD / Dịch":TranslationRuntime.ready(this)?"Đã cài · TTS / ASR / VAD / Dịch":"Đã cài · Chưa sẵn sàng"):SharedOrtPack.supported(this)?"Nhập ZIP runtime riêng":"Chưa có gói runtime được xác minh","runtime",this::sharedOptions);
             return;
         }
         if(page==ModelManager.Page.TRANSLATION){
             String name;try{name=Settings.load(getFilesDir()).translationLabel();}catch(Exception e){name="Không đọc được cấu hình";}
-            SettingsUi.symbolRow(SettingsUi.card(pageBody),"Bộ dịch hiện tại",name,"translate",()->TtsChoices.translation(this,this::renderPage));
+            SettingsUi.symbolRow(SettingsUi.card(pageBody),"Bộ dịch hiện tại",name,"translate",()->TtsChoices.translation(this,this::renderPage,()->{}));
             for(ModelEntry model:TranslationModels.entries(this)){
                 ModelCard.add(pageBody,model,"translate",()->translationOptions(model));
             }
@@ -108,12 +110,21 @@ public final class RuntimeManagerActivity extends Activity {
         }
         if(page==ModelManager.Page.TTS){
             SettingsUi.symbolRow(SettingsUi.card(pageBody),"Bộ máy TTS",TtsChoices.engineLabel(this)+" · "+TtsChoices.voiceLabel(this),"tts",()->TtsChoices.engines(this,this::renderPage,()->{},()->tabs.selectTab(tabs.getTabAt(ModelManager.Page.RUNTIME.ordinal()))));
-            SettingsUi.symbolRow(SettingsUi.card(pageBody),"Kho giọng / nhập model","PiperHub · NghiTTS · ONNX + JSON","runtime",()->openDetails(PiperModelsActivity.class,null));
+            LinearLayout sources=SettingsUi.card(pageBody);
+            SettingsUi.symbolRow(sources,"PiperHub","Kho giọng","tts",()->whenIdle(()->piperOptions.catalog(PiperCatalog.HUB)));
+            SettingsUi.symbolRow(sources,"NghiTTS","Kho giọng","tts",()->whenIdle(()->piperOptions.catalog(PiperCatalog.NGHI)));
+            SettingsUi.symbolRow(sources,"Nhập model","ONNX + JSON","runtime",()->whenIdle(piperOptions::showImport));
+            SettingsUi.symbolRow(sources,"Mẫu nghe thử đã tải","","tts",()->whenIdle(piperOptions::showSamples));
         }else{
-            SettingsUi.symbolRow(SettingsUi.card(pageBody),"Nguồn và ngôn ngữ",AsrConfig.read(this).summary(this),"asr",()->openDetails(AsrModelsActivity.class,null));
+            LinearLayout source=SettingsUi.card(pageBody);
+            SettingsUi.symbolRow(source,"Nguồn ASR",AsrConfig.read(this).summary(this),"asr",()->whenIdle(asrOptions::configure));
+            SettingsUi.symbolRow(source,"Ngôn ngữ",AsrConfig.read(this).languageLabel(),"asr",()->whenIdle(asrOptions::chooseLanguage));
+            com.google.android.material.materialswitch.MaterialSwitch vad=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(this));
+            SettingsUi.decorateSwitch(vad);vad.setText("Silero VAD · phát hiện tiếng nói");vad.setChecked(AsrConfig.read(this).vad);source.addView(vad);
+            vad.setOnCheckedChangeListener((v,on)->{if(task!=null||modelBusy()){v.setOnCheckedChangeListener(null);v.setChecked(AsrConfig.read(this).vad);renderPage();return;}asrOptions.setVad(on);});
         }
         filterBody=SettingsUi.column(this);pageBody.addView(filterBody);
-        EditText query=new com.google.android.material.textfield.TextInputEditText(UiStyle.material(this));query.setSingleLine(true);query.setHint("Tìm model");query.setText(search);
+        EditText query=UiStyle.input(this);query.setSingleLine(true);query.setHint("Tìm model");query.setText(search);
         filterBody.addView(query,new LinearLayout.LayoutParams(-1,-2));
         com.google.android.material.checkbox.MaterialCheckBox installed=new com.google.android.material.checkbox.MaterialCheckBox(UiStyle.material(this));installed.setText("Chỉ model đã cài");installed.setChecked(installedOnly);filterBody.addView(installed);
         listBody=SettingsUi.column(this);pageBody.addView(listBody);
@@ -138,7 +149,7 @@ public final class RuntimeManagerActivity extends Activity {
         if(!SharedOrtPack.installed(this)){importShared();return;}
         UiDialogs.menu(this).setTitle("ONNX Runtime chung").setItems(new String[]{"Kiểm tra SHA-256","Xóa runtime chung"},(d,i)->{
             if(i==0)translationWork("Kiểm tra runtime",j->SharedOrtPack.verify(this));
-            else UiDialogs.alert(this).setTitle("Xóa runtime chung?").setMessage("Giữ nguyên model và runtime Sherpa cũ. Khởi động lại app sau khi xóa.").setPositiveButton("Xóa",(x,y)->translationWork("Xóa runtime",j->{if(Settings.load(getFilesDir()).isOffline())throw new IOException("Chọn bộ dịch online trước khi xóa runtime");SharedOrtPack.remove(this);})).setNegativeButton("Hủy",null).show();
+            else UiDialogs.alert(this).setTitle("Xóa runtime chung?").setMessage("Giữ nguyên model và dữ liệu. TTS, ASR, VAD và dịch offline cần runtime này. Khởi động lại app sau khi xóa.").setPositiveButton("Xóa",(x,y)->translationWork("Xóa runtime",j->{if(Settings.load(getFilesDir()).isOffline())throw new IOException("Chọn bộ dịch online trước khi xóa runtime");SharedOrtPack.remove(this);})).setNegativeButton("Hủy",null).show();
         }).show();
     }
     private void translationOptions(ModelEntry model){
@@ -156,7 +167,7 @@ public final class RuntimeManagerActivity extends Activity {
                 try{if(!TranslationModels.ready(this,model.id))throw new IOException("Runtime chưa sẵn sàng");Settings.selectOffline(getFilesDir(),model.id);io.nmd29.wvttsbridge.playback.PlaybackService.refreshSettings(this);renderPage();}
                 catch(Exception e){Toast.makeText(this,"Không chọn được model",Toast.LENGTH_SHORT).show();}
             }else if("Thử dịch".equals(options.get(i))){
-                EditText input=new com.google.android.material.textfield.TextInputEditText(UiStyle.material(this));input.setText("你好，谢谢你。");
+                EditText input=UiStyle.input(this);input.setText("你好，谢谢你。");
                 UiDialogs.alert(this).setTitle("Thử Hachimi2").setView(input).setPositiveButton("Dịch",(x,y)->{
                     String text=input.getText().toString().trim();
                     translationWork("Thử dịch",j->{String out=TranslationModels.translate(this,model.id,text,()->!j.canceled);runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())UiDialogs.alert(this).setTitle("Kết quả · "+model.title).setMessage(out).setPositiveButton("Đóng",null).show();});});
@@ -177,8 +188,8 @@ public final class RuntimeManagerActivity extends Activity {
     private void renderEntries(List<ModelEntry> entries){
         if(listBody==null)return;listBody.removeAllViews();
         int count=0;for(ModelEntry item:entries)if(item.matches(search,installedOnly)){
-            count++;Class<?> target=page==ModelManager.Page.TTS?PiperModelsActivity.class:AsrModelsActivity.class;
-            ModelCard.add(listBody,item,page==ModelManager.Page.TTS?"tts":"asr",()->openDetails(target,item.id));
+            count++;boolean tts=page==ModelManager.Page.TTS;
+            ModelCard.add(listBody,item,tts?"tts":"asr",()->{if(task!=null||modelBusy())return;if(tts)piperOptions.open(item.id);else asrOptions.open(item.id);});
         }
         if(count==0)label(listBody,"Không có model phù hợp.",14);
     }
@@ -213,7 +224,7 @@ public final class RuntimeManagerActivity extends Activity {
         }else run(c,"Đang kiểm tra…",j->c.module.verify(this),"Runtime hợp lệ",true,false);
     }
     private boolean safeMutation(){
-        if(task!=null)return false;
+        if(task!=null||modelBusy())return false;
         if(sessions.currentMedia()!=null||RuntimeAccess.busy()){status.setText("Đóng video hoặc đợi tác vụ hiện tại trước khi thay đổi runtime.");status.setVisibility(View.VISIBLE);Toast.makeText(this,status.getText(),Toast.LENGTH_SHORT).show();return false;}return true;
     }
     private void options(Card c){
@@ -252,12 +263,13 @@ public final class RuntimeManagerActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(piperOptions!=null&&piperOptions.result(code,result,data))return;
         if(code==93){if(result==RESULT_OK&&data!=null&&data.getData()!=null)translationWork("Nhập runtime chung",j->{try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException("Không đọc được ZIP");SharedOrtPack.install(this,in,j);}});return;}
         int index=code-20;
         if(index<0||index>=RuntimeModule.values().length||result!=RESULT_OK||data==null||data.getData()==null||!safeMutation())return;
         Card c=cards.get(RuntimeModule.values()[index]);Uri uri=data.getData();
         run(c,"Đang xác minh…",j->{try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Không đọc được ZIP");c.module.install(this,in,j);}},"Đã sẵn sàng",false,true);
     }
-    @Override public void onBackPressed(){if(task!=null){Toast.makeText(this,"Hủy tác vụ trước khi quay lại",Toast.LENGTH_SHORT).show();return;}super.onBackPressed();}
-    @Override protected void onDestroy(){if(task!=null)task.cancel();super.onDestroy();}
+    @Override public void onBackPressed(){if(task!=null||modelBusy()){Toast.makeText(this,"Hủy tác vụ trước khi quay lại",Toast.LENGTH_SHORT).show();return;}super.onBackPressed();}
+    @Override protected void onDestroy(){if(task!=null)task.cancel();if(piperOptions!=null)piperOptions.destroy();if(asrOptions!=null)asrOptions.destroy();super.onDestroy();}
 }

@@ -1,47 +1,27 @@
 package io.nmd29.wvttsbridge;
 
 import android.content.Context;
-import io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime;
-import io.nmd29.wvttsbridge.runtime.PiperModels;
 import io.nmd29.wvttsbridge.runtime.SharedOrtPack;
 import java.io.File;
 import java.io.IOException;
 
-/** Both Sherpa wrappers and offline MT use exactly one runtime regime per process. */
+/** One verified shared ONNX Runtime per process for Sherpa and offline MT. */
 public final class SherpaLoader {
-    private static String path;
-    private static volatile boolean loaded,shared,sharedFailed;
-    public static boolean sharedAllowed(){return !sharedFailed&&(shared||!loaded);}
+    private static volatile boolean loaded,sharedFailed;
+    public static boolean isLoaded(){return loaded&&!sharedFailed;}
+    public static boolean ready(Context c){return !sharedFailed&&SharedOrtPack.installed(c)&&SharedOrtPack.cppAvailable(c);}
     public static synchronized void prepare(Context c)throws Exception{
+        if(!ready(c))throw new IOException(sharedFailed?"Runtime chung lỗi; cần khởi động lại":"Chưa cài ONNX Runtime chung hoặc thiếu C++ runtime MPV");
         if(loaded)return;
-        if(SharedOrtPack.installed(c)&&SharedOrtPack.cppAvailable(c)&&sharedAllowed()){
-            try{prepareShared(c);return;}catch(Exception e){if(sharedFailed)throw e;/* verification failed before loading any executable; keep existing Sherpa */}
-        }
-        if(sharedFailed)throw new IOException("Runtime chung lỗi; xóa gói và khởi động lại app");
-        prepare(AsrRuntime.file(c));
-    }
-    public static synchronized void prepare(File file)throws Exception {
-        if(loaded)return;
-        if(sharedFailed)throw new IOException("Cần khởi động lại runtime");
-        String candidate=file.getCanonicalPath();
-        if(!file.isFile())throw new IOException("Chưa cài runtime ASR");
-        if(!AsrRuntime.SHA.equals(PiperModels.sha(file)))throw new IOException("Runtime ASR sai SHA-256");
-        path=candidate;
-    }
-    public static synchronized void prepareShared(Context c)throws Exception{
-        if(shared)return;
-        if(!sharedAllowed())throw new IOException("Buộc dừng rồi mở lại app để đổi runtime chung");
         SharedOrtPack.verify(c);
         File dir=SharedOrtPack.directory(c);
-        // Never revert to the statically linked Sherpa after a partial dynamic load.
         try{
             System.load(SharedOrtPack.cpp(c).getCanonicalPath());
             for(String lib:SharedOrtPack.LIBRARIES)System.load(new File(dir,lib).getCanonicalPath());
-            path=new File(dir,"libsherpa-onnx-jni.so").getCanonicalPath();shared=true;loaded=true;sharedFailed=false;
+            loaded=true;
         }catch(Exception|LinkageError e){sharedFailed=true;throw new IOException("Runtime chung không tương thích; cần khởi động lại",e);}
     }
     public static synchronized void loadLibrary(String name){
-        if(!"sherpa-onnx-jni".equals(name)||path==null||sharedFailed)throw new UnsatisfiedLinkError("ASR runtime not prepared");
-        if(!loaded){System.load(path);loaded=true;}
+        if(!"sherpa-onnx-jni".equals(name)||!isLoaded())throw new UnsatisfiedLinkError("Shared ONNX runtime not prepared");
     }
 }

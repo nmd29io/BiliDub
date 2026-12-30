@@ -71,7 +71,7 @@ public final class HomePanel {
         body=SettingsUi.column(a);SettingsUi.contentPadding(body,0);view.addView(body);
         personal=new PersonalPanel(a);dashboard=personal.view;body.addView(dashboard);
         menu=column();body.addView(menu);menu.setVisibility(View.GONE);target=menu;
-        settingsSearch=new EditText(UiStyle.material(a));settingsSearch.setSingleLine(true);settingsSearch.setHint("Tìm kiếm cài đặt");UiStyle.field(settingsSearch);settingsSearch.setTextSize(15);menu.addView(settingsSearch);
+        settingsSearch=UiStyle.input(a);settingsSearch.setSingleLine(true);settingsSearch.setHint("Tìm kiếm cài đặt");UiStyle.field(settingsSearch);settingsSearch.setTextSize(15);menu.addView(settingsSearch);
         settingsSearch.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int count,int after){}
             public void onTextChanged(CharSequence s,int st,int before,int count){filterSettings(s.toString());}
@@ -315,7 +315,7 @@ public final class HomePanel {
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
         PlayerIconButton samples=new PlayerIconButton(a,PlayerIconButton.LAYOUT,"Chọn mẫu thử TTS");
         samples.setTextColor(UiStyle.accent(a));row.addView(samples,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        previewText=new EditText(UiStyle.material(a));previewText.setText(PREVIEW_SAMPLES[0]);previewText.setHint("Văn bản thử TTS");previewText.setContentDescription("Văn bản thử TTS");
+        previewText=UiStyle.input(a);previewText.setText(PREVIEW_SAMPLES[0]);previewText.setHint("Văn bản thử TTS");previewText.setContentDescription("Văn bản thử TTS");
         UiStyle.field(previewText);previewText.setBackground(UiStyle.rounded(a,UiStyle.bg(a),12));
         previewText.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         previewText.setMaxLines(2);previewText.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});

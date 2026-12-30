@@ -22,8 +22,6 @@
             </intent-filter>
         </activity-alias>
         <activity android:name="io.nmd29.wvttsbridge.runtime.RuntimeManagerActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
-        <activity android:name="io.nmd29.wvttsbridge.runtime.PiperModelsActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
-        <activity android:name="io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
         <activity android:name="io.nmd29.wvttsbridge.catalog.XLoginActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
         <activity android:name="io.nmd29.wvttsbridge.catalog.BiliAccountActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
         <provider android:name="io.nmd29.wvttsbridge.runtime.PiperModelDocuments" android:authorities="io.nmd29.bilidub.piper-models" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">

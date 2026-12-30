@@ -1,5 +1,6 @@
 package io.nmd29.wvttsbridge.narration;
 
+import io.nmd29.wvttsbridge.shell.UiStyle;
 import androidx.appcompat.app.AlertDialog;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.infrastructure.NetworkCleanup;
@@ -22,7 +23,7 @@ public final class TranslationOptions {
     private static int dp(Activity a,int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     private static LinearLayout form(Activity a){LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(a,20),dp(a,8),dp(a,20),dp(a,12));return l;}
     private static ScrollView scroll(Activity a,LinearLayout l){ScrollView s=new ScrollView(a);s.addView(l);return s;}
-    private static EditText field(Activity a,LinearLayout box,String label,String value,String hint,int type){com.google.android.material.textfield.TextInputLayout wrapper=new com.google.android.material.textfield.TextInputLayout(io.nmd29.wvttsbridge.shell.UiStyle.material(a));wrapper.setBoxBackgroundMode(com.google.android.material.textfield.TextInputLayout.BOX_BACKGROUND_OUTLINE);wrapper.setHint(label);EditText e=new com.google.android.material.textfield.TextInputEditText(wrapper.getContext());e.setInputType(type);e.setHint(hint);e.setText(value);wrapper.addView(e,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(a,12);box.addView(wrapper,lp);return e;}
+    private static EditText field(Activity a,LinearLayout box,String label,String value,String hint,int type){return UiStyle.outlinedInput(box,label,value,hint,type);}
     public static void api(Activity a,boolean preset,Runnable changed){
         try{
             Settings s=Settings.load(a.getFilesDir());LinearLayout box=form(a);
@@ -34,7 +35,7 @@ public final class TranslationOptions {
             Button discover=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));discover.setText("Lấy danh sách model");box.addView(discover);
             EditText batch=field(a,box,"Số câu mỗi batch",String.valueOf(s.profileBatch(preset)),"1–32",InputType.TYPE_CLASS_NUMBER);
             TextView hint=new TextView(a);hint.setText("API chat/completions tương thích OpenAI. HTTPS hoặc HTTP localhost. Có thể nhập model thủ công.");box.addView(hint);
-            AlertDialog d=UiDialogs.form(a).setTitle(preset?"Cấu hình Index Translate":"API tùy chỉnh").setView(scroll(a,box)).setPositiveButton("Lưu và dùng",null).setNeutralButton("Lưu và thử",null).setNegativeButton("Hủy",null).create();if(!UiDialogs.show(a,d))return;
+            AlertDialog d=UiDialogs.alert(a).setTitle(preset?"Cấu hình Index Translate":"API tùy chỉnh").setView(scroll(a,box)).setPositiveButton("Lưu và dùng",null).setNeutralButton("Lưu và thử",null).setNegativeButton("Hủy",null).create();if(!UiDialogs.show(a,d))return;
             AtomicBoolean closed=new AtomicBoolean(false);
             AtomicReference<Call> active=new AtomicReference<>();
             d.setOnDismissListener(dialog->{closed.set(true);NetworkCleanup.cancel(active.get());});
@@ -91,7 +92,7 @@ public final class TranslationOptions {
         }catch(Exception e){Toast.makeText(a,"Không mở được cấu hình API",Toast.LENGTH_SHORT).show();}
     }
     private static void chooseModel(Activity a,AlertDialog owner,EditText model,List<String> ids,String title){
-        LinearLayout content=form(a);EditText search=new EditText(a);search.setSingleLine(true);search.setHint("Tìm model");content.addView(search);
+        LinearLayout content=form(a);EditText search=UiStyle.input(a);search.setSingleLine(true);search.setHint("Tìm model");content.addView(search);
         ListView list=new ListView(a);ArrayAdapter<String> adapter=new ArrayAdapter<>(a,android.R.layout.simple_list_item_1,ids);list.setAdapter(adapter);
         // Bound list height; the native list scrolls on small screens.
         int height=Math.min(dp(a,320),a.getResources().getDisplayMetrics().heightPixels/3);

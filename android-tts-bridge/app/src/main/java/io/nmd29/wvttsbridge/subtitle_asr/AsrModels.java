@@ -46,7 +46,6 @@ public final class AsrModels {
         List<ModelEntry> entries=new ArrayList<>();
         for(Pack p:list(c))entries.add(entry(c,p,config));
         entries.add(new ModelEntry("vad","Silero VAD","Phát hiện tiếng nói",AsrVad.SIZE,AsrVad.installed(c),config.vad));
-        entries.add(new ModelEntry("classifier","CED-mini","Phân loại âm thanh · INT8",AsrClassifier.SIZE,AsrClassifier.installed(c),config.classifier));
         return entries;
     }
     static ModelEntry entry(Context c,Pack p,AsrConfig config){

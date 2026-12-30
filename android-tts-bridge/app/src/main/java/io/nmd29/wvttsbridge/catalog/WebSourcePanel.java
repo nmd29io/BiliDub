@@ -112,7 +112,7 @@ public final class WebSourcePanel {
         UiDialogs.menu(host).setTitle("Quản lý nguồn").setItems(names,(d,i)->{WebSource.Config c=sources.get(i);UiDialogs.menu(host).setTitle(c.name).setItems(new String[]{"Sửa nguồn","Xóa nguồn"},(dd,k)->{if(k==0)edit(c);else UiDialogs.alert(host).setMessage("Xóa nguồn và cache danh sách của nguồn này?").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(x,y)->remove(c)).show();}).show();}).setNegativeButton("Đóng",null).show();
     }
     private void remove(WebSource.Config c){boolean was=selected==c;if(was){reset();selected=null;}sources.remove(c);catalog.remove(c.key());if(was&&!sources.isEmpty())selected=sources.get(0);persist();if(was){reset();label();if(active)restore();}}
-    private EditText field(LinearLayout box,String hint,String value){EditText e=new EditText(host);e.setTextSize(14);e.setSingleLine(true);e.setHint(hint);e.setText(value);box.addView(e);return e;}
+    private EditText field(LinearLayout box,String hint,String value){EditText e=UiStyle.input(host);e.setTextSize(14);e.setSingleLine(true);e.setHint(hint);e.setText(value);box.addView(e);return e;}
     private void edit(WebSource.Config old){
         if(old==null&&sources.size()>=WebSource.MAX_SOURCES){Toast.makeText(host,"Tối đa "+WebSource.MAX_SOURCES+" nguồn",Toast.LENGTH_SHORT).show();return;}
         LinearLayout box=new LinearLayout(host);box.setOrientation(1);box.setPadding(dp(18),dp(4),dp(18),dp(8));
@@ -125,7 +125,7 @@ public final class WebSourcePanel {
             WebSource.Config c=new WebSource.Config(old==null?UUID.randomUUID().toString():old.id,name.getText().toString(),url.getText().toString().trim(),new WebVideoMetadata.Selectors(item.getText().toString(),title.getText().toString(),link.getText().toString(),image.getText().toString()));
             if(old==null)sources.add(c);else{int at=sources.indexOf(old);if(at<0)return;sources.set(at,c);}
             select(c);if(old!=null&&!old.key().equals(c.key()))catalog.remove(old.key());dialog.dismiss();
-        }catch(Exception e){url.setError("Kiểm tra tên, HTTPS và CSS selector");}});
+        }catch(Exception e){UiStyle.inputError(url,"Kiểm tra tên, HTTPS và CSS selector");}});
     }
     private void copy(String value){ClipboardManager clipboard=(ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);if(clipboard!=null)clipboard.setPrimaryClip(ClipData.newPlainText("Link video",value));Toast.makeText(host,"Đã sao chép",Toast.LENGTH_SHORT).show();}
     private void inspect(WebVideoMetadata.Item item){

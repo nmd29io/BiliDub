@@ -1,16 +1,10 @@
 name: BiliDub Base
 on:
   push:
-    branches: [main, feature/theme-icon-engine, feature/unified-model-manager, review/build-153-ui-asr, review/v0.13.7-modular-final, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
+    branches: [main, feature/unified-model-manager, feature/theme-icon-engine, review/build-153-ui-asr, review/v0.13.7-modular-final, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
     tags: ['v*']
     paths-ignore: ['**/*.md']
   workflow_dispatch:
-    inputs:
-      shared_ort:
-        description: 'Experimental Hachimi2 shared ONNX Runtime pack (ARM64)'
-        type: boolean
-        required: false
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -18,6 +12,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    # Integration pushes are code-only unless the user explicitly approves an APK build.
+    if: github.event_name != 'push' || github.ref != 'refs/heads/feature/unified-model-manager' || contains(github.event.head_commit.message, '[build-apk]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
@@ -33,53 +29,7 @@ jobs:
           java-version: '17'
       - name: Compile independent JVM policies once and run each regression
         run: |
-          mkdir -p "$RUNNER_TEMP/bilidub-tests"
-          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -d "$RUNNER_TEMP/bilidub-tests" "$src/playback/StartupDeadline.java" tests/StartupDeadlineTest.java \
-            "$src/playback/PlaybackController.java" tests/PlaybackControllerTest.java \
-            "$src/narration/SpeechTextRules.java" "$src/narration/TextRuleConfig.java" tests/SpeechTextRulesTest.java tests/TextRuleConfigTest.java \
-            "$src/infrastructure/SessionTrace.java" tests/SessionTraceTest.java \
-            "$src/runtime/PiperRetention.java" "$src/runtime/ResidentModel.java" "$src/runtime/ModelEntry.java" tests/{PiperRetentionTest,ResidentModelTest,ModelEntryTest}.java \
-            "$src/history_storage/AudioCacheMigration.java" tests/AudioCacheMigrationTest.java \
-            "$src/player_ui/GesturePolicy.java" "$src/player_ui/SeekDrag.java" "$src/player_ui/FloatingMiniPolicy.java" tests/GesturePolicyTest.java \
-            "$src/playback/PlaybackTiming.java" tests/PlaybackTimingTest.java \
-            "$src/playback/VideoSurfaceState.java" tests/VideoSurfaceStateTest.java \
-            "$src/playback/VideoOutputHealth.java" tests/VideoOutputHealthTest.java \
-            "$src/playback/BackgroundPolicy.java" tests/BackgroundPolicyTest.java \
-            "$src/history_storage/HistoryCheckpoint.java" tests/HistoryCheckpointTest.java \
-            "$src/history_storage/CoverPath.java" tests/CoverPathTest.java \
-            "$src/player_ui/VideoLayout.java" tests/VideoLayoutTest.java \
-            "$src/catalog/SocialRepository.java" tests/SocialRepositoryTest.java \
-            "$src/subtitle_asr/AsrCacheFiles.java" tests/AsrCacheFilesTest.java "$src/subtitle_asr/AsrCoverage.java" tests/AsrCoverageTest.java
-          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/player_ui/PlayerUiState.java" "$src/playback/PlayerSessionPort.java" "$src/catalog/CatalogMode.java" "$src/catalog/CatalogPort.java" "$src/catalog/VideoListItem.java" "$src/history_storage/TitleRef.java" tests/ModularBoundaryTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.catalog.ModularBoundaryTest
-          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/settings/PreferenceStore.java" "$src/narration/SpeechRuleSettings.java" tests/PreferenceStoreTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.settings.PreferenceStoreTest
-          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/playback/VideoOpenPolicy.java" "$src/playback/MediaOpenAccess.java" "$src/runtime/RuntimeAccess.java" tests/VideoOpenPolicyTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.VideoOpenPolicyTest
-          javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/history_storage/HistoryScopePolicy.java" "$src/shared/MediaClock.java" tests/HistoryScopePolicyTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.HistoryScopePolicyTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.StartupDeadlineTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.PlaybackControllerTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.narration.SpeechTextRulesTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.narration.TextRuleConfigTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.infrastructure.SessionTraceTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.PiperRetentionTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.ResidentModelTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.ModelEntryTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.AudioCacheMigrationTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.player_ui.GesturePolicyTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.PlaybackTimingTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.VideoSurfaceStateTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.VideoOutputHealthTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.BackgroundPolicyTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.HistoryCheckpointTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.CoverPathTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.player_ui.VideoLayoutTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.catalog.SocialRepositoryTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.AsrCacheFilesTest
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.AsrCoverageTest
-          python3 tests/history-restore-test.py
+          bash tools/test-jvm-policies.sh
       - name: Verify module boundaries and storage regressions before Android build
         run: |
           python3 tools/audit-modules.py
@@ -120,8 +70,7 @@ jobs:
         run: |
           echo "DEPS=$RUNNER_TEMP/bilidub-deps" >> "$GITHUB_ENV"
           DEPS="$RUNNER_TEMP/bilidub-deps" bash tools/fetch-build-deps.sh
-      - name: Build optional shared ONNX runtime and matching trusted manifest
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/feature/unified-model-manager') || (github.event_name == 'workflow_dispatch' && inputs.shared_ort)
+      - name: Build shared ONNX runtime and matching trusted manifest
         run: |
           bash tools/fetch-shared-ort-inputs.sh "$RUNNER_TEMP/shared-ort"
           echo "SHARED_ORT_MANIFEST=$RUNNER_TEMP/shared-ort/pack/shared-ort-manifest.json" >> "$GITHUB_ENV"
@@ -170,10 +119,6 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.narration.AdaptivePlaybackTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.player_ui.SeekFeedbackTest
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.narration.TextRulePlaybackTest
-      - name: Test VAD window envelope and timeline
-        run: |
-          javac -d "$RUNNER_TEMP/bilidub-tests" android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/subtitle_asr/VadWindow.java android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/subtitle_asr/AsrWindow.java tests/VadWindowTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.VadWindowTest
       - name: Test bounded ASR timeline and seek cancellation
         run: |
           src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
@@ -267,8 +212,7 @@ jobs:
           path: dist/BiliDub-${{ steps.version.outputs.name }}-Base.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Upload experimental shared runtime separately
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/feature/unified-model-manager') || (github.event_name == 'workflow_dispatch' && inputs.shared_ort)
+      - name: Upload shared runtime separately
         uses: actions/upload-artifact@v4
         with:
           name: BiliDub-${{ steps.version.outputs.name }}-shared-ort-arm64

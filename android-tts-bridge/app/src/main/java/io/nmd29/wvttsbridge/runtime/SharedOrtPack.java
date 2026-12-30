@@ -7,7 +7,7 @@ import java.util.*;
 import java.util.zip.*;
 import org.json.JSONObject;
 
-/** Optional shared Sherpa/MT native pack. Only a manifest embedded in the signed APK is trusted. */
+/** Shared Sherpa/MT native pack. Only a manifest embedded in the signed APK is trusted. */
 public final class SharedOrtPack {
     private SharedOrtPack(){}
     public static final String[] LIBRARIES={"libonnxruntime.so","libsherpa-onnx-jni.so","libbilidub-mt.so"};

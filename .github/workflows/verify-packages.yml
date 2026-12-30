@@ -1,7 +1,8 @@
-name: BiliDub package verification
+name: BiliDub code verification
 on:
   push:
-    branches: [review/v0.13.8-packages]
+    branches: [review/v0.13.8-packages, feature/unified-model-manager]
+    paths-ignore: ['**/*.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,13 +16,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: python3 tools/audit-modules.py && python3 tests/single-activity-test.py && python3 tests/cache-sqlite-test.py
+      - name: JVM regression tests and static audits
+        run: |
+          bash tools/test-jvm-policies.sh
+          python3 tools/audit-modules.py
+          python3 tools/audit-native-ui.py
+          python3 tests/single-activity-test.py
+          python3 tests/cache-sqlite-test.py
+          node --test tests/native-handoff-test.mjs
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-34 platforms;android-36 build-tools;34.0.0 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/bilidub-deps
+          key: runtime-v1-${{ hashFiles('tools/fetch-build-deps.sh') }}
       - name: Prepare dependencies
         run: |
           DEPS="$RUNNER_TEMP/bilidub-deps" bash tools/fetch-build-deps.sh

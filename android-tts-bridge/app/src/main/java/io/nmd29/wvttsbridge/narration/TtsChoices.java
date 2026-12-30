@@ -143,7 +143,8 @@ public final class TtsChoices {
             UiDialogs.show(a,dialog);
         }catch(Exception e){for(String line:io.nmd29.wvttsbridge.infrastructure.CrashLog.describe(e).split("\n"))BridgeLog.add("UI · "+line);Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
     }
-    public static void translation(Activity a,Runnable changed){
+    public static void translation(Activity a,Runnable changed){translation(a,changed,()->a.startActivity(ModelManager.intent(a,ModelManager.Page.TRANSLATION)));}
+    public static void translation(Activity a,Runnable changed,Runnable manageModels){
         try{Settings c=Settings.load(a.getFilesDir());
             List<io.nmd29.wvttsbridge.runtime.ModelEntry> models=io.nmd29.wvttsbridge.runtime.TranslationModels.selectable(a);
             List<String> names=new ArrayList<>(Arrays.asList(c.translators()));int selected=c.selection();
@@ -156,7 +157,7 @@ public final class TtsChoices {
                 Settings.selectOffline(a.getFilesDir(),id);
             }else Settings.select(a.getFilesDir(),i);PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
             catch(Exception e){Toast.makeText(a,"Không lưu được bộ dịch",Toast.LENGTH_SHORT).show();}
-        }).setNeutralButton(c.isOffline()?"Model":"DNS", (d,i)->{if(c.isOffline())a.startActivity(ModelManager.intent(a,ModelManager.Page.TRANSLATION));else stvDns(a,changed);}).setNegativeButton("Đóng",null).show();}catch(Exception e){for(String line:io.nmd29.wvttsbridge.infrastructure.CrashLog.describe(e).split("\n"))BridgeLog.add("UI · "+line);Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
+        }).setNeutralButton(c.isOffline()?"Model":"DNS", (d,i)->{if(c.isOffline())manageModels.run();else stvDns(a,changed);}).setNegativeButton("Đóng",null).show();}catch(Exception e){for(String line:io.nmd29.wvttsbridge.infrastructure.CrashLog.describe(e).split("\n"))BridgeLog.add("UI · "+line);Toast.makeText(a,"Lỗi cài đặt",Toast.LENGTH_SHORT).show();}
     }
     static void stvDns(Activity a,Runnable changed){
         try{
@@ -173,7 +174,7 @@ public final class TtsChoices {
         TextView t=new TextView(a);t.setText(BridgeLog.snapshot());t.setTextIsSelectable(true);t.setTextSize(12);
         ScrollView s=new ScrollView(a);s.setPadding(16,12,16,0);s.addView(t);
         LinearLayout root=new LinearLayout(a);root.setOrientation(LinearLayout.VERTICAL);
-        EditText search=new EditText(a);search.setSingleLine(true);search.setHint("Lọc nhật ký");UiStyle.field(search);root.addView(search);
+        EditText search=UiStyle.input(a);search.setSingleLine(true);search.setHint("Lọc nhật ký");UiStyle.field(search);root.addView(search);
         com.google.android.material.materialswitch.MaterialSwitch errors=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));errors.setText("Chỉ lỗi");root.addView(errors);
         root.addView(s,new LinearLayout.LayoutParams(-1,0,1));
         java.util.function.Supplier<String> filtered=()->{

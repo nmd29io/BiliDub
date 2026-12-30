@@ -14,7 +14,7 @@ import io.nmd29.wvttsbridge.shared.MediaClock;
 import io.nmd29.wvttsbridge.playback.MediaOpenAccess;
 import io.nmd29.wvttsbridge.narration.MusicCue;
 import io.nmd29.wvttsbridge.narration.TtsChoices;
-import io.nmd29.wvttsbridge.subtitle_asr.AsrModelsActivity;
+import io.nmd29.wvttsbridge.subtitle_asr.AsrModelOptions;
 import io.nmd29.wvttsbridge.history_storage.TitleRepository;
 import io.nmd29.wvttsbridge.shell.NativeMotion;
 import io.nmd29.wvttsbridge.catalog.PlatformVideoPanel;
@@ -476,7 +476,7 @@ public final class PlayerOverlay {
     private void refreshDynamicState(){
         if(session==null)return;
         boolean asrVisible=PlayerUiState.showAsr(media.originalSubtitleState(),media.asrSelected());
-        boolean asrEnabled=AsrModelsActivity.enabled(host)&&(media.originalSubtitleState()==2||media.asrSelected()||media.asrSelectionPending()),asrBusy=media.asrProcessing()||media.asrSelectionPending();
+        boolean asrEnabled=AsrModelOptions.enabled(host)&&(media.originalSubtitleState()==2||media.asrSelected()||media.asrSelectionPending()),asrBusy=media.asrProcessing()||media.asrSelectionPending();
         renderer().refresh(new PlayerUiState(session.ready(),videoPlaying,true,showCaptions,
             preferences.get(PreferenceStore.VOICE_VOLUME)==0,commentsPanel!=null,!media.series().episodes.isEmpty(),
             !media.isWeb()&&!(media.authorId()).isEmpty(),!media.isWeb()&&!media.isX(),asrVisible||media.asrSelectionPending()));
@@ -537,7 +537,7 @@ public final class PlayerOverlay {
             case "related":openDynamicPage(PlayerContentTabs.INFO);break;
             case "series":if(media.series().episodes.isEmpty())return false;openDynamicPage(PlayerContentTabs.SERIES);break;
             case "author":if(media.isWeb()||(media.authorId()).isEmpty())return false;openAuthor();break;
-            case "subtitleTracks":if(allowsDialogs()){ui.removeCallbacks(autoHide);SubtitleApiDialog.tracks(host,media,AsrModelsActivity.enabled(host),track->{if("ASR".equals(track))AsrModelsActivity.enableForSelection(host);session.selectSubtitle(track);refreshDynamicState();});}break;
+            case "subtitleTracks":if(allowsDialogs()){ui.removeCallbacks(autoHide);SubtitleApiDialog.tracks(host,media,AsrModelOptions.enabled(host),track->{if("ASR".equals(track))AsrModelOptions.enableForSelection(host);session.selectSubtitle(track);refreshDynamicState();});}break;
             case "subtitleApi":if(media.isWeb()||media.isX())return false;SubtitleApiDialog.show(host,media);break;
             case "textRules":if(transcriptSelection!=null)transcriptSelection.finish();SpeechTextOptions.show(host,home::refresh);break;
             case "ttsVoice":if(allowsDialogs())audioMenu();break;
@@ -546,10 +546,10 @@ public final class PlayerOverlay {
                 if(media.originalSubtitleState()==1){
                     if(media.asrSelected())session.selectSubtitle("");
                 }else if(media.originalSubtitleState()==0&&!media.asrSelected()){
-                    AsrModelsActivity.enableForSelection(host);session.selectSubtitle("ASR");
-                }else AsrModelsActivity.toggle(host,this::refreshQuickSettings);
+                    AsrModelOptions.enableForSelection(host);session.selectSubtitle("ASR");
+                }else AsrModelOptions.toggle(host,this::refreshQuickSettings);
                 break;
-            case "asrOptions":if(allowsDialogs())AsrModelsActivity.quick(host,this::refreshQuickSettings);break;
+            case "asrOptions":if(allowsDialogs())AsrModelOptions.quick(host,this::refreshQuickSettings);break;
             case "translateToggle":TtsChoices.toggleTranslation(host,this::refreshQuickSettings);break;
             case "translationOptions":if(allowsDialogs())TtsChoices.quickTranslation(host,this::refreshQuickSettings);break;
             case "ttsMute":int volume=preferences.get(PreferenceStore.VOICE_VOLUME);if(volume>0)previousVoiceVolume=volume;else previousVoiceVolume=preferences.get(PreferenceStore.LAST_VOICE_VOLUME);
@@ -1350,7 +1350,7 @@ public final class PlayerOverlay {
         String seriesLabel="Tập "+(current<0?"":(current+1)+"/")+media.series().episodes.size();
         if(commentsPanel!=null)commentsPanel.setTranslationAllowed(()->session.canTranslateComments());
         transcriptBody=new LinearLayout(host);transcriptBody.setOrientation(1);transcriptBody.setPadding(dp(4),0,dp(4),dp(4));transcriptBody.setFocusableInTouchMode(true);
-        search=new EditText(host);UiStyle.field(search);search.setSingleLine(true);search.setTextSize(14);search.setHint("Tìm lời thoại");LinearLayout transcriptHeader=new LinearLayout(host);transcriptHeader.addView(search,new LinearLayout.LayoutParams(0,dp(48),1));UiStyle.searchToggle(host,transcriptHeader,search);
+        search=UiStyle.input(host);UiStyle.field(search);search.setSingleLine(true);search.setTextSize(14);search.setHint("Tìm lời thoại");LinearLayout transcriptHeader=new LinearLayout(host);transcriptHeader.addView(search,new LinearLayout.LayoutParams(0,dp(48),1));UiStyle.searchToggle(host,transcriptHeader,search);
         transcriptBody.addView(transcriptHeader);
         View transcriptDivider=new View(host);transcriptDivider.setBackgroundColor(UiStyle.outline(host));transcriptBody.addView(transcriptDivider,new LinearLayout.LayoutParams(-1,dp(1)));
         String[] labels={"Gốc","Dịch","Py"};
@@ -1589,7 +1589,7 @@ public final class PlayerOverlay {
                 String key=mark==null?SpeechTextRules.norm(phrase):mark.key;mode.finish();
                 if(id==104){TextActions.lookup(host,phrase);return true;}
                 if(id==102||id==103){SpeechTextOptions.editMarked(host,key,"",id==102||mark!=null&&mark.omission,id==103,mark,home::refresh);return true;}
-                EditText replacement=new EditText(UiStyle.material(host));replacement.setSingleLine(true);replacement.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});replacement.setHint("Thay bằng…");if(mark!=null&&!mark.omission)replacement.setText(mark.value);
+                EditText replacement=UiStyle.input(host);replacement.setSingleLine(true);replacement.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});replacement.setHint("Thay bằng…");if(mark!=null&&!mark.omission)replacement.setText(mark.value);
                 androidx.appcompat.app.AlertDialog dialog=UiDialogs.alert(host).setTitle(key).setView(replacement).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();
                 if(UiDialogs.show(host,dialog))dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{if(SpeechTextOptions.editMarked(host,key,replacement.getText().toString(),false,false,mark,home::refresh))dialog.dismiss();});return true;
             }

@@ -16,7 +16,7 @@ Native ARM64 Android 8.0+ player for Bilibili, supported X videos and public web
 1. Install the signed Base APK. MPV runtime is separate; reuse an existing verified MPV runtime or install it using Runtime Manager.
 2. Open Explore, paste/share a supported link, or use [BiliDub.user.js](BiliDub.user.js) for Bilibili / [BiliDub.web.user.js](BiliDub.web.user.js) for an explicitly selected public HTTPS page (optional). Tap the Explore platform title to switch sources.
 3. Sign in if needed through official platform login. Quality and access depend on account and video.
-4. Configure translation and TTS; use their preview buttons. For offline Piper, install Sherpa and eSpeak data, then a compatible voice. For ASR, select runtime/model/language or an explicit API.
+4. Configure translation and TTS; use their preview buttons. For offline Piper, install the shared ONNX Runtime and eSpeak data, then a compatible voice. For ASR, use SenseVoice with Silero VAD or an explicit API.
 5. Existing Piper voices may migrate once to Sherpa-compatible format; allow one model plus 8 MiB free. External imports are untouched. Retry interrupted verification with voice preview.
 
 ## Troubleshooting

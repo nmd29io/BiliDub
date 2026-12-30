@@ -16,7 +16,7 @@ public final class TranslationRuntime {
     private static Map<String,Integer> vocab;
     private static String[] inverse;
     private static HachimiText convention;
-    public static boolean ready(Context c){return SharedOrtPack.installed(c)&&SharedOrtPack.cppAvailable(c)&&SherpaLoader.sharedAllowed();}
+    public static boolean ready(Context c){return SherpaLoader.ready(c);}
     @FunctionalInterface interface Verify {void run()throws Exception;}
     static synchronized String translate(Context c,File dir,String text,BooleanSupplier active,Verify verify)throws Exception{
         if(!active.getAsBoolean())throw new InterruptedIOException("Cancelled");
@@ -37,7 +37,7 @@ public final class TranslationRuntime {
     }
     static synchronized void warm(Context c,File dir,Verify verify)throws Exception{
         if(handle!=0)return;
-        verify.run();SherpaLoader.prepareShared(c);
+        verify.run();SherpaLoader.prepare(c);
         JSONObject v=read(dir,"vocab.json");Map<String,Integer> ids=new HashMap<>();String[] words=new String[11696];
         Iterator<String> keys=v.keys();while(keys.hasNext()){String word=keys.next();int id=v.getInt(word);if(id<0||id>=words.length||words[id]!=null)throw new IOException("Vocabulary không hợp lệ");words[id]=word;ids.put(word,id);}
         if(ids.size()!=words.length||!"</s>".equals(words[2])||!"<unk>".equals(words[3]))throw new IOException("Vocabulary không tương thích");

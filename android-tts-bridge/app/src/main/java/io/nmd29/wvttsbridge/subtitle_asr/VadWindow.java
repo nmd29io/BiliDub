@@ -34,9 +34,6 @@ final class VadWindow {
         }
         return out;
     }
-    // AudioSet scores are independent: preserve any meaningful speech evidence.
-    static boolean nonSpeech(float speech,float other){return speech<.12f&&other>.65f&&other-speech>.50f;}
-    static boolean probe(double start){return ((long)Math.floor(start/8))%4==3;}
     boolean silent(){return last==first;}
     float[] audio(float[] samples){if(samples.length!=length)throw new IllegalArgumentException("PCM size changed");return first==0&&last==length?samples:Arrays.copyOfRange(samples,first,last);}
     double[] bounds(double start,double end){

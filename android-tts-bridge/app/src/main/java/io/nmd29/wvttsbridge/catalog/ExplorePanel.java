@@ -36,7 +36,7 @@ public final class ExplorePanel {
         searchArea=new LinearLayout(a);searchArea.setOrientation(1);
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
         Button back=button("‹",()->back());back.setContentDescription("Quay lại khám phá");row.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        handle=new EditText(a);handle.setSingleLine(true);handle.setTextSize(15);UiStyle.field(handle);handle.setHint(x?"Từ khóa hoặc @tài khoản":"Tìm video Bilibili");handle.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(x?300:100)});handle.setImeOptions(EditorInfo.IME_ACTION_SEARCH);row.addView(handle,new LinearLayout.LayoutParams(0,-2,1));
+        handle=UiStyle.input(a);handle.setSingleLine(true);handle.setTextSize(15);UiStyle.field(handle);handle.setHint(x?"Từ khóa hoặc @tài khoản":"Tìm video Bilibili");handle.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(x?300:100)});handle.setImeOptions(EditorInfo.IME_ACTION_SEARCH);row.addView(handle,new LinearLayout.LayoutParams(0,-2,1));
         io.nmd29.wvttsbridge.player_ui.PlayerIconButton go=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.SEARCH,"Tìm");go.setOnClickListener(v->search());row.addView(go,new LinearLayout.LayoutParams(dp(44),dp(44)));searchArea.addView(row);
         handle.setOnEditorActionListener((v,id,e)->{if(id==EditorInfo.IME_ACTION_SEARCH){search();return true;}return false;});
         suggestions=new LinearLayout(a);suggestions.setOrientation(1);
@@ -117,7 +117,7 @@ public final class ExplorePanel {
     }
     private void search(){
         String q=handle.getText().toString().trim();
-        if(q.isEmpty()||q.length()>300){handle.setError("Nhập từ khóa hoặc @tài khoản");return;}
+        if(q.isEmpty()||q.length()>300){UiStyle.inputError(handle,"Nhập từ khóa hoặc @tài khoản");return;}
         rememberSearch(q);submitted=true;updateSearchVisibility();hideKeyboard();
         if(!x){videos[2].selectBiliQuery(q);rememberNavigation(CatalogMode.VIDEO_SEARCH,q);return;}
         if(q.startsWith("@")&&q.substring(1).matches("[A-Za-z0-9_]{1,15}")){profile(q.substring(1));return;}

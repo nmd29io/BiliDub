@@ -209,13 +209,13 @@ public final class UiAppearance {
         String[] rows=new String[ids.length];for(int i=0;i<ids.length;i++)rows[i]=names[i]+" · "+active.paletteFor(UiStyle.dark(a),UiStyle.theme(a)==3).optString(ids[i],"Mặc định");
         UiDialogs.menu(a).setTitle("Tùy chỉnh bảng màu").setItems(rows,(d,i)->{
             LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(UiStyle.dp(a,20),0,UiStyle.dp(a,20),0);
-            EditText hex=new EditText(a);hex.setSingleLine();hex.setHint("#RRGGBB");hex.setText(active.paletteFor(UiStyle.dark(a),UiStyle.theme(a)==3).optString(ids[i],""));box.addView(hex);
+            EditText hex=UiStyle.input(a);hex.setSingleLine();hex.setHint("#RRGGBB");hex.setText(active.paletteFor(UiStyle.dark(a),UiStyle.theme(a)==3).optString(ids[i],""));box.addView(hex);
             LinearLayout swatches=new LinearLayout(a);box.addView(swatches);
             for(String value:new String[]{"#6750A4","#D0BCFF","#2196F3","#009688","#E91E63","#FF9800","#FFFFFF","#121212"}){
                 View v=new View(a);v.setBackground(UiStyle.rounded(a,Color.parseColor(value),6));v.setContentDescription(value);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,UiStyle.dp(a,36),1);lp.setMargins(2,4,2,4);swatches.addView(v,lp);v.setOnClickListener(x->hex.setText(value));
             }
             androidx.appcompat.app.AlertDialog dialog=UiDialogs.alert(a).setTitle(names[i]).setView(box).setPositiveButton("Áp dụng",null).setNeutralButton("Mặc định",(x,y)->{change(a,root->editPalette(a,root).remove(ids[i]));customColors(a);}).setNegativeButton("Hủy",null).show();
-            if(!dialog.isShowing())return;dialog.getButton(-1).setOnClickListener(v->{String value=hex.getText().toString().trim();if(!value.matches("#[a-fA-F0-9]{6}")){hex.setError("Dùng #RRGGBB");return;}dialog.dismiss();change(a,root->editPalette(a,root).put(ids[i],value));customColors(a);});
+            if(!dialog.isShowing())return;dialog.getButton(-1).setOnClickListener(v->{String value=hex.getText().toString().trim();if(!value.matches("#[a-fA-F0-9]{6}")){UiStyle.inputError(hex,"Dùng #RRGGBB");return;}dialog.dismiss();change(a,root->editPalette(a,root).put(ids[i],value));customColors(a);});
         }).setNegativeButton("Đóng",null).show();
     }
     private static void metrics(Activity a,boolean motion){
@@ -237,7 +237,7 @@ public final class UiAppearance {
         slider.addOnChangeListener((v,n,user)->{title.setText(label+" · "+n);try{draft.put(key,step>=1?Math.round(n):Math.round(n*10)/10d);}catch(Exception ignored){}});
     }
     private static void savePreset(Activity a){
-        EditText name=new EditText(a);name.setSingleLine();name.setHint("Tên preset");
+        EditText name=UiStyle.input(a);name.setSingleLine();name.setHint("Tên preset");
         UiDialogs.alert(a).setTitle("Lưu preset").setView(name).setPositiveButton("Lưu",(d,i)->{try{String n=name.getText().toString().trim();if(n.isEmpty()||n.length()>48)throw new IllegalArgumentException("Tên preset");JSONObject next=copy(),p=object(next,"presets");if(p.length()>=24&&!p.has(n))throw new IllegalArgumentException("Tối đa 24 preset");p.put(n,active.json);save(a,next);}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show();
     }
     private static void presets(Activity a){

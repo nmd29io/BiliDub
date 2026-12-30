@@ -127,16 +127,17 @@ continue using the saved online provider; subtitle/TTS consumers use the selecte
 subtitle provider and a distinct raw translation cache profile. No online fallback
 or source truncation on local failures.
 
-The existing Sherpa 2.0.4 JNI is statically linked to ONNX Runtime, so the native
-adapter requires the optional shared Sherpa AAR and ONNX Runtime 1.28.2 plus
-SentencePiece 0.2.1. The Base does not bundle the weights or another native library.
-The experimental workflow dispatch input `shared_ort=true` builds a separate ARM64
-ZIP and embeds only a generated SHA-256 manifest in the signed Base. Import the
-matching ZIP via Runtime and model → Runtime → ONNX Runtime chung. The loader uses
-the existing MPV C++ runtime, verifies the native pack prior to loading, and selects
-one runtime regime per process. The static Sherpa install is retained for rollback;
-a process restart is required after installing/removing the optional pack. A normal
-build without the manifest cannot offer an unverified runtime.
+The only application runtime for offline TTS, ASR, VAD and translation is the
+shared Sherpa 2.0.4 JNI, ONNX Runtime 1.28.2 and SentencePiece 0.2.1 pack.
+The Base bundles neither model weights nor the native runtime. Full APK CI
+generates the trusted SHA-256 manifest and separate ARM64 runtime ZIP; import the
+matching ZIP via Runtime and model → Runtime → ONNX Runtime chung. The loader
+uses the existing MPV C++ library and verifies the entire native pack before
+loading. A failed native load requires a process restart; there is no static
+fallback. Compatible Build 178/179 packs remain accepted. Legacy static/CED/
+Zipformer files are retained on disk for data preservation and rollback but are
+not loaded or offered. SenseVoice is the sole local ASR model, with Silero VAD
+unchanged; the explicit remote ASR API remains available.
 
 The first adapter uses the compact 11,696-ID source/target vocabulary, model-specific
 T2S normalization, encoder cross-KV, decoder past-KV and greedy generation (1 cue,
