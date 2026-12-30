@@ -100,7 +100,6 @@ public final class HomePanel {
 
         translationSummary=group("Dịch thuật","Bộ dịch, model, phong cách");
         translator=row("Bộ dịch",()->TtsChoices.translation(a,this::refresh));
-        row("Quản lý model dịch",()->a.startActivity(ModelManager.intent(a,ModelManager.Page.TRANSLATION))).setText("Mở");
         row("Ngữ cảnh và phong cách dịch",()->TranslationOptions.style(a,this::refresh)).setText("Cài đặt");
         row("Thử dịch",translateTest).setText("Kiểm tra");translationFeedback=feedback();
 

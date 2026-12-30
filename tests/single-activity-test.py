@@ -59,11 +59,8 @@ if len(sys.argv)>1:
         assert z.testzip() is None
         names=z.namelist()
         native=[n for n in names if n.startswith('lib/') or n.endswith(('.so','.onnx','.tflite'))]
-        # ML Kit translation adds its own approved ARM64 JNI; models remain downloaded separately.
-        assert sorted(native)==['lib/arm64-v8a/libbilidub_g2p.so','lib/arm64-v8a/libtranslate_jni.so'],native
-        translate_jni=z.read('lib/arm64-v8a/libtranslate_jni.so')
-        assert translate_jni[:6]==b'\x7fELF\x02\x01' and translate_jni[18:20]==b'\xb7\x00', 'Expected ARM64 ML Kit JNI'
-        helper=z.read('lib/arm64-v8a/libbilidub_g2p.so')
+        assert native==['lib/arm64-v8a/libbilidub_g2p.so'],native
+        helper=z.read(native[0])
         assert helper[:4]==b'\x7fELF' and len(helper)<2*1024*1024 and b'Java_io_nmd29_wvttsbridge_PiperPhones_ipa' in helper
         assert b'onnxruntime' not in helper and b'GNU GENERAL PUBLIC LICENSE' in z.read('assets/espeak-ng-COPYING.txt')
         for n in ['classes.dex','AndroidManifest.xml','resources.arsc','assets/cacert.pem','okhttp3/internal/publicsuffix/publicsuffixes.gz','kotlin/kotlin.kotlin_builtins','META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory']:
@@ -922,10 +919,5 @@ assert 'putExtra("modelId",id)' in hub
 for detail in ['PiperModelsActivity.java','AsrModelsActivity.java']:
     source=(java/detail).read_text()
     assert 'ModelCard.add(' in source and 'getStringExtra("modelId")' in source
-assert 'Thử nghiệm dịch offline' in hub and 'ModelManager.translationModel' in hub
+assert 'Chưa có model dịch offline tích hợp.' in hub
 print('PASS unified model hub routes, shared inventory, existing mutation gates')
-
-mlkit=(java/'MlKitModels.java').read_text()
-assert 'requireWifi()' in mlkit and 'isModelDownloaded' in mlkit and 'deleteDownloadedModel' in mlkit
-assert 'client.translate(text)' in mlkit and 'finally{client.close();}' in mlkit
-print('PASS ML Kit explicit lifecycle and isolated translation smoke test wiring')
