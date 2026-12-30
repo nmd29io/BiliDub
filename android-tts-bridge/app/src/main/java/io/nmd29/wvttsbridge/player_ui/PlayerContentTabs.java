@@ -58,8 +58,7 @@ public final class PlayerContentTabs extends LinearLayout {
         this.pages=pages;
         bar=new TabLayout(UiStyle.material(c));UiStyle.tintWidget(bar);
         bar.setTabMode(TabLayout.MODE_FIXED);bar.setTabGravity(TabLayout.GRAVITY_FILL);
-        bar.setBackgroundColor(UiStyle.bg(c));bar.setSelectedTabIndicatorColor(UiStyle.accent(c));
-        bar.setTabTextColors(UiStyle.dark(c)?0xffe4e9ea:0xff273138,UiStyle.accent(c));
+        bar.setBackgroundColor(UiStyle.bg(c));
         addView(bar,new LayoutParams(-1,dp(UiStyle.COMPACT_TAB)));
         body=new FrameLayout(c);addView(body,new LayoutParams(-1,0,1));
         pager=new ViewPager2(c);pager.setOffscreenPageLimit(Math.max(1,pages.length-1));pager.setUserInputEnabled(pages.length>1);

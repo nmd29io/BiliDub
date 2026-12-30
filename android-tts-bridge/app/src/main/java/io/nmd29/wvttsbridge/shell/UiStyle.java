@@ -127,6 +127,11 @@ public final class UiStyle {
             tabs.setSelectedTabIndicatorColor(accent(c));tabs.setTabTextColors(secondary(c),accent(c));
         }
         if(v instanceof com.google.android.material.bottomnavigation.BottomNavigationView)navigation((com.google.android.material.bottomnavigation.BottomNavigationView)v,c);
+        if(v instanceof com.google.android.material.button.MaterialButton){
+            com.google.android.material.button.MaterialButton b=(com.google.android.material.button.MaterialButton)v;
+            // Native outlined library/action buttons must rebind stateful text and icon tints.
+            if(b.getStrokeWidth()>0){b.setTextColor(tint);b.setStrokeColor(ColorStateList.valueOf(outline(c)));if(b.getIcon()!=null)b.setIconTint(tint);}
+        }
         if(v instanceof com.google.android.material.slider.Slider){
             com.google.android.material.slider.Slider slider=(com.google.android.material.slider.Slider)v;
             slider.setThumbTintList(tint);slider.setTrackActiveTintList(tint);

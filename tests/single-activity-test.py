@@ -957,3 +957,6 @@ assert 'RuntimeAccess.beginMutation' in storage and 'RuntimeAccess.endMutation()
 assert 'shared-ort-compat-178.json' in mt_pack and '!matchesCurrent&&!matchesPrevious' in mt_pack
 assert 'public static boolean sharedAllowed()' in mt_loader
 print('PASS automatic model/cache maintenance and preserved Build 178 runtime hashes')
+
+assert 'b.setIconTint(tint)' in style and 'UiStyle.tintWidget(b)' in (java/'RecentShelf.java').read_text()
+assert 'bar.setTabTextColors(UiStyle.dark(c)' not in (java/'PlayerContentTabs.java').read_text()
