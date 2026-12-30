@@ -1,7 +1,7 @@
 name: BiliDub Base
 on:
   push:
-    branches: [main, feature/theme-icon-engine, review/build-153-ui-asr, review/v0.13.7-modular-final, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
+    branches: [main, feature/theme-icon-engine, feature/unified-model-manager, review/build-153-ui-asr, review/v0.13.7-modular-final, review/v0.13.7-dynamic-ui, review/v0.13.3-media3, review/v0.13.2-ui, review/v0.13.1-gradle, review/v0.12.41, review/v0.12.56-x-asr]
     tags: ['v*']
     paths-ignore: ['**/*.md']
   workflow_dispatch:
