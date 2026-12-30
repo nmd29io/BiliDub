@@ -30,9 +30,13 @@ cmake --build "$out/native" --target bilidub-mt --parallel 2
 cp "$out/native/libbilidub-mt.so" "$out/libs/"
 readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 # Reject missing dynamic dependencies and a statically linked Sherpa.
-for lib in "$out"/libs/*.so; do "$readelf" -h "$lib" | grep -q AArch64; done
+for lib in "$out"/libs/*.so; do
+  "$readelf" -h "$lib" > "$out/$(basename "$lib").elf-header"
+  grep -q AArch64 "$out/$(basename "$lib").elf-header"
+done
 for lib in libsherpa-onnx-jni.so libbilidub-mt.so; do
-  "$readelf" -d "$out/libs/$lib" | grep -q 'Shared library: \[libonnxruntime.so\]'
+  "$readelf" -d "$out/libs/$lib" > "$out/$lib.dynamic"
+  grep -q 'Shared library: \[libonnxruntime.so\]' "$out/$lib.dynamic"
 done
 python3 - "$out" "$readelf" "$MPV_CPP_LIB" <<'PY'
 import hashlib,json,pathlib,zipfile,sys,subprocess,re
