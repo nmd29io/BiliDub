@@ -9,6 +9,7 @@ import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
 import io.nmd29.wvttsbridge.runtime.ModelManager;
 import io.nmd29.wvttsbridge.runtime.PiperRuntime;
+import io.nmd29.wvttsbridge.runtime.VietTinyModels;
 import io.nmd29.wvttsbridge.playback.PlaybackService;
 
 import io.nmd29.wvttsbridge.settings.PreferenceStore;
@@ -28,19 +29,28 @@ public final class TtsChoices {
     public static String engineLabel(Context c){
         String pkg=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE);
         if(pkg.isEmpty())return "Hệ thống";
+        if(VietTinyModels.ENGINE.equals(pkg))return VietTinyModels.ready(c)?"VietTiny · offline":"VietTiny · chưa sẵn sàng";
         if(PiperModels.ENGINE.equals(pkg))return PiperRuntime.available(c)?"Sherpa · Piper · offline":"Piper · chưa cài runtime";
         try{return c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg,0)).toString();}
         catch(Exception e){return pkg;}
     }
-    public static String voiceLabel(Context c){if(PiperModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE);return v.isEmpty()?"Mặc định":v;}
+    public static String voiceLabel(Context c){if(VietTinyModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))return VietTinyModels.voiceLabel(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE));if(PiperModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE);return v.isEmpty()?"Mặc định":v;}
     private static void engineChoices(Activity a,List<String> keys,List<String> labels){
         keys.add("");labels.add("Mặc định hệ thống");if(PiperRuntime.available(a)){keys.add(PiperModels.ENGINE);labels.add("Sherpa · Piper (runtime)");}
+        if(VietTinyModels.ready(a)){keys.add(VietTinyModels.ENGINE);labels.add("VietTiny · Offline (24 giọng)");}
         PackageManager pm=a.getPackageManager();
         List<ResolveInfo> services=pm.queryIntentServices(new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE),0);
         for(ResolveInfo r:services){
             if(r.serviceInfo==null)continue;String pkg=r.serviceInfo.packageName;if(keys.contains(pkg))continue;
             keys.add(pkg);labels.add(r.loadLabel(pm).toString());
         }
+    }
+    private static void selectEngine(Context c,String key){
+        AndroidPreferenceStore p=new AndroidPreferenceStore(c);
+        if(key.equals(p.get(PreferenceStore.TTS_ENGINE)))return;
+        if(VietTinyModels.ENGINE.equals(key)){VietTinyModels.select(c,VietTinyModels.DEFAULT_VOICE);return;}
+        p.edit().put(PreferenceStore.TTS_ENGINE,key).remove(PreferenceStore.TTS_VOICE).apply();
+        PiperRuntime.releaseMemory();
     }
     public static void engineControls(Activity a,android.widget.LinearLayout layout,Runnable changed){
         List<String> keys=new ArrayList<>(),labels=new ArrayList<>();engineChoices(a,keys,labels);
@@ -49,13 +59,13 @@ public final class TtsChoices {
             String current=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE);
             for(int i=0;i<keys.size();i++){final int k=i;String key=keys.get(i);
                 cards.get(i).bind(labels.get(i),"","tts",true,key.equals(current),()->{
-                    if(!key.equals(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE))){new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_ENGINE,key).remove(PreferenceStore.TTS_VOICE).apply();changed.run();if(!PiperModels.ENGINE.equals(key))PiperRuntime.releaseMemory();refresh[0].run();}
+                    if(!key.equals(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE))){selectEngine(a,key);changed.run();refresh[0].run();}
                 });
             }
         };
         for(int i=0;i<keys.size();i++)cards.add(SettingsUi.menuCard(layout,labels.get(i),"","tts",true,false,null));
         refresh[0].run();
-        SettingsUi.menuCard(layout,"Sherpa và eSpeak","Runtime và model","runtime",false,false,()->a.startActivity(RuntimeManagerActivity.piperIntent(a)));
+        SettingsUi.menuCard(layout,"Runtime TTS","Sherpa · eSpeak · QuickJS","runtime",false,false,()->a.startActivity(RuntimeManagerActivity.piperIntent(a)));
     }
     public static void engines(Activity a,Runnable changed){
         engines(a,changed,()->piperModels(a),()->a.startActivity(RuntimeManagerActivity.piperIntent(a)));
@@ -64,18 +74,31 @@ public final class TtsChoices {
         List<String> keys=new ArrayList<>(),labels=new ArrayList<>();engineChoices(a,keys,labels);
         int selected=keys.indexOf(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE));
         UiDialogs.menu(a).setTitle("Bộ máy TTS").setSingleChoiceItems(labels.toArray(new String[0]),selected,(d,i)->{
-            if(!keys.get(i).equals(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE)))new AndroidPreferenceStore(a).edit().put(PreferenceStore.TTS_ENGINE,keys.get(i)).remove(PreferenceStore.TTS_VOICE).apply();
+            selectEngine(a,keys.get(i));
             changed.run();d.dismiss();
-            if(PiperModels.ENGINE.equals(keys.get(i)))piperAction.run();else PiperRuntime.releaseMemory();
-        }).setNeutralButton("Sherpa và eSpeak",(d,i)->runtimeAction.run()).setNegativeButton("Hủy",null).show();
+            if(PiperModels.ENGINE.equals(keys.get(i)))piperAction.run();else if(VietTinyModels.ENGINE.equals(keys.get(i)))vietTinyVoices(a,changed,null);else PiperRuntime.releaseMemory();
+        }).setNeutralButton("Runtime và model",(d,i)->runtimeAction.run()).setNegativeButton("Hủy",null).show();
     }
     public static void installPiper(Activity a){
         UiDialogs.alert(a).setTitle("Cài Piper riêng").setMessage("Tải APK chính thức, xác nhận cài đặt Android, chọn model trong Piper rồi quay lại chọn bộ máy TTS. BiliDub không cần bản Full.").setPositiveButton("Mở trang tải",(d,i)->{try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/piper-tts-apps/piper-app-android/releases/tag/latest")));}catch(Exception e){Toast.makeText(a,"Không mở được trang tải Piper",Toast.LENGTH_LONG).show();}}).setNegativeButton("Hủy",null).show();
     }
     public static void piperModels(Activity a){a.startActivity(ModelManager.intent(a,ModelManager.Page.TTS));}
+    public static void vietTinyVoices(Activity a,Runnable changed,Runnable preview){
+        if(!VietTinyModels.ready(a)){piperModels(a);return;}
+        String[] voices=VietTinyModels.voices(),labels=VietTinyModels.labels();
+        String current=VietTinyModels.voice(new AndroidPreferenceStore(a).get(PreferenceStore.TTS_VOICE));
+        java.util.function.BiConsumer<Integer,Boolean> select=(k,listen)->{
+            VietTinyModels.select(a,voices[k]);changed.run();if(listen&&preview!=null)preview.run();
+        };
+        UiDialogs.Menu picker=UiDialogs.menu(a).setTitle("Giọng VietTiny").searchable(true)
+            .setSingleChoiceItems(labels,VietTinyModels.sid(current),(d,k)->{d.dismiss();select.accept(k,false);});
+        if(preview!=null)picker.previewAction((d,k)->{d.dismiss();select.accept(k,true);});
+        picker.setNegativeButton("Đóng",null).show();
+    }
     public static void voices(Activity a,Runnable changed){voices(a,changed,null);}
     public static void voices(Activity a,Runnable changed,Runnable preview){
         String pkg=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE);
+        if(VietTinyModels.ENGINE.equals(pkg)){vietTinyVoices(a,changed,preview);return;}
         if(PiperModels.ENGINE.equals(pkg)){
             List<PiperModels.Model> models=PiperModels.list(a);if(models.isEmpty()){piperModels(a);return;}
             String[] labels=new String[models.size()];int selected=-1;String current=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_VOICE);

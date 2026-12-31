@@ -32,6 +32,7 @@ public final class ModelManager {
     }
     private static List<ModelEntry> voices(Context c){
         List<ModelEntry> entries=new ArrayList<>();
+        entries.add(VietTinyModels.entry(c));
         for(PiperModels.Model m:PiperModels.list(c))entries.add(entry(c,m));
         return entries;
     }

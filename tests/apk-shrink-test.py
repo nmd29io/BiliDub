@@ -25,6 +25,7 @@ with zipfile.ZipFile(apk) as z:
         'Lio/nmd29/wvttsbridge/PiperPhones;',
         'Lio/nmd29/wvttsbridge/SherpaLoader;',
         'Lio/nmd29/wvttsbridge/runtime/TranslationRuntime;',
+        'Lio/nmd29/wvttsbridge/runtime/VietTinyText;',
         'Lis/xyz/mpv/MPV;',
         *('Lcom/k2fsa/sherpa/onnx/'+x+';' for x in (
             'OfflineRecognizer','OfflineStream','OfflineRecognizerResult',

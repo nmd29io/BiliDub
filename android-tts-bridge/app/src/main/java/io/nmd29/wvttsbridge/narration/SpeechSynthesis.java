@@ -4,6 +4,7 @@ import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.history_storage.DiskCache;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
 import io.nmd29.wvttsbridge.runtime.PiperRuntime;
+import io.nmd29.wvttsbridge.runtime.VietTinyModels;
 import io.nmd29.wvttsbridge.settings.PreferenceStore;
 import io.nmd29.wvttsbridge.infrastructure.SessionTrace;
 
@@ -40,7 +41,7 @@ public final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCl
     public void settingsChanged(){
         String selected=preferences.get(PreferenceStore.TTS_ENGINE);
         if(!selected.equals(enginePackage))initEngine();
-        if(usingPiper())piper.warm();
+        if(usingPiper()||VietTinyModels.ENGINE.equals(selected))piper.warm();
     }
     public void beginClose(){ready=false;engineGeneration++;engineInit.countDown();}
     public void close(){
@@ -52,12 +53,21 @@ public final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCl
         if(text.trim().isEmpty())return Playback.SILENT_AUDIO;
         SessionTrace trace=ctx==null?SessionTrace.OFF:ctx.trace;
         long start;
-        boolean nativePiper=usingPiper();
-        String provider=nativePiper?"Sherpa · Piper":"Android TTS";
+        String engineId=preferences.get(PreferenceStore.TTS_ENGINE);
+        boolean nativePiper=PiperModels.ENGINE.equals(engineId),vietTiny=VietTinyModels.ENGINE.equals(engineId);
+        String provider=vietTiny?"VietTiny":nativePiper?"Sherpa · Piper":"Android TTS";
         start=SystemClock.elapsedRealtime();
         try{
             byte[] audio;
-            if(nativePiper){
+            if(vietTiny){
+                String voice=VietTinyModels.voice(preferences.get(PreferenceStore.TTS_VOICE));
+                if(!VietTinyModels.ready(app))throw new IOException("Cài model VietTiny, QuickJS và runtime chung");
+                String key=VietTinyModels.key(voice,text);
+                audio=ctx!=null&&ctx.force?null:disk.audio(key);
+                if(audio==null){trace.inc(SessionTrace.Count.TTS_SYNTH);audio=piper.synthesizeVietTiny(voice,text,false);if(!Thread.currentThread().isInterrupted()&&disk.audio(key,audio))trace.inc(SessionTrace.Count.TTS_WRITE);}
+                else{trace.inc(SessionTrace.Count.TTS_HIT);BridgeLog.add("Cache TTS · VietTiny");}
+            }
+            else if(nativePiper){
                 PiperModels.Model model=PiperModels.selected(app);int speaker=preferences.get(PreferenceStore.PIPER_SPEAKER);
                 text=piper.spoken(model,text);
                 String key=CueContext.hash("sherpa-piper-v1",model.id,String.valueOf(speaker),text);
@@ -89,6 +99,11 @@ public final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCl
         Pending p=pending;if(p!=null)p.done.countDown();
         if(old!=null){old.stop();old.shutdown();}
         enginePackage=preferences.get(PreferenceStore.TTS_ENGINE);
+        if(VietTinyModels.ENGINE.equals(enginePackage)){
+            ready=VietTinyModels.ready(app);engineInit.countDown();
+            String note=ready?"VietTiny · offline":"Thiếu VietTiny, QuickJS hoặc ONNX Runtime chung · mở Quản lý model";
+            status.accept(note);BridgeLog.add(note);if(ready)piper.warm();return;
+        }
         if(PiperModels.ENGINE.equals(enginePackage)&&!PiperRuntime.available(app)){status.accept("Thiếu Sherpa hoặc dữ liệu eSpeak · mở Quản lý runtime");BridgeLog.add("Thiếu Sherpa hoặc dữ liệu eSpeak · mở Quản lý runtime");engineInit.countDown();return;}
         if(PiperModels.ENGINE.equals(enginePackage)){ready=true;engineInit.countDown();status.accept("Sherpa · Piper · offline");BridgeLog.add("Sherpa · Piper · offline");piper.warm();return;}
         // Piper is process-owned; an explicit engine switch releases it in TtsChoices.

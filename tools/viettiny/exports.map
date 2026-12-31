@@ -1,0 +1,7 @@
+{
+    global:
+        Java_io_nmd29_wvttsbridge_runtime_VietTinyText_nativeOpen;
+        Java_io_nmd29_wvttsbridge_runtime_VietTinyText_nativeRead;
+        Java_io_nmd29_wvttsbridge_runtime_VietTinyText_nativeClose;
+    local: *;
+};

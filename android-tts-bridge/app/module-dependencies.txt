@@ -632,3 +632,13 @@ runtime/ModelMemory.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 shell/UiStyle.java -> io.nmd29.wvttsbridge.infrastructure.BridgeLog
 subtitle_asr/AsrRuntime.java -> io.nmd29.wvttsbridge.SherpaLoader
 runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.SherpaLoader
+infrastructure/HomePanel.java -> io.nmd29.wvttsbridge.runtime.VietTinyModels
+narration/SpeechSynthesis.java -> io.nmd29.wvttsbridge.runtime.VietTinyModels
+narration/TtsChoices.java -> io.nmd29.wvttsbridge.runtime.VietTinyModels
+narration/TtsPreview.java -> io.nmd29.wvttsbridge.runtime.VietTinyModels
+runtime/VietTinyModels.java -> io.nmd29.wvttsbridge.narration.CueContext
+runtime/VietTinyModels.java -> io.nmd29.wvttsbridge.narration.TtsChoices
+runtime/VietTinyModels.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime
+history_storage/StorageInventory.java -> io.nmd29.wvttsbridge.runtime.VietTinyRuntimePack
+runtime/RuntimeManagerActivity.java -> io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime
+runtime/VietTinyRuntimePack.java -> io.nmd29.wvttsbridge.narration.TtsChoices

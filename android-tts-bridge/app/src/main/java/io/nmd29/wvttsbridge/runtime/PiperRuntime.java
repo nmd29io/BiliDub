@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 public final class PiperRuntime {
     private static final ExecutorService WORK=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"BiliDub-Piper");t.setDaemon(true);return t;});
     private final Context context;
-    private OfflineTts engine;private String phonemeVoice="";private volatile String loaded="";
+    private OfflineTts engine;private VietTinyText vietTinyText;private String phonemeVoice="";private volatile String loaded="";
     private volatile long lastUse;private long lastTrimLog;
     private final java.util.concurrent.atomic.AtomicBoolean trimPending=new java.util.concurrent.atomic.AtomicBoolean(false);
     private static PiperRuntime shared;
@@ -44,7 +44,7 @@ public final class PiperRuntime {
     static void deleteDownloaded(Context c)throws Exception{
         if(PlaybackService.currentMedia()!=null)throw new IOException("Đóng video trước khi xóa Piper runtime");
         if(PiperModels.ENGINE.equals(TtsChoices.prefs(c).getString("ttsEngine","")))TtsChoices.prefs(c).edit().putString("ttsEngine","").remove("ttsVoice").apply();
-        Future<?> task=WORK.submit(()->{PiperRuntime current; synchronized(PiperRuntime.class){current=shared;}if(current!=null)current.release("xóa runtime");PiperNativePack.delete(c);return null;});
+        Future<?> task=WORK.submit(()->{PiperRuntime current; synchronized(PiperRuntime.class){current=shared;}if(current!=null&&!VietTinyModels.ID.equals(current.loaded))current.release("xóa runtime");PiperNativePack.delete(c);return null;});
         task.get();
     }
     private static final java.util.concurrent.atomic.AtomicBoolean deferred=new java.util.concurrent.atomic.AtomicBoolean();
@@ -94,7 +94,7 @@ public final class PiperRuntime {
         Context app=c.getApplicationContext();
         WORK.execute(()->{if(!busy())migrateOne(app,model);});
     }
-    static void warmSelected(Context c){if(available(c))get(c).warm();}
+    static void warmSelected(Context c){if(available(c)||VietTinyModels.ready(c))get(c).warm();}
     static void afterWork(Runnable done){WORK.execute(done);}
     static void unloadSelected(Runnable done){WORK.execute(()->{
         try{PiperRuntime current;synchronized(PiperRuntime.class){current=shared;}if(current!=null)current.release("thủ công");}
@@ -112,19 +112,98 @@ public final class PiperRuntime {
             if(PiperRetention.canTrim(PlaybackService.playbackInUse(),warming.get(),now-lastUse)){
                 release("bộ nhớ · "+reason);
             }else if(now-lastTrimLog>=5000){
-                lastTrimLog=now;BridgeLog.add("Piper · giữ model đang dùng · "+reason);
+                lastTrimLog=now;BridgeLog.add((VietTinyModels.ID.equals(loaded)?"VietTiny · giữ model đang dùng · ":"Piper · giữ model đang dùng · ")+reason);
             }
         }finally{trimPending.set(false);}});
     }
+    private boolean selectedVietTiny(){return VietTinyModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine",""));}
+    private String requestedModel(){
+        String selected=TtsChoices.prefs(context).getString("ttsEngine","");
+        if(VietTinyModels.ENGINE.equals(selected))return VietTinyModels.ready(context)?VietTinyModels.ID:"";
+        if(PiperModels.ENGINE.equals(selected)&&available(context))return TtsChoices.prefs(context).getString("ttsVoice","");
+        return "";
+    }
     public void warm(){
-        if(!available(context)||!PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))return;
-        final String requested=TtsChoices.prefs(context).getString("ttsVoice","");
+        final String requested=requestedModel();
         if(requested.isEmpty()||requested.equals(loaded)||!warming.compareAndSet(false,true))return;
         WORK.execute(()->{try{
-            if(PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))ensure(PiperModels.selected(context),true);
-        }catch(Exception|LinkageError e){BridgeLog.add("Piper · nạp trước chưa thành công · "+e.getMessage());}
-        finally{warming.set(false);if(!requested.equals(TtsChoices.prefs(context).getString("ttsVoice","")))warm();}});
-
+            if(!requested.equals(requestedModel()))return;
+            if(selectedVietTiny())ensureVietTiny(true);else ensure(PiperModels.selected(context),true);
+        }catch(Exception|LinkageError e){BridgeLog.add("Sherpa TTS · nạp trước chưa thành công · "+e.getClass().getSimpleName());}
+        finally{warming.set(false);if(!requested.equals(requestedModel()))warm();}});
+    }
+    /** VietTiny uses the same verified Sherpa session and serial worker, without eSpeak. */
+    public byte[] synthesizeVietTiny(String voice,String text,boolean explicitPreview)throws Exception{
+        if(VietTinyModels.sid(voice)<0)throw new IOException("Giọng VietTiny không hợp lệ");
+        touch();Future<byte[]> task=WORK.submit(()->{touch();try{return runVietTiny(voice,text,explicitPreview);}finally{touch();}});
+        try{return task.get();}
+        catch(InterruptedException e){task.cancel(true);throw e;}
+        catch(ExecutionException e){Throwable cause=e.getCause();if(cause instanceof Exception)throw (Exception)cause;throw new IOException("VietTiny · "+cause.getClass().getSimpleName(),cause);}
+    }
+    private void ensureVietTiny(boolean automatic)throws Exception{
+        if(!VietTinyModels.ready(context))throw new IOException("Cài VietTiny, QuickJS và ONNX Runtime chung trong Quản lý model");
+        File dir=VietTinyModels.directory(context),guard=new File(dir,".native-load");
+        if(automatic&&guard.exists())throw new IOException("VietTiny cần thử giọng thủ công sau lần nạp gián đoạn");
+        if(engine!=null&&VietTinyModels.ID.equals(loaded)&&vietTinyText!=null)return;
+        release("đổi model");
+        VietTinyModels.verify(context);
+        SherpaLoader.prepare(context);
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        OfflineTtsConfig cfg=new OfflineTtsConfig();cfg.getModel().setNumThreads(2);
+        cfg.setMaxNumSentences(1);
+        OfflineTtsVitsModelConfig vits=cfg.getModel().getVits();
+        vits.setModel(new File(dir,"model.onnx").getAbsolutePath());vits.setTokens(new File(dir,"tokens.txt").getAbsolutePath());
+        if(!guard.exists()&&!guard.createNewFile())throw new IOException("Không tạo được dấu kiểm tra VietTiny");
+        OfflineTts candidate=null;VietTinyText frontend=null;
+        try{
+            VietTinyRuntimePack.prepare(context);
+            try(InputStream js=context.getAssets().open("viettiny/g2p.js");InputStream dict=new FileInputStream(new File(dir,"lexicon.txt.gz"));InputStream tokens=new FileInputStream(new File(dir,"tokens.txt"))){
+                frontend=new VietTinyText(js,dict,tokens,new File(SharedOrtPack.directory(context),"libonnxruntime.so").getCanonicalPath(),new File(dir,"letters.onnx").getCanonicalPath());
+            }
+            candidate=new OfflineTts(null,cfg);
+            if(candidate.sampleRate()!=VietTinyModels.SAMPLE_RATE||candidate.numSpeakers()!=2*VietTinyModels.VOICE_COUNT)
+                throw new IOException("VietTiny không khớp 24 giọng / 48 cấu hình nhịp");
+            engine=candidate;vietTinyText=frontend;loaded=VietTinyModels.ID;touch();
+        }finally{try{try{if(engine!=candidate&&candidate!=null)candidate.release();}finally{if(frontend!=null&&vietTinyText!=frontend)frontend.close();}}finally{guard.delete();}}
+        BridgeLog.add("Sherpa "+AsrRuntime.VERSION+" · "+VietTinyModels.TITLE);
+    }
+    private byte[] runVietTiny(String voice,String text,boolean explicitPreview)throws Exception{
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        ensureVietTiny(!explicitPreview);
+        int sid=VietTinyModels.sid(voice);if(sid<0)throw new IOException("Giọng VietTiny không hợp lệ");
+        ByteArrayOutputStream pcm=new ByteArrayOutputStream();
+        File guard=new File(VietTinyModels.directory(context),".native-load");
+        if(!guard.exists()&&!guard.createNewFile())throw new IOException("Không tạo được dấu kiểm tra VietTiny");
+        try{
+        for(VietTinyText.Sentence sentence:vietTinyText.prepare(text)){
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            GenerationConfig cfg=new GenerationConfig();cfg.setSid(sid+(sentence.english?VietTinyModels.VOICE_COUNT:0));cfg.setSilenceScale(1.0f);
+            cfg.setPhonemeCodepoints(new int[][]{sentence.phones});
+            GeneratedAudio audio=engine.generateWithConfig("",cfg);
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            float[] samples=audio.getSamples();
+            if(samples==null||samples.length==0||audio.getSampleRate()!=VietTinyModels.SAMPLE_RATE||
+                samples.length>(8*1024*1024-44-pcm.size())/2)throw new IOException("VietTiny trả âm thanh không hợp lệ");
+            byte[] data=new byte[samples.length*2];
+            for(int i=0;i<samples.length;i++){
+                float f=samples[i];if(!Float.isFinite(f))throw new IOException("VietTiny trả mẫu âm thanh không hợp lệ");
+                int x=Math.round(Math.max(-1f,Math.min(1f,f))*32767f);data[2*i]=(byte)x;data[2*i+1]=(byte)(x>>>8);
+            }pcm.write(data);
+        }
+        if(pcm.size()==0)throw new IOException("VietTiny không có âm thanh");
+        return wav(pcm.toByteArray(),VietTinyModels.SAMPLE_RATE);
+        }catch(InterruptedException|InterruptedIOException e){throw e;}
+        catch(Exception|LinkageError e){release("VietTiny");throw e;}finally{guard.delete();}
+    }
+    static void removeVietTiny(Context c)throws Exception{
+        Future<?> task=WORK.submit(()->{
+            if(VietTinyModels.ENGINE.equals(TtsChoices.prefs(c).getString("ttsEngine","")))throw new IOException("Chọn bộ máy TTS khác trước khi xóa VietTiny");
+            PiperRuntime current;synchronized(PiperRuntime.class){current=shared;}
+            if(current!=null&&VietTinyModels.ID.equals(current.loaded))current.release("xóa VietTiny");
+            MpvRuntimePack.delete(VietTinyModels.directory(c));return null;
+        });
+        try{task.get();}catch(InterruptedException e){task.cancel(true);throw e;}
+        catch(ExecutionException e){Throwable cause=e.getCause();if(cause instanceof Exception)throw (Exception)cause;throw new IOException("Lỗi xóa VietTiny",cause);}
     }
     public byte[] synthesize(String text)throws Exception{
         
@@ -220,7 +299,7 @@ public final class PiperRuntime {
             File data=stageEspeak(context);
             try(InputStream in=context.getContentResolver().openInputStream(uri)){
                 if(in==null)throw new IOException("Không đọc được gói từ điển");
-                release("đổi từ điển");PiperLexicons.install(in,data);
+                if(!VietTinyModels.ID.equals(loaded))release("đổi từ điển");PiperLexicons.install(in,data);
             }
             return null;
         });
@@ -236,10 +315,10 @@ public final class PiperRuntime {
     private static void le32(OutputStream out,int x)throws IOException{for(int i=0;i<4;i++)out.write(x>>>(i*8));}
     private static void le16(OutputStream out,int x)throws IOException{out.write(x);out.write(x>>>8);}
     private void release(String reason){
-        OfflineTts old=engine;engine=null;loaded="";phonemeVoice="";
-        if(old!=null){old.release();BridgeLog.add("Piper · giải phóng model · "+reason);}
+        OfflineTts old=engine;VietTinyText frontend=vietTinyText;String label=VietTinyModels.ID.equals(loaded)?"VietTiny · giải phóng model · ":"Piper · giải phóng model · ";engine=null;vietTinyText=null;loaded="";phonemeVoice="";
+        try{if(old!=null){old.release();BridgeLog.add(label+reason);}}finally{if(frontend!=null)frontend.close();}
     }
-    public void unload(){WORK.execute(()->{if(!PiperModels.ENGINE.equals(TtsChoices.prefs(context).getString("ttsEngine","")))release("đổi bộ máy TTS");});}
+    public void unload(){WORK.execute(()->{if(engine!=null&&!loaded.equals(requestedModel()))release("đổi bộ máy TTS");});}
     // Process-owned session survives normal service shutdown.
     private static File stageEspeak(Context c)throws IOException{
         if(PiperNativePack.available(c))return PiperNativePack.data(c);

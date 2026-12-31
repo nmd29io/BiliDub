@@ -5,6 +5,7 @@
 -keep class io.nmd29.wvttsbridge.PiperPhones { *; }
 -keep class io.nmd29.wvttsbridge.SherpaLoader { *; }
 -keep class io.nmd29.wvttsbridge.runtime.TranslationRuntime { *; }
+-keep class io.nmd29.wvttsbridge.runtime.VietTinyText { *; }
 -keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
 -keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
 -dontwarn org.jetbrains.annotations.**

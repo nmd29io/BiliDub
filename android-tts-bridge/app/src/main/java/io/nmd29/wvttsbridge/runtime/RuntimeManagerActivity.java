@@ -93,6 +93,7 @@ public final class RuntimeManagerActivity extends Activity {
                 LinearLayout card=SettingsUi.card(pageBody);cards.put(module,new Card(card,module));
             }
             SettingsUi.symbolRow(SettingsUi.card(pageBody),"ONNX Runtime chung",SharedOrtPack.installed(this)?(io.nmd29.wvttsbridge.SherpaLoader.isLoaded()?"Đang dùng · TTS / ASR / VAD / Dịch":TranslationRuntime.ready(this)?"Đã cài · TTS / ASR / VAD / Dịch":"Đã cài · Chưa sẵn sàng"):SharedOrtPack.supported(this)?"Nhập ZIP runtime riêng":"Chưa có gói runtime được xác minh","runtime",this::sharedOptions);
+            SettingsUi.symbolRow(SettingsUi.card(pageBody),"QuickJS VietTiny",VietTinyRuntimePack.ready(this)?"Đã cài · G2P chính thức":VietTinyRuntimePack.supported(this)?"Nhập ZIP QuickJS riêng":"Chưa có runtime được xác minh","runtime",this::quickJsOptions);
             return;
         }
         if(page==ModelManager.Page.TRANSLATION){
@@ -148,14 +149,59 @@ public final class RuntimeManagerActivity extends Activity {
     private void sharedOptions(){
         if(!SharedOrtPack.installed(this)){importShared();return;}
         UiDialogs.menu(this).setTitle("ONNX Runtime chung").setItems(new String[]{"Kiểm tra SHA-256","Xóa runtime chung"},(d,i)->{
-            if(i==0)translationWork("Kiểm tra runtime",j->SharedOrtPack.verify(this));
-            else UiDialogs.alert(this).setTitle("Xóa runtime chung?").setMessage("Giữ nguyên model và dữ liệu. TTS, ASR, VAD và dịch offline cần runtime này. Khởi động lại app sau khi xóa.").setPositiveButton("Xóa",(x,y)->translationWork("Xóa runtime",j->{if(Settings.load(getFilesDir()).isOffline())throw new IOException("Chọn bộ dịch online trước khi xóa runtime");SharedOrtPack.remove(this);})).setNegativeButton("Hủy",null).show();
+            if(i==0)modelWork("Kiểm tra runtime",j->SharedOrtPack.verify(this));
+            else UiDialogs.alert(this).setTitle("Xóa runtime chung?").setMessage("Giữ nguyên model và dữ liệu. TTS, ASR, VAD và dịch offline cần runtime này. Khởi động lại app sau khi xóa.").setPositiveButton("Xóa",(x,y)->modelWork("Xóa runtime",j->{if(Settings.load(getFilesDir()).isOffline())throw new IOException("Chọn bộ dịch online trước khi xóa runtime");SharedOrtPack.remove(this);})).setNegativeButton("Hủy",null).show();
         }).show();
+    }
+    private void importQuickJs(){
+        if(!VietTinyRuntimePack.supported(this)){Toast.makeText(this,"APK chưa có manifest QuickJS VietTiny",Toast.LENGTH_LONG).show();return;}
+        if(!safeMutation())return;
+        UiDialogs.alert(this).setTitle("Nhập runtime QuickJS").setMessage("Chọn BiliDub-viettiny-quickjs-arm64.zip từ cùng bản build. Không cần cài lại ONNX Runtime chung.")
+            .setPositiveButton("Chọn ZIP",(d,i)->{try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE),94);}catch(ActivityNotFoundException|SecurityException e){Toast.makeText(this,"Không mở được trình chọn tệp",Toast.LENGTH_SHORT).show();}})
+            .setNegativeButton("Hủy",null).show();
+    }
+    private void quickJsOptions(){
+        if(!VietTinyRuntimePack.directory(this).exists()){importQuickJs();return;}
+        UiDialogs.menu(this).setTitle("QuickJS VietTiny").setItems(new String[]{"Kiểm tra SHA-256","Xóa runtime QuickJS"},(d,i)->{
+            if(i==0)modelWork("Kiểm tra QuickJS",j->VietTinyRuntimePack.verify(this));
+            else UiDialogs.alert(this).setTitle("Xóa runtime QuickJS?").setMessage("Chọn bộ máy TTS khác, khởi động lại app nếu đã nạp QuickJS. Giữ nguyên model, runtime chung và dữ liệu.")
+                .setPositiveButton("Xóa",(x,y)->modelWork("Xóa QuickJS",j->VietTinyRuntimePack.remove(this))).setNegativeButton("Hủy",null).show();
+        }).setNegativeButton("Đóng",null).show();
+    }
+    private void vietTinyOptions(ModelEntry model){
+        if(task!=null)return;
+        if(!model.installed){
+            if(VietTinyModels.directory(this).exists()){
+                UiDialogs.alert(this).setTitle("Gói VietTiny chưa hoàn chỉnh").setMessage("Chọn bộ máy TTS khác nếu đang dùng VietTiny. Xóa riêng gói lỗi rồi tải lại.")
+                    .setPositiveButton("Xóa gói lỗi",(x,y)->modelWork("Xóa VietTiny",j->VietTinyModels.remove(this))).setNegativeButton("Hủy",null).show();return;
+            }
+            UiDialogs.alert(this).setTitle("Tải "+model.title+"?").setMessage("Khoảng 7,8 MB gồm model, từ điển và letters.onnx của VietTiny. 24 giọng, offline, Apache 2.0. Cần QuickJS và ONNX Runtime chung; không cần eSpeak.")
+                .setPositiveButton("Tải",(d,i)->modelWork("Tải VietTiny",j->VietTinyModels.download(this,j,(n,t)->runOnUiThread(()->{
+                    if(task==j&&!isDestroyed()&&!j.canceled){progress.setIndeterminate(false);progress.setProgress((int)Math.min(100,100*n/Math.max(1,t)));}
+                })))).setNegativeButton("Hủy",null).show();return;
+        }
+        List<String> options=new ArrayList<>();
+        if(VietTinyModels.ready(this))options.add("Dùng model / Chọn giọng");
+        else{
+            if(!io.nmd29.wvttsbridge.subtitle_asr.AsrRuntime.installed(this))options.add("Cài runtime chung");
+            if(!VietTinyRuntimePack.ready(this))options.add("Cài runtime QuickJS");
+        }
+        options.add("Kiểm tra SHA-256");options.add("Xóa model");
+        UiDialogs.menu(this).setTitle(model.title).setItems(options.toArray(new String[0]),(d,i)->{
+            switch(options.get(i)){
+                case "Dùng model / Chọn giọng":TtsChoices.vietTinyVoices(this,this::renderPage,null);break;
+                case "Cài runtime chung":tabs.selectTab(tabs.getTabAt(ModelManager.Page.RUNTIME.ordinal()));break;
+                case "Cài runtime QuickJS":quickJsOptions();break;
+                case "Kiểm tra SHA-256":modelWork("Kiểm tra VietTiny",j->VietTinyModels.verify(this));break;
+                default:UiDialogs.alert(this).setTitle("Xóa VietTiny?").setMessage("Chọn bộ máy TTS khác trước khi xóa. Giữ các model TTS khác, dữ liệu và cache.")
+                    .setPositiveButton("Xóa",(x,y)->modelWork("Xóa VietTiny",j->VietTinyModels.remove(this))).setNegativeButton("Hủy",null).show();
+            }
+        }).setNegativeButton("Đóng",null).show();
     }
     private void translationOptions(ModelEntry model){
         if(task!=null)return;
         if(!model.installed){
-            UiDialogs.alert(this).setTitle("Tải "+model.title+"?").setMessage("Khoảng 40 MB, tải riêng từ Hugging Face. Trung → Việt · CC BY-SA 4.0. Kiểm tra SHA-256 trước khi cài.").setPositiveButton("Tải",(d,i)->translationWork("Tải Hachimi2",j->TranslationModels.download(this,model.id,j,(n,t)->runOnUiThread(()->{
+            UiDialogs.alert(this).setTitle("Tải "+model.title+"?").setMessage("Khoảng 40 MB, tải riêng từ Hugging Face. Trung → Việt · CC BY-SA 4.0. Kiểm tra SHA-256 trước khi cài.").setPositiveButton("Tải",(d,i)->modelWork("Tải Hachimi2",j->TranslationModels.download(this,model.id,j,(n,t)->runOnUiThread(()->{
                 if(task==j&&!isDestroyed()){progress.setIndeterminate(false);progress.setProgress((int)Math.min(100,100*n/Math.max(1,t)));}
             })))).setNegativeButton("Hủy",null).show();return;
         }
@@ -170,12 +216,12 @@ public final class RuntimeManagerActivity extends Activity {
                 EditText input=UiStyle.input(this);input.setText("你好，谢谢你。");
                 UiDialogs.alert(this).setTitle("Thử Hachimi2").setView(input).setPositiveButton("Dịch",(x,y)->{
                     String text=input.getText().toString().trim();
-                    translationWork("Thử dịch",j->{String out=TranslationModels.translate(this,model.id,text,()->!j.canceled);runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())UiDialogs.alert(this).setTitle("Kết quả · "+model.title).setMessage(out).setPositiveButton("Đóng",null).show();});});
+                    modelWork("Thử dịch",j->{String out=TranslationModels.translate(this,model.id,text,()->!j.canceled);runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())UiDialogs.alert(this).setTitle("Kết quả · "+model.title).setMessage(out).setPositiveButton("Đóng",null).show();});});
                 }).setNegativeButton("Hủy",null).show();
-            }else UiDialogs.alert(this).setTitle("Xóa model?").setMessage("Giữ nguyên cache bản dịch. Chọn bộ dịch online khác trước khi xóa model đang chọn.").setPositiveButton("Xóa",(x,y)->translationWork("Xóa Hachimi2",j->TranslationModels.remove(this,model.id))).setNegativeButton("Hủy",null).show();
+            }else UiDialogs.alert(this).setTitle("Xóa model?").setMessage("Giữ nguyên cache bản dịch. Chọn bộ dịch online khác trước khi xóa model đang chọn.").setPositiveButton("Xóa",(x,y)->modelWork("Xóa Hachimi2",j->TranslationModels.remove(this,model.id))).setNegativeButton("Hủy",null).show();
         }).show();
     }
-    private void translationWork(String title,Work work){
+    private void modelWork(String title,Work work){
         if(!safeMutation()||!RuntimeAccess.beginMutation(sessions.currentMedia()!=null))return;
         PiperCatalog.Job j=new PiperCatalog.Job();task=j;status.setVisibility(View.VISIBLE);status.setText(title+"…");refresh();progress.setIndeterminate(true);
         new Thread(()->{
@@ -183,13 +229,13 @@ public final class RuntimeManagerActivity extends Activity {
             try{j.check();work.run(j);result="Hoàn tất";}catch(Exception|LinkageError e){result=j.canceled?"Đã hủy":"Lỗi: "+String.valueOf(e.getMessage()).replaceAll("https?://\\S+","[URL]");}
             finally{RuntimeAccess.endMutation();}
             final String note=result;runOnUiThread(()->{if(isDestroyed()||isFinishing()||task!=j)return;task=null;status.setText(title+" · "+note);renderPage();refresh();});
-        },"translation-model").start();
+        },"model-operation").start();
     }
     private void renderEntries(List<ModelEntry> entries){
         if(listBody==null)return;listBody.removeAllViews();
         int count=0;for(ModelEntry item:entries)if(item.matches(search,installedOnly)){
             count++;boolean tts=page==ModelManager.Page.TTS;
-            ModelCard.add(listBody,item,tts?"tts":"asr",()->{if(task!=null||modelBusy())return;if(tts)piperOptions.open(item.id);else asrOptions.open(item.id);});
+            ModelCard.add(listBody,item,tts?"tts":"asr",()->{if(task!=null||modelBusy())return;if(tts){if(VietTinyModels.ID.equals(item.id))vietTinyOptions(item);else piperOptions.open(item.id);}else asrOptions.open(item.id);});
         }
         if(count==0)label(listBody,"Không có model phù hợp.",14);
     }
@@ -264,7 +310,8 @@ public final class RuntimeManagerActivity extends Activity {
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
         if(piperOptions!=null&&piperOptions.result(code,result,data))return;
-        if(code==93){if(result==RESULT_OK&&data!=null&&data.getData()!=null)translationWork("Nhập runtime chung",j->{try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException("Không đọc được ZIP");SharedOrtPack.install(this,in,j);}});return;}
+        if(code==93){if(result==RESULT_OK&&data!=null&&data.getData()!=null)modelWork("Nhập runtime chung",j->{try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException("Không đọc được ZIP");SharedOrtPack.install(this,in,j);}});return;}
+        if(code==94){if(result==RESULT_OK&&data!=null&&data.getData()!=null)modelWork("Nhập QuickJS",j->{try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException("Không đọc được ZIP");VietTinyRuntimePack.install(this,in,j);}});return;}
         int index=code-20;
         if(index<0||index>=RuntimeModule.values().length||result!=RESULT_OK||data==null||data.getData()==null||!safeMutation())return;
         Card c=cards.get(RuntimeModule.values()[index]);Uri uri=data.getData();

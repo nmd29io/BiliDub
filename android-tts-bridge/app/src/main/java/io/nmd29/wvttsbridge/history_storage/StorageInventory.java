@@ -81,8 +81,8 @@ public final class StorageInventory {
         public long get(String name){return amounts.getOrDefault(name,0L);}
         public long sum(String... keys){long n=0;for(String key:keys)n+=get(key);return n;}
         public void put(String name,long size){amounts.put(name,Math.max(0,size));}
-        public long models(){return sum("asrModels","piperModels","translationModels");}
-        public long runtime(){return sum("mpv","piper","sherpa","espeak","sharedOrt");}
+        public long models(){return sum("asrModels","piperModels","translationModels","ttsModels");}
+        public long runtime(){return sum("mpv","piper","sherpa","espeak","sharedOrt","viettinyQuickJs");}
     }
     public static Snapshot snapshot(Context c){
         File files=c.getFilesDir(),cache=c.getCacheDir(),root=c.getDataDir();
@@ -90,8 +90,8 @@ public final class StorageInventory {
         long total=bytes(root);s.cache=bytes(cache)+bytes(c.getCodeCacheDir());s.data=Math.max(0,total-s.cache);
         s.put("mpv",bytes(MpvRuntime.directory(c)));s.put("piper",bytes(PiperNativePack.directory(c)));
         s.put("sherpa",bytes(new File(files,"asr-runtime-2.0.4")));s.put("espeak",bytes(new File(files,"piper-espeak-0295dce")));
-        s.put("sharedOrt",bytes(SharedOrtPack.directory(c)));s.put("translationModels",bytes(TranslationModels.directory(c)));
-        s.put("asrModels",bytes(new File(files,"asr-models")));s.put("piperModels",bytes(new File(files,"piper-models")));
+        s.put("sharedOrt",bytes(SharedOrtPack.directory(c)));s.put("viettinyQuickJs",bytes(io.nmd29.wvttsbridge.runtime.VietTinyRuntimePack.directory(c)));s.put("translationModels",bytes(TranslationModels.directory(c)));
+        s.put("asrModels",bytes(new File(files,"asr-models")));s.put("piperModels",bytes(new File(files,"piper-models")));s.put("ttsModels",bytes(new File(files,"tts-models")));
         Map<String,String> seen=new HashMap<>();
         for(PiperModels.Model model:PiperModels.list(c))try{
             File sha=new File(model.model.getParentFile(),"sha256.txt");

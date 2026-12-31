@@ -60,6 +60,9 @@ if len(sys.argv)>1:
         names=z.namelist()
         native=[n for n in names if n.startswith('lib/') or n.endswith(('.so','.onnx','.tflite'))]
         assert native==['lib/arm64-v8a/libbilidub_g2p.so'],native
+        assert 'assets/viettiny-quickjs-sha256.txt' in names
+        assert re.fullmatch(r'[0-9a-f]{64}',z.read('assets/viettiny-quickjs-sha256.txt').decode().strip())
+        assert 'assets/viettiny/lexicon.txt.gz' not in names
         helper=z.read(native[0])
         assert helper[:4]==b'\x7fELF' and len(helper)<2*1024*1024 and b'Java_io_nmd29_wvttsbridge_PiperPhones_ipa' in helper
         assert b'onnxruntime' not in helper and b'GNU GENERAL PUBLIC LICENSE' in z.read('assets/espeak-ng-COPYING.txt')
@@ -508,7 +511,7 @@ for name in ('Tài khoản và nền tảng','Trình phát','Dịch thuật','Gi
 assert len(re.findall(r'\bgroup\("',general))==8
 assert 'category("Nhận dạng âm thanh (ASR)"' in general
 assert 'row("Buffer thích ứng"' not in general and 'row("Model Piper"' not in general
-assert 'PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE' in general
+assert 'PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))||VietTinyModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE' in general
 assert 'if(page==SETTINGS&&settings.back())return true;' in (java/'BrowsePanel.java').read_text()
 assert 'menu.setVisibility(View.GONE)' in general and 'menu.setVisibility(View.VISIBLE)' in general
 assert 'asrSummary.setText(AsrConfig.read(a).summary(a))' in general
@@ -1058,3 +1061,21 @@ for source in (root/'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge')
     if source.name=='UiStyle.java':continue
     assert not re.search(r'new\s+(?:[\w.]+\.)?(?:EditText|AppCompatEditText|TextInputEditText|TextInputLayout)\s*\(',source.read_text()),source
 print('PASS global native input factory, floating-label/placeholder ownership and live palette states')
+
+# VietTiny is a separately downloaded, pinned optional model with a shared serial Sherpa session.
+viet=(root/'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/runtime/VietTinyModels.java').read_text()
+viet_text=(root/'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/runtime/VietTinyText.java').read_text()
+assert 'builtin:viettiny' in viet and 'VOICE_COUNT=24, SAMPLE_RATE=24000' in viet
+assert 'tts-models/"+ID' in viet and 'AsrRuntime.installed(c)' in viet
+assert 'StandardCopyOption.ATOMIC_MOVE' in viet and 'PiperModels.sha(out)' in viet
+assert 'job.check()' in viet and 'VietTinyText.validatePackage(lex,tokens)' in viet
+assert 'letters.onnx' in viet and 'VietTinyRuntimePack.ready(c)' in viet
+assert 'ViSpeech' not in viet_text and 'nativeOpen' in viet_text and 'nativeRead' in viet_text
+assert 'frontend.close()' in piper and 'VietTinyRuntimePack.prepare(context)' in piper
+assert 'cfg.setPhonemeCodepoints(new int[][]{sentence.phones})' in piper
+assert 'sid+(sentence.english?VietTinyModels.VOICE_COUNT:0)' in piper
+assert 'runVietTiny(voice,text,explicitPreview)' in piper and 'ensureVietTiny(!explicitPreview)' in piper
+assert 'guard.exists()' in piper and 'guard.delete()' in piper
+assert 'VietTinyModels.ID.equals(current.loaded)' in piper
+assert 'VietTinyText.VERSION' in viet and 'alphabet::contains' in viet_text
+print('PASS VietTiny optional model, pinned integrity, isolated cache, shared Sherpa worker and guarded multilingual inference')

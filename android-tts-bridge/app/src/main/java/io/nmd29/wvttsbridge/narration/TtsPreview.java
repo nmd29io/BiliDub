@@ -3,6 +3,7 @@ package io.nmd29.wvttsbridge.narration;
 import io.nmd29.wvttsbridge.history_storage.DiskCache;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
 import io.nmd29.wvttsbridge.runtime.PiperRuntime;
+import io.nmd29.wvttsbridge.runtime.VietTinyModels;
 import android.content.Context;
 import android.os.*;
 import android.speech.tts.TextToSpeech;
@@ -33,12 +34,12 @@ public final class TtsPreview implements AutoCloseable {
         if(text==null||text.trim().isEmpty()||text.length()>500){message.accept("Nhập văn bản thử TTS (tối đa 500 ký tự)",true);return;}
         cancel();int ticket=generation;String pkg=TtsChoices.prefs(app).getString("ttsEngine",""),voice=TtsChoices.prefs(app).getString("ttsVoice","");
         int speaker=TtsChoices.prefs(app).getInt("piperSpeaker",0);
-        boolean piper=PiperModels.ENGINE.equals(pkg);String label=piper?"Piper":"Android TTS";
+        boolean piper=PiperModels.ENGINE.equals(pkg),vietTiny=VietTinyModels.ENGINE.equals(pkg);String label=vietTiny?"VietTiny":piper?"Piper":"Android TTS";
         state(State.SYNTHESIZING);message.accept("Đang thử "+label+"…",false);
         job=worker.submit(()->{
             long began=SystemClock.elapsedRealtime();
             try{
-                byte[] wav=piper?previewPiper(voice,speaker,text):previewAndroid(pkg,voice,text);
+                byte[] wav=vietTiny?previewVietTiny(voice,text):piper?previewPiper(voice,speaker,text):previewAndroid(pkg,voice,text);
                 long elapsed=SystemClock.elapsedRealtime()-began;
                 ui.post(()->{if(closed||ticket!=generation)return;try{
                     output=new AudioOutput(app);output.setVolume(TtsChoices.prefs(app).getInt("voiceVolume",100)/100f);
@@ -57,6 +58,13 @@ public final class TtsPreview implements AutoCloseable {
             if(output.hasCue(-1)){watch(ticket,label,message);return;}
             boolean failed=state==State.SYNTHESIZING;cancel();if(failed)message.accept("Lỗi phát thử "+label,true);
         },180);
+    }
+    private byte[] previewVietTiny(String voice,String text)throws Exception{
+        if(!VietTinyModels.ready(app))throw new IOException("Cài model VietTiny, QuickJS và runtime chung");
+        String selected=VietTinyModels.voice(voice),key=VietTinyModels.key(selected,text);
+        DiskCache disk=DiskCache.get(app);byte[] hit=new File(VietTinyModels.directory(app),".native-load").exists()?null:disk.audio(key);if(hit!=null)return hit;
+        byte[] wav=PiperRuntime.get(app).synthesizeVietTiny(selected,text,true);
+        if(!Thread.currentThread().isInterrupted())disk.audio(key,wav);return wav;
     }
     private byte[] previewPiper(String voice,int speaker,String text)throws Exception{
         PiperModels.Model model=PiperModels.selected(app);if(!model.id.equals(voice))throw new IOException("Giọng Piper đã thay đổi");

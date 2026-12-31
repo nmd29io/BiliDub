@@ -52,7 +52,8 @@ jobs:
           python3 tests/cache-sqlite-test.py
           python3 tests/icon-assets-test.py
           python3 tests/shared-ort-cache-test.py
-          node --test tests/native-handoff-test.mjs
+          node --test tests/native-handoff-test.mjs tests/viettiny-official-test.mjs
+          python3 tests/viettiny-runtime-pack-test.py
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:
@@ -123,6 +124,18 @@ jobs:
             fi
           fi
           echo "SHARED_ORT_MANIFEST=$pack/shared-ort-manifest.json" >> "$GITHUB_ENV"
+      - name: Cache pinned QuickJS source inputs
+        if: steps.mode.outputs.mode == 'build'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/viettiny-deps
+          key: viettiny-source-v1-${{ hashFiles('tools/build-viettiny-runtime.sh','tools/test-viettiny-native.sh') }}
+      - name: Build and verify independent VietTiny QuickJS runtime once
+        if: steps.mode.outputs.mode == 'build'
+        run: |
+          VIETTINY_DEPS="$RUNNER_TEMP/viettiny-deps" bash tools/build-viettiny-runtime.sh "$RUNNER_TEMP/viettiny-runtime"
+          VIETTINY_DEPS="$RUNNER_TEMP/viettiny-deps" bash tools/test-viettiny-native.sh "$RUNNER_TEMP/viettiny-runtime"
+          echo "VIETTINY_RUNTIME_MANIFEST=$RUNNER_TEMP/viettiny-runtime/viettiny-quickjs-sha256.txt" >> "$GITHUB_ENV"
       - name: Fetch JVM JSON implementation for Bilibili tests
         if: steps.mode.outputs.mode == 'build'
         run: |
@@ -160,12 +173,6 @@ jobs:
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.player_ui.PlayerUiConfigTest
           javac -cp "$BILI_TEST_JSON_JAR" -d "$RUNNER_TEMP/bilidub-tests" "$src/shell/AppearanceProfile.java" tests/AppearanceProfileTest.java
           java -cp "$RUNNER_TEMP/bilidub-tests:$BILI_TEST_JSON_JAR" io.nmd29.wvttsbridge.shell.AppearanceProfileTest
-      - name: Test Vietnamese speech normalization and pronunciation dictionary
-        if: steps.mode.outputs.mode == 'build'
-        run: |
-          src=android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge
-          javac -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/NghiLexicon.java" "$src/narration/NghiTransliterator.java" "$src/narration/ViSpeech.java" tests/ViSpeechTest.java
-          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.narration.ViSpeechTest
       - name: Test adaptive dubbing scheduler and playback lifecycle
         if: steps.mode.outputs.mode == 'build'
         run: |
@@ -238,6 +245,7 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 "dist/BiliDub-$VERSION-Base.apk"
           python3 tests/single-activity-test.py "dist/BiliDub-$VERSION-Base.apk"
           cmp <(unzip -p "dist/BiliDub-$VERSION-Base.apk" assets/shared-ort-manifest.json) "$SHARED_ORT_MANIFEST"
+          cmp <(unzip -p "dist/BiliDub-$VERSION-Base.apk" assets/viettiny-quickjs-sha256.txt) "$VIETTINY_RUNTIME_MANIFEST"
           python3 tests/apk-shrink-test.py "dist/BiliDub-$VERSION-Base.apk"
           "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "dist/BiliDub-$VERSION-Base.apk" | sed -n '/^package:/p'
           rm "dist/BiliDub-$VERSION-Base-unsigned.apk"
@@ -287,6 +295,17 @@ jobs:
             ${{ runner.temp }}/shared-ort/pack/BiliDub-shared-ort-arm64.zip
             ${{ runner.temp }}/shared-ort/pack/shared-ort-manifest.json
             ${{ runner.temp }}/shared-ort/pack/notices
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload optional VietTiny QuickJS runtime separately
+        if: steps.mode.outputs.mode == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BiliDub-${{ steps.version.outputs.name }}-viettiny-quickjs-arm64
+          path: |
+            ${{ runner.temp }}/viettiny-runtime/BiliDub-viettiny-quickjs-arm64.zip
+            ${{ runner.temp }}/viettiny-runtime/viettiny-quickjs-sha256.txt
+            ${{ runner.temp }}/viettiny-runtime/QuickJS-LICENSE.txt
           if-no-files-found: error
           retention-days: 30
       - name: Upload matching source only

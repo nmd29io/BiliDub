@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.42 · Build 182 (review)
+- Optional VietTiny-TTS 0.6.1 INT8 model (24 Vietnamese/English voices) in the existing model hub; separate verified downloads and shared Sherpa worker, preview and narration. Run the unmodified official G2P module using separately imported QuickJS-ng 0.19.0 and letters.onnx on the existing ONNX Runtime. No replacement of the installed shared runtime, APK weights, storage migration or signing changes.
+- Host checks: actual QuickJS/letters JNI and Sherpa waveform synthesis; Android build and device inference pending. See [integration evidence](docs/releases/viettiny-integration.md).
+
 ## 0.13.41 · Build 181 (review)
 - Fix the Build 180 Material error attribute and consolidate branch CI into mutually exclusive verification or one signed release assembly, with independent APK/source/runtime artifacts and exact-hash native cache reuse.
 - Keep MPV as the only playback clock; replace the residual Media3 Session dependency with Android platform MediaSession. Conservative R8/JNI gates and byte-identical icon deduplication; retire unused CED labels.

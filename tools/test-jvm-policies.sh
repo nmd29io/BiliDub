@@ -52,3 +52,6 @@ java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.AsrCover
 python3 tests/history-restore-test.py
 javac -d "$RUNNER_TEMP/bilidub-tests" "$src/subtitle_asr/VadWindow.java" "$src/subtitle_asr/AsrWindow.java" tests/VadWindowTest.java
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.VadWindowTest
+javac -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/NghiLexicon.java" "$src/narration/NghiTransliterator.java" "$src/narration/ViSpeech.java" "$src/runtime/VietTinyText.java" tests/ViSpeechTest.java tests/VietTinyTextTest.java
+java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.narration.ViSpeechTest
+java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.VietTinyTextTest
