@@ -155,6 +155,13 @@ jobs:
             SPEECH_RUNTIME_DEPS="$RUNNER_TEMP/speech-runtime-deps" bash tools/build-speech-runtimes.sh "$pack"
           fi
           echo "SPEECH_RUNTIME_DIR=$pack" >> "$GITHUB_ENV"
+          # Decode the real official voice archive, even on a native runtime cache hit.
+          voices="$RUNNER_TEMP/speech-runtime-deps/donglao/src/donglaotts/voices/voices.npz"
+          if [[ ! -f "$voices" ]]; then
+            voices="$RUNNER_TEMP/donglao-voices-test.npz"
+            curl --fail --location --retry 2 --connect-timeout 15 --max-time 180 https://raw.githubusercontent.com/DongLaoAI/donglao-tts/fb4094bdf7621174ca3f630803187eb8ca365fdc/src/donglaotts/voices/voices.npz -o "$voices"
+          fi
+          java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.DongLaoVoiceDataTest "$voices" "$pack/donglao/bich-tinh.f32"
       - name: Fetch JVM JSON implementation for Bilibili tests
         if: steps.mode.outputs.mode == 'build'
         run: |

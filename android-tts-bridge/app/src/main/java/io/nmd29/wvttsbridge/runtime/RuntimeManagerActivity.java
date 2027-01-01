@@ -76,6 +76,7 @@ public final class RuntimeManagerActivity extends Activity {
         piperOptions=new PiperModelOptions(this,this::renderPage,this::modelNote,state);
         asrOptions=new AsrModelOptions(this,n->{modelNote(n);renderPage();});
         renderPage();refresh();UiStyle.retainPalette(getWindow().getDecorView());
+        if(state==null&&getIntent().getBooleanExtra("donglaoVoicePack",false)&&page==ModelManager.Page.TTS)dongLaoVoiceOptions();
     }
     @Override protected void onSaveInstanceState(Bundle state){
         super.onSaveInstanceState(state);state.putString("page",page.name());state.putString("search",search);state.putBoolean("installedOnly",installedOnly);if(piperOptions!=null)piperOptions.save(state);
@@ -116,6 +117,7 @@ public final class RuntimeManagerActivity extends Activity {
             SettingsUi.symbolRow(SettingsUi.card(pageBody),"Bộ máy TTS",TtsChoices.engineLabel(this)+" · "+TtsChoices.voiceLabel(this),"tts",()->TtsChoices.engines(this,this::renderPage,()->{},()->tabs.selectTab(tabs.getTabAt(ModelManager.Page.RUNTIME.ordinal()))));
             LinearLayout sources=SettingsUi.card(pageBody);
             SettingsUi.symbolRow(sources,"Hugging Face","Kho model · Dán link","tts",()->whenIdle(this::hfSource));
+            SettingsUi.symbolRow(sources,"Giọng DongLaoTTS",DongLaoVoicePack.installed(this)?"655 giọng · Đã tải":"655 giọng · Tải 8,5 MB","tts",()->whenIdle(this::dongLaoVoiceOptions));
             SettingsUi.symbolRow(sources,"PiperHub","Kho giọng","tts",()->whenIdle(()->piperOptions.catalog(PiperCatalog.HUB)));
             SettingsUi.symbolRow(sources,"NghiTTS","Kho giọng","tts",()->whenIdle(()->piperOptions.catalog(PiperCatalog.NGHI)));
             SettingsUi.symbolRow(sources,"Nhập model","ONNX + JSON","runtime",()->whenIdle(piperOptions::showImport));
@@ -279,12 +281,32 @@ public final class RuntimeManagerActivity extends Activity {
             else UiDialogs.alert(this).setTitle("Xóa runtime?").setMessage("Giữ nguyên dữ liệu model. Chọn engine khác và khởi động lại app nếu runtime đang dùng.").setPositiveButton("Xóa",(x,y)->modelWork("Xóa runtime",j->pack.remove(this))).setNegativeButton("Hủy",null).show();
         }).show();
     }
+    private void dongLaoVoiceOptions(){
+        List<String> actions=new ArrayList<>();
+        if(DongLaoRuntime.ready(this))actions.add("Chọn giọng đọc");
+        if(DongLaoVoicePack.installed(this)){actions.add("Kiểm tra toàn vẹn");actions.add("Tải lại gói giọng");actions.add("Xóa gói giọng");}
+        else actions.add("Tải 655 giọng");
+        UiDialogs.menu(this).setTitle("Giọng DongLaoTTS").setItems(actions.toArray(new String[0]),(d,i)->{
+            switch(actions.get(i)){
+                case "Chọn giọng đọc":TtsChoices.dongLaoVoices(this,this::renderPage,null);break;
+                case "Kiểm tra toàn vẹn":modelWork("Kiểm tra gói giọng",j->{j.check();DongLaoVoicePack.verify(this);j.check();});break;
+                case "Xóa gói giọng":UiDialogs.alert(this).setTitle("Xóa gói 655 giọng?").setMessage("Giữ nguyên model Q8_0, runtime và giọng Bích Tịnh. Chọn Bích Tịnh hoặc bộ máy khác trước khi xóa.").setPositiveButton("Xóa",(x,y)->modelWork("Xóa gói giọng",j->DongLaoVoicePack.remove(this))).setNegativeButton("Hủy",null).show();break;
+                default:UiDialogs.alert(this).setTitle("Tải gói giọng DongLaoTTS?").setMessage("655 giọng chính thức Việt / Anh · 8,5 MB. Tải một lần từ repo gốc; không tải lại model hay runtime.")
+                    .setPositiveButton("Tải",(x,y)->modelWork("Tải gói giọng",j->DongLaoVoicePack.download(this,j,(n,t)->runOnUiThread(()->{
+                        if(task!=j||isDestroyed()||isFinishing())return;
+                        progress.setIndeterminate(false);progress.setProgress((int)(100*n/Math.max(1,t)));
+                        status.setText(String.format(Locale.ROOT,"DongLaoTTS · %.1f / %.1f MiB",n/1048576d,t/1048576d));
+                    })))).setNegativeButton("Hủy",null).show();break;
+            }
+        }).setNegativeButton("Đóng",null).show();
+    }
     private void hfOptions(HuggingFacePolicy.Spec spec){
         ModelEntry entry=HuggingFaceModels.entry(this,spec);File dir=HuggingFaceModels.directory(this,spec);
         if(!dir.exists()){hfLookup(j->Collections.singletonList(HuggingFaceModels.resolve(j,spec)),packs->hfConfirm(packs.get(0)));return;}
         List<String> actions=new ArrayList<>();
         if(entry.installed)actions.add("Kiểm tra toàn vẹn");
         if(HuggingFaceModels.ready(this,spec.id))actions.add("Chọn model");
+        if(!spec.asr())actions.add("Giọng DongLaoTTS");
         actions.add("Runtime");actions.add("Thông tin và runtime cần có");actions.add("Xóa model");
         UiDialogs.menu(this).setTitle(spec.title).setItems(actions.toArray(new String[0]),(d,i)->{
             switch(actions.get(i)){
@@ -301,6 +323,7 @@ public final class RuntimeManagerActivity extends Activity {
                         catch(Exception e){Toast.makeText(this,"Đã chọn model, chưa cập nhật được trình phát",Toast.LENGTH_SHORT).show();}
                     }
                     renderPage();break;
+                case "Giọng DongLaoTTS":dongLaoVoiceOptions();break;
                 case "Runtime":speechRuntimeOptions(SpeechRuntimePack.forModel(spec));break;
                 case "Thông tin và runtime cần có":hfRuntimeInfo(spec);break;
                 case "Xóa model":UiDialogs.alert(this).setTitle("Xóa "+spec.title+"?").setMessage("Chỉ xóa gói model này. Không xóa Sherpa, MPV, runtime, từ điển hoặc dữ liệu khác.").setPositiveButton("Xóa",(x,y)->modelWork("Xóa model",j->HuggingFaceModels.remove(this,spec))).setNegativeButton("Hủy",null).show();break;

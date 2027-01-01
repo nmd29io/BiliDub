@@ -11,6 +11,8 @@ import io.nmd29.wvttsbridge.runtime.ModelManager;
 import io.nmd29.wvttsbridge.runtime.PiperRuntime;
 import io.nmd29.wvttsbridge.runtime.VietTinyModels;
 import io.nmd29.wvttsbridge.runtime.DongLaoRuntime;
+import io.nmd29.wvttsbridge.runtime.DongLaoVoiceData;
+import io.nmd29.wvttsbridge.runtime.DongLaoVoicePack;
 import io.nmd29.wvttsbridge.playback.PlaybackService;
 
 import io.nmd29.wvttsbridge.settings.PreferenceStore;
@@ -36,7 +38,7 @@ public final class TtsChoices {
         try{return c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg,0)).toString();}
         catch(Exception e){return pkg;}
     }
-    public static String voiceLabel(Context c){if(DongLaoRuntime.selected(c))return "Bích Tinh";if(VietTinyModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))return VietTinyModels.voiceLabel(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE));if(PiperModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE);return v.isEmpty()?"Mặc định":v;}
+    public static String voiceLabel(Context c){if(DongLaoRuntime.selected(c))return DongLaoRuntime.voiceLabel(c);if(VietTinyModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))return VietTinyModels.voiceLabel(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE));if(PiperModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE);return v.isEmpty()?"Mặc định":v;}
     private static void engineChoices(Activity a,List<String> keys,List<String> labels){
         keys.add("");labels.add("Mặc định hệ thống");if(PiperRuntime.available(a)){keys.add(PiperModels.ENGINE);labels.add("Sherpa · Piper (runtime)");}
         if(DongLaoRuntime.ready(a)){keys.add(DongLaoRuntime.ENGINE);labels.add("DongLaoTTS · Q8_0 offline");}
@@ -81,7 +83,7 @@ public final class TtsChoices {
         UiDialogs.menu(a).setTitle("Bộ máy TTS").setSingleChoiceItems(labels.toArray(new String[0]),selected,(d,i)->{
             selectEngine(a,keys.get(i));
             changed.run();d.dismiss();
-            if(PiperModels.ENGINE.equals(keys.get(i)))piperAction.run();else if(VietTinyModels.ENGINE.equals(keys.get(i)))vietTinyVoices(a,changed,null);else PiperRuntime.releaseMemory();
+            if(PiperModels.ENGINE.equals(keys.get(i)))piperAction.run();else if(VietTinyModels.ENGINE.equals(keys.get(i)))vietTinyVoices(a,changed,null);else if(DongLaoRuntime.ENGINE.equals(keys.get(i)))dongLaoVoices(a,changed,null);else PiperRuntime.releaseMemory();
         }).setNeutralButton("Runtime và model",(d,i)->runtimeAction.run()).setNegativeButton("Hủy",null).show();
     }
     public static void installPiper(Activity a){
@@ -100,10 +102,43 @@ public final class TtsChoices {
         if(preview!=null)picker.previewAction((d,k)->{d.dismiss();select.accept(k,true);});
         picker.setNegativeButton("Đóng",null).show();
     }
+    public static void dongLaoVoices(Activity a,Runnable changed,Runnable preview){
+        if(!DongLaoRuntime.ready(a)){piperModels(a);return;}
+        final Map<String,DongLaoVoiceData.Voice> catalogue;
+        try{catalogue=DongLaoVoicePack.catalogue(a);}catch(java.io.IOException e){Toast.makeText(a,"Không đọc được danh mục giọng",Toast.LENGTH_SHORT).show();return;}
+        dongLaoVoiceList(a,changed,preview,catalogue,"");
+    }
+    private static void dongLaoVoiceList(Activity a,Runnable changed,Runnable preview,Map<String,DongLaoVoiceData.Voice> catalogue,String group){
+        boolean installed=DongLaoVoicePack.installed(a);
+        List<DongLaoVoiceData.Voice> voices=new ArrayList<>();
+        List<String> labels=new ArrayList<>();
+        int selected=-1;String current=DongLaoRuntime.voice(a);
+        for(DongLaoVoiceData.Voice v:catalogue.values()){
+            if(!installed&&!DongLaoVoiceData.DEFAULT.equals(v.id)||!group.isEmpty()&&!group.equals(v.group()))continue;
+            if(v.id.equals(current)&&DongLaoRuntime.selected(a))selected=voices.size();
+            voices.add(v);labels.add(v.label());
+        }
+        java.util.function.BiConsumer<Integer,Boolean> select=(i,listen)->{
+            if(!DongLaoRuntime.select(a,voices.get(i).id)){Toast.makeText(a,"Giọng chưa sẵn sàng",Toast.LENGTH_SHORT).show();return;}
+            changed.run();if(listen&&preview!=null)preview.run();
+        };
+        UiDialogs.Menu picker=UiDialogs.menu(a).setTitle(installed?"Giọng DongLaoTTS · "+voices.size():"Giọng DongLaoTTS")
+            .searchable(installed).setSingleChoiceItems(labels.toArray(new String[0]),selected,(d,i)->{d.dismiss();select.accept(i,false);});
+        if(preview!=null)picker.previewAction((d,i)->{d.dismiss();select.accept(i,true);});
+        if(installed)picker.setNeutralButton("Lọc giọng",(d,i)->{
+            Map<String,Integer> groups=new LinkedHashMap<>();
+            for(DongLaoVoiceData.Voice v:catalogue.values())groups.put(v.group(),groups.getOrDefault(v.group(),0)+1);
+            List<String> keys=new ArrayList<>(),items=new ArrayList<>();keys.add("");items.add("Tất cả · "+catalogue.size());
+            for(Map.Entry<String,Integer> e:groups.entrySet()){keys.add(e.getKey());items.add(e.getKey()+" · "+e.getValue());}
+            UiDialogs.menu(a).setTitle("Lọc giọng DongLaoTTS").setSingleChoiceItems(items.toArray(new String[0]),keys.indexOf(group),(dialog,k)->{dialog.dismiss();dongLaoVoiceList(a,changed,preview,catalogue,keys.get(k));}).setNegativeButton("Đóng",null).show();
+        });
+        else picker.setNeutralButton("Tải 655 giọng",(d,i)->a.startActivity(ModelManager.intent(a,ModelManager.Page.TTS).putExtra("donglaoVoicePack",true)));
+        picker.setNegativeButton("Đóng",null).show();
+    }
     public static void voices(Activity a,Runnable changed){voices(a,changed,null);}
     public static void voices(Activity a,Runnable changed,Runnable preview){
         String pkg=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE);
-        if(DongLaoRuntime.ENGINE.equals(pkg)){if(preview!=null)preview.run();else UiDialogs.alert(a).setTitle("Giọng DongLaoTTS").setMessage("Bích Tinh · giọng tích hợp chính thức").setPositiveButton("Đóng",null).show();return;}
+        if(DongLaoRuntime.ENGINE.equals(pkg)){dongLaoVoices(a,changed,preview);return;}
         if(VietTinyModels.ENGINE.equals(pkg)){vietTinyVoices(a,changed,preview);return;}
         if(PiperModels.ENGINE.equals(pkg)){
             List<PiperModels.Model> models=PiperModels.list(a);if(models.isEmpty()){piperModels(a);return;}

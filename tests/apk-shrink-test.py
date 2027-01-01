@@ -37,6 +37,10 @@ with zipfile.ZipFile(apk) as z:
     assert not any(n.startswith('Landroidx/media3/') for n in names), 'Media3 still packaged'
     assert not any(n.endswith(('/libbilidub-tinyasr.so','/libbilidub-donglao.so')) for n in z.namelist()), 'Optional speech runtime bundled in base APK'
     assert 'assets/ced-audioset-labels.csv' not in z.namelist()
+    assert 'assets/donglao-voices.tsv' in z.namelist() and 'assets/DONGLAO-VOICE-NOTICES.txt' in z.namelist()
+    assert len(z.read('assets/donglao-voices.tsv').decode('utf-8').splitlines())==655
+    assert not any(n.endswith(('/voices.npz','/donglao-voices-v1.npz')) for n in z.namelist()), 'DongLao prompt archive bundled in base APK'
+
     retired=[n for n in names if n.startswith(('Lcom/k2fsa/sherpa/onnx/Online','Lcom/k2fsa/sherpa/onnx/AudioTagging'))]
     print('PASS active native Java ABI entry points, no named Media3 classes or CED assets')
     print('APK bytes:',apk.stat().st_size,'; DEX compressed bytes:',sum(x.compress_size for x in dex),

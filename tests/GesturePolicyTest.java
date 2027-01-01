@@ -16,6 +16,20 @@ final class GesturePolicyTest {
         check(GesturePolicy.playerSwipe(0,-60,8,true)==0);
         check(GesturePolicy.playerSwipe(60,10,8,true)==0);
         check(GesturePolicy.playerSwipe(60,10,8,false)==0);
+        check(GesturePolicy.playerSwipe(0,-60,8,true,true)==9);
+        check(GesturePolicy.playerSwipe(0,60,8,true,true)==9);
+        check(GesturePolicy.playerSwipe(0,-60,8,true,false)==0);
+        check(GesturePolicy.playerSwipe(60,-10,8,true,true)==0);
+        for(float dy:new float[]{-80f,80f}){
+            float sign=GesturePolicy.portraitVideoDragSign(true,dy);
+            int dragged=GesturePolicy.draggedHeight(900,dy*sign,200,900);
+            check(dragged==820);
+            check(!GesturePolicy.portraitFullscreenCommit(true,900,dragged,dy*sign*5f,55));
+            // Reverse toward the starting position before release: remain fullscreen.
+            check(GesturePolicy.portraitFullscreenCommit(true,900,900,-dy*sign*5f,55));
+        }
+        check(GesturePolicy.portraitVideoDragSign(false,-80f)==-1f);
+        check(GesturePolicy.draggedHeight(480,-80*GesturePolicy.portraitVideoDragSign(false,-80),200,900)==560);
         check(!GesturePolicy.portraitFullscreenCommit(true,900,800,0,55));
         check(GesturePolicy.portraitFullscreenCommit(true,900,875,0,55));
         check(GesturePolicy.portraitFullscreenCommit(false,480,510,400,55));

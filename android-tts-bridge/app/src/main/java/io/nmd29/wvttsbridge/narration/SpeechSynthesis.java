@@ -63,10 +63,12 @@ public final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCl
         try{
             byte[] audio;
             if(dong){
-                if(!DongLaoRuntime.ready(app))throw new IOException("Cài model và runtime DongLaoTTS");
-                String key=DongLaoRuntime.key(app,text);audio=ctx!=null&&ctx.force?null:disk.audio(key);
-                if(audio==null){trace.inc(SessionTrace.Count.TTS_SYNTH);audio=DongLaoRuntime.synthesize(app,text);if(!Thread.currentThread().isInterrupted()&&disk.audio(key,audio))trace.inc(SessionTrace.Count.TTS_WRITE);}
+                String voice=DongLaoRuntime.voice(app);DongLaoRuntime.checkVoice(app,voice);
+                if(!DongLaoRuntime.voiceReady(app,voice))throw new IOException("Cài model, runtime và gói giọng DongLaoTTS");
+                String key=DongLaoRuntime.key(app,voice,text);audio=ctx!=null&&ctx.force?null:disk.audio(key);
+                if(audio==null){trace.inc(SessionTrace.Count.TTS_SYNTH);audio=DongLaoRuntime.synthesize(app,voice,text);if(!Thread.currentThread().isInterrupted()&&disk.audio(key,audio))trace.inc(SessionTrace.Count.TTS_WRITE);}
                 else{trace.inc(SessionTrace.Count.TTS_HIT);BridgeLog.add("Cache TTS · DongLaoTTS");}
+                DongLaoRuntime.checkVoice(app,voice);
             }else if(vietTiny){
                 String voice=VietTinyModels.voice(preferences.get(PreferenceStore.TTS_VOICE));
                 if(!VietTinyModels.ready(app))throw new IOException("Cài model VietTiny, QuickJS và runtime chung");

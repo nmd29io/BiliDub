@@ -12,10 +12,15 @@ public final class GesturePolicy {
     }
     // 6: portrait minimize, 8: enter fullscreen, 9: leave fullscreen.
     static int playerSwipe(float dx,float dy,float slop,boolean fullscreen){
+        return playerSwipe(dx,dy,slop,fullscreen,false);
+    }
+    static int playerSwipe(float dx,float dy,float slop,boolean fullscreen,boolean portraitFullscreen){
         if(Math.abs(dy)<=slop||Math.abs(dy)<=Math.abs(dx)*1.35f)return 0;
-        if(fullscreen)return dy>0?9:0;
+        if(fullscreen)return dy>0||portraitFullscreen?9:0;
         return dy>0?6:8;
     }
+    /** Lock the viewport direction once: both fullscreen swipes shrink, and reversing restores height. */
+    static float portraitVideoDragSign(boolean fromFull,float dy){return fromFull&&dy<0?1f:-1f;}
     /** Up collapses the portrait video; down expands only from the top of the content. */
     static int portraitContentResize(float dx,float dy,float threshold,boolean atTop){
         if(Math.abs(dy)<=threshold||Math.abs(dy)<=Math.abs(dx)*1.35f)return 0;

@@ -465,7 +465,7 @@ assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
 assert 'CoverLoader.bind(target,url,FeedCache.epoch())' in x_rows and 'TitleRepository.Job' in x_rows
 assert 'if(!web&&XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
 assert 'return media.portraitVideo()&&portraitFullscreen' in overlay
-assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive())' in overlay
+assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),portraitFull)' in overlay
 assert '(immersive()&&!portraitVideoFullscreen())' in overlay
 print('PASS X cover recycling and portrait fullscreen exits before minimizing')
 assert 'xRelated' not in overlay and 'relatedPanel.contentList()' in overlay
@@ -1324,13 +1324,20 @@ assert 'extraOptions(int i,CardActions menu)' in history and 'extraOptions(int i
 print('PASS overflow menu, verified account-scoped add-only actions, watch-later request and history options')
 
 # Portrait fullscreen uses the actual retained viewport and one spring for both directions.
-assert 'if(fullscreen)return dy>0?9:0;' in (java/'GesturePolicy.java').read_text()
-assert 'dragPortraitViewport(portraitStart[0],-dy)' in overlay
-assert 'settlePortraitViewport(full,portraitCompact,-finger.y)' in overlay
+assert 'if(fullscreen)return dy>0||portraitFullscreen?9:0;' in (java/'GesturePolicy.java').read_text()
+assert 'dragPortraitViewport(portraitStart[0],dy*portraitDragSign[0])' in overlay
+assert 'settlePortraitViewport(full,portraitCompact,finger.y*portraitDragSign[0])' in overlay
 assert 'int ceiling=fullscreenPanel?Math.max(small,large):h' in overlay
 assert 'if(!split&&full!=wasFull){if(full)enterFullscreen(true);else exitFullscreen();}' in overlay
 assert 'portrait?dp(48):0' in overlay and 'portrait?2:1' in overlay
-assert 'portraitTransport.addView(play,1' in overlay and 'progressRow.addView(play,Math.max' in overlay
+assert 'videoTransport.addView(play,1' in overlay and 'progressRow.addView(play,Math.max' in overlay
+assert 'boolean expanded=!mini&&!pipChromeHidden();' in overlay
+assert 'videoTransport.setVisibility(expanded&&controlsVisible?View.VISIBLE:View.GONE)' in overlay
+assert 'fadeUi(videoTransport,visible&&!mini&&!pipChromeHidden(),immediate)' in overlay
+assert 'portraitDragSign[0]=GesturePolicy.portraitVideoDragSign(portraitFull,dy)' in overlay
+assert 'resizeLogicalHeight,finger.y*portraitDragSign[0],dp(55)' in overlay
+assert 'browseResumed&&!mini&&!pipChromeHidden()&&sheetMode==SheetMode.NONE&&adjacentEpisode(1)<0&&!host.hasForwardVideo()' in overlay
+assert 'openingLandscapeFullscreen=state.landscape' in overlay
 assert 'adjacentEpisode(delta)' in overlay and 'host.openPreviousVideo(this)' in overlay
 assert 'nextRelatedUrl()' in x_panel and 'onNavigationChanged(this::syncAdjacentButtons)' in overlay
 assert 'previousVideos.size()>64' in main and 'expected.captureMiniPresentation(),true' in main
@@ -1370,8 +1377,8 @@ assert 'seen.add(name)' in speech and 'verify(stage,parts,job)' in speech
 assert 'StandardCopyOption.ATOMIC_MOVE' in speech and 'System.load(file(c,names[0]).getCanonicalPath())' in speech
 assert 'new TinyAsrRuntime(c,cfg)' in asr_engine
 assert 'if(!config.vad||tiny)VAD.clear()' in (java/'AsrJob.java').read_text()
-assert 'DongLaoRuntime.synthesize(app,text)' in (java/'SpeechSynthesis.java').read_text()
-assert 'DongLaoRuntime.synthesize(app,text)' in (java/'TtsPreview.java').read_text()
+assert 'DongLaoRuntime.synthesize(app,voice,text)' in (java/'SpeechSynthesis.java').read_text()
+assert 'DongLaoRuntime.synthesize(app,voice,text)' in (java/'TtsPreview.java').read_text()
 assert 'SpeechRuntimePack.forModel(spec)' in hub and 'pack.install(this,in,j)' in hub
 assert 'tools/build-speech-runtimes.sh' in ci and 'assets/$id-runtime-sha256.txt' in ci
 assert 'BiliDub-tinyasr-arm64.zip' in ci and 'BiliDub-donglao-arm64.zip' in ci
@@ -1389,3 +1396,25 @@ assert 'text.isEmpty()?View.GONE:View.VISIBLE' in status_update
 assert 'String notice=media.subtitleLabel();' in overlay
 assert 'originalSubtitleState()==0?"Chưa xác minh CC":"Không có phụ đề"' in overlay
 print('PASS player overlay hides passive CC notices, preserves source controls, transcript and playback errors')
+
+# Optional official voice pack shares the signed Build 185 engine. Snapshot each
+# selected ID for both synthesis and cache lookup, retaining the default key.
+dong=(java/'DongLaoRuntime.java').read_text()
+dongpack=(java/'DongLaoVoicePack.java').read_text()
+dongdata=(java/'DongLaoVoiceData.java').read_text()
+assert 'pack.file(c,"bich-tinh.f32")' in dong and 'DongLaoVoicePack.prompt(c,voice)' in dong
+assert 'CueContext.hash("donglao-q8-v1",HuggingFaceModels.revision(c,ENGINE),voice,text)' in dong
+assert 'MODEL.get(HuggingFaceModels.revision(app,ENGINE)+":"+voice' in dong
+assert 'checkVoice(app,voice)' in dong and 'putString("ttsVoice",id)' in dong
+for source in ('SpeechSynthesis.java','TtsPreview.java'):
+    src=(java/source).read_text()
+    assert 'DongLaoRuntime.key(app,voice,text)' in src and 'DongLaoRuntime.synthesize(app,voice,text)' in src
+    assert 'DongLaoRuntime.checkVoice(app,voice)' in src
+assert 'DongLaoVoiceData.verifyArchive(stage,catalogue(c))' in dongpack and 'StandardCopyOption.ATOMIC_MOVE' in dongpack
+assert 'ARCHIVE_BLOB.equals(HuggingFacePolicy.digest(archive,false))' in dongdata
+assert 'new ZipFile(archive)' in dongdata and 'PROMPT_ROWS=62' in dongdata
+tts=(java/'TtsChoices.java').read_text()
+assert 'dongLaoVoiceList' in tts and 'Lọc giọng' in tts and 'DongLaoVoicePack.installed(a)' in tts
+assert 'DongLaoVoicePack.download(this,j' in hub and 'DongLaoVoicePack.remove(this)' in hub
+assert 'DongLaoVoicePack.file(c)' in (java/'StorageInventory.java').read_text()
+print('PASS DongLao voice selection, scoped cache, reusable runtime and official optional data pack')

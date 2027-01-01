@@ -60,3 +60,7 @@ java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.VietTinyTextT
 # Public Hub input/path/hash rules, no Android or network dependency.
 javac -d "$RUNNER_TEMP/bilidub-tests" "$src/runtime/HuggingFacePolicy.java" tests/HuggingFacePolicyTest.java
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.HuggingFacePolicyTest
+
+# DongLao voice data: original prompt format, clipping, catalogue and archive safety.
+javac -cp "$RUNNER_TEMP/bilidub-tests" -d "$RUNNER_TEMP/bilidub-tests" "$src/runtime/DongLaoVoiceData.java" tests/DongLaoVoiceDataTest.java
+java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.DongLaoVoiceDataTest

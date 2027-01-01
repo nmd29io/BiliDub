@@ -136,10 +136,11 @@ public final class PlayerOverlay {
     private boolean floatRight=true,floatHidden;private float floatY=1,miniScale=1;
     private boolean openingPortrait;
     public static final class MiniPresentation {
-        private final boolean mini,right,hidden,portrait,fullscreen;
+        private final boolean mini,right,hidden,portrait,fullscreen,landscape;
         private final float y,scale;
         private MiniPresentation(PlayerOverlay owner){
-            mini=owner.mini;right=owner.floatRight;hidden=owner.floatHidden;portrait=owner.portraitMini();fullscreen=owner.playerInitialized&&owner.portraitVideoFullscreen();
+            mini=owner.mini;right=owner.floatRight;hidden=owner.floatHidden;portrait=owner.portraitMini();fullscreen=!mini&&(owner.playerInitialized?owner.portraitVideoFullscreen():owner.openingPortraitFullscreen);
+            landscape=!mini&&(owner.playerInitialized?owner.immersive()&&owner.host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE:owner.openingLandscapeFullscreen);
             y=owner.floatY;scale=owner.miniScale;
         }
     }
@@ -147,9 +148,9 @@ public final class PlayerOverlay {
     public void restoreMiniPresentation(MiniPresentation state){
         if(state==null)return;
         mini=state.mini;transcriptShown=!mini;floatRight=state.right;floatHidden=state.hidden;
-        floatY=state.y;miniScale=state.scale;openingPortrait=state.portrait;openingPortraitFullscreen=state.fullscreen;
+        floatY=state.y;miniScale=state.scale;openingPortrait=state.portrait;openingPortraitFullscreen=state.fullscreen;openingLandscapeFullscreen=state.landscape;
     }
-    private boolean openingPortraitFullscreen;
+    private boolean openingPortraitFullscreen,openingLandscapeFullscreen;
     public VideoOpenRequest navigationRequest(){return playerInitialized&&session!=null&&session.ready()&&!session.failed()?VideoOpenRequest.resume(raw,session.position()):null;}
     private boolean portraitMini(){return media!=null?media.portraitVideo():openingPortrait;}
     private boolean floatingMini(){return preferences!=null&&preferences.get(PreferenceStore.FLOATING_MINI);}
@@ -237,7 +238,7 @@ public final class PlayerOverlay {
     private PlayerIconButton openingBack,openingClose;
     private boolean automaticResume,openingFailed;
     private PlayerIconButton play,rotate,subIcon,settingsIcon,previousVideo,nextVideo;
-    private LinearLayout portraitTransport;private int originalPlayIndex=-1;
+    private LinearLayout videoTransport;private int originalPlayIndex=-1;
     private LinearLayout progressRow;private AppearanceTextButton qualityLabel,rateLabel;
     private PlayerUiConfig playerUi=PlayerUiConfig.defaults(),rendererConfig;
     private PlayerUiRenderer uiRenderer;
@@ -405,6 +406,7 @@ public final class PlayerOverlay {
     private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     private void buildUi(){
         if(openingPortraitFullscreen&&media.portraitVideo()){portraitFullscreen=true;preferPortraitFullscreen=true;host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);}
+        else if(openingLandscapeFullscreen&&!mini)host.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         FrameLayout root=videoRoot!=null?videoRoot:videoFrame();root.removeAllViews();root.setOnClickListener(null);root.setClickable(false);videoRoot=root;root.setBackgroundColor(Color.BLACK);
         StableVideoArea area=new StableVideoArea(host);videoArea=area;
         updateSurfaceBuffer();root.addView(area,new FrameLayout.LayoutParams(-1,-1));
@@ -467,13 +469,13 @@ public final class PlayerOverlay {
         thinProgress=new com.google.android.material.progressindicator.LinearProgressIndicator(io.nmd29.wvttsbridge.shell.UiStyle.material(host));thinProgress.setMax(10000);thinProgress.setIndicatorColor(UiStyle.accent(host));thinProgress.setTrackThickness(dp(2));root.addView(thinProgress,new FrameLayout.LayoutParams(-1,dp(2),Gravity.BOTTOM));thinProgress.setVisibility(View.GONE);
         progressRow=new LinearLayout(host);progressRow.setGravity(Gravity.CENTER_VERTICAL);panel.addView(progressRow,new LinearLayout.LayoutParams(-1,dp(40)));
         progressRow.addView(play,new LinearLayout.LayoutParams(dp(44),-1));
-        portraitTransport=new LinearLayout(host);portraitTransport.setGravity(Gravity.CENTER);
+        videoTransport=new LinearLayout(host);videoTransport.setGravity(Gravity.CENTER);
         previousVideo=miniIcon(PlayerIconButton.PREVIOUS,"Video trước",()->openAdjacent(-1));
         nextVideo=miniIcon(PlayerIconButton.NEXT,"Video tiếp theo",()->openAdjacent(1));
-        portraitTransport.addView(previousVideo,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        portraitTransport.addView(nextVideo,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        videoTransport.addView(previousVideo,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        videoTransport.addView(nextVideo,new LinearLayout.LayoutParams(dp(48),dp(48)));
         FrameLayout.LayoutParams transportBounds=new FrameLayout.LayoutParams(-2,dp(56),Gravity.CENTER);
-        root.addView(portraitTransport,transportBounds);portraitTransport.setVisibility(View.GONE);
+        root.addView(videoTransport,transportBounds);videoTransport.setVisibility(View.GONE);
         time=UiStyle.textView(host);time.setTextColor(Color.WHITE);time.setTextSize(13);time.setText(stamp(session.position())+" / "+stamp(media.duration()));time.setTypeface(android.graphics.Typeface.MONOSPACE);time.setMinWidth((int)Math.ceil(time.getPaint().measureText(stamp(media.duration())+" / "+stamp(media.duration()))));progressRow.addView(time,new LinearLayout.LayoutParams(-2,-2));
         seek.setProgressTintList(android.content.res.ColorStateList.valueOf(UiStyle.accent(host)));
         UiStyle.tintWidget(seek);
@@ -541,7 +543,7 @@ public final class PlayerOverlay {
         String name=immersive()?"fullscreen":"portrait";
         if(name.equals(appliedProfile))return;appliedProfile=name;
         renderer().apply(name,topLeft,topRight,progressRow,miniBar,(FrameLayout)floatControls);
-        layoutDynamicInsets();syncPortraitTransport();refreshDynamicState();
+        layoutDynamicInsets();syncVideoTransport();refreshDynamicState();
         fadeUi(topShade,controlsVisible&&!mini&&!pipChromeHidden(),true);fadeUi(topLeft,controlsVisible&&!mini&&!pipChromeHidden(),true);fadeUi(topRight,controlsVisible&&!mini&&!pipChromeHidden(),true);
     }
     private void layoutDynamicInsets(){
@@ -562,18 +564,18 @@ public final class PlayerOverlay {
         if(videoRoot.indexOfChild(fullscreenTitle)<videoRoot.indexOfChild(topShade))fullscreenTitle.bringToFront();
         if(videoRoot.indexOfChild(status)<videoRoot.indexOfChild(topShade))status.bringToFront();
     }
-    private void syncPortraitTransport(){
-        if(portraitTransport==null||progressRow==null)return;
-        boolean portrait=!mini&&portraitVideoFullscreen();
-        if(portrait&&play.getParent()==progressRow){
+    private void syncVideoTransport(){
+        if(videoTransport==null||progressRow==null)return;
+        boolean expanded=!mini&&!pipChromeHidden();
+        if(expanded&&play.getParent()==progressRow){
             originalPlayIndex=progressRow.indexOfChild(play);progressRow.removeView(play);
-            portraitTransport.addView(play,1,new LinearLayout.LayoutParams(dp(56),dp(56)));
-        }else if(!portrait&&play.getParent()==portraitTransport){
-            portraitTransport.removeView(play);
+            videoTransport.addView(play,1,new LinearLayout.LayoutParams(dp(56),dp(56)));
+        }else if(!expanded&&play.getParent()==videoTransport){
+            videoTransport.removeView(play);
             progressRow.addView(play,Math.max(0,Math.min(originalPlayIndex,progressRow.getChildCount())),new LinearLayout.LayoutParams(dp(playerUi.buttonDp),-1));
         }
         syncAdjacentButtons();
-        portraitTransport.setVisibility(portrait&&controlsVisible&&!pipChromeHidden()?View.VISIBLE:View.GONE);
+        videoTransport.setVisibility(expanded&&controlsVisible?View.VISIBLE:View.GONE);
     }
     private int adjacentEpisode(int delta){
         if(media==null)return -1;
@@ -810,7 +812,7 @@ public final class PlayerOverlay {
     }
     private void showControls(boolean visible){
         boolean immediate=mini||pipChromeHidden();if(immediate)visible=false;controlsVisible=visible;
-        fadeUi(topShade,visible,immediate);fadeUi(topLeft,visible,immediate);fadeUi(topRight,visible,immediate);fadeUi(panel,visible,immediate);fadeUi(fullscreenTitle,visible&&immersive(),immediate);if(portraitTransport!=null)fadeUi(portraitTransport,visible&&portraitVideoFullscreen(),immediate);if(thinProgress!=null)thinProgress.setVisibility(!immediate&&!visible&&!immersive()?View.VISIBLE:View.GONE);syncInlineRail();updateCaptionPosition();
+        fadeUi(topShade,visible,immediate);fadeUi(topLeft,visible,immediate);fadeUi(topRight,visible,immediate);fadeUi(panel,visible,immediate);fadeUi(fullscreenTitle,visible&&immersive(),immediate);if(videoTransport!=null)fadeUi(videoTransport,visible&&!mini&&!pipChromeHidden(),immediate);if(thinProgress!=null)thinProgress.setVisibility(!immediate&&!visible&&!immersive()?View.VISIBLE:View.GONE);syncInlineRail();updateCaptionPosition();
         ui.removeCallbacks(autoHide);if(visible&&videoPlaying&&!dragging&&playerUi.hideMs>0)ui.postDelayed(autoHide,playerUi.hideMs);
     }
     private void updateCaptionPosition(){
@@ -860,7 +862,7 @@ public final class PlayerOverlay {
         final NativeMotion.TouchVelocity finger=new NativeMotion.TouchVelocity();
         final boolean[] interrupted={false},resumeDrag={false};
         final float[] fullscreenBase={0};
-        final int[] portraitStart={0};final boolean[] viewportDrag={false};
+        final int[] portraitStart={0};final boolean[] viewportDrag={false};final float[] portraitDragSign={-1f};
         area.setOnTouchListener((v,e)->{
             int action=e.getActionMasked();
             if(mini){finger.cancel();return miniTouch.onTouch(v,e);}
@@ -869,7 +871,7 @@ public final class PlayerOverlay {
                 if(resumeDrag[0])dragBaseFraction=dragFraction;
                 fullscreenBase[0]=interrupted[0]&&videoRoot!=null?videoRoot.getScaleX()-1:0;
                 finger.begin(e);mode[0]=0;x[0]=e.getRawX();y[0]=e.getRawY();
-                portraitStart[0]=renderedPortraitHeight();viewportDrag[0]=false;
+                portraitStart[0]=renderedPortraitHeight();viewportDrag[0]=false;portraitDragSign[0]=-1f;
             }else if(action==MotionEvent.ACTION_MOVE)finger.sample(e);
             float dx=e.getRawX()-x[0],dy=e.getRawY()-y[0];
             if(action==MotionEvent.ACTION_POINTER_DOWN){
@@ -881,13 +883,15 @@ public final class PlayerOverlay {
                 mode[0]=4;endHold();cancelDetector(detector,e);
             }
             if(action==MotionEvent.ACTION_MOVE&&mode[0]==0){
-                int direction=GesturePolicy.playerSwipe(dx,dy,slop,immersive());
+                boolean portraitFull=portraitVideoFullscreen();
+                int direction=GesturePolicy.playerSwipe(dx,dy,slop,immersive(),portraitFull);
                 if(resumeDrag[0]&&!immersive()&&Math.abs(dy)>slop&&Math.abs(dy)>Math.abs(dx)*1.35f)direction=6;
                 if(playerUi.swipe&&direction!=0){
                     if(media.portraitVideo()&&!fullscreenPanel&&host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_PORTRAIT
                         &&(direction==8&&preferPortraitFullscreen||portraitVideoFullscreen()||portraitSpringHeight>=0)){
                         viewportDrag[0]=true;boolean target=portraitSpringHeight>=0?portraitSpringFull:portraitVideoFullscreen();
-                        cancelMiniMotion();portraitSpringFull=target;portraitViewportPreview=true;direction=dy>0?9:8;
+                        portraitDragSign[0]=GesturePolicy.portraitVideoDragSign(portraitFull,dy);
+                        cancelMiniMotion();portraitSpringFull=target;portraitViewportPreview=true;direction=portraitFull||dy>0?9:8;
                     }
                     mode[0]=direction;cancelDetector(detector,e);
                     if(direction==6){if(!resumeDrag[0])beginPlayerDrag();}
@@ -897,7 +901,7 @@ public final class PlayerOverlay {
             }
             if(mode[0]==5&&action==MotionEvent.ACTION_MOVE&&dy>dp(40)&&dy>Math.abs(dx)){lockHold();mode[0]=10;cancelDetector(detector,e);}
             if(mode[0]==6&&action==MotionEvent.ACTION_MOVE)dragPlayer(dy);
-            else if(viewportDrag[0]&&(mode[0]==8||mode[0]==9)&&action==MotionEvent.ACTION_MOVE)dragPortraitViewport(portraitStart[0],-dy);
+            else if(viewportDrag[0]&&(mode[0]==8||mode[0]==9)&&action==MotionEvent.ACTION_MOVE)dragPortraitViewport(portraitStart[0],dy*portraitDragSign[0]);
             else if((mode[0]==8||mode[0]==9)&&action==MotionEvent.ACTION_MOVE)dragFullscreen(mode[0],dy,fullscreenBase[0]);
             scale.onTouchEvent(e);
             if(mode[0]==0||mode[0]==5)detector.onTouchEvent(e);
@@ -905,9 +909,9 @@ public final class PlayerOverlay {
                 boolean up=action==MotionEvent.ACTION_UP;finger.finish(e,v,up);
                 if(mode[0]==6){if(up)dragPlayer(dy);settleMinimize(up&&dy>dp(55),finger.y);}
                 else if(viewportDrag[0]&&(mode[0]==8||mode[0]==9)){
-                    if(up)dragPortraitViewport(portraitStart[0],-dy);
-                    boolean full=up?GesturePolicy.portraitFullscreenCommit(portraitSpringFull,portraitStart[0],resizeLogicalHeight,-finger.y,dp(55)):portraitSpringFull;
-                    resetPortraitDrag();settlePortraitViewport(full,portraitCompact,-finger.y);
+                    if(up)dragPortraitViewport(portraitStart[0],dy*portraitDragSign[0]);
+                    boolean full=up?GesturePolicy.portraitFullscreenCommit(portraitSpringFull,portraitStart[0],resizeLogicalHeight,finger.y*portraitDragSign[0],dp(55)):portraitSpringFull;
+                    resetPortraitDrag();settlePortraitViewport(full,portraitCompact,finger.y*portraitDragSign[0]);
                 }else if(mode[0]==8||mode[0]==9){
                     if(up&&GesturePolicy.commitFullscreen(mode[0],dy,dp(55))){
                         final int token=miniMotionGeneration;
@@ -2344,7 +2348,7 @@ public final class PlayerOverlay {
         if(relatedPanel==null){updateStickyActions();return;}
         boolean visible=browseResumed&&!mini&&!pipChromeHidden()&&(!immersive()||fullscreenPanel)&&sheetMode==SheetMode.NONE;
         if(social!=null)social.active(visible&&contentPage==0);if(authorPanel!=null)authorPanel.active(browseResumed&&!mini&&!pipChromeHidden()&&sheetMode==SheetMode.CHANNEL);
-        relatedPanel.active(visible&&contentPage==0||browseResumed&&!mini&&!pipChromeHidden()&&portraitVideoFullscreen()&&sheetMode==SheetMode.NONE&&adjacentEpisode(1)<0&&!host.hasForwardVideo());if(commentsPanel!=null)commentsPanel.active(browseResumed&&!mini&&!pipChromeHidden()&&sheetMode==SheetMode.PAGE&&contentPage==1&&(!landscapePane()||sidePanelOpen()));updateStickyActions();
+        relatedPanel.active(visible&&contentPage==0||browseResumed&&!mini&&!pipChromeHidden()&&sheetMode==SheetMode.NONE&&adjacentEpisode(1)<0&&!host.hasForwardVideo());if(commentsPanel!=null)commentsPanel.active(browseResumed&&!mini&&!pipChromeHidden()&&sheetMode==SheetMode.PAGE&&contentPage==1&&(!landscapePane()||sidePanelOpen()));updateStickyActions();
     }
     /** Keep the MPV surface buffer unchanged through resize, rotation, mini and PiP.
      * SurfaceView composes the same last frame into the aspect-fit viewport, even paused. */
@@ -2387,7 +2391,7 @@ public final class PlayerOverlay {
             updateSurfaceBuffer();
             shell.setBackgroundColor(Color.BLACK);FrameLayout.LayoutParams vp=(FrameLayout.LayoutParams)videoRoot.getLayoutParams();if(vp.width!=-1||vp.height!=-1||vp.gravity!=-1||vp.leftMargin!=0||vp.rightMargin!=0||vp.bottomMargin!=0||vp.topMargin!=0)videoRoot.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));bringFrontIfNeeded(videoRoot);return;
         }
-        applyDynamicProfile();layoutDynamicInsets();syncPortraitTransport();
+        applyDynamicProfile();layoutDynamicInsets();syncVideoTransport();
         updateSurfaceBuffer();
         caption.setTextSize(preferences.get(PreferenceStore.CAPTION_SIZE));
         int miniH=dp(88);

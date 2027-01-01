@@ -34,36 +34,41 @@ public final class TtsPreview implements AutoCloseable {
         if(closed)return;
         if(text==null||text.trim().isEmpty()||text.length()>500){message.accept("Nhập văn bản thử TTS (tối đa 500 ký tự)",true);return;}
         cancel();int ticket=generation;String pkg=TtsChoices.prefs(app).getString("ttsEngine",""),voice=TtsChoices.prefs(app).getString("ttsVoice","");
+        String dongVoice=DongLaoRuntime.ENGINE.equals(pkg)?DongLaoRuntime.voice(app):voice;
         int speaker=TtsChoices.prefs(app).getInt("piperSpeaker",0);
         boolean piper=PiperModels.ENGINE.equals(pkg),vietTiny=VietTinyModels.ENGINE.equals(pkg),dong=DongLaoRuntime.ENGINE.equals(pkg);String label=dong?"DongLaoTTS":vietTiny?"VietTiny":piper?"Piper":"Android TTS";
         state(State.SYNTHESIZING);message.accept("Đang thử "+label+"…",false);
         job=worker.submit(()->{
             long began=SystemClock.elapsedRealtime();
             try{
-                byte[] wav=dong?previewDongLao(text):vietTiny?previewVietTiny(voice,text):piper?previewPiper(voice,speaker,text):previewAndroid(pkg,voice,text);
+                byte[] wav=dong?previewDongLao(dongVoice,text):vietTiny?previewVietTiny(voice,text):piper?previewPiper(voice,speaker,text):previewAndroid(pkg,voice,text);
                 long elapsed=SystemClock.elapsedRealtime()-began;
                 ui.post(()->{if(closed||ticket!=generation)return;try{
+                    if(dong)DongLaoRuntime.checkVoice(app,dongVoice);
                     output=new AudioOutput(app);output.setVolume(TtsChoices.prefs(app).getInt("voiceVolume",100)/100f);
                     double duration=AdaptiveDubScheduler.wavSeconds(wav);
                     double window=Double.isFinite(duration)?Math.max(30,duration+10):60;
                     output.play(wav,window,1,ms->ui.post(()->{if(!closed&&ticket==generation){state(State.PLAYING);message.accept(label+" · bắt đầu phát "+(elapsed+ms)+" ms",true);}}));
                     message.accept(label+" · sẵn sàng "+elapsed+" ms",false);
-                    watch(ticket,label,message);
+                    watch(ticket,label,message,dong?dongVoice:null);
                 }catch(Exception ex){cancel();message.accept("Lỗi phát thử "+label,true);}});
             }catch(Exception ex){if(!Thread.currentThread().isInterrupted())ui.post(()->{if(!closed&&ticket==generation){cancel();message.accept("Lỗi "+label+" · "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage()),true);}});}
         });
     }
-    private void watch(int ticket,String label,BiConsumer<String,Boolean> message){
+    private void watch(int ticket,String label,BiConsumer<String,Boolean> message,String dongVoice){
         ui.postDelayed(()->{
             if(closed||ticket!=generation||output==null)return;
-            if(output.hasCue(-1)){watch(ticket,label,message);return;}
+            if(dongVoice!=null&&(!DongLaoRuntime.selected(app)||!dongVoice.equals(DongLaoRuntime.voice(app)))){cancel();message.accept("Đã đổi giọng DongLaoTTS",true);return;}
+            if(output.hasCue(-1)){watch(ticket,label,message,dongVoice);return;}
             boolean failed=state==State.SYNTHESIZING;cancel();if(failed)message.accept("Lỗi phát thử "+label,true);
         },180);
     }
-    private byte[] previewDongLao(String text)throws Exception{
-        if(!DongLaoRuntime.ready(app))throw new IOException("Cài model và runtime DongLaoTTS");
-        String key=DongLaoRuntime.key(app,text);DiskCache disk=DiskCache.get(app);byte[] hit=disk.audio(key);if(hit!=null)return hit;
-        byte[] wav=DongLaoRuntime.synthesize(app,text);if(!Thread.currentThread().isInterrupted())disk.audio(key,wav);return wav;
+    private byte[] previewDongLao(String voice,String text)throws Exception{
+        DongLaoRuntime.checkVoice(app,voice);
+        if(!DongLaoRuntime.voiceReady(app,voice))throw new IOException("Cài model, runtime và gói giọng DongLaoTTS");
+        String key=DongLaoRuntime.key(app,voice,text);DiskCache disk=DiskCache.get(app);byte[] hit=disk.audio(key);
+        if(hit!=null){DongLaoRuntime.checkVoice(app,voice);return hit;}
+        byte[] wav=DongLaoRuntime.synthesize(app,voice,text);DongLaoRuntime.checkVoice(app,voice);if(!Thread.currentThread().isInterrupted())disk.audio(key,wav);return wav;
     }
     private byte[] previewVietTiny(String voice,String text)throws Exception{
         if(!VietTinyModels.ready(app))throw new IOException("Cài model VietTiny, QuickJS và runtime chung");
