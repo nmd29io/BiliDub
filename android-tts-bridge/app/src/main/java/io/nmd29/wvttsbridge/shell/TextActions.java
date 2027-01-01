@@ -37,7 +37,7 @@ public final class TextActions {
     }
     public static void show(Activity a,String value){
         if(value.trim().isEmpty()||a.isFinishing()||a.isDestroyed())return;
-        TextView text=new TextView(a);int pad=UiStyle.dp(a,18);
+        TextView text=UiStyle.textView(a);int pad=UiStyle.dp(a,18);
         text.setPadding(pad,pad,pad,pad);text.setTextSize(18);text.setText(value);text.setTextIsSelectable(true);
         ScrollView scroll=new ScrollView(a);scroll.addView(text);
         UiDialogs.alert(a).setTitle("Chọn văn bản").setView(scroll)

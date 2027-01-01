@@ -41,7 +41,7 @@ public final class RuntimeManagerActivity extends Activity {
     private TextView status;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private TextView label(LinearLayout parent,String value,int size){
-        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setPadding(0,dp(4),0,dp(4));parent.addView(t);return t;
+        TextView t=UiStyle.textView(this);t.setText(value);t.setTextSize(size);t.setPadding(0,dp(4),0,dp(4));parent.addView(t);return t;
     }
     private Button button(LinearLayout parent,String name,Runnable action,boolean row){
         Button b=UiStyle.action(this);b.setText(name);b.setAllCaps(false);b.setMinHeight(dp(48));b.setOnClickListener(v->action.run());
@@ -120,14 +120,14 @@ public final class RuntimeManagerActivity extends Activity {
             LinearLayout source=SettingsUi.card(pageBody);
             SettingsUi.symbolRow(source,"Nguồn ASR",AsrConfig.read(this).summary(this),"asr",()->whenIdle(asrOptions::configure));
             SettingsUi.symbolRow(source,"Ngôn ngữ",AsrConfig.read(this).languageLabel(),"asr",()->whenIdle(asrOptions::chooseLanguage));
-            com.google.android.material.materialswitch.MaterialSwitch vad=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(this));
+            com.google.android.material.materialswitch.MaterialSwitch vad=UiStyle.switchControl(this);
             SettingsUi.decorateSwitch(vad);vad.setText("Silero VAD · phát hiện tiếng nói");vad.setChecked(AsrConfig.read(this).vad);source.addView(vad);
             vad.setOnCheckedChangeListener((v,on)->{if(task!=null||modelBusy()){v.setOnCheckedChangeListener(null);v.setChecked(AsrConfig.read(this).vad);renderPage();return;}asrOptions.setVad(on);});
         }
         filterBody=SettingsUi.column(this);pageBody.addView(filterBody);
         EditText query=UiStyle.input(this);query.setSingleLine(true);query.setHint("Tìm model");query.setText(search);
-        filterBody.addView(query,new LinearLayout.LayoutParams(-1,-2));
-        com.google.android.material.checkbox.MaterialCheckBox installed=new com.google.android.material.checkbox.MaterialCheckBox(UiStyle.material(this));installed.setText("Chỉ model đã cài");installed.setChecked(installedOnly);filterBody.addView(installed);
+        UiStyle.field(query);filterBody.addView(UiStyle.clearableSearch(query),new LinearLayout.LayoutParams(-1,-2));
+        com.google.android.material.checkbox.MaterialCheckBox installed=UiStyle.checkControl(this);installed.setText("Chỉ model đã cài");installed.setChecked(installedOnly);filterBody.addView(installed);
         listBody=SettingsUi.column(this);pageBody.addView(listBody);
         // Snapshot once per page/resume; filtering never rescans files or contacts a catalogue.
         final List<ModelEntry> entries;

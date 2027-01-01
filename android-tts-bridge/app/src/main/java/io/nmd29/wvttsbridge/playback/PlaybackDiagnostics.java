@@ -10,13 +10,14 @@ import is.xyz.mpv.MPV;
 final class PlaybackDiagnostics {
     private volatile SessionTrace trace=SessionTrace.OFF;
     void setTrace(SessionTrace value){trace=value;}
-    private long next,lastAt,lastUiLog,lastWorkerLog,lastCommandLog,lastSyncLog,lastStallLog,stallSince;
+    private long next,nextMemory,lastAt,lastUiLog,lastWorkerLog,lastCommandLog,lastSyncLog,lastStallLog,stallSince;
     private double lastPosition;
     private boolean lastBuffer,lastSeeking;
     private Integer lastDrop,lastDecoder;
     void sample(MPV m,double position,double rate,boolean running,boolean intended,boolean buffering,boolean seeking){
         if(!trace.enabled())return;
         long now=SystemClock.elapsedRealtime();
+        if(now>=nextMemory){nextMemory=now+30000;BridgeLog.captureMemory();}
         if(buffering!=lastBuffer){BridgeLog.add("Perf · cache "+(buffering?"waiting":"ready"));lastBuffer=buffering;}
         if(lastAt!=0&&intended&&!seeking&&!lastSeeking&&Math.abs(position-lastPosition)<.02){
             if(stallSince==0)stallSince=lastAt;

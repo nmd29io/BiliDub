@@ -11,7 +11,7 @@ javac -d "$RUNNER_TEMP/bilidub-tests" "$src/playback/StartupDeadline.java" tests
   "$src/runtime/PiperRetention.java" "$src/runtime/ResidentModel.java" "$src/runtime/ModelEntry.java" tests/{PiperRetentionTest,ResidentModelTest,ModelEntryTest}.java \
   "$src/history_storage/AudioCacheMigration.java" tests/AudioCacheMigrationTest.java \
   "$src/player_ui/GesturePolicy.java" "$src/player_ui/SeekDrag.java" "$src/player_ui/FloatingMiniPolicy.java" tests/GesturePolicyTest.java \
-  "$src/playback/PlaybackTiming.java" tests/PlaybackTimingTest.java \
+  "$src/playback/PlaybackTiming.java" tests/PlaybackTimingTest.java "$src/playback/MpvCacheBudget.java" tests/MpvCacheBudgetTest.java \
   "$src/playback/VideoSurfaceState.java" tests/VideoSurfaceStateTest.java \
   "$src/playback/VideoOutputHealth.java" tests/VideoOutputHealthTest.java \
   "$src/playback/BackgroundPolicy.java" tests/BackgroundPolicyTest.java \
@@ -40,6 +40,7 @@ java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.ModelEntryTes
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.history_storage.AudioCacheMigrationTest
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.player_ui.GesturePolicyTest
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.PlaybackTimingTest
+java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.MpvCacheBudgetTest
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.VideoSurfaceStateTest
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.VideoOutputHealthTest
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.playback.BackgroundPolicyTest

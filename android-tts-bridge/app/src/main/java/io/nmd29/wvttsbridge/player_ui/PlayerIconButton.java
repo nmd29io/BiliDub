@@ -10,12 +10,19 @@ import io.nmd29.wvttsbridge.shell.UiStyle;
 public final class PlayerIconButton extends MaterialButton {
     public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19, HEADPHONES=20, HEART=21, BOOKMARK=22, USER_ADD=23, USER_CHECK=24, UP=25, COMMENTS=26, THUMB_UP=27, BACK=28, MORE=29;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    static final int BADGE_BACKGROUND=0xc924292e;
     private int icon;private boolean crossed,busy,filled,badgeStyle;private int progress=-1;
+    private BadgeOutline badgeOutline;private boolean defaultAccent;
     public void badgeStyle(){badgeStyle=true;invalidate();}
     public void progress(int value){if(progress!=value){progress=value;invalidate();}}
     public void filled(boolean value){if(filled!=value){filled=value;invalidate();}}
     public void busy(boolean value){if(busy!=value){busy=value;invalidate();}}
-    public PlayerIconButton(Context c,int icon,String description){super(io.nmd29.wvttsbridge.shell.UiStyle.material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);setInsetTop(0);setInsetBottom(0);setStrokeWidth(0);setBackgroundColor(android.graphics.Color.TRANSPARENT);this.icon=icon;setAllCaps(false);setText("");setIcon(null);setCompoundDrawablesRelative(null,null,null,null);setContentDescription(description);setTooltipText(description);}
+    public PlayerIconButton(Context c,int icon,String description){super(io.nmd29.wvttsbridge.shell.UiStyle.material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);setInsetTop(0);setInsetBottom(0);setStrokeWidth(0);setBackgroundColor(android.graphics.Color.TRANSPARENT);setTextColor(UiStyle.accent(c));setRippleColor(UiStyle.actionRipple(c));this.icon=icon;setAllCaps(false);setText("");setIcon(null);setCompoundDrawablesRelative(null,null,null,null);setContentDescription(description);setTooltipText(description);defaultAccent=true;}
+    // The default is a palette role, not a fixed RGB. Explicit player/disabled/media colors still win.
+    @Override public void setTextColor(int color){super.setTextColor(color);defaultAccent=false;}
+    @Override public void setTextColor(android.content.res.ColorStateList colors){super.setTextColor(colors);defaultAccent=false;}
+    public boolean rebindDefaultAccent(){if(badgeStyle)return true;if(!defaultAccent)return false;super.setTextColor(UiStyle.accent(getContext()));defaultAccent=true;return true;}
+    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();rebindDefaultAccent();}
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
     public void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
     private int UiStyleColor(){return io.nmd29.wvttsbridge.shell.UiStyle.accent(getContext());}
@@ -55,26 +62,84 @@ public final class PlayerIconButton extends MaterialButton {
         case THUMB_UP: return filled?io.nmd29.wvttsbridge.R.drawable.glyph_thumb_up_filled:io.nmd29.wvttsbridge.R.drawable.glyph_thumb_up;
         default:return 0;
     }}
+    /** A shared badge perimeter for its background, ring and filled pie. Only badge icons allocate it. */
+    private static final class BadgeOutline {
+        private final Path outer=new Path(),inner=new Path(),partial=new Path();
+        private final PathMeasure outerMeasure=new PathMeasure(),innerMeasure=new PathMeasure();
+        private float centerX=-1,centerY=-1,density;
+        private boolean round;
+        private void update(float x,float y,float unit,boolean circular){
+            if(centerX==x&&centerY==y&&density==unit&&round==circular)return;
+            centerX=x;centerY=y;density=unit;round=circular;
+            float half=Math.min(x,y),radius=circular?half:Math.min(4*unit,half);
+            float inset=Math.min(2*unit,half*.5f);
+            perimeter(outer,x,y,half,radius);
+            perimeter(inner,x,y,half-inset,Math.max(0,radius-inset));
+            outerMeasure.setPath(outer,false);innerMeasure.setPath(inner,false);
+        }
+        // Start at twelve o'clock, clockwise, whether circular or rounded-square.
+        private static void perimeter(Path path,float x,float y,float half,float radius){
+            float l=x-half,t=y-half,r=x+half,b=y+half;
+            path.reset();path.moveTo(x,t);path.lineTo(r-radius,t);
+            if(radius>0)path.arcTo(r-2*radius,t,r,t+2*radius,-90,90,false);
+            path.lineTo(r,b-radius);
+            if(radius>0)path.arcTo(r-2*radius,b-2*radius,r,b,0,90,false);
+            path.lineTo(l+radius,b);
+            if(radius>0)path.arcTo(l,b-2*radius,l+2*radius,b,90,90,false);
+            path.lineTo(l,t+radius);
+            if(radius>0)path.arcTo(l,t,l+2*radius,t+2*radius,180,90,false);
+            path.lineTo(x,t);path.close();
+        }
+        private void draw(Canvas c,Paint paint,float x,float y,float unit,boolean circular,boolean pie,int progress){
+            update(x,y,unit,circular);
+            boolean fill=pie&&progress>=0;
+            paint.setStyle(Paint.Style.FILL);paint.setColor(fill?0xff34383d:BADGE_BACKGROUND);
+            c.drawPath(outer,paint);
+            if(progress<0)return;
+            Path contour=fill?outer:inner;
+            PathMeasure measure=fill?outerMeasure:innerMeasure;
+            if(!fill){
+                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.9f*unit);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setColor(0xff62676d);c.drawPath(contour,paint);
+            }
+            if(progress==0)return;
+            paint.setColor(fill?0xff767c82:0xffeeeeee);
+            if(progress>=100){c.drawPath(contour,paint);return;}
+            partial.reset();
+            if(measure.getSegment(0,measure.getLength()*progress/100f,partial,true)){
+                // Pie follows the exact same outline as its badge, not a circle inside a square.
+                if(fill){partial.lineTo(x,y);partial.close();}
+                c.drawPath(partial,paint);
+            }
+        }
+    }
     @Override protected void onDraw(Canvas c){
         float size=Math.min(Math.min(getWidth(),getHeight())*.58f,UiAppearance.iconDp(getContext())*getResources().getDisplayMetrics().density);
         if(size<=0)return;
         c.save();
-        if(progress>=0){
+        if(badgeStyle){
+            if(badgeOutline==null)badgeOutline=new BadgeOutline();
+            badgeOutline.draw(c,paint,getWidth()/2f,getHeight()/2f,getResources().getDisplayMetrics().density,
+                UiAppearance.roundSubtitleBadge(getContext()),"pie".equals(UiAppearance.badgeProgressStyle(getContext())),progress);
+        }else if(progress>=0){
+            // The player's ordinary (non-thumbnail) progress ring is unchanged.
             float unit=getResources().getDisplayMetrics().density;
             float cx=getWidth()/2f,cy=getHeight()/2f,r=Math.min(cx,cy)-2*unit;
             RectF bounds=new RectF(cx-r,cy-r,cx+r,cy+r);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.9f*unit);paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(0xff62676d);c.drawCircle(cx,cy,r,paint);
-            paint.setColor(0xffeeeeee);
-            if(progress>=100)c.drawCircle(cx,cy,r,paint);
-            else if(progress>0)c.drawArc(bounds,-90,360f*progress/100f,false,paint);
+            if(r>0){
+                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.9f*unit);paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setColor(0xff62676d);c.drawCircle(cx,cy,r,paint);
+                paint.setColor(0xffeeeeee);
+                if(progress>=100)c.drawCircle(cx,cy,r,paint);
+                else if(progress>0)c.drawArc(bounds,-90,360f*progress/100f,false,paint);
+            }
         }
         String loadingStyle=UiAppearance.loadingStyle(getContext());
         boolean animate=busy&&!crossed&&isShown()&&getWindowVisibility()==VISIBLE&&getAlpha()>0f&&android.animation.ValueAnimator.areAnimatorsEnabled();
         float phase=animate?(android.os.SystemClock.uptimeMillis()%UiAppearance.loadingMs(getContext()))/(float)UiAppearance.loadingMs(getContext()):0;
         int stateColor=crossed&&!badgeStyle?UiStyle.inactive(getContext()):getCurrentTextColor();
         if(busy&&!crossed&&loadingStyle.equals("ring")){
-            float ring=Math.min(size*.78f,Math.min(getWidth(),getHeight())/2f-2*getResources().getDisplayMetrics().density),cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(UiAppearance.color(getContext(),"loading",stateColor));paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(UiAppearance.loadingDp(getContext())*getResources().getDisplayMetrics().density);
+            float ring=Math.min(size*.78f,Math.min(getWidth(),getHeight())/2f-2*getResources().getDisplayMetrics().density),cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(UiAppearance.color(getContext(),"loading",UiAppearance.color(getContext(),"tertiary",stateColor)));paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(UiAppearance.loadingDp(getContext())*getResources().getDisplayMetrics().density);
             paint.setAlpha(54);c.drawCircle(cx,cy,ring,paint);paint.setAlpha(255);float angle=phase*360;c.drawArc(cx-ring,cy-ring,cx+ring,cy+ring,angle,105,false,paint);
         }
         if(animate&&!loadingStyle.equals("none"))postInvalidateOnAnimation();

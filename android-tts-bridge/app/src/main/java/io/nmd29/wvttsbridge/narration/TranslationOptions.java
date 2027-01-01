@@ -31,10 +31,10 @@ public final class TranslationOptions {
             EditText url=field(a,box,"Base URL",s.profileUrl(preset),"https://example.com/v1",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
             EditText model=field(a,box,"Model",s.profileModel(preset),"Nhập model hoặc chọn từ danh sách",InputType.TYPE_CLASS_TEXT);
             EditText key=field(a,box,"API key","","Để trống: giữ key nếu cùng endpoint",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            com.google.android.material.checkbox.MaterialCheckBox clear=new com.google.android.material.checkbox.MaterialCheckBox(io.nmd29.wvttsbridge.shell.UiStyle.material(a));clear.setText("Xóa key đã lưu / API không cần key");box.addView(clear);
-            Button discover=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));discover.setText("Lấy danh sách model");box.addView(discover);
+            com.google.android.material.checkbox.MaterialCheckBox clear=UiStyle.checkControl(a);clear.setText("Xóa key đã lưu / API không cần key");box.addView(clear);
+            Button discover=UiStyle.primaryAction(a);discover.setText("Lấy danh sách model");box.addView(discover);
             EditText batch=field(a,box,"Số câu mỗi batch",String.valueOf(s.profileBatch(preset)),"1–32",InputType.TYPE_CLASS_NUMBER);
-            TextView hint=new TextView(a);hint.setText("API chat/completions tương thích OpenAI. HTTPS hoặc HTTP localhost. Có thể nhập model thủ công.");box.addView(hint);
+            TextView hint=UiStyle.textView(a);hint.setText("API chat/completions tương thích OpenAI. HTTPS hoặc HTTP localhost. Có thể nhập model thủ công.");box.addView(hint);
             AlertDialog d=UiDialogs.alert(a).setTitle(preset?"Cấu hình Index Translate":"API tùy chỉnh").setView(scroll(a,box)).setPositiveButton("Lưu và dùng",null).setNeutralButton("Lưu và thử",null).setNegativeButton("Hủy",null).create();if(!UiDialogs.show(a,d))return;
             AtomicBoolean closed=new AtomicBoolean(false);
             AtomicReference<Call> active=new AtomicReference<>();
@@ -92,7 +92,7 @@ public final class TranslationOptions {
         }catch(Exception e){Toast.makeText(a,"Không mở được cấu hình API",Toast.LENGTH_SHORT).show();}
     }
     private static void chooseModel(Activity a,AlertDialog owner,EditText model,List<String> ids,String title){
-        LinearLayout content=form(a);EditText search=UiStyle.input(a);search.setSingleLine(true);search.setHint("Tìm model");content.addView(search);
+        LinearLayout content=form(a);EditText search=UiStyle.input(a);search.setSingleLine(true);search.setHint("Tìm model");UiStyle.field(search);content.addView(UiStyle.clearableSearch(search));
         ListView list=new ListView(a);ArrayAdapter<String> adapter=new ArrayAdapter<>(a,android.R.layout.simple_list_item_1,ids);list.setAdapter(adapter);
         // Bound list height; the native list scrolls on small screens.
         int height=Math.min(dp(a,320),a.getResources().getDisplayMetrics().heightPixels/3);
@@ -107,13 +107,13 @@ public final class TranslationOptions {
         UiDialogs.show(a,picker);
     }
     public static void style(Activity a,Runnable changed){
-        try{Settings s=Settings.load(a.getFilesDir());LinearLayout box=form(a);TextView t=new TextView(a);t.setText("Phong cách dịch");box.addView(t);
+        try{Settings s=Settings.load(a.getFilesDir());LinearLayout box=form(a);TextView t=UiStyle.textView(a);t.setText("Phong cách dịch");box.addView(t);
             Spinner spinner=new Spinner(a);ArrayAdapter<String> aa=new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,Settings.STYLES);spinner.setAdapter(aa);spinner.setSelection(Math.max(0,Arrays.asList(Settings.STYLE_KEYS).indexOf(s.style)));box.addView(spinner);
             int promptLabelIndex=box.getChildCount();EditText prompt=field(a,box,"Prompt tùy chỉnh",s.stylePrompt,"Ví dụ: dùng tôi/bạn, giữ tên riêng",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);prompt.setMinLines(3);View promptLabel=box.getChildAt(promptLabelIndex);
             spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> av){}public void onItemSelected(android.widget.AdapterView<?> av,View v,int i,long id){promptLabel.setVisibility(i==6?View.VISIBLE:View.GONE);}});
             EditText glossary=field(a,box,"Từ điển tên / thuật ngữ",s.glossary,"Ví dụ: 主角 = tên nhân vật",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);glossary.setMinLines(2);
-            com.google.android.material.checkbox.MaterialCheckBox ctx=new com.google.android.material.checkbox.MaterialCheckBox(io.nmd29.wvttsbridge.shell.UiStyle.material(a));ctx.setText("Context: tiêu đề, lời trước/sau, bản dịch trước");ctx.setChecked(s.context);box.addView(ctx);
-            TextView hint=new TextView(a);hint.setText("Áp dụng các API tương thích OpenAI. Sáng Tác Việt không hỗ trợ prompt/context.");box.addView(hint);
+            com.google.android.material.checkbox.MaterialCheckBox ctx=UiStyle.checkControl(a);ctx.setText("Context: tiêu đề, lời trước/sau, bản dịch trước");ctx.setChecked(s.context);box.addView(ctx);
+            TextView hint=UiStyle.textView(a);hint.setText("Áp dụng các API tương thích OpenAI. Sáng Tác Việt không hỗ trợ prompt/context.");box.addView(hint);
             AlertDialog d=UiDialogs.form(a).setTitle("Context và phong cách dịch").setView(scroll(a,box)).setPositiveButton("Lưu",null).setNegativeButton("Hủy",null).create();if(!UiDialogs.show(a,d))return;d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                 try{Settings.configureStyle(a.getFilesDir(),Settings.STYLE_KEYS[spinner.getSelectedItemPosition()],prompt.getText().toString(),glossary.getText().toString(),ctx.isChecked());PlaybackService.refreshSettings(a);changed.run();d.dismiss();}
                 catch(Exception e){hint.setText("Lỗi · "+e.getMessage());}

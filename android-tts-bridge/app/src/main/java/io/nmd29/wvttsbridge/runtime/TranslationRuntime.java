@@ -9,10 +9,11 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 import org.json.*;
 
-/** One resident decoder; warmup and inference share a lock. */
+/** One resident decoder; on-demand load, inference and release share a lock. */
 public final class TranslationRuntime {
     private TranslationRuntime(){}
     private static volatile long handle;
+    private static long lastUse;
     private static Map<String,Integer> vocab;
     private static String[] inverse;
     private static HachimiText convention;
@@ -34,6 +35,7 @@ public final class TranslationRuntime {
             for(int i=0;i<output.length;i++){if(output[i]<0||output[i]>=inverse.length)throw new IOException("Token decoder không hợp lệ");decoded[i]=inverse[output[i]].getBytes(StandardCharsets.UTF_8);}
             return new String(nativeDecode(handle,decoded),StandardCharsets.UTF_8).trim().replaceAll("([“‘「『（(\\[]) +(?=\\p{L})","$1");
         }catch(LinkageError e){throw new IOException("JNI dịch không tương thích",e);}
+        finally{lastUse=android.os.SystemClock.elapsedRealtime();if(!io.nmd29.wvttsbridge.playback.PlaybackService.playbackInUse())ModelMemory.scheduleIdleTrim();}
     }
     static synchronized void warm(Context c,File dir,Verify verify)throws Exception{
         if(handle!=0)return;
@@ -45,7 +47,10 @@ public final class TranslationRuntime {
         long h=nativeOpen(dir.getAbsolutePath());if(h==0)throw new IOException("Không nạp được Hachimi2");
         handle=h;vocab=ids;inverse=words;convention=rules;
     }
-    public static synchronized void unload(){if(handle!=0){nativeClose(handle);handle=0;}vocab=null;inverse=null;convention=null;}
+    public static synchronized void unload(){if(handle!=0){nativeClose(handle);handle=0;io.nmd29.wvttsbridge.infrastructure.BridgeLog.add("Dịch offline · giải phóng model");}vocab=null;inverse=null;convention=null;}
+    static synchronized void trimMemory(boolean pressure){
+        if(handle!=0&&PiperRetention.canTrim(io.nmd29.wvttsbridge.playback.PlaybackService.playbackInUse(),false,android.os.SystemClock.elapsedRealtime()-lastUse,pressure))unload();
+    }
     private static JSONObject read(File dir,String name)throws Exception{return new JSONObject(new String(Files.readAllBytes(new File(dir,name).toPath()),StandardCharsets.UTF_8));}
     // Native bridge links against the same dynamic ONNX Runtime as Sherpa; the APK ships neither.
     private static native long nativeOpen(String dir)throws IOException;

@@ -95,21 +95,22 @@ public final class PiperRuntime {
         WORK.execute(()->{if(!busy())migrateOne(app,model);});
     }
     static void warmSelected(Context c){if(available(c)||VietTinyModels.ready(c))get(c).warm();}
-    static void afterWork(Runnable done){WORK.execute(done);}
     static void unloadSelected(Runnable done){WORK.execute(()->{
         try{PiperRuntime current;synchronized(PiperRuntime.class){current=shared;}if(current!=null)current.release("thủ công");}
         catch(Exception|LinkageError e){BridgeLog.add("Piper · lỗi giải phóng model");}
         finally{done.run();}
     });}
     public static synchronized void releaseMemory(){if(shared!=null)shared.unload();}
-    public static synchronized void trimMemory(String reason){if(shared!=null)shared.requestTrim(reason);}
+    public static synchronized void trimMemory(String reason){if(shared!=null)shared.requestTrim(reason,true);}
+    static synchronized void trimIdle(){if(shared!=null)shared.requestTrim("không còn video",false);}
     private void touch(){lastUse=android.os.SystemClock.elapsedRealtime();}
-    private void requestTrim(String reason){
+    private void afterUse(){touch();if(!PlaybackService.playbackInUse())ModelMemory.scheduleIdleTrim();}
+    private void requestTrim(String reason,boolean pressure){
         if(!trimPending.compareAndSet(false,true))return;
         WORK.execute(()->{try{
             if(engine==null)return;
             long now=android.os.SystemClock.elapsedRealtime();
-            if(PiperRetention.canTrim(PlaybackService.playbackInUse(),warming.get(),now-lastUse)){
+            if(PiperRetention.canTrim(PlaybackService.playbackInUse(),warming.get(),now-lastUse,pressure)){
                 release("bộ nhớ · "+reason);
             }else if(now-lastTrimLog>=5000){
                 lastTrimLog=now;BridgeLog.add((VietTinyModels.ID.equals(loaded)?"VietTiny · giữ model đang dùng · ":"Piper · giữ model đang dùng · ")+reason);
@@ -130,12 +131,12 @@ public final class PiperRuntime {
             if(!requested.equals(requestedModel()))return;
             if(selectedVietTiny())ensureVietTiny(true);else ensure(PiperModels.selected(context),true);
         }catch(Exception|LinkageError e){BridgeLog.add("Sherpa TTS · nạp trước chưa thành công · "+e.getClass().getSimpleName());}
-        finally{warming.set(false);if(!requested.equals(requestedModel()))warm();}});
+        finally{warming.set(false);if(!requested.equals(requestedModel()))warm();else if(!PlaybackService.playbackInUse())ModelMemory.scheduleIdleTrim();}});
     }
     /** VietTiny uses the same verified Sherpa session and serial worker, without eSpeak. */
     public byte[] synthesizeVietTiny(String voice,String text,boolean explicitPreview)throws Exception{
         if(VietTinyModels.sid(voice)<0)throw new IOException("Giọng VietTiny không hợp lệ");
-        touch();Future<byte[]> task=WORK.submit(()->{touch();try{return runVietTiny(voice,text,explicitPreview);}finally{touch();}});
+        touch();Future<byte[]> task=WORK.submit(()->{touch();try{return runVietTiny(voice,text,explicitPreview);}finally{afterUse();}});
         try{return task.get();}
         catch(InterruptedException e){task.cancel(true);throw e;}
         catch(ExecutionException e){Throwable cause=e.getCause();if(cause instanceof Exception)throw (Exception)cause;throw new IOException("VietTiny · "+cause.getClass().getSimpleName(),cause);}
@@ -217,7 +218,7 @@ public final class PiperRuntime {
     /** Prepared text must also be the text used by the callers for their audio cache key. */
     public byte[] synthesizePrepared(PiperModels.Model model,String text,int speaker)throws Exception{
         touch();
-        Future<byte[]> task=WORK.submit(()->{touch();try{return run(model,text,speaker);}finally{touch();}});
+        Future<byte[]> task=WORK.submit(()->{touch();try{return run(model,text,speaker);}finally{afterUse();}});
         try{return task.get();}
         catch(InterruptedException e){task.cancel(true);throw e;}
         catch(ExecutionException e){Throwable cause=e.getCause();if(cause instanceof Exception)throw (Exception)cause;throw new IOException("Sherpa TTS · "+cause,cause);}

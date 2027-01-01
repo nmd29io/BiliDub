@@ -16,7 +16,7 @@ final class ThumbnailStatus extends FrameLayout {
     ThumbnailStatus(Context c){
         super(c);int m=UiStyle.dp(c,5);
         badge=new SubtitleBadge(c);LayoutParams b=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);b.setMargins(m,0,m,m);addView(badge,b);
-        duration=new TextView(c);duration.setTextSize(11);duration.setTextColor(0xffffffff);duration.setPadding(m,UiStyle.dp(c,2),m,UiStyle.dp(c,2));duration.setBackground(UiStyle.rounded(c,0xcc121416,4));
+        duration=UiStyle.textView(c);duration.setTextSize(11);duration.setTextColor(0xffffffff);duration.setPadding(m,UiStyle.dp(c,2),m,UiStyle.dp(c,2));duration.setBackground(UiStyle.rounded(c,0xcc121416,4));
         LayoutParams d=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);d.setMargins(m,m,m,m);addView(duration,d);
     }
     static String durationLabel(Object data){

@@ -88,10 +88,10 @@ public final class AppearancePreview extends LinearLayout {
         TextView caption=SettingsUi.label(owner,"Chào mừng bạn đến với BiliDub.",UiAppearance.textSp(owner),false);
         caption.setTextColor(Color.WHITE);caption.setGravity(Gravity.CENTER);caption.setBackground(UiStyle.rounded(owner,0xcc000000,4));
         caption.setPadding(dp(4),dp(2),dp(4),dp(2));video.addView(caption,new LayoutParams(-1,-2));
-        LinearLayout timing=row(video);TextView elapsed=new TextView(owner);elapsed.setText("12:30");elapsed.setTextColor(Color.WHITE);elapsed.setTextSize(11);timing.addView(elapsed);
+        LinearLayout timing=row(video);TextView elapsed=UiStyle.textView(owner);elapsed.setText("12:30");elapsed.setTextColor(Color.WHITE);elapsed.setTextSize(11);timing.addView(elapsed);
         com.google.android.material.progressindicator.LinearProgressIndicator seek=new com.google.android.material.progressindicator.LinearProgressIndicator(UiStyle.material(owner));seek.setMax(100);seek.setProgressCompat(42,false);seek.setIndicatorColor(UiStyle.accent(owner));seek.setTrackColor(0xff62676d);
         LayoutParams seekParams=new LayoutParams(0,dp(4),1);seekParams.setMargins(dp(8),0,dp(8),0);timing.addView(seek,seekParams);
-        TextView duration=new TextView(owner);duration.setText("29:48");duration.setTextColor(Color.WHITE);duration.setTextSize(11);timing.addView(duration);
+        TextView duration=UiStyle.textView(owner);duration.setText("29:48");duration.setTextColor(Color.WHITE);duration.setTextSize(11);timing.addView(duration);
         LinearLayout transport=row(video);
         icon(transport,PlayerIconButton.PLAY,null,"Phát",Color.WHITE,true);
         value(transport,"playback_speed","1.5×",Color.WHITE);
@@ -150,7 +150,7 @@ public final class AppearancePreview extends LinearLayout {
     }
     private void dialogs(){
         LinearLayout card=SettingsUi.card(sample);
-        MaterialSwitch example=new MaterialSwitch(UiStyle.material(owner));example.setText("Hiển thị phụ đề");SettingsUi.decorateSwitch(example);example.setChecked(state!=1);int accent=UiStyle.accent(owner);example.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{UiAppearance.onPrimary(owner),UiStyle.inactive(owner)}));example.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{accent,UiStyle.surface(owner)}));card.addView(example);
+        MaterialSwitch example=UiStyle.switchControl(owner);example.setText("Hiển thị phụ đề");SettingsUi.decorateSwitch(example);example.setChecked(state!=1);int accent=UiStyle.accent(owner);example.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{UiAppearance.onPrimary(owner),UiStyle.inactive(owner)}));example.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{accent,UiStyle.surface(owner)}));card.addView(example);
         label(card,"Âm lượng mẫu",UiAppearance.textSp(owner),false);
         com.google.android.material.slider.Slider slider=UiStyle.slider(owner,0,100,65);slider.setThumbTintList(ColorStateList.valueOf(accent));slider.setTrackActiveTintList(ColorStateList.valueOf(accent));card.addView(slider,new LayoutParams(-1,-2));
         SettingsUi.menuCard(card,"Tự động","Ưu tiên CC","captions",true,true,null);

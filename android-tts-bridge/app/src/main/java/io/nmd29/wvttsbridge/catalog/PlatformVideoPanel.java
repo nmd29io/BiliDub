@@ -84,10 +84,10 @@ public final class PlatformVideoPanel {
         this.host=host;this.biliMode=biliMode;this.feedMode=feedMode;this.channelId=channelId;related=media!=null;relatedMedia=media;limit=related?50:feedMode!=null?300:500;
         excludedStatus=related?media.relatedId():"";
         mode=initialMode=feedMode!=null||biliMode!=null?null:initial==CatalogMode.RELATED||initial==CatalogMode.CHANNEL?CatalogMode.PROFILE:initial;query="";
-        view=new LinearLayout(host);view.setOrientation(1);view.setBackgroundColor(UiStyle.bg(host));
+        view=new LinearLayout(host);UiStyle.retainPalette(view);view.setOrientation(1);view.setBackgroundColor(UiStyle.bg(host));
         if(heading==null){heading=new LinearLayout(host);heading.setGravity(Gravity.CENTER_VERTICAL);view.addView(heading);}
         LinearLayout footer=new LinearLayout(host);footer.setOrientation(1);
-        status=new TextView(host);status.setTextSize(related?12:13);status.setPadding(dp(8),dp(3),dp(5),dp(3));status.setTextColor(UiStyle.secondary(host));
+        status=UiStyle.textView(host);status.setTextSize(related?12:13);status.setPadding(dp(8),dp(3),dp(5),dp(3));status.setTextColor(UiStyle.secondary(host));
         if(related)footer.addView(status);else heading.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout buttons=new LinearLayout(host);
         refresh=new PlayerIconButton(host,PlayerIconButton.REFRESH,"Làm mới");refresh.setTextColor(UiStyle.accent(host));refresh.setBackgroundColor(android.graphics.Color.TRANSPARENT);refresh.setOnClickListener(v->load(true));more=button("Tải thêm",()->load(retry?retryReset:false));more.setVisibility(View.GONE);
@@ -128,8 +128,8 @@ public final class PlatformVideoPanel {
         item.setBackground(UiStyle.ripple(host,selectedAuthor.equals(key)?UiStyle.surface(host):android.graphics.Color.TRANSPARENT,12));
         if(!cover.isEmpty()){
             ImageView image=new ImageView(host);image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.avatar(image);item.addView(image,new LinearLayout.LayoutParams(dp(40),dp(40)));io.nmd29.wvttsbridge.history_storage.CoverLoader.bind(image,cover);
-        }else{TextView initial=new TextView(host);initial.setText(key.isEmpty()?"≡":name.isEmpty()?"?":new String(Character.toChars(name.codePointAt(0))));initial.setGravity(Gravity.CENTER);initial.setBackground(UiStyle.rounded(host,UiStyle.surface(host),24));item.addView(initial,new LinearLayout.LayoutParams(dp(40),dp(40)));}
-        TextView label=new TextView(host);label.setText(name.isEmpty()?key:name);label.setMaxLines(1);label.setTextSize(11);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setGravity(Gravity.CENTER);item.addView(label,new LinearLayout.LayoutParams(-1,-2));authors.addView(item,new LinearLayout.LayoutParams(dp(74),dp(72)));item.setContentDescription("Lọc video · "+label.getText());item.setOnClickListener(v->selectAuthor(key));
+        }else{TextView initial=UiStyle.textView(host);initial.setText(key.isEmpty()?"≡":name.isEmpty()?"?":new String(Character.toChars(name.codePointAt(0))));initial.setGravity(Gravity.CENTER);initial.setBackground(UiStyle.rounded(host,UiStyle.surface(host),24));item.addView(initial,new LinearLayout.LayoutParams(dp(40),dp(40)));}
+        TextView label=UiStyle.textView(host);label.setText(name.isEmpty()?key:name);label.setMaxLines(1);label.setTextSize(11);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setGravity(Gravity.CENTER);item.addView(label,new LinearLayout.LayoutParams(-1,-2));authors.addView(item,new LinearLayout.LayoutParams(dp(74),dp(72)));item.setContentDescription("Lọc video · "+label.getText());item.setOnClickListener(v->selectAuthor(key));
     }
     private boolean xSource(){return platform==CatalogMode.Platform.X;}
     private String accountScope(){return catalog.scope();}

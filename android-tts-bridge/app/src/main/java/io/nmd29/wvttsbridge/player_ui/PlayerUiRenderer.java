@@ -29,7 +29,7 @@ final class PlayerUiRenderer {
             case "comments":label="Bình luận";break;case "related":label="Liên quan";break;case "series":label="Series";break;case "author":label="Tác giả";break;case "subtitleApi":label="API sub";break;case "textRules":label="Văn bản";break;case "general":label="Cài đặt";break;case "ttsMute":label="TTS";break;case "share":label="Chia sẻ";break;case "expand":label="Mở";break;
             default:throw new IllegalArgumentException(name);
         }
-        TextView b=new TextView(host);b.setGravity(Gravity.CENTER);b.setText(label);b.setContentDescription(label);b.setTextSize(12);
+        TextView b=UiStyle.textView(host);b.setGravity(Gravity.CENTER);b.setText(label);b.setContentDescription(label);b.setTextSize(12);
         b.setTextColor(registry==miniUi?UiStyle.accent(host):Color.WHITE);b.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,12));
         b.setPadding(dp(3),0,dp(3),0);registry.put(name,b);return b;
     }

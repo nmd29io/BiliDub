@@ -30,10 +30,9 @@ public final class AsrModelOptions {
         if("off".equals(p.getString("asrMode","offline"))){
             String last=p.getString("asrLastMode","offline");
             p.edit().putString("asrMode","api".equals(last)?"api":"offline").apply();
-            ModelMemory.asrSettingsChanged(c);
         }
     }
-    private static void changed(android.content.Context c){PlaybackService.refreshAsr();ModelMemory.asrSettingsChanged(c);}
+    private static void changed(android.content.Context c){PlaybackService.refreshAsr();}
     public static void toggle(Activity a,Runnable done){
         android.content.SharedPreferences p=TtsChoices.prefs(a);String mode=p.getString("asrMode","offline");
         if("off".equals(mode))p.edit().putString("asrMode",p.getString("asrLastMode","offline")).apply();
@@ -55,7 +54,7 @@ public final class AsrModelOptions {
             }catch(Exception e){Toast.makeText(a,"Không đọc được model",Toast.LENGTH_SHORT).show();}
         });
         SettingsUi.section(body,"Phát hiện tiếng nói");LinearLayout filters=SettingsUi.card(body);
-        com.google.android.material.materialswitch.MaterialSwitch vad=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));SettingsUi.decorateSwitch(vad);vad.setText("VAD · phát hiện tiếng nói");vad.setChecked(config.vad);filters.addView(vad);
+        com.google.android.material.materialswitch.MaterialSwitch vad=UiStyle.switchControl(a);SettingsUi.decorateSwitch(vad);vad.setText("VAD · phát hiện tiếng nói");vad.setChecked(config.vad);filters.addView(vad);
         vad.setOnCheckedChangeListener((v,on)->{TtsChoices.prefs(a).edit().putBoolean("asrVad",on).apply();changed(a);done.run();});
         SettingsUi.menuCard(body,"Quản lý model / API","","settings",false,false,()->{sheet.dismiss();a.startActivity(ModelManager.intent(a,ModelManager.Page.ASR));});
         UiDialogs.show(a,sheet);
@@ -70,7 +69,7 @@ public final class AsrModelOptions {
     public boolean busy(){return slot.busy()||changing;}
     public void setVad(boolean on){TtsChoices.prefs(host).edit().putBoolean("asrVad",on).apply();changed(host);render("");}
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
-    private TextView text(String s,int size){TextView t=new TextView(host);t.setTextSize(size);t.setText(s);return t;}
+    private TextView text(String s,int size){TextView t=UiStyle.textView(host);t.setTextSize(size);t.setText(s);return t;}
     private void render(String note){if(!destroyed&&!host.isDestroyed()&&!host.isFinishing())refresh.accept(note);}
     public void open(String id){
         if(busy())return;

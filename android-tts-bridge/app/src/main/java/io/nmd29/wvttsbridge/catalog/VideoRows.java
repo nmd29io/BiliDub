@@ -191,26 +191,27 @@ public abstract class VideoRows extends BaseAdapter {
     private final class Card extends LinearLayout {
         final ImageView image;final FrameLayout coverFrame;final com.google.android.material.progressindicator.LinearProgressIndicator watched;final TextView title,detail,toggle;final SubtitleBadge subtitleBadge;final ThumbnailStatus status;
         Card(VideoLayout mode){
-            super(host);boolean horizontal=mode==VideoLayout.LIST;
+            super(host);UiStyle.retainPalette(this);boolean horizontal=mode==VideoLayout.LIST;
             setOrientation(horizontal?HORIZONTAL:VERTICAL);setBaselineAligned(false);setGravity(horizontal?Gravity.CENTER_VERTICAL:Gravity.TOP);
             setBackground(UiStyle.ripple(host,android.graphics.Color.TRANSPARENT,12));setClipToOutline(true);
             if(horizontal)setPadding(0,dp(4),0,dp(4));
             image=horizontal?new ImageView(host):new AspectCover(host);
-            image.setScaleType(ImageView.ScaleType.CENTER_CROP);UiStyle.thumb(image);
-            coverFrame=new FrameLayout(host);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            coverFrame=new FrameLayout(host);UiStyle.thumb(coverFrame);
             coverFrame.addView(image,new FrameLayout.LayoutParams(-1,horizontal?-1:-2));
             status=new ThumbnailStatus(host);subtitleBadge=status.badge;coverFrame.addView(status,new FrameLayout.LayoutParams(-1,-1));
             {
                 watched=new com.google.android.material.progressindicator.LinearProgressIndicator(UiStyle.material(host));
-                watched.setIndicatorColor(UiStyle.accent(host));watched.setTrackColor(0x99757575);watched.setTrackThickness(dp(3));watched.setTrackCornerRadius(dp(2));
-                coverFrame.addView(watched,new FrameLayout.LayoutParams(-1,dp(4),Gravity.BOTTOM));
+                watched.setIndicatorColor(UiStyle.accent(host));watched.setTrackColor(0x99757575);watched.setTrackThickness(dp(3));watched.setTrackCornerRadius(0);
+                watched.setIndicatorTrackGapSize(0);watched.setTrackStopIndicatorSize(0);
+                coverFrame.addView(watched,new FrameLayout.LayoutParams(-1,dp(3),Gravity.BOTTOM));
             }
             addView(coverFrame,horizontal?new LinearLayout.LayoutParams(dp(thumbWidth),dp(thumbHeight)):new LinearLayout.LayoutParams(-1,-2));
             LinearLayout meta=new LinearLayout(host);meta.setOrientation(VERTICAL);meta.setPadding(dp(8),horizontal?0:dp(6),dp(4),0);
             addView(meta,horizontal?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
-            title=new TextView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(1),1f);title.setTextColor(UiStyle.text(host));title.setTextSize(mode==VideoLayout.GRID?14:horizontal?titleSize:16);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);FrameLayout titleRow=new FrameLayout(host);meta.addView(titleRow,new LinearLayout.LayoutParams(-1,-2));titleRow.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.START));
+            title=UiStyle.textView(host);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setLineSpacing(dp(1),1f);title.setTextColor(UiStyle.text(host));title.setTextSize(mode==VideoLayout.GRID?14:horizontal?titleSize:16);title.setMaxLines(horizontal?titleLines:2);if(mode==VideoLayout.GRID)title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);FrameLayout titleRow=new FrameLayout(host);meta.addView(titleRow,new LinearLayout.LayoutParams(-1,-2));titleRow.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.START));
             LinearLayout metaLine=new LinearLayout(host);metaLine.setGravity(Gravity.CENTER_VERTICAL);meta.addView(metaLine,new LinearLayout.LayoutParams(-1,-2));
-            detail=new TextView(host);detail.setTextSize(12);detail.setTextColor(UiStyle.secondary(host));detail.setMaxLines(horizontal?2:1);detail.setEllipsize(TextUtils.TruncateAt.END);metaLine.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
+            detail=UiStyle.textView(host);detail.setTextSize(12);detail.setTextColor(UiStyle.secondary(host));detail.setMaxLines(horizontal?2:1);detail.setEllipsize(TextUtils.TruncateAt.END);metaLine.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
             toggle=new PlayerIconButton(host,PlayerIconButton.TRANSLATE,"Dịch tiêu đề");toggle.setBackgroundColor(android.graphics.Color.TRANSPARENT);toggle.setFocusable(false);toggle.setTextSize(12);toggle.setTextColor(UiStyle.accent(host));toggle.setVisibility(GONE);toggle.setPadding(dp(6),0,dp(6),0);toggle.setMinWidth(dp(44));toggle.setGravity(Gravity.CENTER);titleRow.addView(toggle,new FrameLayout.LayoutParams(dp(40),dp(36),Gravity.TOP|Gravity.END));
         }
         // Measure the title once at its final width, independently of the icon height.

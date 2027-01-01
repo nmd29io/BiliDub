@@ -2,58 +2,48 @@ package io.nmd29.wvttsbridge.runtime;
 
 import io.nmd29.wvttsbridge.subtitle_asr.AsrJob;
 import io.nmd29.wvttsbridge.playback.PlaybackService;
-
-
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
-import java.util.concurrent.atomic.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 
-/** Automatic selected-model residency; file changes remain serialized. */
+/** Open native models on demand; only their owning worker may release them. */
 public final class ModelMemory {
     private static final AtomicBoolean started=new AtomicBoolean();
-    private static final AtomicLong asrGeneration=new AtomicLong(),vadGeneration=new AtomicLong();
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
-    private static final AtomicBoolean needsWarm=new AtomicBoolean();
-    private static final AtomicLong mtGeneration=new AtomicLong();
-    private static final java.util.concurrent.ExecutorService MT=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"mt-model");t.setDaemon(true);return t;});
+    private static final ExecutorService MT=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"mt-model");t.setDaemon(true);return t;});
+    private static final AtomicBoolean trimPending=new AtomicBoolean();
+    private static final Runnable IDLE=()->{
+        if(!PlaybackService.playbackInUse()){
+            PiperRuntime.trimIdle();
+            trimTranslation(false);
+        }
+    };
     public static void startup(Context c){
-        if(started.compareAndSet(false,true)){preload(c);PiperRuntime.migrateInstalled(c);}
-        else if(needsWarm.getAndSet(false))preload(c);
-    }
-    private static void warmTranslation(Context app,long generation){
-        if(mtGeneration.get()!=generation||RuntimeAccess.busy())return;
-        try{TranslationModels.warmSelected(app);}
-        catch(Exception|LinkageError e){io.nmd29.wvttsbridge.infrastructure.BridgeLog.add("Dịch offline · nạp trước chưa thành công · "+e.getClass().getSimpleName());}
-    }
-    public static void preload(Context c){
-        Context app=c.getApplicationContext();long ag=asrGeneration.incrementAndGet(),vg=vadGeneration.incrementAndGet(),mg=mtGeneration.incrementAndGet();
-        PiperRuntime.warmSelected(app);
-        PiperRuntime.afterWork(()->MT.execute(()->{
-            warmTranslation(app,mg);
-            AsrJob.preload(app,()->asrGeneration.get()==ag,()->vadGeneration.get()==vg);
-        }));
+        if(started.compareAndSet(false,true))PiperRuntime.migrateInstalled(c);
     }
     public static void translationSettingsChanged(Context c){
-        Context app=c.getApplicationContext();long generation=mtGeneration.incrementAndGet();
-        MT.execute(()->warmTranslation(app,generation));
+        Context app=c.getApplicationContext();
+        MT.execute(()->{
+            try{TranslationModels.releaseIfUnselected(app);}
+            catch(Exception|LinkageError e){io.nmd29.wvttsbridge.infrastructure.BridgeLog.add("Dịch offline · chưa giải phóng model · "+e.getClass().getSimpleName());}
+        });
     }
-    public static void asrSettingsChanged(Context c){
-        // Applied after the previous ASR job ends, never free a model being used.
-        Context app=c.getApplicationContext();long ag=asrGeneration.incrementAndGet(),vg=vadGeneration.incrementAndGet();
-        AsrJob.preload(app,()->asrGeneration.get()==ag,()->vadGeneration.get()==vg);
-    }
-    /** Same serialized worker protects deleting an installed ASR model from a pending warmup. */
+    /** Same serialized worker protects deleting installed ASR files from active inference. */
     public static boolean changeAsrFiles(Runnable change,Runnable complete){
         if(!RuntimeAccess.beginMutation(PlaybackService.playbackInUse()))return false;
-        asrGeneration.incrementAndGet();vadGeneration.incrementAndGet();
         AsrJob.unload(true,true,()->{try{change.run();}finally{RuntimeAccess.endMutation();MAIN.post(complete);}});
         return true;
     }
-    public static void trimIdle(){
-        if(PlaybackService.playbackInUse())return;
-        needsWarm.set(true);mtGeneration.incrementAndGet();asrGeneration.incrementAndGet();vadGeneration.incrementAndGet();
-        MT.execute(()->{if(!PlaybackService.playbackInUse())TranslationRuntime.unload();});
-        AsrJob.trimIdle();
+    private static void trimTranslation(boolean pressure){
+        if(!trimPending.compareAndSet(false,true))return;
+        MT.execute(()->{try{TranslationRuntime.trimMemory(pressure);}finally{trimPending.set(false);}});
+    }
+    public static void trimOnPressure(){trimTranslation(true);}
+    public static synchronized void scheduleIdleTrim(){
+        MAIN.removeCallbacks(IDLE);
+        MAIN.postDelayed(IDLE,PiperRetention.IDLE_GRACE_MS+1000);
     }
 }

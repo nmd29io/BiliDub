@@ -60,6 +60,23 @@ public final class GesturePolicy {
     static boolean sidePaneCommit(boolean open,int offset,int width){
         return open?offset<width*.30f:offset<=width*.70f;
     }
+    /** Softly approach a bounded overshoot outside the legal drag region, with unit slope at the edge. */
+    static float elastic(float value,float min,float max,float limit){
+        if(!Float.isFinite(value))return min;
+        if(limit<=0)return Math.max(min,Math.min(max,value));
+        if(value<min){double d=(double)min-value;return (float)(min-limit*d/(d+limit));}
+        if(value>max){double d=(double)value-max;return (float)(max+limit*d/(d+limit));}
+        return value;
+    }
+    static float unit(float t){return Math.max(0,Math.min(1,t));}
+    static float lerp(float from,float to,float t){return from+(to-from)*t;}
+    /** Map the released px/s onto a scalar start/end path, bounded for tiny remaining distances. */
+    static float springVelocity(float vx,float vy,float dx,float dy){
+        double length=(double)dx*dx+(double)dy*dy;
+        if(length<1||!Double.isFinite(length))return 0;
+        double v=(vx*(double)dx+vy*(double)dy)/length;
+        return Double.isFinite(v)?(float)Math.max(-8,Math.min(8,v)):0;
+    }
     private GesturePolicy(){}
 }
 

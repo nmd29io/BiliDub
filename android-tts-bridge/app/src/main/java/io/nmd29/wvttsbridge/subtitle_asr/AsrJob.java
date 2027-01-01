@@ -3,7 +3,6 @@ package io.nmd29.wvttsbridge.subtitle_asr;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 import io.nmd29.wvttsbridge.playback.NativeMedia;
 import io.nmd29.wvttsbridge.narration.Playback;
-import io.nmd29.wvttsbridge.playback.PlaybackService;
 import io.nmd29.wvttsbridge.runtime.ResidentModel;
 
 import android.content.Context;
@@ -21,27 +20,9 @@ public final class AsrJob implements Runnable,AutoCloseable {
         return LOCAL.get(key(config),()->{long start=SystemClock.elapsedRealtime();AsrRecognizer r=AsrRecognizer.open(c,config);BridgeLog.add("ASR · nạp model "+(SystemClock.elapsedRealtime()-start)+" ms");return r;});
     }
     private static AsrVad vad(Context c)throws Exception{return VAD.get(AsrVad.PROFILE,()->AsrVad.open(c));}
-    /** Preload and native recognition share a worker; never mutate a handle in use. */
-    public static void preload(Context c,java.util.function.BooleanSupplier asrCurrent,java.util.function.BooleanSupplier vadCurrent){
-        Context app=c.getApplicationContext();
-        WORK.execute(()->{
-            if(!asrCurrent.getAsBoolean()&&!vadCurrent.getAsBoolean())return;
-            AsrConfig cfg=AsrConfig.read(app);
-            if(asrCurrent.getAsBoolean()){
-                if("offline".equals(cfg.mode)&&AsrRuntime.installed(app)){
-                    try{local(app,cfg);}catch(Exception|LinkageError e){BridgeLog.add("ASR · chưa nạp trước được · "+AsrAudio.error(e));}
-                }else LOCAL.clear();
-            }
-            if(!vadCurrent.getAsBoolean())return;
-            if(!"off".equals(cfg.mode)&&cfg.vad&&AsrRuntime.installed(app)&&AsrVad.installed(app)){
-                try{vad(app);}catch(Exception|LinkageError e){BridgeLog.add("VAD · chưa nạp trước được · "+AsrAudio.error(e));}
-            }else VAD.clear();
-        });
-    }
     public static void unload(boolean asr,boolean vad,Runnable done){
         WORK.execute(()->{try{if(asr)LOCAL.clear();if(vad)VAD.clear();}finally{done.run();}});
     }
-    public static void trimIdle(){if(!PlaybackService.playbackInUse())WORK.execute(()->{if(!PlaybackService.playbackInUse()){LOCAL.clear();VAD.clear();}});}
     private final Context app;
     private final NativeMedia media;
     private final Playback playback;
@@ -162,11 +143,22 @@ public final class AsrJob implements Runnable,AutoCloseable {
                 }
                 double elapsed=(SystemClock.elapsedRealtime()-started)/1000.0;cost=cost==0?elapsed:.75*cost+.25*elapsed;
                 media.asrWindow(epoch,0,0);synchronized(media){if(epoch==media.asrEpoch&&!stopped){media.asrStage="";media.subtitlePending=false;}}cursor=end;
+                // Completed the last window. A later seek can lazily reopen the recognizer.
+                if(cursor>=media.duration-.02&&engine!=null&&"offline".equals(config.mode)){
+                    recognizer=null;engine=null;LOCAL.clear();BridgeLog.add("ASR · giải phóng model · hết đoạn nhận dạng");
+                }
             }
         }catch(InterruptedException e){if(valid())fail(stage,e);Thread.currentThread().interrupt();}
         catch(Exception|LinkageError e){if(e instanceof LinkageError&&"offline".equals(config.mode))LOCAL.clear();if(valid()){
             fail(stage,e);
-        }}finally{media.asrWindow(epoch,0,0);recognizer=null;audioRange=null;try{if(audio!=null)audio.close();}finally{if(engine!=null&&!"offline".equals(config.mode))engine.close();}}
+        }}finally{
+            media.asrWindow(epoch,0,0);recognizer=null;audioRange=null;
+            try{if(audio!=null)audio.close();}
+            finally{
+                try{if(engine!=null&&!"offline".equals(config.mode))engine.close();}
+                finally{LOCAL.clear();VAD.clear();BridgeLog.add("ASR · giải phóng tài nguyên tác vụ");}
+            }
+        }
     }
 }
 

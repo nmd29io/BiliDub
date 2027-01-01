@@ -17,10 +17,10 @@ public final class BiliApplication extends android.app.Application {
         new Thread(()->{new SubtitleCache(new java.io.File(getCacheDir(),"raw-subtitles")).trim(new AndroidPreferenceStore(this).get(PreferenceStore.SUBTITLE_CACHE_MB));DiskCache.get(this).migrateAudio();AsrSegmentCache.migrate(this);StorageInventory.clean(this);DiskCache.get(this).trim();DiskCache.get(this).compactTranslation();},"cache-migration").start();}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);
         boolean critical=level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE;
-        if(critical){FeedCovers.trimMemory(true);PiperRuntime.trimMemory("trim "+level);ModelMemory.trimIdle();}
+        if(critical){FeedCovers.trimMemory(true);PiperRuntime.trimMemory("trim "+level);ModelMemory.trimOnPressure();}
         else if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)FeedCovers.trimMemory(false);
     }
-    @Override public void onLowMemory(){super.onLowMemory();FeedCovers.trimMemory(true);PiperRuntime.trimMemory("low-memory");ModelMemory.trimIdle();}
+    @Override public void onLowMemory(){super.onLowMemory();FeedCovers.trimMemory(true);PiperRuntime.trimMemory("low-memory");ModelMemory.trimOnPressure();}
 }
 
 

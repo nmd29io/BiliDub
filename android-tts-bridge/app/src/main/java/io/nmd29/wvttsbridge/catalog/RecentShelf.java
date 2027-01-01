@@ -63,14 +63,14 @@ public final class RecentShelf {
         String[] labels={"Đã xem","Đã thích","Đã lưu"};
         for(int i=0;i<labels.length;i++){
             int tab=i;
-            MaterialButton b=new MaterialButton(c,null,com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            MaterialButton b=UiStyle.action(c);
             b.setText(labels[i]);b.setIconResource(new int[]{R.drawable.browse_history,R.drawable.glyph_heart,R.drawable.glyph_bookmark}[i]);b.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_TOP);b.setIconTint(android.content.res.ColorStateList.valueOf(UiStyle.accent(c)));b.setIconPadding(dp(4));UiStyle.tintWidget(b);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setInsetTop(0);b.setInsetBottom(0);b.setMinHeight(dp(64));
             b.setPadding(dp(3),0,dp(3),0);b.setOnClickListener(v->library.accept(tab));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)lp.leftMargin=dp(6);
             actions.addView(b,lp);
         }
         view.addView(actions);
-        heading=new TextView(c);heading.setText("Xem tiếp  ›");heading.setTextSize(21);
+        heading=UiStyle.textView(c);heading.setText("Xem tiếp  ›");heading.setTextSize(21);
         heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setPadding(0,dp(20),0,dp(12));
         heading.setOnClickListener(v->library.accept(0));heading.setVisibility(View.GONE);view.addView(heading);
         strip=new RecyclerView(c);strip.setLayoutManager(new LinearLayoutManager(c,RecyclerView.HORIZONTAL,false));

@@ -25,7 +25,7 @@ final class PlayerSheetHost extends CoordinatorLayout {
         header=new LinearLayout(m);header.setOrientation(LinearLayout.VERTICAL);header.setBackgroundColor(UiStyle.bg(c));
         BottomSheetDragHandleView handle=new BottomSheetDragHandleView(m);header.addView(handle,new LinearLayout.LayoutParams(-1,0));handle.setVisibility(GONE);
         LinearLayout row=new LinearLayout(m);row.setGravity(Gravity.CENTER_VERTICAL);
-        title=new TextView(m);title.setTextSize(18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(UiStyle.text(c));title.setPadding(UiStyle.dp(c,16),0,0,0);row.addView(title,new LinearLayout.LayoutParams(0,UiStyle.dp(c,48),1));title.setGravity(Gravity.CENTER_VERTICAL);
+        title=UiStyle.textView(m);title.setTextSize(18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(UiStyle.text(c));title.setPadding(UiStyle.dp(c,16),0,0,0);row.addView(title,new LinearLayout.LayoutParams(0,UiStyle.dp(c,48),1));title.setGravity(Gravity.CENTER_VERTICAL);
         action=new PlayerIconButton(m,PlayerIconButton.TEXT_EDIT,"Xử lý văn bản");action.setVisibility(GONE);row.addView(action,new LinearLayout.LayoutParams(UiStyle.dp(c,48),UiStyle.dp(c,48)));
         PlayerIconButton close=new PlayerIconButton(m,PlayerIconButton.CLOSE,"Đóng");close.setOnClickListener(v->dismiss.run());row.addView(close,new LinearLayout.LayoutParams(UiStyle.dp(c,48),UiStyle.dp(c,48)));
         header.addView(row);panel.addView(header);divider=new View(m);divider.setBackgroundColor(UiStyle.outline(c));panel.addView(divider,new LinearLayout.LayoutParams(-1,UiStyle.dp(c,1)));body=new FrameLayout(m);panel.addView(body,new LinearLayout.LayoutParams(-1,0,1));

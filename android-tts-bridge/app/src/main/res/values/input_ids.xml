@@ -1,3 +1,5 @@
 <resources>
     <item name="bili_rounded_input" type="id"/>
+    <item name="bili_button_role" type="id"/>
+    <item name="bili_palette_binding" type="id"/>
 </resources>

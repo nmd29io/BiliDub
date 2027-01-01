@@ -335,7 +335,7 @@ public final class PlaybackService extends Service {
         holdBuffer(false);artworkGeneration++;notificationArt=null;if(sessionPlayer!=null){sessionPlayer.release();sessionPlayer=null;}
         serviceReady=false;running=false;wakeOpenWaiters();synchronized(nativeLock){subtitles.cancelSubtitleJob();}speech.beginClose();mainHandler.removeCallbacks(applyTts);mainHandler.removeCallbacks(applySpeechRules);if(preferences!=null)preferences.unsubscribe(volumeListener);nativeMedia=null;activeService=null;playback.close();if(audioOutput!=null)audioOutput.close();if(timelineLock!=null&&timelineLock.isHeld())timelineLock.release();BridgeLog.add("Đóng trình phát");if(translation!=null)translation.close();status="Sẵn sàng mở link";
         speech.close();
-        // Keep Piper warm across preview/video service lifetimes.
+        io.nmd29.wvttsbridge.runtime.ModelMemory.scheduleIdleTrim(); // Grace period protects short video handoffs.
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
     }
 }

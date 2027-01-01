@@ -40,7 +40,7 @@ public final class WebStreamDialog {
     private WebStreamDialog(Activity a,WebVideoMetadata.Item item,List<WebStreamResolver.Episode> episodes,Consumer<VideoOpenRequest> open){
         host=a;this.open=open;this.item=item;inherited.addAll(episodes);
         box=new LinearLayout(a);box.setOrientation(1);box.setPadding(dp(16),dp(4),dp(16),dp(8));
-        status=new TextView(a);status.setTextSize(14);box.addView(status);
+        status=UiStyle.textView(a);status.setTextSize(14);box.addView(status);
         choices=new LinearLayout(a);choices.setOrientation(1);box.addView(choices);
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
         dialog=UiDialogs.alert(a).setTitle(item.title).setView(scroll).setNeutralButton("Sao chép trang",(d,i)->copy()).setNegativeButton("Đóng",null).create();
@@ -48,7 +48,7 @@ public final class WebStreamDialog {
     }
     private int dp(int n){return UiStyle.dp(host,n);}
     private void copy(){ClipboardManager c=(ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);if(c!=null)c.setPrimaryClip(ClipData.newPlainText("Trang video",item.page));}
-    private Button button(String title,Runnable click){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(host));b.setText(title);b.setAllCaps(false);b.setOnClickListener(v->{if(!closed)click.run();});return b;}
+    private Button button(String title,Runnable click){Button b=UiStyle.primaryAction(host);b.setText(title);b.setAllCaps(false);b.setOnClickListener(v->{if(!closed)click.run();});return b;}
     private void cancel(){generation++;if(job!=null)job.close();job=null;}
     private WebStreamResolver.Page merged(WebStreamResolver.Page p){
         LinkedHashMap<String,WebStreamResolver.Episode> map=new LinkedHashMap<>();
@@ -92,7 +92,7 @@ public final class WebStreamDialog {
         if(closed)return;
         final String webPage=item.page; final long ticket=generation;
         LinearLayout layout=new LinearLayout(host);layout.setOrientation(1);
-        TextView hint=new TextView(host);hint.setPadding(dp(12),dp(8),dp(12),dp(8));hint.setText("Chạm phát trên trang · 0 luồng");layout.addView(hint);
+        TextView hint=UiStyle.textView(host);hint.setPadding(dp(12),dp(8),dp(12),dp(8));hint.setText("Chạm phát trên trang · 0 luồng");layout.addView(hint);
         Button select=button("Chọn luồng MPV",()->{});select.setEnabled(false);layout.addView(select);
         WebView web=new WebView(host);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         WebSettings cfg=web.getSettings();cfg.setJavaScriptEnabled(true);cfg.setDomStorageEnabled(false);cfg.setAllowFileAccess(false);cfg.setAllowContentAccess(false);cfg.setAllowFileAccessFromFileURLs(false);cfg.setAllowUniversalAccessFromFileURLs(false);cfg.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);cfg.setMediaPlaybackRequiresUserGesture(true);cfg.setSupportMultipleWindows(false);cfg.setJavaScriptCanOpenWindowsAutomatically(false);cfg.setSaveFormData(false);

@@ -67,7 +67,7 @@ public final class BrowsePanel {
         view.setBackgroundColor(UiStyle.bg(a));
         header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(12),0,dp(8),0);
         libraryBack=icon(PlayerIconButton.BACK,"Quay lại Cá nhân",()->select(SETTINGS));header.addView(libraryBack,new LinearLayout.LayoutParams(dp(44),dp(48)));
-        title=new TextView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{choosePlatform();});
+        title=UiStyle.textView(a);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));title.setGravity(Gravity.CENTER_VERTICAL);title.setOnClickListener(v->{choosePlatform();});
         UiDialogs.quickSwitch(title,delta->{applyPlatform(Math.floorMod(selectedPlatform()+delta,page==EXPLORE||page==SETTINGS?3:2));});
         searchIcon=icon(PlayerIconButton.SEARCH,"Tìm kiếm",()->{if(page!=EXPLORE)select(EXPLORE);if(webPlatform){if(webFeed!=null)webFeed.choose();}else if(xPlatform){if(xFeed!=null)xFeed.focus();}else if(feed!=null)feed.focus();});searchBar=new LinearLayout(a);searchBar.setGravity(Gravity.CENTER_VERTICAL);
         searchBar.addView(searchIcon,new LinearLayout.LayoutParams(dp(44),dp(48)));
@@ -88,7 +88,7 @@ public final class BrowsePanel {
         view.addView(navFrame,new LinearLayout.LayoutParams(-1,dp(UiStyle.COMPACT_NAV)));
         recent=new RecentShelf(a,open,this::libraryPage);
         LinearLayout personalLibrary=new LinearLayout(a);personalLibrary.setOrientation(LinearLayout.VERTICAL);
-        TextView libraryHeading=new TextView(a);libraryHeading.setText("Thư viện");libraryHeading.setTextSize(19);libraryHeading.setTypeface(null,Typeface.BOLD);libraryHeading.setGravity(Gravity.CENTER_VERTICAL);personalLibrary.addView(libraryHeading,new LinearLayout.LayoutParams(-1,dp(48)));
+        TextView libraryHeading=UiStyle.textView(a);libraryHeading.setText("Thư viện");libraryHeading.setTextSize(19);libraryHeading.setTypeface(null,Typeface.BOLD);libraryHeading.setGravity(Gravity.CENTER_VERTICAL);personalLibrary.addView(libraryHeading,new LinearLayout.LayoutParams(-1,dp(48)));
         personalLibrary.addView(recent.view);settings.addShelf(personalLibrary);settings.onNavigationChanged(this::searchChrome);refreshAppearance();
         style();
     }
@@ -101,7 +101,7 @@ public final class BrowsePanel {
     private Button icon(int glyph,String label,Runnable action){Button b=new PlayerIconButton(a,glyph,label);b.setBackground(UiStyle.ripple(a,Color.TRANSPARENT,12));b.setOnClickListener(v->action.run());return b;}
     private int theme(int attr,int fallback){android.util.TypedValue t=new android.util.TypedValue();return a.getTheme().resolveAttribute(attr,t,true)?t.data:fallback;}
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
-    private Button button(String text,Runnable action){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(a));b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
+    private Button button(String text,Runnable action){Button b=UiStyle.primaryAction(a);b.setAllCaps(false);b.setText(text);b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->action.run());return b;}
     private void style(){
         gear.setVisibility(page==SETTINGS?View.VISIBLE:View.GONE);libraryBack.setVisibility(page==HISTORY?View.VISIBLE:View.GONE);
         searchBar.setVisibility(page==EXPLORE&&!webPlatform?View.VISIBLE:View.GONE);

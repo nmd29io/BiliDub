@@ -85,7 +85,9 @@ assert 'progressGroup.addView(status)' not in overlay and 'root.addView(status,n
 assert 'PictureControls.apply' in overlay and 'if(!presentation.showsVideo())' in session
 assert 'watchDetails' not in overlay and 'panel.addView(progressRow' in overlay
 assert 'mpv.command("loadfile",source.video,"replace")' in session and 'm.command("audio-add",selected.audio,"select")' in session
-assert all(all((method+'(m,"'+key+'"') not in session for method in ('option','requiredOption')) for key in ('cache','cache-secs','demuxer-max-bytes','demuxer-max-back-bytes','cache-on-disk'))
+assert all(all((method+'(m,"'+key+'"') not in session for method in ('option','requiredOption')) for key in ('cache','cache-secs','cache-on-disk','cache-pause','demuxer-readahead-secs'))
+assert 'MpvCacheBudget.forDevice(ram.totalMem,lowRam)' in session and 'if(budget.limited())' in session
+assert 'option(m,"demuxer-max-bytes",budget.forwardMiB+"MiB")' in session and 'option(m,"demuxer-max-back-bytes",budget.backMiB+"MiB")' in session
 assert 'getInt("mpvBufferMB",0)' not in session
 assert 'Spinner videoCache=' not in (java/'CacheOptions.java').read_text()
 assert 'for(int qn:new int[]{80,64,32,16})' not in overlay
@@ -155,13 +157,13 @@ print('PASS primary-only selection, web API guest session, native FFmpeg Range, 
 
 assert 'preference:127;' in streams and 'Tự động · tốt nhất theo tài khoản' in overlay
 piper=(java/'PiperRuntime.java').read_text();app=(java/'BiliApplication.java').read_text()
-assert 'PiperRetention.canTrim(PlaybackService.playbackInUse(),warming.get(),now-lastUse)' in piper
+assert 'PiperRetention.canTrim(PlaybackService.playbackInUse(),warming.get(),now-lastUse,pressure)' in piper
 assert 'PiperRuntime.trimMemory("trim "+level)' in app and 'PiperRuntime.releaseMemory()' not in app
 assert 'requested.equals(loaded)' in piper and 'Piper · giải phóng model · ' in piper
 print('PASS highest permitted Auto quality and process-owned Piper retention')
 
 assert 'advertised.contains(q)' in play and 'restricted.contains(q)' in play
-print('PASS native default buffering and actual response quality menu')
+print('PASS native constrained byte budget, default timing/seek and actual response quality menu')
 
 feed=(java/'PlatformVideoPanel.java').read_text();browse=(java/'BrowsePanel.java').read_text()
 assert 'addTab("Tìm kiếm"' not in feed and 'PlayerIconButton.SEARCH' in browse
@@ -255,7 +257,7 @@ assert 'CoverPath.thumbnail(u.encodedPath())' in covers and 'fetch(app,thumb,url
 assert 'bindings.get(img)!=token' in covers and 'bindAttempt(ref,url,key,epoch,token,1,web)' in covers
 assert 'if(bitmap==null&&!thumb.equals(url)&&FeedCache.usable(epoch))' in covers
 assert 'Spinner audio;' not in cache and 'storage.clearCache()' in cache
-assert 'dragFullscreen(mode[0],dy)' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy)' in overlay
+assert 'dragFullscreen(mode[0],dy,fullscreenBase[0])' in overlay and 'dragMiniDismiss(dismissAxis,dx,dy,startX,startY)' in overlay
 assert 'sheet.setHeadingAction(page==PlayerContentTabs.TRANSCRIPT?()->runUiAction("textRules"):null)' in overlay and 'SpeechTextOptions.show(host,home::refresh)' in overlay
 assert 'setHeadingAction(null)' in overlay and 'behavior.setState(BottomSheetBehavior.STATE_COLLAPSED)' in sheet
 assert 'boolean follow=!s.canScrollVertically(1)' in choices and 'dialog.setOnDismissListener(d->ui.removeCallbacks(refresh))' in choices
@@ -329,7 +331,7 @@ print('PASS completed narration guard and managed follow confirmation')
 
 # 111: presentation-only fullscreen and selection tools.
 assert 'ViewGroup desired=inline?shell:panel' in overlay and 'thinProgress' in overlay
-assert 'fullscreenPanelTouch()' in overlay and 'transcript.setTranslationY(offset)' in overlay
+assert 'fullscreenPanelTouch()' in overlay and 'transcript.setTranslationY(visual)' in overlay
 assert 'lockHold();mode[0]=10' in overlay and 'if(!holdLocked||action==MotionEvent.ACTION_CANCEL)endHold()' in overlay
 assert 'setCustomSelectionActionModeCallback' in overlay and 'markAt(text,a)' in overlay
 assert 'onDestroyActionMode' in popup and 'editMarked' in popup and 'setSelectionActive(true)' in popup
@@ -374,8 +376,19 @@ print('PASS edge seek overlay, preview-only drag and cancelled gestures')
 assert 'bar.getProgress(),width,bar.getMax(),ViewConfiguration.get(host).getScaledTouchSlop()' in touch
 assert 'else restoreSeekPreview()' in touch
 assert 'transcript.setTranslationY(GesturePolicy.tabOffset(top,height,transcript.getTop()))' in overlay
-assert 'settleMinimize(up&&dy>dp(55))' in overlay and 'drawPlayerDrag((Float)a.getAnimatedValue())' in overlay
-assert 'if(resetTab)transcript.setTranslationY(0)' in overlay and 'old.cancel()' in overlay
+assert 'settleMinimize(up&&dy>dp(55),finger.y)' in overlay and 'minimizeSettle.start(dragFraction,commit?1:0,velocity' in overlay
+assert 'drawPlayerDrag(t)' in overlay
+assert 'if(resetTab)transcript.setTranslationY(0)' in overlay
+motion=(java/'NativeMotion.java').read_text()
+assert 'SpringAnimation(new FloatValueHolder(from))' in motion and 'setStartVelocity(velocity)' in motion
+assert 'motion=null;' in motion and 'if(old!=null)old.cancel()' in motion and 'if(motion!=next)return' in motion
+assert 'if(!canceled){update.apply(target);complete.run();}' in motion
+assert 'tracker.computeCurrentVelocity(1000,' in motion and 'raw.offsetLocation(e.getRawX()-e.getX(),e.getRawY()-e.getY())' in motion
+assert 'pauseMiniMotionForTouch()' in overlay and 'minimizeSettle.cancel();miniTransition.cancel();fullscreenSpring.cancel()' in overlay
+assert 'GesturePolicy.elastic(' in overlay and 'GesturePolicy.springVelocity(' in overlay
+assert 'sideSettle.start(sideVisualOffset,open?0:width,vx' in overlay and 'GesturePolicy.sidePaneCommit(wasOpen,sideDragOffset,width)' in overlay
+assert 'android.animation.ValueAnimator' not in overlay
+print('PASS spring release velocity, cancellation and elastic gesture wiring')
 print('PASS relative seek and synchronized tab minimize presentation')
 
 # One MPV timeline; background video suspension and TTS volume remain independent.
@@ -457,7 +470,7 @@ assert 'SCROLL_STATE_TOUCH_SCROLL&&follow' in overlay and 'smoothScrollToPositio
 assert 'Intent.ACTION_PROCESS_TEXT' in (java/'TextActions.java').read_text() and 'TextActions.lookup' in popup
 assert 'int vh=inlineVideoHeight(w,h)' in overlay
 assert 'relatedPanel.active(visible&&contentPage==0)' in overlay and 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay
-assert 'animateMini(previous,tabTop)' in overlay and 'transcript.animate().translationY(0)' in overlay
+assert 'animateMini(previous,tabTop,0,vy)' in overlay and 'transcript.setTranslationY(GesturePolicy.lerp(tabOffset,0,t))' in overlay
 assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view}' in xp
 assert 'BottomNavigationView' in browse and 'new SwipePager(' not in browse and 'setOnItemSelectedListener' in browse
 assert 'UiStyle.pullRefresh(host,list' in x_panel
@@ -474,7 +487,7 @@ assert 'transport.newBuilder().dispatcher(new Dispatcher()).build()' in cleanup
 assert 'connectionPool().evictAll()' not in cleanup.split('public static void closeRetainingPool',1)[1].split('public static void close(',1)[0]
 app=(java/'BiliApplication.java').read_text()
 covers_memory=(java/'FeedCovers.java').read_text().split('public static synchronized void trimMemory',1)[1].split('public static Bitmap decode',1)[0]
-assert 'FeedCovers.trimMemory(true)' in app and 'FeedCovers.trimMemory(false)' in app and 'ModelMemory.trimIdle()' in app
+assert 'FeedCovers.trimMemory(true)' in app and 'FeedCovers.trimMemory(false)' in app and 'ModelMemory.trimOnPressure()' in app
 assert 'LegacyVideoCache.clear(' not in app and '.remove("videoCacheMB")' not in app and '.remove("mpvBufferMB")' not in app
 assert 'MEMORY.evictAll()' in covers_memory and 'MEMORY.trimToSize(MEMORY_LIMIT/2)' in covers_memory
 assert '.recycle(' not in covers_memory and 'FeedCache.' not in covers_memory
@@ -606,14 +619,20 @@ assert 'ModelMemory.startup(getApplicationContext())' in (java/'MainActivity.jav
 assert not (root/'android-tts-bridge/app/src/main/java/dev/ihorshevchuk/piper/engine/PiperEngine.java').exists()
 assert 'files.publish(probe.getSamples()' in piper and 'PiperRuntime.migrateInstalled(c)' in memory
 assert 'SherpaLoader.prepare(context)' in piper and 'new OfflineTts(null,cfg)' in piper and 'PiperEngine' not in piper
-assert 'PiperRuntime.afterWork' in memory and 'AsrJob.preload' in memory
+assert 'AsrJob.preload' not in memory and 'void preload(' not in vad_job
+assert 'PiperRuntime.warmSelected' not in memory and 'TranslationModels.warmSelected' not in memory
+assert 'PiperRuntime.trimIdle()' in memory and 'scheduleIdleTrim()' in service
+assert 'finally{LOCAL.clear();VAD.clear();' in vad_job and 'cursor>=media.duration-.02&&engine!=null&&"offline".equals(config.mode)' in vad_job
+assert 'engine="offline".equals(config.mode)?local(app,config):AsrRecognizer.open(app,config)' in vad_job
+assert 'BridgeLog.captureMemory()' in (java/'TtsChoices.java').read_text() and 'BridgeLog.captureMemory()' in (java/'PlaybackDiagnostics.java').read_text()
+assert 'android.os.Debug.getMemoryInfo(m)' in (java/'BridgeLog.java').read_text()
 assert 'RuntimeAccess.beginMutation(PlaybackService.playbackInUse())' in memory
 assert 'ResidentModel<AsrRecognizer>' in vad_job and 'ResidentModel<AsrVad>' in vad_job
 assert 'if(engine!=null&&!"offline".equals(config.mode))engine.close()' in vad_job
 assert 'catch(InterruptedException e){throw e;}' in vad_job
-assert 'Giải phóng tất cả' not in memory and 'warmTranslation(app,mg)' in memory and 'TranslationModels.warmSelected(app)' in memory
-assert 'needsWarm.set(true)' in memory and 'TranslationRuntime.unload()' in memory
-print('PASS model startup warmup, serial retention, automatic idle trim and playback gate')
+assert 'Giải phóng tất cả' not in memory and 'TranslationModels.releaseIfUnselected(app)' in memory
+assert 'TranslationRuntime.trimMemory(pressure)' in memory and 'PiperRetention.IDLE_GRACE_MS+1000' in memory
+print('PASS lazy native models, serial ASR release, automatic idle trim, pressure gate and shared memory diagnostics')
 
 checks=(java/'SubtitleFeedChecks.java').read_text();status=(java/'SubtitleStatus.java').read_text();feed=(java/'PlatformVideoPanel.java').read_text()
 assert 'newFixedThreadPool(2' in checks and 'active.size()>=2' in checks
@@ -644,7 +663,7 @@ assert 'scrollToPositionWithOffset' in stream and 'isComputingLayout()' in strea
 for name in ('PlatformVideoPanel','HistoryPanel','CommunityPanel'):
     assert 'new StreamList(' in (java/(name+'.java')).read_text()
 assert 'showSettings()' in general and 'personal.setLibrary(shelf)' in general and 'view.addView(shelf)' in (java/'PersonalPanel.java').read_text()
-assert 'new Slider(' in general and 'new MaterialSwitch(' in general
+assert 'new Slider(' in general and 'UiStyle.switchControl(a)' in general
 assert 'setTitle("Nền tảng").setSingleChoiceItems' in browse and 'UiStyle.transition(content)' in browse
 assert 'transcriptHeader.addView(toggle,k' in overlay and 'transcriptLayers[k]=!transcriptLayers[k]' in overlay
 assert 'NativeMotion.enabled()' in (java/'UiStyle.java').read_text()
@@ -808,6 +827,10 @@ assert 'data instanceof WatchEntry&&((WatchEntry)data).duration>0' in (java/'Thu
 assert 'bindTiming((Card)((Row)row).getChildAt(logical%layout.columns),logical,text)' in videoRows
 assert 'card.status.bindDuration(duration,badge)' in videoRows
 assert 'card.watched.setProgress(Math.max(0,Math.min(100,watched)))' in videoRows
+assert 'watched.setIndicatorTrackGapSize(0)' in videoRows and 'watched.setTrackStopIndicatorSize(0)' in videoRows
+assert 'watched.setTrackCornerRadius(0)' in videoRows and 'new FrameLayout.LayoutParams(-1,dp(3),Gravity.BOTTOM)' in videoRows
+assert 'UiStyle.thumb(coverFrame)' in videoRows and 'public static void thumb(View v)' in style and 'v.setClipToOutline(true)' in style
+
 print('PASS watched/X thumbnail duration and in-place history row update wiring')
 
 assert 'is_upower_exclusive' in source and 'is_upower_preview' in source and 'is_upower_play' in source
@@ -826,6 +849,20 @@ assert 'noCc.setVisibility(none?VISIBLE:GONE)' in badges and 'bili&&(flags&Subti
 assert 'microphone.progress(asr?coverage:-1)' in badges and 'AsrSegmentCache.badge(' in status
 assert 'c.drawArc(bounds,-90' in icons and 'PlayerIconButton.MORE' in history
 assert 'new ThumbnailStatus(host)' in videoRows and 'cards.compactCard(old,index)' in shelf
+assert 'UiAppearance.roundSubtitleBadge(getContext())' in icons and '"pie".equals(UiAppearance.badgeProgressStyle(getContext()))' in icons
+assert 'perimeter(outer,x,y,half,radius)' in icons and 'perimeter(inner,x,y,half-inset,Math.max(0,radius-inset))' in icons
+assert 'Path contour=fill?outer:inner' in icons and 'PathMeasure measure=fill?outerMeasure:innerMeasure' in icons
+assert 'measure.getSegment(0,measure.getLength()*progress/100f,partial,true)' in icons and 'if(fill){partial.lineTo(x,y);partial.close();}' in icons
+assert 'if(progress==0)return;' in icons and 'if(progress>=100){c.drawPath(contour,paint);return;}' in icons
+assert 'bounds.setMarginStart(dp(3))' in badges and 'icons.addView(source,badgeBounds(false))' in badges and 'icons.addView(translation,badgeBounds(true))' in badges and 'icons.addView(microphone,badgeBounds(true))' in badges
+assert 'super(context);setOrientation(VERTICAL);setGravity(Gravity.CENTER);' in badges and 'super(context);setOrientation(VERTICAL);setGravity(Gravity.CENTER);setBackground' not in badges
+assert 'translated?SubtitleStatus.progress(flags):-1' in badges and 'asr?coverage:-1' in badges
+assert 'percentText' not in badges and 'translatedNumber' not in badges and 'asrNumber' not in badges
+assert 'public void refreshAppearance(){apply(lastFlags);source.invalidate();translation.invalidate();microphone.invalidate();}' in badges and 'super.onAttachedToWindow();refreshAppearance();' in badges
+assert 'if(v instanceof SubtitleBadge)((SubtitleBadge)v).refreshAppearance()' in appearance
+assert 'root.put("badgeProgress",AppearanceProfile.BADGE_PROGRESS[i])' in appearance and 'UiDialogs.menu(a).setTitle("Tiến độ badge phụ đề")' in appearance
+assert 'root.put("badgeShape",AppearanceProfile.BADGE_SHAPES[i])' in appearance and 'UiDialogs.menu(a).setTitle("Hình dạng badge phụ đề")' in appearance
+
 assert 'media.preview()||epoch!=generation' in vad_cache and 'AsrCoverage.percent(bounds,duration)' in vad_cache
 print('PASS consistent thumbnail overlay and independent ASR duration progress')
 
@@ -1000,8 +1037,44 @@ assert 'shared-ort-compat-178.json' in mt_pack and '!matchesCurrent&&!matchesPre
 assert 'public static boolean ready(Context c)' in mt_loader
 print('PASS automatic model/cache maintenance and preserved Build 178 runtime hashes')
 
-assert 'b.setIconTint(tint)' in style and 'UiStyle.tintWidget(b)' in (java/'RecentShelf.java').read_text()
+assert 'b.setIconTint(foreground)' in style and 'UiStyle.action(c)' in (java/'RecentShelf.java').read_text()
 assert 'bar.setTabTextColors(UiStyle.dark(c)' not in (java/'PlayerContentTabs.java').read_text()
+
+# Shared palette: ordinary actions never pick the Material system primary independently.
+assert 'setTextColor(UiStyle.accent(c));setRippleColor(UiStyle.actionRipple(c))' in icons
+assert 'rebindDefaultAccent()' in icons and 'defaultAccent=false' in icons
+assert 'public static MaterialButton primaryAction(Context c)' in style and 'public static MaterialButton textAction(Context c)' in style
+assert 'b.setTag(R.id.bili_button_role,"primary")' in style and 'UiAppearance.onPrimary(c)' in style
+assert 'b.setBackgroundColor(android.graphics.Color.TRANSPARENT);b.setTag(R.id.bili_button_role,"text")' in style
+assert 'public static MaterialSwitch switchControl(Context c)' in style and 'sw.setThumbTintList' in style and 'sw.setTrackTintList' in style
+assert 'public static MaterialCheckBox checkControl(Context c)' in style and 'check.setButtonTintList' in style
+for native_source in java.root.rglob('*.java'):
+    if native_source.name=='UiStyle.java':continue
+    assert not re.search(r'new\s+(?:[\w.]+\.)?(?:MaterialButton|MaterialSwitch|MaterialCheckBox)\s*\(',native_source.read_text()),native_source
+assert 'slider.setTrackInactiveTintList' in style and 'slider.setHaloTintList(actionRipple(c))' in style
+assert 'alert.getButton(which)' in style and 'button.setTextColor(actionColors(a,accent(a)))' in style
+assert 'UiAppearance.color(c,"error",color(c' in style
+assert 'PaletteBinding implements View.OnAttachStateChangeListener' in appearance and 'if(revision!=UiAppearance.revision(v.getContext()))recolor(v,applied,colors(v.getContext()))' in appearance
+assert 'UiStyle.retainPalette(this);for(View page:pages)UiStyle.retainPalette(page)' in (java/'PlayerContentTabs.java').read_text()
+assert 'UiStyle.retainPalette(view)' in (java/'ExplorePanel.java').read_text() and 'UiStyle.retainPalette(root)' in general
+# Search: one accessible clear icon, no filled glyph/text buttons and no network submission on clear.
+explore=(java/'ExplorePanel.java').read_text()
+assert 'PlayerIconButton back=icon(PlayerIconButton.BACK' in explore and 'PlayerIconButton remove=icon(PlayerIconButton.CLOSE' in explore
+assert 'button("‹"' not in explore and 'button("×"' not in explore
+assert 'row.addView(UiStyle.clearableSearch(handle)' in explore
+assert 'public static FrameLayout clearableSearch(EditText field)' in style
+clear=style.split('public static FrameLayout clearableSearch(EditText field)')[1].split('public static void searchToggle')[0]
+assert 'PlayerIconButton.CLOSE,"Xóa nội dung tìm kiếm"' in clear and 'boolean visible=field.length()>0' in clear
+assert 'field.setText("");field.setError(null);field.requestFocus()' in clear and 'field.setPaddingRelative(start,top,padding,bottom)' in clear
+assert 'search()' not in clear and 'setVisibility(target)' in clear
+assert 'FrameLayout box=clearableSearch(field);row.addView(box' in style
+assert 'UiStyle.clearableSearch(settingsSearch)' in general and 'UiStyle.searchToggle(a,bar,search)' in history
+assert 'UiStyle.searchToggle(host,transcriptHeader,search)' in overlay
+assert 'UiStyle.clearableSearch(query)' in (java/'RuntimeManagerActivity.java').read_text() and 'UiStyle.clearableSearch(query)' in (java/'PiperModelOptions.java').read_text()
+assert 'UiStyle.clearableSearch(search)' in (java/'TranslationOptions.java').read_text()
+assert 'UiStyle.retainPalette(this);boolean horizontal=mode==VideoLayout.LIST' in videoRows
+print('PASS shared live palette, detached page rebind and clearable native search')
+
 
 # Shared runtime only: one source, no legacy installers, SenseVoice and VAD remain.
 import json

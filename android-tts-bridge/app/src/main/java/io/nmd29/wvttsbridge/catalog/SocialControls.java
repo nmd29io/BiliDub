@@ -58,7 +58,7 @@ public final class SocialControls implements AutoCloseable {
     private TextView compactGroup(Button button,String label){
         LinearLayout group=new LinearLayout(host);group.setGravity(Gravity.CENTER_VERTICAL);
         group.addView(button,new LinearLayout.LayoutParams(UiStyle.dp(host,38),UiStyle.dp(host,48)));
-        TextView caption=new TextView(host);caption.setTextSize(12);caption.setSingleLine(true);caption.setTextColor(UiStyle.text(host));caption.setText(label);caption.setPadding(0,0,UiStyle.dp(host,6),0);caption.setOnClickListener(v->button.performClick());
+        TextView caption=UiStyle.textView(host);caption.setTextSize(12);caption.setSingleLine(true);caption.setTextColor(UiStyle.text(host));caption.setText(label);caption.setPadding(0,0,UiStyle.dp(host,6),0);caption.setOnClickListener(v->button.performClick());
         group.addView(caption,new LinearLayout.LayoutParams(-2,-2));view.addView(group,new LinearLayout.LayoutParams(-2,UiStyle.dp(host,48)));return caption;
     }
     private String key(boolean isAuthor){
@@ -77,7 +77,7 @@ public final class SocialControls implements AutoCloseable {
         icon.setContentDescription(label);icon.setTooltipText(label);
         b.setEnabled(current()&&!pending&&allowed);
         b.setAlpha(Boolean.TRUE.equals(state)?1f:.85f);
-        b.setTextColor(Boolean.TRUE.equals(state)?UiStyle.accent(host):UiStyle.dark(host)?0xffe4e9ea:0xff273138);
+        b.setTextColor(Boolean.TRUE.equals(state)?UiStyle.accent(host):UiStyle.text(host));
     }
     private void render(){
         SocialProvider.Post p=sameScope()?post():null;SocialProvider.Author a=sameScope()?author():null;

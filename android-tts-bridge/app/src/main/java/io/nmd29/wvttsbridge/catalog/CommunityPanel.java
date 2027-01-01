@@ -48,7 +48,7 @@ public final class CommunityPanel {
         view=new LinearLayout(a);view.setOrientation(LinearLayout.VERTICAL);view.setBackgroundColor(UiStyle.bg(a));
         LinearLayout bar=new LinearLayout(a);bar.setGravity(Gravity.CENTER_VERTICAL);
         back=button("‹",this::closeReplies);back.setContentDescription("Quay lại bình luận");bar.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));back.setVisibility(View.GONE);
-        status=new TextView(a);status.setTextSize(12);status.setPadding(dp(8),0,dp(4),0);bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
+        status=UiStyle.textView(a);status.setTextSize(12);status.setPadding(dp(8),0,dp(4),0);bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         sort=button("Nổi bật",()->{newest=!newest;sortLabel();resetAndLoad();});if(!isX)bar.addView(sort,new LinearLayout.LayoutParams(-2,dp(42)));
         refresh=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.REFRESH,"Làm mới bình luận");refresh.setTextColor(UiStyle.accent(a));refresh.setBackgroundColor(android.graphics.Color.TRANSPARENT);refresh.setOnClickListener(v->resetAndLoad());bar.addView(refresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
         {io.nmd29.wvttsbridge.player_ui.PlayerIconButton translate=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.TRANSLATE,"Tự dịch bình luận");translate.setTextColor(autoTranslate?UiStyle.accent(a):UiStyle.inactive(a));translate.crossed(!autoTranslate);translate.setBackgroundColor(android.graphics.Color.TRANSPARENT);translate.setOnClickListener(v->{autoTranslate=!autoTranslate;translate.setTextColor(autoTranslate?UiStyle.accent(a):UiStyle.inactive(a));translate.crossed(!autoTranslate);translate.setContentDescription(autoTranslate?"Tắt tự dịch bình luận":"Bật tự dịch bình luận");cancelTranslation();attempted.clear();adapter.notifyDataSetChanged();scheduleTranslation();});bar.addView(translate,new LinearLayout.LayoutParams(dp(44),dp(44)));}view.addView(bar);
@@ -163,7 +163,7 @@ public final class CommunityPanel {
         public long getItemId(int i){return i;}
         public View getView(int i,View old,ViewGroup parent){
                 LinearLayout row;
-                if(old==null){row=new LinearLayout(a);row.setOrientation(1);row.setPadding(dp(12),dp(8),dp(12),dp(8));for(int n=0;n<4;n++){TextView t=new TextView(a);t.setTextSize(n==1?14:12);
+                if(old==null){row=new LinearLayout(a);row.setOrientation(1);row.setPadding(dp(12),dp(8),dp(12),dp(8));for(int n=0;n<4;n++){TextView t=UiStyle.textView(a);t.setTextSize(n==1?14:12);
                     if(n==0){t.setTypeface(null,android.graphics.Typeface.BOLD);t.setTextColor(UiStyle.accent(a));}
                     if(n==1)t.setLineSpacing(dp(3),1);
                     if(n==2)t.setAlpha(.72f);

@@ -17,9 +17,15 @@ import io.nmd29.wvttsbridge.settings.SettingsUi;
 /** Material components only; lifecycle guard shared with the single player activity. */
 public final class UiDialogs {
     public static MaterialAlertDialogBuilder alert(Activity owner){
-        return new MaterialAlertDialogBuilder(UiStyle.dialogContext(owner)){
+        MaterialAlertDialogBuilder builder=new MaterialAlertDialogBuilder(UiStyle.dialogContext(owner)){
             @Override public AlertDialog show(){AlertDialog dialog=create();UiStyle.show(owner,dialog);return dialog;}
         };
+        android.graphics.drawable.Drawable background=builder.getBackground();
+        if(background instanceof com.google.android.material.shape.MaterialShapeDrawable){
+            com.google.android.material.shape.MaterialShapeDrawable shape=(com.google.android.material.shape.MaterialShapeDrawable)background.mutate();
+            shape.setFillColor(android.content.res.ColorStateList.valueOf(UiStyle.surface(owner)));builder.setBackground(shape);
+        }
+        return builder;
     }
     /** Long configuration pages use a full-window native Material form, not a nested sheet. */
     public static MaterialAlertDialogBuilder form(Activity owner){
@@ -64,7 +70,7 @@ public final class UiDialogs {
             this.owner=owner;this.cancel=cancel;
             LinearLayout box=new LinearLayout(UiStyle.material(owner));box.setOrientation(LinearLayout.VERTICAL);
             int p=UiStyle.dp(owner,22),v=UiStyle.dp(owner,12);box.setPadding(p,v,p,v);
-            status=new TextView(box.getContext());status.setTextSize(14);status.setText(initial);box.addView(status);
+            status=UiStyle.textView(box.getContext());status.setTextSize(14);status.setText(initial);box.addView(status);
             bar=new com.google.android.material.progressindicator.LinearProgressIndicator(box.getContext());
             UiStyle.tintWidget(bar);bar.setMax(1000);bar.setIndeterminate(indeterminate);
             box.addView(bar,new LinearLayout.LayoutParams(-1,-2));
@@ -96,9 +102,9 @@ public final class UiDialogs {
         BottomSheetDialog dialog=new BottomSheetDialog(UiStyle.dialogContext(owner));
         LinearLayout root=new LinearLayout(dialog.getContext());root.setOrientation(LinearLayout.VERTICAL);
         root.addView(new BottomSheetDragHandleView(dialog.getContext()),new LinearLayout.LayoutParams(-1,UiStyle.dp(owner,24)));
-        if(title!=null&&!title.isEmpty()){TextView heading=new TextView(dialog.getContext());heading.setText(title);heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);heading.setTextColor(UiStyle.text(owner));int p=UiStyle.dp(owner,20);heading.setPadding(p,p/2,p,p/2);LinearLayout header=new LinearLayout(dialog.getContext());header.setGravity(Gravity.CENTER_VERTICAL);header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));if(refresh!=null){PlayerIconButton icon=new PlayerIconButton(dialog.getContext(),PlayerIconButton.REFRESH,refreshLabel);icon.setTextColor(UiStyle.accent(owner));icon.setOnClickListener(v->{dialog.dismiss();refresh.onClick(dialog,DialogInterface.BUTTON_NEUTRAL);});header.addView(icon,new LinearLayout.LayoutParams(UiStyle.dp(owner,48),UiStyle.dp(owner,48)));}root.addView(header);}
+        if(title!=null&&!title.isEmpty()){TextView heading=UiStyle.textView(dialog.getContext());heading.setText(title);heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);heading.setTextColor(UiStyle.text(owner));int p=UiStyle.dp(owner,20);heading.setPadding(p,p/2,p,p/2);LinearLayout header=new LinearLayout(dialog.getContext());header.setGravity(Gravity.CENTER_VERTICAL);header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));if(refresh!=null){PlayerIconButton icon=new PlayerIconButton(dialog.getContext(),PlayerIconButton.REFRESH,refreshLabel);icon.setTextColor(UiStyle.accent(owner));icon.setOnClickListener(v->{dialog.dismiss();refresh.onClick(dialog,DialogInterface.BUTTON_NEUTRAL);});header.addView(icon,new LinearLayout.LayoutParams(UiStyle.dp(owner,48),UiStyle.dp(owner,48)));}root.addView(header);}
         root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
-        if(close!=null){MaterialButton b=new MaterialButton(dialog.getContext(),null,android.R.attr.borderlessButtonStyle);b.setText(close);b.setOnClickListener(v->dialog.dismiss());root.addView(b);}
+        if(close!=null){MaterialButton b=UiStyle.textAction(dialog.getContext());b.setText(close);b.setOnClickListener(v->dialog.dismiss());root.addView(b);}
         int max=(int)(owner.getResources().getDisplayMetrics().heightPixels*.78f);
         if(desiredHeightDp!=Integer.MAX_VALUE)max=Math.min(max,UiStyle.dp(owner,desiredHeightDp));
         root.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,-2));dialog.setContentView(root);View sheet=dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);if(sheet!=null)sheet.setBackgroundTintList(android.content.res.ColorStateList.valueOf(UiStyle.surface(owner)));Window w=dialog.getWindow();if(w!=null){w.setNavigationBarColor(UiStyle.surface(owner));androidx.core.view.WindowCompat.getInsetsController(w,w.getDecorView()).setAppearanceLightNavigationBars(!UiStyle.dark(owner));}dialog.getBehavior().setMaxHeight(max);dialog.getBehavior().setFitToContents(true);dialog.getBehavior().setSkipCollapsed(true);dialog.getBehavior().setDraggableOnNestedScroll(false);dialog.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
@@ -126,8 +132,8 @@ public final class UiDialogs {
         public BottomSheetDialog show(){
             Context c=UiStyle.dialogContext(owner);LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
             EditText filter=null;
-            if(searchable){filter=UiStyle.input(c);filter.setTextSize(15);filter.setSingleLine(true);filter.setHint("Tìm kiếm");UiStyle.field(filter);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.setMargins(UiStyle.dp(c,16),0,UiStyle.dp(c,16),UiStyle.dp(c,8));box.addView(filter,fp);}
-            if(preview!=null){TextView hint=new TextView(c);hint.setText("Nút phát: chọn giọng và nghe thử");hint.setTextColor(UiStyle.secondary(c));hint.setTextSize(12);hint.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,20),UiStyle.dp(c,6));box.addView(hint);}
+            if(searchable){filter=UiStyle.input(c);filter.setTextSize(15);filter.setSingleLine(true);filter.setHint("Tìm kiếm");UiStyle.field(filter);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.setMargins(UiStyle.dp(c,16),0,UiStyle.dp(c,16),UiStyle.dp(c,8));box.addView(UiStyle.clearableSearch(filter),fp);}
+            if(preview!=null){TextView hint=UiStyle.textView(c);hint.setText("Nút phát: chọn giọng và nghe thử");hint.setTextColor(UiStyle.secondary(c));hint.setTextSize(12);hint.setPadding(UiStyle.dp(c,20),0,UiStyle.dp(c,20),UiStyle.dp(c,6));box.addView(hint);}
             RecyclerView list=new RecyclerView(c);list.setLayoutManager(columns==1?new LinearLayoutManager(c):new GridLayoutManager(c,columns));list.setPadding(UiStyle.dp(c,12),0,UiStyle.dp(c,12),UiStyle.dp(c,8));list.setClipToPadding(false);
             box.addView(list,new LinearLayout.LayoutParams(-1,0,1));LinearLayout footer=new LinearLayout(c);footer.setGravity(Gravity.END);box.addView(footer);
             int desired=Integer.MAX_VALUE;
@@ -155,7 +161,7 @@ public final class UiDialogs {
                 public void afterTextChanged(android.text.Editable e){}
             });
             box.setFocusableInTouchMode(true);box.requestFocus();
-            for(int i=0;i<labels.size();i++){final int k=i;MaterialButton b=new MaterialButton(c,null,android.R.attr.borderlessButtonStyle);b.setText(labels.get(i));b.setTextColor(UiStyle.accent(c));footer.addView(b);b.setOnClickListener(v->{dialog.dismiss();if(actions.get(k)!=null)actions.get(k).onClick(dialog,which.get(k));});}
+            for(int i=0;i<labels.size();i++){final int k=i;MaterialButton b=UiStyle.textAction(c);b.setText(labels.get(i));b.setTextColor(UiStyle.accent(c));footer.addView(b);b.setOnClickListener(v->{dialog.dismiss();if(actions.get(k)!=null)actions.get(k).onClick(dialog,which.get(k));});}
             if(dismiss!=null)dialog.setOnDismissListener(dismiss);UiStyle.show(owner,dialog);return dialog;
         }
         private static final class Row extends RecyclerView.ViewHolder{final SettingsUi.MenuCard label;final PlayerIconButton play;Row(View v,SettingsUi.MenuCard label,PlayerIconButton play){super(v);this.label=label;this.play=play;}}

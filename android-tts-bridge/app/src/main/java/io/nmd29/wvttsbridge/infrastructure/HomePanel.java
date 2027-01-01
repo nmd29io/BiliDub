@@ -67,12 +67,12 @@ public final class HomePanel {
     public HomePanel(Activity a,Runnable preview,Runnable translateTest,java.util.function.Consumer<String> samplePreview){
         this.a=a;prefs=new AndroidPreferenceStore(a);
         accent=UiStyle.accent(a);
-        root=SettingsUi.column(a);toolbar=SettingsUi.toolbar(a,"Cài đặt",this::back);toolbar.setVisibility(View.GONE);root.addView(toolbar);
+        root=SettingsUi.column(a);UiStyle.retainPalette(root);toolbar=SettingsUi.toolbar(a,"Cài đặt",this::back);toolbar.setVisibility(View.GONE);root.addView(toolbar);
         view=new ScrollView(a);view.setFillViewport(true);root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         body=SettingsUi.column(a);SettingsUi.contentPadding(body,0);view.addView(body);
         personal=new PersonalPanel(a);dashboard=personal.view;body.addView(dashboard);
         menu=column();body.addView(menu);menu.setVisibility(View.GONE);target=menu;
-        settingsSearch=UiStyle.input(a);settingsSearch.setSingleLine(true);settingsSearch.setHint("Tìm kiếm cài đặt");UiStyle.field(settingsSearch);settingsSearch.setTextSize(15);menu.addView(settingsSearch);
+        settingsSearch=UiStyle.input(a);settingsSearch.setSingleLine(true);settingsSearch.setHint("Tìm kiếm cài đặt");UiStyle.field(settingsSearch);settingsSearch.setTextSize(15);menu.addView(UiStyle.clearableSearch(settingsSearch));
         settingsSearch.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int count,int after){}
             public void onTextChanged(CharSequence s,int st,int before,int count){filterSettings(s.toString());}
@@ -116,9 +116,9 @@ public final class HomePanel {
         SettingsUi.symbolRow(target,"Từ điển phát âm TTS","NghiTTS · tùy chỉnh cách đọc","dictionary",()->SpeechTextOptions.dictionary(a,samplePreview));
         addTtsPreview(samplePreview);ttsFeedback=feedback();
         section("Âm lượng mặc định");
-        videoLabel=new TextView(a);videoLabel.setTextSize(15);target.addView(videoLabel);
+        videoLabel=UiStyle.textView(a);videoLabel.setTextSize(15);target.addView(videoLabel);
         videoVolume=slider(PreferenceStore.ORIGINAL_VOLUME,videoLabel,"Âm lượng video");
-        ttsLabel=new TextView(a);ttsLabel.setTextSize(15);target.addView(ttsLabel);
+        ttsLabel=UiStyle.textView(a);ttsLabel.setTextSize(15);target.addView(ttsLabel);
         ttsVolume=slider(PreferenceStore.VOICE_VOLUME,ttsLabel,"Âm lượng giọng đọc");
         duckVideo=toggle("Giảm âm video khi TTS đọc",PreferenceStore.DUCK_VIDEO);
 
@@ -221,7 +221,7 @@ public final class HomePanel {
         refresh();view.post(()->{if(activePage==null)view.scrollTo(0,menuScroll);});return true;
     }
     private int dp(int v){return Math.round(v*a.getResources().getDisplayMetrics().density);}
-    private MaterialSwitch toggle(String label,PreferenceStore.Key<Boolean> key){MaterialSwitch b=new MaterialSwitch(UiStyle.material(a));b.setText(label);SettingsUi.decorateSwitch(b);b.setChecked(prefs.get(key));b.setOnCheckedChangeListener((v,c)->{if(c!=prefs.get(key))prefs.edit().put(key,c).apply();});target.addView(b);return b;}
+    private MaterialSwitch toggle(String label,PreferenceStore.Key<Boolean> key){MaterialSwitch b=UiStyle.switchControl(a);b.setText(label);SettingsUi.decorateSwitch(b);b.setChecked(prefs.get(key));b.setOnCheckedChangeListener((v,c)->{if(c!=prefs.get(key))prefs.edit().put(key,c).apply();});target.addView(b);return b;}
     private void chooseDefaultQuality(){
         int pref=prefs.get(PreferenceStore.VIDEO_QUALITY),checked=-1;
         for(int i=0;i<QUALITY_VALUES.length;i++)if(QUALITY_VALUES[i]==pref)checked=i;
@@ -262,7 +262,7 @@ public final class HomePanel {
         Runnable update=()->{gapLabel.setText("Khoảng cách tối đa · "+((Math.round(gap.getValue())+1)/10f)+"s");spanLabel.setText("Độ dài tối đa · "+(Math.round(span.getValue())+2)+"s");};
         gap.addOnChangeListener((b,p,user)->update.run());span.addOnChangeListener((b,p,user)->update.run());update.run();
         ScrollView content=new ScrollView(a);content.addView(box);
-        MaterialButton apply=new MaterialButton(UiStyle.material(a));apply.setText("Áp dụng");box.addView(apply);
+        MaterialButton apply=UiStyle.primaryAction(a);apply.setText("Áp dụng");box.addView(apply);
         com.google.android.material.bottomsheet.BottomSheetDialog dialog=UiDialogs.sheet(a,"Gộp câu TTS · Tùy chỉnh",content,"Hủy",320);
         apply.setOnClickListener(v->{saveMerge(new CueMergePolicy(CueMergePolicy.CUSTOM,(Math.round(gap.getValue())+1)*100,Math.round(span.getValue())+2));dialog.dismiss();});
         UiDialogs.show(a,dialog);
@@ -273,7 +273,7 @@ public final class HomePanel {
     private void chooseCaptionStyle(){
         LinearLayout box=SettingsUi.column(a);box.setPadding(dp(20),dp(8),dp(20),0);
         FrameLayout preview=new FrameLayout(a);preview.setBackground(UiStyle.rounded(a,0xff24272a,12));box.addView(preview,new LinearLayout.LayoutParams(-1,dp(156)));
-        TextView subtitle=new TextView(a);subtitle.setText("Đây là phụ đề mẫu");subtitle.setTextColor(android.graphics.Color.WHITE);subtitle.setGravity(Gravity.CENTER);subtitle.setBackgroundColor(0x99000000);
+        TextView subtitle=UiStyle.textView(a);subtitle.setText("Đây là phụ đề mẫu");subtitle.setTextColor(android.graphics.Color.WHITE);subtitle.setGravity(Gravity.CENTER);subtitle.setBackgroundColor(0x99000000);
         preview.addView(subtitle,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
         Runnable update=()->{subtitle.setTextSize(prefs.get(PreferenceStore.CAPTION_SIZE));FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)subtitle.getLayoutParams();lp.bottomMargin=(int)(dp(156)*prefs.get(PreferenceStore.CAPTION_OFFSET)/100f);subtitle.setLayoutParams(lp);};
         SettingsUi.section(box,"Kích thước và vị trí");update.run();
@@ -296,7 +296,7 @@ public final class HomePanel {
         return SettingsUi.value(SettingsUi.actionRow(target,label,"",0,call));
     }
     private Slider slider(PreferenceStore.Key<Integer> key,TextView label,String name){
-        Slider b=new Slider(UiStyle.material(a));b.setContentDescription(name);
+        Slider b=new Slider(UiStyle.material(a));UiStyle.tintWidget(b);b.setContentDescription(name);
         b.setValueTo(100);b.setStepSize(1);b.setValue(Math.max(0,Math.min(100,prefs.get(key))));
         b.setLabelFormatter(value->Math.round(value)+"%");target.addView(b);
         b.addOnChangeListener((bar,value,user)->{
@@ -334,7 +334,7 @@ public final class HomePanel {
         previewIcon.setBackground(UiStyle.ripple(a,active?UiStyle.bg(a):android.graphics.Color.TRANSPARENT,24));
         String label=active?"Dừng thử TTS":"Nghe thử TTS";previewIcon.setContentDescription(label);previewIcon.setTooltipText(label);
     }
-    private TextView feedback(){TextView t=new TextView(a);t.setTextSize(13);t.setPadding(0,0,0,dp(8));t.setVisibility(View.GONE);target.addView(t);return t;}
+    private TextView feedback(){TextView t=UiStyle.textView(a);t.setTextSize(13);t.setPadding(0,0,0,dp(8));t.setVisibility(View.GONE);target.addView(t);return t;}
     private void message(TextView target,String text){target.setText(text);target.setVisibility(text==null||text.isEmpty()?View.GONE:View.VISIBLE);}
     public void translationMessage(String text){message(translationFeedback,text);}
     public void message(String text){message(ttsFeedback,text);}

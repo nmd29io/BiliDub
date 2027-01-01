@@ -92,7 +92,30 @@ final class GesturePolicyTest {
         check(!GesturePolicy.sidePaneCommit(true,90,300));
         check(!GesturePolicy.sidePaneCommit(false,211,300));
         check(GesturePolicy.sidePaneCommit(false,210,300));
-        System.out.println("PASS gesture zones, seek bounds, hold speed, player gestures");
+        // Rubber band: no change inside legal range, continuous at both edges,
+        // decreasing movement beyond the edge, no unbounded geometry.
+        check(GesturePolicy.elastic(40,0,100,36)==40);
+        check(GesturePolicy.elastic(0,0,100,36)==0);
+        check(GesturePolicy.elastic(100,0,100,36)==100);
+        float low=GesturePolicy.elastic(-20,0,100,36);
+        check(low<0&&low>-20&&GesturePolicy.elastic(-100,0,100,36)<low);
+        check(GesturePolicy.elastic(-Float.MAX_VALUE,0,100,36)>=-36);
+        float high=GesturePolicy.elastic(120,0,100,36);
+        check(high>100&&high<120&&GesturePolicy.elastic(200,0,100,36)>high);
+        check(GesturePolicy.elastic(Float.MAX_VALUE,0,100,36)<=136);
+        check(GesturePolicy.elastic(200,0,100,0)==100);
+        // Velocity projection retains direction, ignores perpendicular motion,
+        // and is capped when almost at the destination.
+        check(GesturePolicy.springVelocity(300,0,100,0)==3);
+        check(GesturePolicy.springVelocity(-300,0,100,0)==-3);
+        check(GesturePolicy.springVelocity(0,300,100,0)==0);
+        check(GesturePolicy.springVelocity(300,400,300,400)==1);
+        check(GesturePolicy.springVelocity(10000,0,1,0)==8);
+        check(GesturePolicy.springVelocity(-10000,0,1,0)==-8);
+        check(GesturePolicy.springVelocity(300,400,0,0)==0);
+        check(GesturePolicy.unit(-.1f)==0&&GesturePolicy.unit(1.1f)==1);
+        check(GesturePolicy.lerp(100,200,.5f)==150);
+        System.out.println("PASS gesture zones, seek bounds, hold speed, elastic drag and release velocity");
     }
     private static void check(boolean pass){if(!pass)throw new AssertionError();}
 }

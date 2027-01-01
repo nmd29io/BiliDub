@@ -9,6 +9,10 @@ import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
 import android.view.View;
 import android.widget.*;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.checkbox.MaterialCheckBox;
+import io.nmd29.wvttsbridge.player_ui.PlayerIconButton;
 public final class UiStyle {
     public static void transition(android.view.ViewGroup root){
         if(!root.isLaidOut()||!NativeMotion.enabled())return;
@@ -35,12 +39,20 @@ public final class UiStyle {
         try{
             dialog.show();
             if(dialog.getWindow()!=null)tintTree(dialog.getWindow().getDecorView());
+            if(dialog instanceof androidx.appcompat.app.AlertDialog){
+                androidx.appcompat.app.AlertDialog alert=(androidx.appcompat.app.AlertDialog)dialog;
+                for(int which:new int[]{android.content.DialogInterface.BUTTON_POSITIVE,android.content.DialogInterface.BUTTON_NEGATIVE,android.content.DialogInterface.BUTTON_NEUTRAL}){
+                    Button button=alert.getButton(which);if(button!=null)button.setTextColor(actionColors(a,accent(a)));
+                }
+                TextView message=alert.findViewById(android.R.id.message);if(message!=null)message.setTextColor(text(a));
+                TextView title=alert.findViewById(androidx.appcompat.R.id.alertTitle);if(title!=null)title.setTextColor(text(a));
+            }
         }catch(android.view.WindowManager.BadTokenException e){
             io.nmd29.wvttsbridge.infrastructure.BridgeLog.add("UI · BadTokenException · "+a.getClass().getSimpleName()+" · "+dialog.getClass().getSimpleName());
             return false;
         }
         if(a instanceof MainActivity){MainActivity host=(MainActivity)a;host.trackUiDialog(dialog);}
-        if(dialog instanceof com.google.android.material.bottomsheet.BottomSheetDialog){android.view.Window w=dialog.getWindow();if(w!=null){int color=surface(a);w.setNavigationBarColor(color);if(android.os.Build.VERSION.SDK_INT>=29)w.setNavigationBarContrastEnforced(false);androidx.core.view.WindowCompat.getInsetsController(w,w.getDecorView()).setAppearanceLightNavigationBars(android.graphics.Color.luminance(color)>.5f);}}
+        if(dialog instanceof com.google.android.material.bottomsheet.BottomSheetDialog){View sheet=dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);if(sheet!=null)sheet.setBackgroundTintList(ColorStateList.valueOf(surface(a)));android.view.Window w=dialog.getWindow();if(w!=null){int color=surface(a);w.setNavigationBarColor(color);if(android.os.Build.VERSION.SDK_INT>=29)w.setNavigationBarContrastEnforced(false);androidx.core.view.WindowCompat.getInsetsController(w,w.getDecorView()).setAppearanceLightNavigationBars(android.graphics.Color.luminance(color)>.5f);}}
         return true;
     }
     private static android.app.Activity activity(Context c){
@@ -119,7 +131,7 @@ public final class UiStyle {
         wrapper.setDefaultHintTextColor(inputStates(c,secondary(c),accent(c)));
         wrapper.setHintTextColor(ColorStateList.valueOf(accent(c)));
         wrapper.setPlaceholderTextColor(inputStates(c,secondary(c),secondary(c)));
-        int error=color(c,androidx.appcompat.R.attr.colorError,0xffba1a1a);
+        int error=UiAppearance.color(c,"error",color(c,androidx.appcompat.R.attr.colorError,0xffba1a1a));
         wrapper.setErrorTextColor(ColorStateList.valueOf(error));
         wrapper.setBoxStrokeErrorColor(ColorStateList.valueOf(error));
     }
@@ -153,12 +165,39 @@ public final class UiStyle {
         if(root instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)root;for(int i=0;i<group.getChildCount();i++)if(scrollTop(group.getChildAt(i)))return true;}
         return false;
     }
+    /** The existing rounded EditText with a separate, accessible clear action in its trailing edge. */
+    public static FrameLayout clearableSearch(EditText field){
+        Context c=field.getContext();FrameLayout box=new FrameLayout(c);
+        box.addView(field,new FrameLayout.LayoutParams(-1,-2));
+        PlayerIconButton clear=new PlayerIconButton(c,PlayerIconButton.CLOSE,"Xóa nội dung tìm kiếm");
+        box.addView(clear,new FrameLayout.LayoutParams(dp(c,44),dp(c,44),android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL));
+        int start=field.getPaddingStart(),top=field.getPaddingTop(),end=field.getPaddingEnd(),bottom=field.getPaddingBottom();
+        Runnable visibility=()->{
+            boolean visible=field.length()>0;int target=visible?View.VISIBLE:View.GONE;
+            if(clear.getVisibility()!=target)clear.setVisibility(target);
+            int padding=visible?Math.max(end,dp(c,44)):end;
+            if(field.getPaddingEnd()!=padding)field.setPaddingRelative(start,top,padding,bottom);
+        };
+        field.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int count,int after){}
+            public void onTextChanged(CharSequence s,int st,int before,int count){visibility.run();}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        clear.setOnClickListener(v->{
+            if(!field.isEnabled())return;
+            field.setText("");field.setError(null);field.requestFocus();
+            android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)c.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if(ime!=null)ime.showSoftInput(field,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        });
+        visibility.run();return box;
+    }
     public static void searchToggle(android.app.Activity a,LinearLayout row,EditText field){
-        field.setVisibility(View.GONE);View spacer=new View(a);row.addView(spacer,new LinearLayout.LayoutParams(0,1,1));
-        io.nmd29.wvttsbridge.player_ui.PlayerIconButton icon=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.SEARCH,"Tìm kiếm");
-        icon.setBackgroundColor(android.graphics.Color.TRANSPARENT);row.addView(icon,new LinearLayout.LayoutParams(dp(a,48),dp(a,48)));
-        icon.setOnClickListener(v->{boolean open=field.getVisibility()!=View.VISIBLE;field.setVisibility(open?View.VISIBLE:View.GONE);spacer.setVisibility(open?View.GONE:View.VISIBLE);
-            icon.icon(open?io.nmd29.wvttsbridge.player_ui.PlayerIconButton.CLOSE:io.nmd29.wvttsbridge.player_ui.PlayerIconButton.SEARCH);icon.setContentDescription(open?"Đóng tìm kiếm":"Tìm kiếm");
+        FrameLayout box=clearableSearch(field);row.addView(box,new LinearLayout.LayoutParams(0,-2,1));box.setVisibility(View.GONE);
+        View spacer=new View(a);row.addView(spacer,new LinearLayout.LayoutParams(0,1,1));
+        PlayerIconButton icon=new PlayerIconButton(a,PlayerIconButton.SEARCH,"Tìm kiếm");
+        row.addView(icon,new LinearLayout.LayoutParams(dp(a,48),dp(a,48)));
+        icon.setOnClickListener(v->{boolean open=box.getVisibility()!=View.VISIBLE;box.setVisibility(open?View.VISIBLE:View.GONE);spacer.setVisibility(open?View.GONE:View.VISIBLE);
+            icon.icon(open?PlayerIconButton.CLOSE:PlayerIconButton.SEARCH);icon.setContentDescription(open?"Đóng tìm kiếm":"Tìm kiếm");
             android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE);
             if(open){field.requestFocus();field.post(()->ime.showSoftInput(field,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));}
             else{field.setText("");field.clearFocus();ime.hideSoftInputFromWindow(field.getWindowToken(),0);}
@@ -182,10 +221,23 @@ public final class UiStyle {
         nav.setBackgroundColor(surface(c));nav.setItemIconTintList(tint);nav.setItemTextColor(tint);
         nav.setItemActiveIndicatorColor(ColorStateList.valueOf(androidx.core.graphics.ColorUtils.blendARGB(surface(c),primary,.22f)));
     }
+    private static ColorStateList actionColors(Context c,int normal){
+        return new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{inactive(c),normal});
+    }
+    public static ColorStateList actionRipple(Context c){return ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent(c),dark(c)?51:38));}
+    public static void retainPalette(View root){UiAppearance.retainPalette(root);}
+    public static TextView textView(Context c){TextView t=new TextView(c);t.setTextColor(text(c));return t;}
+    public static MaterialSwitch switchControl(Context c){MaterialSwitch sw=new MaterialSwitch(material(c));tintWidget(sw);return sw;}
+    public static MaterialCheckBox checkControl(Context c){MaterialCheckBox box=new MaterialCheckBox(material(c));tintWidget(box);return box;}
     public static void tintWidget(View v){
         Context c=v.getContext();ColorStateList tint=ColorStateList.valueOf(accent(c));
         if(v instanceof com.google.android.material.textfield.TextInputLayout)tintOutlinedInput((com.google.android.material.textfield.TextInputLayout)v);
         if(v instanceof EditText)tintInput((EditText)v);
+        if(v instanceof TextView){
+            TextView label=(TextView)v;android.graphics.drawable.Drawable icon=label.getCompoundDrawablesRelative()[0];
+            if(icon instanceof androidx.swiperefreshlayout.widget.CircularProgressDrawable)
+                ((androidx.swiperefreshlayout.widget.CircularProgressDrawable)icon).setColorSchemeColors(UiAppearance.color(c,"loading",UiAppearance.color(c,"tertiary",label.getCurrentTextColor())));
+        }
         if(v instanceof com.google.android.material.progressindicator.BaseProgressIndicator)
             ((com.google.android.material.progressindicator.BaseProgressIndicator<?>)v).setIndicatorColor(accent(c));
         if(v instanceof com.google.android.material.tabs.TabLayout){
@@ -193,14 +245,45 @@ public final class UiStyle {
             tabs.setSelectedTabIndicatorColor(accent(c));tabs.setTabTextColors(secondary(c),accent(c));
         }
         if(v instanceof com.google.android.material.bottomnavigation.BottomNavigationView)navigation((com.google.android.material.bottomnavigation.BottomNavigationView)v,c);
-        if(v instanceof com.google.android.material.button.MaterialButton){
-            com.google.android.material.button.MaterialButton b=(com.google.android.material.button.MaterialButton)v;
-            // Native outlined library/action buttons must rebind stateful text and icon tints.
-            if(b.getStrokeWidth()>0){b.setTextColor(tint);b.setStrokeColor(ColorStateList.valueOf(outline(c)));if(b.getIcon()!=null)b.setIconTint(tint);}
+        if(v instanceof MaterialButton){
+            MaterialButton b=(MaterialButton)v;
+            Object role=b.getTag(R.id.bili_button_role);
+            if("primary".equals(role)){
+                b.setBackgroundTintList(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{androidx.core.graphics.ColorUtils.blendARGB(surface(c),accent(c),.12f),accent(c)}));
+                ColorStateList foreground=actionColors(c,UiAppearance.onPrimary(c));b.setTextColor(foreground);if(b.getIcon()!=null)b.setIconTint(foreground);
+                b.setRippleColor(ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(UiAppearance.onPrimary(c),38)));
+            }else if(b.getStrokeWidth()>0||"text".equals(role)){
+                // Outlined and text actions use the selected app accent, not the underlying system Material color.
+                ColorStateList foreground=actionColors(c,accent(c));b.setTextColor(foreground);if(b.getIcon()!=null)b.setIconTint(foreground);
+                if(b.getStrokeWidth()>0)b.setStrokeColor(ColorStateList.valueOf(outline(c)));
+                b.setRippleColor(actionRipple(c));
+            }else if(b instanceof PlayerIconButton){
+                // Explicit player/media/state colors remain intact; only the interaction ripple is rebound.
+                if(b.getBackground() instanceof RippleDrawable)((RippleDrawable)b.getBackground()).setColor(actionRipple(c));
+            }
+        }
+        if(v instanceof MaterialSwitch){
+            MaterialSwitch sw=(MaterialSwitch)v;
+            int[][] states={new int[]{-android.R.attr.state_enabled},new int[]{android.R.attr.state_checked},new int[]{}};
+            sw.setTextColor(actionColors(c,text(c)));
+            sw.setThumbTintList(new ColorStateList(states,new int[]{inactive(c),UiAppearance.onPrimary(c),inactive(c)}));
+            sw.setTrackTintList(new ColorStateList(states,new int[]{outline(c),accent(c),surface(c)}));
+        }
+        if(v instanceof MaterialCheckBox){
+            MaterialCheckBox check=(MaterialCheckBox)v;
+            int[][] states={new int[]{-android.R.attr.state_enabled},new int[]{android.R.attr.state_checked},new int[]{}};
+            check.setTextColor(actionColors(c,text(c)));
+            check.setButtonTintList(new ColorStateList(states,new int[]{inactive(c),accent(c),outline(c)}));
+            check.setButtonIconTintList(ColorStateList.valueOf(UiAppearance.onPrimary(c)));
         }
         if(v instanceof com.google.android.material.slider.Slider){
             com.google.android.material.slider.Slider slider=(com.google.android.material.slider.Slider)v;
-            slider.setThumbTintList(tint);slider.setTrackActiveTintList(tint);
+            slider.setThumbTintList(tint);slider.setTrackActiveTintList(tint);slider.setTrackInactiveTintList(ColorStateList.valueOf(outline(c)));
+            slider.setHaloTintList(actionRipple(c));
+        }
+        if(v instanceof SeekBar){
+            SeekBar seek=(SeekBar)v;seek.setProgressTintList(tint);seek.setThumbTintList(tint);
+            seek.setSecondaryProgressTintList(ColorStateList.valueOf(UiAppearance.color(c,"secondary",androidx.core.graphics.ColorUtils.blendARGB(surface(c),accent(c),.55f))));
         }
     }
     public static void tintTree(View v){
@@ -208,8 +291,8 @@ public final class UiStyle {
     }
     public static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
     public static GradientDrawable rounded(Context c,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}
-    public static void thumb(ImageView v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}
-    public static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent(c),dark(c)?51:38)),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
+    public static void thumb(View v){v.setBackground(rounded(v.getContext(),surface(v.getContext()),12));v.setClipToOutline(true);}
+    public static RippleDrawable ripple(Context c,int color,int radius){return new RippleDrawable(actionRipple(c),rounded(c,color,radius),rounded(c,0xffffffff,radius));}
     public static final int COMPACT_GUTTER=8,COMPACT_NAV=76,COMPACT_TAB=40;
     public static int text(Context c){return UiAppearance.color(c,"text",color(c,com.google.android.material.R.attr.colorOnSurface,dark(c)?0xffe7e3e9:0xff24232a));}
     public static int outline(Context c){return UiAppearance.color(c,"outline",color(c,com.google.android.material.R.attr.colorOutlineVariant,dark(c)?0xff49454f:0xffcac4d0));}
@@ -233,7 +316,7 @@ public final class UiStyle {
         if(loading){
             if(!(old instanceof androidx.swiperefreshlayout.widget.CircularProgressDrawable)){
                 androidx.swiperefreshlayout.widget.CircularProgressDrawable d=new androidx.swiperefreshlayout.widget.CircularProgressDrawable(v.getContext());
-                d.setColorSchemeColors(v.getCurrentTextColor());d.setStrokeWidth(dp(v.getContext(),2));d.setCenterRadius(dp(v.getContext(),7));d.setBounds(0,0,dp(v.getContext(),20),dp(v.getContext(),20));
+                d.setColorSchemeColors(UiAppearance.color(v.getContext(),"loading",UiAppearance.color(v.getContext(),"tertiary",v.getCurrentTextColor())));d.setStrokeWidth(dp(v.getContext(),2));d.setCenterRadius(dp(v.getContext(),7));d.setBounds(0,0,dp(v.getContext(),20),dp(v.getContext(),20));
                 v.setCompoundDrawablesRelative(d,null,null,null);v.setCompoundDrawablePadding(dp(v.getContext(),4));d.start();
             }
             describe(v,description,false);
@@ -246,13 +329,15 @@ public final class UiStyle {
         busy(v,loading,message);String text=loading?"":message;
         if(!text.contentEquals(v.getText()))v.setText(text);
     }
-    public static Button compactAction(Context c){
-        Button b=new com.google.android.material.button.MaterialButton(material(c));b.setAllCaps(false);b.setTextSize(13);b.setSingleLine(true);b.setEllipsize(android.text.TextUtils.TruncateAt.END);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);
-        b.setPadding(dp(c,6),0,dp(c,6),0);b.setBackground(ripple(c,surface(c),18));b.setTextColor(text(c));return b;
+    public static MaterialButton primaryAction(Context c){
+        MaterialButton b=new MaterialButton(material(c));b.setTag(R.id.bili_button_role,"primary");tintWidget(b);return b;
     }
-    public static Button action(Context c){
-        return new com.google.android.material.button.MaterialButton(material(c),null,
-            com.google.android.material.R.attr.materialButtonOutlinedStyle);
+    public static MaterialButton textAction(Context c){
+        MaterialButton b=new MaterialButton(material(c),null,android.R.attr.borderlessButtonStyle);
+        b.setStrokeWidth(0);b.setBackgroundColor(android.graphics.Color.TRANSPARENT);b.setTag(R.id.bili_button_role,"text");tintWidget(b);return b;
     }
-    public static void button(Button b,boolean selected){Context c=b.getContext();b.setBackground(ripple(c,selected?surface(c):0x00000000,12));b.setTextColor(selected?accent(c):(dark(c)?0xffe4e9ea:0xff354044));}
+    public static MaterialButton action(Context c){
+        MaterialButton b=new MaterialButton(material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);tintWidget(b);return b;
+    }
+    public static void button(Button b,boolean selected){Context c=b.getContext();b.setBackground(ripple(c,selected?surface(c):0x00000000,12));b.setTextColor(selected?accent(c):text(c));}
 }

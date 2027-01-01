@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.43 · Build 183 (review)
+- Demand-load native ASR/TTS/translation; release ASR on job end/final window and evict unused native sessions after idle grace or severe memory pressure. Preserve model files and cache identities.
+- Cap MPV packet-cache bytes on constrained devices; retain upstream cache timing, hardware decoding and seek behavior. Capture process PSS and Android memory categories through the existing diagnostics log, with no new UI.
+- Keep watched progress as a continuous Material track clipped to the shared thumbnail. Display separate CC/translation/ASR badges with independent round or rounded-square shape and matching perimeter ring or pie fill; default round/pie, migrate retired numeric/icon-only styles without resetting other settings.
+- Replace custom player drag settle tweens with shared interruptible AndroidX springs, raw release velocity, bounded elastic overscroll and synchronized mini/tab geometry. Keep native sheet/pager/refresh behavior and existing gesture decisions.
+- Apply the selected appearance palette through shared Material action, icon, label, switch, checkbox, slider and dialog bindings, including detached/recycled views. Search fields share an accessible clear X and transparent back/history actions.
+- User authorized one signed feature-branch build. See [Build 183 review gates](docs/releases/v0.13.43.md); no main merge or publication. Device results pending.
+
 ## 0.13.42 · Build 182 (review)
 - Optional VietTiny-TTS 0.6.1 INT8 model (24 Vietnamese/English voices) in the existing model hub; separate verified downloads and shared Sherpa worker, preview and narration. Run the unmodified official G2P module using separately imported QuickJS-ng 0.19.0 and letters.onnx on the existing ONNX Runtime. No replacement of the installed shared runtime, APK weights, storage migration or signing changes.
 - Host checks: actual QuickJS/letters JNI and Sherpa waveform synthesis; Android build and device inference pending. See [integration evidence](docs/releases/viettiny-integration.md).

@@ -50,16 +50,16 @@ public final class HistoryPanel implements AutoCloseable {
     private AutoCloseable historyEvents;
     private void historyChanged(){if(active&&!closed)host.runOnUiThread(()->{if(active&&!closed)reload();});}
     public HistoryPanel(Activity a,Consumer<VideoOpenRequest> open,boolean x){
-        host=a;this.x=x;this.open=open;history=new StoreHistoryAccess(a,x);view=new LinearLayout(a);view.setOrientation(1);
+        host=a;this.x=x;this.open=open;history=new StoreHistoryAccess(a,x);view=new LinearLayout(a);UiStyle.retainPalette(view);view.setOrientation(1);
         view.setPadding(0,0,0,0);
         LinearLayout bar=new LinearLayout(a);
         search=UiStyle.input(a);UiStyle.field(search);search.setSingleLine(true);search.setHint("Tìm video đã xem");
-        bar.addView(search,new LinearLayout.LayoutParams(0,-2,1));UiStyle.searchToggle(a,bar,search);
+        UiStyle.searchToggle(a,bar,search);
         io.nmd29.wvttsbridge.player_ui.PlayerIconButton menu=new io.nmd29.wvttsbridge.player_ui.PlayerIconButton(a,io.nmd29.wvttsbridge.player_ui.PlayerIconButton.MORE,"Tùy chọn lịch sử");menu.setMinWidth(0);menu.setMinHeight(0);menu.setTextColor(UiStyle.accent(a));menu.setBackground(UiStyle.ripple(a,android.graphics.Color.TRANSPARENT,12));bar.setGravity(Gravity.CENTER_VERTICAL);
 
         menu.setOnClickListener(this::options);
         bar.addView(menu,new LinearLayout.LayoutParams(UiStyle.dp(a,44),UiStyle.dp(a,48)));view.addView(bar);
-        notice=new TextView(a);notice.setTextSize(13);view.addView(notice);
+        notice=UiStyle.textView(a);notice.setTextSize(13);view.addView(notice);
         pullRefresh=UiStyle.refreshLayout(a);
         view.addView(pullRefresh,new LinearLayout.LayoutParams(-1,0,1));
         java.util.function.IntConsumer openItem=i->{if(i<0||i>=visible.size())return;WatchEntry e=visible.get(i);open.accept(VideoOpenRequest.resume(e.url,e.position));};

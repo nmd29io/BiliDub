@@ -39,7 +39,7 @@ Explore / history / share / paste / browser intent
 - Raw cues → profile/context-scoped translation → display replacements or speech rules → WAV synthesis/cache → AdaptiveDubScheduler. Raw translations remain immutable.
 - Scheduler: one voice, up to 10 ready cues, target 500 ms delay, speech correction up to 1.30×, video down to 0.85× user rate. No cue-end expiry; seek/provider changes invalidate stale audio; EOF may drain. Group up to four close cues for synthesis only.
 - PiperRuntime, AsrRecognizer and AsrVad share verified Sherpa 2.0.4; independent serialized TTS/ASR workers. eSpeak helper produces phonemes. Voice migration stages and probes ONNX before atomic replacement; preserve source digest, tokens, speaker and original imports.
-- Warm selected installed models only; retain across videos. RAM release is idle-gated and does not delete files. ASR windows and remote requests remain job-scoped.
+- Load native inference models on demand; explicit voice selection may warm that single voice. ASR/VAD are worker/job-owned, with the recognizer released when the final window is processed and re-opened only for an uncached seek. Piper/VietTiny and offline translation retain during short handoffs, release after idle grace or severe pressure when unused, and never delete installed files. MPV keeps its default cache timing/seek policy; packet byte caps depend on device RAM (per demuxer). Existing diagnostics log includes async per-process PSS and memory categories.
 
 ## Cache and persistence
 

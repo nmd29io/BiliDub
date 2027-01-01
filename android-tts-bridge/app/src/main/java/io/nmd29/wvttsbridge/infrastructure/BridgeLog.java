@@ -17,6 +17,21 @@ public final class BridgeLog {
     private static final SimpleDateFormat format=new SimpleDateFormat("MM-dd HH:mm:ss.SSS",Locale.ROOT);
     private static final ScheduledExecutorService IO=Executors.newSingleThreadScheduledExecutor(r->new Thread(r,"bilidub-log"));
     private static AtomicFile file;private static boolean scheduled,dirty;
+    private static final java.util.concurrent.atomic.AtomicBoolean memoryPending=new java.util.concurrent.atomic.AtomicBoolean();
+    /** Android PSS and private memory categories, KiB. No sampling or allocation on the player/UI thread. */
+    public static void captureMemory(){
+        if(!memoryPending.compareAndSet(false,true))return;
+        IO.execute(()->{
+            try{
+                android.os.Debug.MemoryInfo m=new android.os.Debug.MemoryInfo();
+                android.os.Debug.getMemoryInfo(m);
+                add("RAM KiB · PSS="+m.getTotalPss()+" Java="+m.getMemoryStat("summary.java-heap")+
+                    " Native="+m.getMemoryStat("summary.native-heap")+" Graphics="+m.getMemoryStat("summary.graphics")+
+                    " Other="+m.getMemoryStat("summary.private-other")+" Swap="+m.getMemoryStat("summary.total-swap"));
+            }catch(RuntimeException e){add("RAM · không đọc được thống kê bộ nhớ");}
+            finally{memoryPending.set(false);}
+        });
+    }
     public static synchronized void init(Context context){
         if(file!=null)return;
         file=new AtomicFile(new File(context.getFilesDir(),"bridge-log-v1.txt"));

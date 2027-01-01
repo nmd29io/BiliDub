@@ -92,3 +92,41 @@
 
 ## Build 182 authorization
 - User approved Build 182 (0.13.42) only. Remote head verified f6926fe99437758e3a3f72394334bfaf32acd70b, exact base tree 13ba32a94afe04b214af4ffdf48a5b4f2c6bc15a. Apply VietTiny official QuickJS checkpoint as a single fast-forward with [build-apk]; no main merge, tag, or release. Host regression evidence already recorded; signed CI and device verification remain pending.
+
+## Build 182 CI success — local evidence
+- Authorized fast-forward on feature/unified-model-manager: remote commit 0e01c0b55660e9449407bdefaa7b12f7cd4b2ddb, tree 300f1e7aa1b73694d0942c8f1bd4ab548350f90c. BiliDub CI #193 (run 53004460919) succeeded; exactly one build, release job skipped.
+- Signed APK 3,417,126 bytes, package io.nmd29.bilidub, versionCode 182, versionName 0.13.42; expected existing signing SHA-256 verified. Native QuickJS/letters JNI arm64 826,016 bytes, separate ZIP artifact. All packaging, R8, host JNI and regression gates passed.
+- Artifacts: APK 18346078277, VietTiny QuickJS 18346272431, shared ORT 18346332302, source 18347045112. Android device and subjective speech/latency tests still pending. No main merge, tag, or release. This post-CI evidence is local only; no further remote push authorized.
+
+
+## RAM optimization — local checkpoint
+- Active branch feature/unified-model-manager, actual remote base 0e01c0b55660e9449407bdefaa7b12f7cd4b2ddb (Build 182, CI #193 passed). User approved scoped RAM optimization, reuse of UI components. Local synthetic history must never be pushed.
+- Implemented demand-based native residency, ASR worker cleanup, idle-based TTS/MT session trim, RAM-tiered MPV packet caps and diagnostics in existing log UI; no model/runtime or user-file deletion. See docs/releases/build-182-ram-optimization.md for evidence, limits, rollback and device validation.
+- Local tests pass; no version bump, Android CI or device measurements. Ask before push/build; no main merge or release.
+
+
+## Thumbnail UI correction — local checkpoint
+- User approved continuous watched track and optional progress styles; reuse thumbnail/appearance components. Added on top of RAM checkpoint 472ed0b; remote base remains Build 182 0e01c0b. Source changes confined to existing shared UI and appearance profile.
+- See docs/releases/build-182-thumbnail-ui.md; local appearance migration, static UI/module and syntax checks passed. Physical device/Android CI pending. No new build or push authorized.
+
+
+## Gesture spring refactor — local checkpoint
+- User approved presentation-only spring, raw VelocityTracker release, elastic bounds and immediate touch interruption. Remote remains Build 182 0e01c0b. Existing gesture thresholds, floating mini fling policy, relative seek, playback, native sheets/pager/refresh and all runtime/data remain unchanged.
+- Shared NativeMotion.Spring/TouchVelocity, GesturePolicy geometry, PlayerOverlay custom drag channels. Reuse dynamicanimation 1.1.0 already transitive via Material 1.13.0; no new resolved dependency expected. See docs/releases/build-182-gesture-spring.md.
+- Local 29 JVM programs, single-activity source checks, module/native UI audits and Java parse passed. Real Android compile/signing, APK bytes, gesture frame pacing and Pixel 4a test remain pending. No version bump, push, build, merge or release authorized. Apply combined patch to actual remote base, never push synthetic local history.
+
+
+## Separated subtitle badge styles — local checkpoint
+- User approved the 2x2 square/round × ring/pie demo. Based on local spring checkpoint 4c02e55, verified remote remains Build 182 0e01c0b. Shared SubtitleBadge/PlayerIconButton and appearance profile only; no fetching, runtime, package, signature or playback changes.
+- Default round/pie; previous numeric/icon-only mode migrates to pie, chosen ring/pie preserved. One matching outline for perimeter and pie; no duplicated renderer. See build-182-thumbnail-ui.md follow-up. Profile JVM test, 83 static checks, module/native UI audits, Java parse pass. Actual Android build/Canvas/device verification pending. No push/merge/release authorized.
+
+
+## Global palette and search UI correction — local checkpoint
+- User reported inconsistent purple buttons under the chosen orange palette, filled search back/delete actions and absent clear X on Build 182. Approved global application of the existing appearance palette. Base remote verified unchanged 0e01c0b; local badge checkpoint 100b808.
+- Use existing UiStyle/UiAppearance and PlayerIconButton; route app-created MaterialButton, MaterialSwitch and MaterialCheckBox through shared palette factories. Apply palette on creation, changes and retained/recycled view attachment. Shared clearable native input used by explore, history, transcript, settings and filters; keep navigation/cache/search history and IME semantics. No runtime, data, application identity, signature or build version changes.
+- Local 29 JVM programs, appearance profile test, 84 static regressions, module/native UI, all 231-source Java parse and resource XML checks passed. Actual Material/Android type compile and rendering in all themes require Android CI/device; see docs/releases/build-182-palette-search.md. No push, build, merge or release authorized.
+
+
+## Build 183 authorization
+- User requested signed APK. Remote feature branch verified unchanged at Build 182 0e01c0b55660e9449407bdefaa7b12f7cd4b2ddb; exact base tree 300f1e7aa1b73694d0942c8f1bd4ab548350f90c. All approved RAM, thumbnail/badge, spring and palette/search checkpoints consolidated as above. Version 0.13.43, code 183.
+- Single fast-forward on feature/unified-model-manager with [build-apk], no separate manual dispatch or tag/release/main merge. Keep CI full signing/test gates; device verification pending.

@@ -555,7 +555,17 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         option(m,"vo","gpu");option(m,"vid","auto");option(m,"gpu-context","android");option(m,"hwdec",videoDecoder());option(m,"msg-level","all=warn");
         option(m,"volume",Integer.toString(new AndroidPreferenceStore(app).get(PreferenceStore.ORIGINAL_VOLUME)));option(m,"audio-display","no");option(m,"ytdl","no");option(m,"load-scripts","no");option(m,"autoload-files","no");
         option(m,"idle","yes");option(m,"keep-open","yes");option(m,"network-timeout","5");
-        // Leave cache and demuxer buffer options unset: libmpv chooses its own defaults.
+        // Limit packet cache bytes on constrained devices, not cache time, seek behavior or decoder.
+        android.app.ActivityManager am=(android.app.ActivityManager)app.getSystemService(Context.ACTIVITY_SERVICE);
+        android.app.ActivityManager.MemoryInfo ram=new android.app.ActivityManager.MemoryInfo();
+        boolean lowRam=false;
+        try{if(am!=null){am.getMemoryInfo(ram);lowRam=am.isLowRamDevice();}}catch(RuntimeException ignored){}
+        MpvCacheBudget budget=MpvCacheBudget.forDevice(ram.totalMem,lowRam);
+        if(budget.limited()){
+            option(m,"demuxer-max-bytes",budget.forwardMiB+"MiB");
+            option(m,"demuxer-max-back-bytes",budget.backMiB+"MiB");
+            BridgeLog.add("MPV · giới hạn cache forward/back "+budget.forwardMiB+"/"+budget.backMiB+" MiB mỗi demuxer");
+        }else BridgeLog.add("MPV · cache mặc định");
         if(media.isWeb){requiredOption(m,"user-agent",WebStreamResolver.UA);requiredOption(m,"referrer",media.webReferrer);option(m,"demuxer-lavf-o","protocol_whitelist=https,tls,tcp,crypto");}
         else {requiredOption(m,"user-agent",BiliPlaySession.PLAYBACK_UA);if(media.isX)requiredOption(m,"referrer","https://x.com/");else requiredOption(m,"referrer",BiliPlaySession.REFERER);}requiredOption(m,"cookies","no");
         // The pinned Android AAR has FFmpeg 9.0.2 with bounded HTTP requests.
@@ -564,7 +574,7 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
         requiredOption(m,"stream-lavf-o","initial_request_size=1048576,request_size=1048576,multiple_requests=1,short_seek_size=1048576,reconnect=0");
         requiredOption(m,"http-header-fields","Accept-Encoding: identity");
         BridgeLog.add(media.isWeb?"MPV · Web công khai · không cookie · Referer "+(media.webReferrer.isEmpty()?"không có":"origin công khai"):"MPV · FFmpeg trực tiếp · Safari UA · Referer trang chủ");
-        BridgeLog.add("MPV · cache mặc định · tùy chọn Range hữu hạn 1 MiB đã nhận");
+        BridgeLog.add("MPV · tùy chọn Range hữu hạn 1 MiB đã nhận");
         if(m.setOptionString("tls-verify","yes")<0||m.setOptionString("tls-ca-file",caFile().getAbsolutePath())<0)throw new IOException("Không cấu hình được TLS MPV");
         m.setPropertyBoolean("pause",true);
         attach();

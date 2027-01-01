@@ -54,7 +54,7 @@ final class SubtitleApiDialog {
     }
     static void show(Activity activity,PlayerMediaView media){
         androidx.appcompat.app.AlertDialog.Builder builder=UiDialogs.alert(activity);
-        TextView output=new TextView(builder.getContext());
+        TextView output=UiStyle.textView(builder.getContext());
         int padding=Math.round(20*activity.getResources().getDisplayMetrics().density);
         output.setPadding(padding,padding,padding,padding);output.setTextSize(14);output.setTextIsSelectable(true);
         ScrollView scroll=new ScrollView(builder.getContext());scroll.addView(output);

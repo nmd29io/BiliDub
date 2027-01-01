@@ -40,13 +40,13 @@ public final class WebSourcePanel {
     public WebSourcePanel(Activity host,Consumer<VideoOpenRequest> open){
         this.host=host;this.open=open;catalog=new WebCatalogAccess(host);sources.addAll(catalog.sources());
         String saved=catalog.selected();for(WebSource.Config c:sources)if(saved.equals(c.id))selected=c;if(selected==null&&!sources.isEmpty())selected=sources.get(0);
-        view=new LinearLayout(host);view.setOrientation(1);view.setBackgroundColor(UiStyle.bg(host));
+        view=new LinearLayout(host);UiStyle.retainPalette(view);view.setOrientation(1);view.setBackgroundColor(UiStyle.bg(host));
         LinearLayout heading=new LinearLayout(host);heading.setGravity(Gravity.CENTER_VERTICAL);view.addView(heading);
         picker=button("Nguồn web ▾",this::choose);heading.addView(picker,new LinearLayout.LayoutParams(0,dp(48),1));
         heading.addView(button("Thêm",()->edit(null)),new LinearLayout.LayoutParams(-2,dp(48)));
         heading.addView(button("Quản lý",this::manage),new LinearLayout.LayoutParams(-2,dp(48)));
         LinearLayout controls=new LinearLayout(host);controls.setGravity(Gravity.CENTER_VERTICAL);view.addView(controls);
-        status=new TextView(host);status.setTextSize(13);status.setPadding(dp(8),dp(5),dp(4),dp(5));controls.addView(status,new LinearLayout.LayoutParams(0,-2,1));
+        status=UiStyle.textView(host);status.setTextSize(13);status.setPadding(dp(8),dp(5),dp(4),dp(5));controls.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         refresh=button("Làm mới",this::load);controls.addView(refresh);
         list=new ListView(host);list.setDividerHeight(dp(1));list.setNestedScrollingEnabled(true);
         adapter=new PlatformVideoRows(host,list,rows,VideoRows.EXPLORE,"WEB",this::scope,i->{if(active&&i>=0&&i<rows.size())inspect((WebVideoMetadata.Item)rows.get(i));});
@@ -59,7 +59,7 @@ public final class WebSourcePanel {
         label();
     }
     private int dp(int n){return UiStyle.dp(host,n);}
-    private Button button(String title,Runnable click){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(host));b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->{if(active&&!closed)click.run();});return b;}
+    private Button button(String title,Runnable click){Button b=UiStyle.primaryAction(host);b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->{if(active&&!closed)click.run();});return b;}
     private String scope(){return selected==null?"web:none":selected.key();}
     private void label(){picker.setText(selected==null?"Nguồn web ▾":selected.name+" ▾");refresh.setEnabled(selected!=null&&job==null&&!restoring);if(selected==null)UiStyle.status(status,"Thêm website hoặc RSS video (HTTPS)");}
     public void scrollTop(){list.setSelection(0);}
@@ -118,7 +118,7 @@ public final class WebSourcePanel {
         LinearLayout box=new LinearLayout(host);box.setOrientation(1);box.setPadding(dp(18),dp(4),dp(18),dp(8));
         EditText name=field(box,"Tên nguồn",old==null?"":old.name),url=field(box,"https://website hoặc RSS",old==null?"":old.url);
         url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        TextView hint=new TextView(host);hint.setText("CSS selector tùy chọn. Để trống mục video để tự nhận diện RSS / JSON-LD / HTML.");box.addView(hint);
+        TextView hint=UiStyle.textView(host);hint.setText("CSS selector tùy chọn. Để trống mục video để tự nhận diện RSS / JSON-LD / HTML.");box.addView(hint);
         EditText item=field(box,"Mục video, ví dụ .video-card",old==null?"":old.selectors.item),title=field(box,"Tiêu đề, ví dụ h3",old==null?"":old.selectors.title),link=field(box,"Liên kết, ví dụ a[href]",old==null?"":old.selectors.link),image=field(box,"Ảnh, ví dụ img",old==null?"":old.selectors.image);
         ScrollView scroll=new ScrollView(host);scroll.addView(box);AlertDialog dialog=UiDialogs.alert(host).setTitle(old==null?"Thêm nguồn web":"Sửa nguồn").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).create();if(!UiDialogs.show(host,dialog))return;
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{

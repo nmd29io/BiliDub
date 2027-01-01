@@ -30,7 +30,7 @@ public final class BiliAccountActivity extends Activity {
         super.onCreate(state);io.nmd29.wvttsbridge.shell.UiStyle.window(this);
         ScrollView scroll=new ScrollView(this);LinearLayout body=SettingsUi.column(this);scroll.addView(body);
         LinearLayout root=body;SettingsUi.section(root,"Phiên đăng nhập");body=SettingsUi.card(root);
-        status=new TextView(this);status.setTextSize(15);status.setPadding(0,dp(12),0,dp(12));body.addView(status);
+        status=UiStyle.textView(this);status.setTextSize(15);status.setPadding(0,dp(12),0,dp(12));body.addView(status);
         qrImage=new ImageView(this);qrImage.setAdjustViewBounds(true);qrImage.setScaleType(ImageView.ScaleType.FIT_CENTER);qrImage.setContentDescription("Mã QR đăng nhập Bilibili");qrImage.setVisibility(View.GONE);
         int qrSize=Math.min(dp(260),Math.max(dp(160),getResources().getDisplayMetrics().widthPixels-dp(80)));LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(qrSize,qrSize);q.gravity=Gravity.CENTER_HORIZONTAL;body.addView(qrImage,q);
         SettingsUi.section(root,"Đăng nhập và quản lý");body=SettingsUi.card(root);qrButton=button(body,"Đăng nhập QR",this::startQr);
@@ -39,7 +39,7 @@ public final class BiliAccountActivity extends Activity {
         logoutButton=button(body,"Đăng xuất khỏi BiliDub",this::logout);
         SettingsUi.screen(this,scroll,"Tài khoản Bilibili");idle();if(BiliAccountStore.exists(this))verifySaved();
     }
-    private Button button(LinearLayout body,String text,Runnable action){Button b=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(this));b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());body.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));return b;}
+    private Button button(LinearLayout body,String text,Runnable action){Button b=UiStyle.primaryAction(this);b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());body.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));return b;}
     private void idle(){
         boolean saved=BiliAccountStore.exists(this);
         status.setText(idleStatus.isEmpty()?(saved?"Đã lưu phiên · chưa kiểm tra":"Chưa đăng nhập"):idleStatus);
@@ -89,7 +89,7 @@ public final class BiliAccountActivity extends Activity {
     private void manual(){
         EditText input=UiStyle.input(this);input.setSingleLine(true);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);input.setHint("SESSDATA=...; bili_jct=...");input.setSaveEnabled(false);input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         if(Build.VERSION.SDK_INT>=26)input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),0,dp(20),0);TextView note=new TextView(this);note.setText("Dán Cookie header của tài khoản Bilibili của bạn. Cần SESSDATA; các cookie khác là tùy chọn. Không gửi cookie cho người khác.");box.addView(note);box.addView(input);
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),0,dp(20),0);TextView note=UiStyle.textView(this);note.setText("Dán Cookie header của tài khoản Bilibili của bạn. Cần SESSDATA; các cookie khác là tùy chọn. Không gửi cookie cho người khác.");box.addView(note);box.addView(input);
         AlertDialog d=UiDialogs.alert(this).setTitle("Nhập cookie").setView(box).setPositiveButton("Kiểm tra và lưu",null).setNegativeButton("Hủy",null).create();
         d.setOnDismissListener(v->input.setText(""));if(!UiDialogs.show(this,d)){input.setText("");return;}if(d.getWindow()!=null)d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try{String cookie=BiliCookie.normalize(input.getText().toString());input.setText("");d.dismiss();verify(cookie,true);}

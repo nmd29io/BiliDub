@@ -54,7 +54,7 @@ final class PiperModelOptions {
     private void openPiper(){try{Intent i=host.getPackageManager().getLaunchIntentForPackage("dev.ihorshevchuk.piper");if(i!=null){host.startActivity(i);return;}}catch(Exception ignored){}TtsChoices.installPiper(host);}
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
     private Button button(String title,Runnable fn){Button b=UiStyle.action(host);b.setAllCaps(false);b.setMinHeight(dp(48));b.setText(title);b.setOnClickListener(v->fn.run());return b;}
-    private TextView text(String s,int size){TextView t=new TextView(host);t.setText(s);t.setTextSize(size);return t;}
+    private TextView text(String s,int size){TextView t=UiStyle.textView(host);t.setText(s);t.setTextSize(size);return t;}
     void showImport(){
         if(busy()||toolsSheet!=null)return;
         ScrollView scroll=new ScrollView(host);body=SettingsUi.column(host);SettingsUi.contentPadding(body,0);scroll.addView(body);
@@ -144,7 +144,7 @@ final class PiperModelOptions {
         if(importing||downloadJob.busy()||catalogDialog!=null)return;
         final PiperCatalog.JobSlot owned=new PiperCatalog.JobSlot();catalogJob=owned;
         LinearLayout box=new LinearLayout(host);box.setOrientation(1);box.setPadding(dp(18),dp(8),dp(18),0);
-        EditText query=UiStyle.input(host);query.setSingleLine(true);query.setHint("Tìm giọng, tác giả");box.addView(query);
+        EditText query=UiStyle.input(host);query.setSingleLine(true);query.setHint("Tìm giọng, tác giả");UiStyle.field(query);box.addView(UiStyle.clearableSearch(query));
         TextView status=text("Đang tải danh mục…",13);box.addView(status);
         ListView list=new ListView(host);box.addView(list,new LinearLayout.LayoutParams(-1,dp(340)));
         ArrayList<PiperCatalog.Voice> all=new ArrayList<>(),visible=new ArrayList<>();

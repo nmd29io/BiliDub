@@ -194,11 +194,12 @@ public final class TtsChoices {
     }
     public static void androidSettings(Activity a){try{a.startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){a.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}}
     public static void log(Activity a){
-        TextView t=new TextView(a);t.setText(BridgeLog.snapshot());t.setTextIsSelectable(true);t.setTextSize(12);
+        BridgeLog.captureMemory();
+        TextView t=UiStyle.textView(a);t.setText(BridgeLog.snapshot());t.setTextIsSelectable(true);t.setTextSize(12);
         ScrollView s=new ScrollView(a);s.setPadding(16,12,16,0);s.addView(t);
         LinearLayout root=new LinearLayout(a);root.setOrientation(LinearLayout.VERTICAL);
-        EditText search=UiStyle.input(a);search.setSingleLine(true);search.setHint("Lọc nhật ký");UiStyle.field(search);root.addView(search);
-        com.google.android.material.materialswitch.MaterialSwitch errors=new com.google.android.material.materialswitch.MaterialSwitch(UiStyle.material(a));errors.setText("Chỉ lỗi");root.addView(errors);
+        EditText search=UiStyle.input(a);search.setSingleLine(true);search.setHint("Lọc nhật ký");UiStyle.field(search);root.addView(UiStyle.clearableSearch(search));
+        com.google.android.material.materialswitch.MaterialSwitch errors=UiStyle.switchControl(a);errors.setText("Chỉ lỗi");root.addView(errors);
         root.addView(s,new LinearLayout.LayoutParams(-1,0,1));
         java.util.function.Supplier<String> filtered=()->{
             String all=BridgeLog.snapshot(),q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);

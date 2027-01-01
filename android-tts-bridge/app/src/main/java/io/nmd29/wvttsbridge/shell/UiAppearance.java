@@ -8,6 +8,8 @@ import android.view.*;
 import android.widget.*;
 import io.nmd29.wvttsbridge.player_ui.UiDialogs;
 import io.nmd29.wvttsbridge.player_ui.AppearancePreview;
+import io.nmd29.wvttsbridge.player_ui.SubtitleBadge;
+import io.nmd29.wvttsbridge.player_ui.PlayerIconButton;
 import io.nmd29.wvttsbridge.settings.SettingsUi;
 import org.json.*;
 import java.io.*;
@@ -42,6 +44,8 @@ public final class UiAppearance {
     public static int fadeMs(Context c){init(c);return active.fadeMs;}
     public static int cornerDp(Context c){init(c);return active.cornerDp;}
     public static int textSp(Context c){init(c);return active.textSp;}
+    public static String badgeProgressStyle(Context c){init(c);return active.badgeProgress;}
+    public static boolean roundSubtitleBadge(Context c){init(c);return "round".equals(active.badgeShape);}
     public static String loadingStyle(Context c){init(c);return active.loadingStyle;}
     public static int loadingMs(Context c){init(c);return active.loadingMs;}
     public static float loadingDp(Context c){init(c);return active.loadingDp;}
@@ -112,20 +116,44 @@ public final class UiAppearance {
     }
     private static int[] colors(Context c){return new int[]{UiStyle.bg(c),UiStyle.surface(c),UiStyle.text(c),UiStyle.secondary(c),UiStyle.accent(c),UiStyle.outline(c),UiStyle.inactive(c)};}
     private static int replace(int c,int[] old,int[] next){for(int i=0;i<old.length;i++)if(c==old[i])return next[i];return c;}
+    /** Retained pages can detach while the theme changes. Rebind once, not on every navigation. */
+    private static final class PaletteBinding implements View.OnAttachStateChangeListener {
+        int[] applied;int revision;
+        PaletteBinding(Context c){applied=colors(c);revision=UiAppearance.revision(c);}
+        public void onViewAttachedToWindow(View v){
+            if(revision!=UiAppearance.revision(v.getContext()))recolor(v,applied,colors(v.getContext()));
+        }
+        public void onViewDetachedFromWindow(View v){}
+    }
+    public static void retainPalette(View root){
+        if(root.getTag(io.nmd29.wvttsbridge.R.id.bili_palette_binding)!=null)return;
+        PaletteBinding binding=new PaletteBinding(root.getContext());
+        root.setTag(io.nmd29.wvttsbridge.R.id.bili_palette_binding,binding);root.addOnAttachStateChangeListener(binding);
+    }
+    private static void recolorDrawable(Drawable drawable,Context c,int[] old,int[] next){
+        if(drawable instanceof ColorDrawable){
+            ColorDrawable d=(ColorDrawable)drawable;int color=d.getColor(),n=replace(color,old,next);if(color!=n)d.setColor(n);
+        }else if(drawable instanceof GradientDrawable){
+            GradientDrawable d=(GradientDrawable)drawable;android.content.res.ColorStateList colors=d.getColor();
+            if(colors!=null&&!colors.isStateful()){int color=colors.getDefaultColor(),n=replace(color,old,next);if(color!=n)((GradientDrawable)d.mutate()).setColor(n);}
+        }else if(drawable instanceof com.google.android.material.shape.MaterialShapeDrawable){
+            com.google.android.material.shape.MaterialShapeDrawable d=(com.google.android.material.shape.MaterialShapeDrawable)drawable;
+            android.content.res.ColorStateList colors=d.getFillColor();
+            if(colors!=null&&!colors.isStateful()){int color=colors.getDefaultColor(),n=replace(color,old,next);if(color!=n)d.setFillColor(android.content.res.ColorStateList.valueOf(n));}
+        }else if(drawable instanceof LayerDrawable){
+            LayerDrawable layers=(LayerDrawable)drawable;
+            if(drawable instanceof RippleDrawable)((RippleDrawable)drawable).setColor(UiStyle.actionRipple(c));
+            for(int i=0;i<layers.getNumberOfLayers();i++)if(layers.getId(i)!=android.R.id.mask)recolorDrawable(layers.getDrawable(i),c,old,next);
+        }else if(drawable instanceof InsetDrawable)recolorDrawable(((InsetDrawable)drawable).getDrawable(),c,old,next);
+    }
     private static void recolor(View v,int[] old,int[] next){
-        if(v instanceof com.google.android.material.card.MaterialCardView){com.google.android.material.card.MaterialCardView card=(com.google.android.material.card.MaterialCardView)v;int c=card.getCardBackgroundColor().getDefaultColor();card.setCardBackgroundColor(replace(c,old,next));card.setRadius(UiStyle.dp(v.getContext(),cornerDp(v.getContext())));}
-        Drawable b=v.getBackground();
-        if(b instanceof ColorDrawable){int c=((ColorDrawable)b).getColor(),n=replace(c,old,next);if(c!=n)v.setBackgroundColor(n);}
-        else if(b instanceof GradientDrawable){GradientDrawable g=(GradientDrawable)b;android.content.res.ColorStateList colors=g.getColor();if(colors!=null&&!colors.isStateful()){int c=colors.getDefaultColor(),n=replace(c,old,next);if(c!=n){g=(GradientDrawable)g.mutate();g.setColor(n);}}}
-        if(v instanceof TextView){TextView t=(TextView)v;if(!t.getTextColors().isStateful()){int c=t.getCurrentTextColor(),n=replace(c,old,next);if(c!=n)t.setTextColor(n);}}
-        if(v instanceof com.google.android.material.materialswitch.MaterialSwitch){
-            com.google.android.material.materialswitch.MaterialSwitch sw=(com.google.android.material.materialswitch.MaterialSwitch)v;
-            int checked=color(v.getContext(),"primary",UiStyle.accent(v.getContext())),inactive=UiStyle.inactive(v.getContext());
-            {sw.setThumbTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{onPrimary(v.getContext()),inactive}));sw.setTrackTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{checked,UiStyle.surface(v.getContext())}));}
-        }
-        if(v instanceof com.google.android.material.slider.Slider){
-            com.google.android.material.slider.Slider slider=(com.google.android.material.slider.Slider)v;android.content.res.ColorStateList tint=android.content.res.ColorStateList.valueOf(UiStyle.accent(v.getContext()));slider.setThumbTintList(tint);slider.setTrackActiveTintList(tint);
-        }
+        Object tag=v.getTag(io.nmd29.wvttsbridge.R.id.bili_palette_binding);
+        if(tag instanceof PaletteBinding){PaletteBinding binding=(PaletteBinding)tag;old=binding.applied;binding.applied=next;binding.revision=revision;}
+        if(v instanceof SubtitleBadge)((SubtitleBadge)v).refreshAppearance();
+        if(v instanceof com.google.android.material.card.MaterialCardView){com.google.android.material.card.MaterialCardView card=(com.google.android.material.card.MaterialCardView)v;int c=card.getCardBackgroundColor().getDefaultColor();card.setCardBackgroundColor(replace(c,old,next));card.setStrokeColor(replace(card.getStrokeColor(),old,next));card.setRadius(UiStyle.dp(v.getContext(),cornerDp(v.getContext())));}
+        Drawable bg=v.getBackground();if(bg!=null)recolorDrawable(bg.mutate(),v.getContext(),old,next);
+        boolean defaultIcon=v instanceof PlayerIconButton&&((PlayerIconButton)v).rebindDefaultAccent();
+        if(v instanceof TextView&&!defaultIcon){TextView t=(TextView)v;if(!t.getTextColors().isStateful()){int c=t.getCurrentTextColor(),n=replace(c,old,next);if(c!=n)t.setTextColor(n);}}
         UiStyle.tintWidget(v);v.requestLayout();v.invalidate();if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)recolor(g.getChildAt(i),old,next);}
     }
     private static JSONObject copy()throws JSONException{return new JSONObject(library.toString());}
@@ -154,6 +182,8 @@ public final class UiAppearance {
         SettingsUi.symbolRow(main,"Bảng màu","Màu hệ thống hoặc tùy chỉnh","appearance",()->palette(a));
         SettingsUi.symbolRow(main,"Icon theo trạng thái","","settings",()->iconEditor(a));
         SettingsUi.symbolRow(main,"Cách hiển thị nút","Tốc độ, chất lượng và Pinyin","text_edit",()->textEditor(a));
+        SettingsUi.symbolRow(main,"Hình dạng badge phụ đề",AppearanceProfile.BADGE_SHAPE_LABELS[Arrays.asList(AppearanceProfile.BADGE_SHAPES).indexOf(active.badgeShape)],"appearance",()->badgeShape(a));
+        SettingsUi.symbolRow(main,"Tiến độ badge phụ đề",AppearanceProfile.BADGE_PROGRESS_LABELS[Arrays.asList(AppearanceProfile.BADGE_PROGRESS).indexOf(active.badgeProgress)],"captions",()->badgeProgress(a));
         SettingsUi.symbolRow(main,"Kích thước và kiểu chữ","","typography",()->metrics(a,false));
         SettingsUi.symbolRow(main,"Chuyển động","Loading và chuyển cảnh","motion",()->metrics(a,true));
         SettingsUi.section(root,"Preset và dữ liệu");LinearLayout presets=SettingsUi.card(root);
@@ -162,6 +192,16 @@ public final class UiAppearance {
         SettingsUi.symbolRow(presets,"Nhập ZIP / JSON","","import",()->{try{openFile(a);}catch(Exception e){error(a,e);}});
         SettingsUi.symbolRow(presets,"Xuất giao diện","","export",()->{try{exportFile(a);}catch(Exception e){error(a,e);}});
         SettingsUi.symbolRow(presets,"Khôi phục mặc định","Giữ pack và preset đã nhập","reset",()->UiDialogs.alert(a).setTitle("Khôi phục giao diện?").setMessage("Giữ các pack và preset đã nhập; chỉ đặt lại giao diện đang dùng.").setPositiveButton("Khôi phục",(x,y)->{try{apply(a,AppearanceProfile.defaults());}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show());
+    }
+    private static void badgeShape(Activity a){
+        UiDialogs.menu(a).setTitle("Hình dạng badge phụ đề").setSingleChoiceItems(AppearanceProfile.BADGE_SHAPE_LABELS,Arrays.asList(AppearanceProfile.BADGE_SHAPES).indexOf(active.badgeShape),(d,i)->{
+            d.dismiss();change(a,root->root.put("badgeShape",AppearanceProfile.BADGE_SHAPES[i]));
+        }).setNegativeButton("Đóng",null).show();
+    }
+    private static void badgeProgress(Activity a){
+        UiDialogs.menu(a).setTitle("Tiến độ badge phụ đề").setSingleChoiceItems(AppearanceProfile.BADGE_PROGRESS_LABELS,Arrays.asList(AppearanceProfile.BADGE_PROGRESS).indexOf(active.badgeProgress),(d,i)->{
+            d.dismiss();change(a,root->root.put("badgeProgress",AppearanceProfile.BADGE_PROGRESS[i]));
+        }).setNegativeButton("Đóng",null).show();
     }
     private static void chooseTheme(Activity a){
         UiDialogs.menu(a).setTitle("Chủ đề").setSingleChoiceItems(UiStyle.THEMES,UiStyle.theme(a),(d,i)->{
@@ -178,7 +218,7 @@ public final class UiAppearance {
     private static void preview(Activity a,AppearanceProfile candidate,String label){
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER);row.setPadding(8,16,8,16);
         String[] ids={"captions","asr","translate","search","text_edit","pinyin"};int[] defaults={io.nmd29.wvttsbridge.R.drawable.glyph_captions,io.nmd29.wvttsbridge.R.drawable.glyph_mic,io.nmd29.wvttsbridge.R.drawable.glyph_translate,io.nmd29.wvttsbridge.R.drawable.glyph_search,io.nmd29.wvttsbridge.R.drawable.glyph_text_edit,0};
-        for(int i=0;i<ids.length;i++){Drawable icon=drawable(a,candidate,ids[i]);if(icon==null&&defaults[i]!=0)icon=a.getDrawable(defaults[i]);if(icon==null){TextView t=new TextView(a);t.setText("Py");t.setGravity(Gravity.CENTER);row.addView(t,new LinearLayout.LayoutParams(0,UiStyle.dp(a,48),1));continue;}ImageView v=new ImageView(a);icon.setTint(candidate.paletteFor(UiStyle.dark(a),UiStyle.theme(a)==3).has("primary")?Color.parseColor(candidate.paletteFor(UiStyle.dark(a),UiStyle.theme(a)==3).optString("primary")):UiStyle.accent(a));v.setImageDrawable(icon);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);int pad=UiStyle.dp(a,10);v.setPadding(pad,pad,pad,pad);row.addView(v,new LinearLayout.LayoutParams(0,UiStyle.dp(a,48),1));}
+        for(int i=0;i<ids.length;i++){Drawable icon=drawable(a,candidate,ids[i]);if(icon==null&&defaults[i]!=0)icon=a.getDrawable(defaults[i]);if(icon==null){TextView t=UiStyle.textView(a);t.setText("Py");t.setGravity(Gravity.CENTER);row.addView(t,new LinearLayout.LayoutParams(0,UiStyle.dp(a,48),1));continue;}ImageView v=new ImageView(a);icon.setTint(candidate.paletteFor(UiStyle.dark(a),UiStyle.theme(a)==3).has("primary")?Color.parseColor(candidate.paletteFor(UiStyle.dark(a),UiStyle.theme(a)==3).optString("primary")):UiStyle.accent(a));v.setImageDrawable(icon);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);int pad=UiStyle.dp(a,10);v.setPadding(pad,pad,pad,pad);row.addView(v,new LinearLayout.LayoutParams(0,UiStyle.dp(a,48),1));}
         UiDialogs.form(a).setTitle(label).setView(row).setPositiveButton("Áp dụng",(d,i)->{try{apply(a,candidate);}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show();
     }
     private static String paletteKey(Activity a){return AppearanceProfile.paletteKey(UiStyle.dark(a),UiStyle.theme(a)==3);}
@@ -246,7 +286,7 @@ public final class UiAppearance {
         UiDialogs.form(a).setTitle(motion?"Chuyển động":"Kích thước").setView(scroll).setPositiveButton("Áp dụng",(d,i)->{try{apply(a,new AppearanceProfile(draft.toString()));}catch(Exception e){error(a,e);}}).setNegativeButton("Hủy",null).show();
     }
     private static void metric(Activity a,LinearLayout box,JSONObject draft,String key,String label,float min,float max,float step){
-        TextView title=new TextView(a);box.addView(title);com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(UiStyle.material(a));
+        TextView title=UiStyle.textView(a);box.addView(title);com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(UiStyle.material(a));UiStyle.tintWidget(slider);
         slider.setValueFrom(min);slider.setValueTo(max);slider.setStepSize(step);float value=(float)draft.optDouble(key,min);slider.setValue(Math.max(min,Math.min(max,min+Math.round((value-min)/step)*step)));title.setText(label+" · "+slider.getValue());box.addView(slider);
         slider.addOnChangeListener((v,n,user)->{title.setText(label+" · "+n);try{draft.put(key,step>=1?Math.round(n):Math.round(n*10)/10d);}catch(Exception ignored){}});
     }

@@ -1,5 +1,6 @@
 package io.nmd29.wvttsbridge.catalog;
 
+import io.nmd29.wvttsbridge.shell.UiStyle;
 import io.nmd29.wvttsbridge.infrastructure.BridgeLog;
 
 import android.app.Activity;
@@ -20,12 +21,12 @@ public final class XLoginActivity extends Activity {
         return uri!=null&&"https".equalsIgnoreCase(uri.getScheme())&&("x.com".equalsIgnoreCase(uri.getHost())||"twitter.com".equalsIgnoreCase(uri.getHost()))&&uri.getUserInfo()==null&&(uri.getPort()==-1||uri.getPort()==443);
     }
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        LinearLayout root=new LinearLayout(this);root.setOrientation(1);
-        status=new TextView(this);status.setText("Đăng nhập trên trang X chính thức. BiliDub không lưu mật khẩu.");status.setPadding(12,12,12,12);root.addView(status);
+        super.onCreate(state);UiStyle.window(this);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(UiStyle.bg(this));
+        status=UiStyle.textView(this);status.setText("Đăng nhập trên trang X chính thức. BiliDub không lưu mật khẩu.");status.setPadding(12,12,12,12);root.addView(status);
         LinearLayout actions=new LinearLayout(this);
-        Button cancel=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(this));cancel.setText("Hủy");cancel.setOnClickListener(v->finish());actions.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));
-        Button complete=new com.google.android.material.button.MaterialButton(io.nmd29.wvttsbridge.shell.UiStyle.material(this));complete.setText("Hoàn tất");complete.setOnClickListener(v->complete(true));actions.addView(complete,new LinearLayout.LayoutParams(0,-2,1));root.addView(actions);
+        Button cancel=UiStyle.primaryAction(this);cancel.setText("Hủy");cancel.setOnClickListener(v->finish());actions.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));
+        Button complete=UiStyle.primaryAction(this);complete.setText("Hoàn tất");complete.setOnClickListener(v->complete(true));actions.addView(complete,new LinearLayout.LayoutParams(0,-2,1));root.addView(actions);
         web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);settings.setCacheMode(WebSettings.LOAD_NO_CACHE);settings.setSaveFormData(false);
