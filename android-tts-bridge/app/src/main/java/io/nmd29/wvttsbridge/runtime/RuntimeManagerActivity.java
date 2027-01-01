@@ -294,7 +294,12 @@ public final class RuntimeManagerActivity extends Activity {
                         String lang=HuggingFaceModels.tinyLanguage(spec.id);
                         TtsChoices.prefs(this).edit().putString("asrModel",spec.id).putString("asrMode","offline").putString("asrLanguage",lang).apply();
                         io.nmd29.wvttsbridge.playback.PlaybackService.refreshAsr();
-                    }else{DongLaoRuntime.select(this);io.nmd29.wvttsbridge.playback.PlaybackService.refreshSettings(this);}
+                    }else{
+                        if(!DongLaoRuntime.ready(this)){Toast.makeText(this,"Runtime chưa sẵn sàng",Toast.LENGTH_SHORT).show();break;}
+                        DongLaoRuntime.select(this);
+                        try{io.nmd29.wvttsbridge.playback.PlaybackService.refreshSettings(this);}
+                        catch(Exception e){Toast.makeText(this,"Đã chọn model, chưa cập nhật được trình phát",Toast.LENGTH_SHORT).show();}
+                    }
                     renderPage();break;
                 case "Runtime":speechRuntimeOptions(SpeechRuntimePack.forModel(spec));break;
                 case "Thông tin và runtime cần có":hfRuntimeInfo(spec);break;

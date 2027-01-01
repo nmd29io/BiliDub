@@ -1358,6 +1358,9 @@ assert 'SpeechRuntimePack.forModel(spec).ready(c)' in hf and 'ready&&selected' i
 assert 'HuggingFaceModels.owns(item.id)' in hub and 'HuggingFaceModels.catalog(j,repo)' in hub
 assert 'hfLookup' in hub and 'hfConfirm' in hub and 'HuggingFaceModels.install(this,pack,j' in hub
 assert 'hf-stage-' in (java/'StorageInventory.java').read_text()
+hf_options=hub[hub.index('private void hfOptions('):hub.index('private String hfRuntimeMessage(')]
+assert 'if(!DongLaoRuntime.ready(this))' in hf_options
+assert 'try{io.nmd29.wvttsbridge.playback.PlaybackService.refreshSettings(this);}' in hf_options and 'catch(Exception e)' in hf_options
 print('PASS HF model catalogue, fixed adapter allowlist, pinned verified install, cancellation and honest runtime state')
 
 # Optional packages and native adapters use the signed APK's manifests and remain separate.
