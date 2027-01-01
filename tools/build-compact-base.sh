@@ -55,13 +55,13 @@ for jar in sys.argv[1:]:
             print(jar.rsplit('/',1)[-1],prefix.decode(),sum(prefix in c for c in classes),'class references')
 PYKOTLIN
 if [[ "${COMPILE_ONLY:-0}" == 1 ]]; then
-  gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:compileReleaseJavaWithJavac :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest'
+  gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:compileReleaseJavaWithJavac :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest' --tests '*.AppearanceControlsTest'
   exit
 fi
 cp "$BUILD/libbilidub_g2p.so" "$runtime/jni/arm64-v8a/"
 cp "$BUILD/espeak/COPYING" "$runtime/assets/espeak-ng-COPYING.txt"
 unzip -p "$DEPS/mpv.aar" assets/cacert.pem > "$runtime/assets/cacert.pem"
-gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest' :app:assembleRelease :app:releaseTestClasspath
+gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest' --tests '*.AppearanceControlsTest' :app:assembleRelease :app:releaseTestClasspath
 # R8 can inline ServiceLoader lookups. Keep the original provider declarations
 # for runtime discovery and verify the registered classes before signing.
 cp "$APP/build/outputs/apk/release/app-release-unsigned.apk" "$BUILD/unsigned.apk"

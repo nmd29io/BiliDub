@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.44 · Build 184 (review)
+- Add X related-video recommendations via the read-only ImmersiveMedia operation, with authenticated requests, seed exclusion, bounded cursor paging and first-party operation discovery.
+- Consolidate shared palette/runtime and player controls, focused appearance previews, floating mini inertia and recovery, Bilibili followed channels, compact metadata and intrinsic portrait thumbnails. Use existing playback and UI components; animate actual portrait viewport height with the existing spring.
+
 ## 0.13.43 · Build 183 (review)
 - Demand-load native ASR/TTS/translation; release ASR on job end/final window and evict unused native sessions after idle grace or severe memory pressure. Preserve model files and cache identities.
 - Cap MPV packet-cache bytes on constrained devices; retain upstream cache timing, hardware decoding and seek behavior. Capture process PSS and Android memory categories through the existing diagnostics log, with no new UI.

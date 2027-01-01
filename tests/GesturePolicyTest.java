@@ -64,6 +64,14 @@ final class GesturePolicyTest {
         check(FloatingMiniPolicy.scaledWidth(180,2,320,270,true)==270);
         check(FloatingMiniPolicy.flingRight(20,120,400,1350));
         check(!FloatingMiniPolicy.flingRight(250,120,400,-1400));
+        // Vertical inertia continues within the dock, independent of x snapping.
+        check(FloatingMiniPolicy.flingFraction(120,600,0)==.2f);
+        check(FloatingMiniPolicy.flingFraction(120,600,1000)==.5f);
+        check(FloatingMiniPolicy.flingFraction(300,600,-1000)==.2f);
+        check(FloatingMiniPolicy.flingFraction(100,600,-6000)==0);
+        check(FloatingMiniPolicy.flingFraction(500,600,6000)==1);
+        check(FloatingMiniPolicy.flingFraction(120,0,6000)==0);
+        check(FloatingMiniPolicy.flingFraction(120,600,Float.NaN)==.2f);
         // Any downward travel/speed within the screen must move the mini, not close it.
         check(!FloatingMiniPolicy.dismissDown(4,40,340,120,800,6));
         check(!FloatingMiniPolicy.dismissDown(2,500,600,120,800,6)); // normal bottom dock
@@ -79,6 +87,10 @@ final class GesturePolicyTest {
         check(GesturePolicy.draggedHeight(600,-175,220,600)==425);
         check(GesturePolicy.draggedHeight(600,-700,220,600)==220);
         check(GesturePolicy.draggedHeight(220,800,220,600)==600);
+        check(GesturePolicy.portraitViewportHeight(360,800,140,160,240,false,false)==640);
+        check(GesturePolicy.portraitViewportHeight(360,800,140,160,240,true,false)==202);
+        check(GesturePolicy.portraitViewportHeight(360,800,140,160,240,false,true)==400);
+        check(GesturePolicy.portraitViewportHeight(360,800,140,160,240,true,true)==202);
         check(GesturePolicy.settleCompact(false,600,520,32));
         check(!GesturePolicy.settleCompact(true,220,340,32));
         check(GesturePolicy.settleCompact(true,220,238,32));

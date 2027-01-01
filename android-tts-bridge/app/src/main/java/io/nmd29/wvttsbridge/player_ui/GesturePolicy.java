@@ -33,6 +33,11 @@ public final class GesturePolicy {
     static int portraitHeight(int width,int height,int minVideo,int reserved,boolean compact){
         return Math.min(compact?width*9/16:width*16/9,Math.max(minVideo,height-reserved));
     }
+    /** Same settled height for drag, spring and ordinary layout, including split portrait fullscreen. */
+    static int portraitViewportHeight(int width,int height,int minVideo,int reserved,int panelMin,boolean compact,boolean splitFullscreen){
+        if(splitFullscreen&&!compact)return Math.max(1,height-Math.min(height*2/3,Math.max(panelMin,height/2)));
+        return portraitHeight(width,height,minVideo,reserved,compact);
+    }
     /** Keep the retained tab's top at the transformed video's bottom. */
     static float tabOffset(float videoTop,float videoHeight,float tabTop){return videoTop+videoHeight-tabTop;}
     static float seekSensitivity(float lift,float threshold){return lift>threshold*3?.10f:lift>threshold?.25f:1f;}

@@ -75,13 +75,15 @@ public final class RuntimeManagerActivity extends Activity {
         });
         piperOptions=new PiperModelOptions(this,this::renderPage,this::modelNote,state);
         asrOptions=new AsrModelOptions(this,n->{modelNote(n);renderPage();});
-        renderPage();refresh();
+        renderPage();refresh();UiStyle.retainPalette(getWindow().getDecorView());
     }
     @Override protected void onSaveInstanceState(Bundle state){
         super.onSaveInstanceState(state);state.putString("page",page.name());state.putString("search",search);state.putBoolean("installedOnly",installedOnly);if(piperOptions!=null)piperOptions.save(state);
     }
     public static Intent piperIntent(Context c){return ModelManager.intent(c,ModelManager.Page.RUNTIME).putExtra("module","PIPER");}
-    @Override protected void onResume(){super.onResume();if(piperOptions!=null)piperOptions.resume();if(pageBody!=null&&task==null)renderPage();refresh();}
+    @Override protected void onResume(){super.onResume();refreshTheme();if(piperOptions!=null)piperOptions.resume();if(pageBody!=null&&task==null)renderPage();refresh();}
+    @Override public void onConfigurationChanged(android.content.res.Configuration config){super.onConfigurationChanged(config);refreshTheme();}
+    private void refreshTheme(){UiStyle.window(this);UiStyle.refreshPalette(getWindow().getDecorView());}
     @Override protected void onPause(){if(piperOptions!=null)piperOptions.pause();super.onPause();}
     private void modelNote(String note){if(!isDestroyed()&&!isFinishing()&&status!=null){status.setText(note);status.setVisibility(note.isEmpty()?View.GONE:View.VISIBLE);}}
     private boolean modelBusy(){return (piperOptions!=null&&piperOptions.busy())||(asrOptions!=null&&asrOptions.busy());}

@@ -18,6 +18,45 @@ final class BiliCommunity {
             .addQueryParameter("ps","20").addQueryParameter("tid","0").addQueryParameter("order","pubdate")
             .addQueryParameter("platform","web").addQueryParameter("web_location","1550101").build();
     }
+    static final int FOLLOWING_PAGE_SIZE=50,FOLLOWING_MAX_PAGES=CatalogPort.MAX_ACCOUNT_ROWS/FOLLOWING_PAGE_SIZE;
+    static HttpUrl following(String ownMid,int page){
+        if(page<1||page>FOLLOWING_MAX_PAGES)throw new IllegalArgumentException("Trang theo dõi không hợp lệ");
+        return api("/x/relation/followings").addQueryParameter("vmid",mid(ownMid))
+            .addQueryParameter("pn",String.valueOf(page)).addQueryParameter("ps",String.valueOf(FOLLOWING_PAGE_SIZE))
+            .build();
+    }
+    /** Accounts are not playable rows: keep URL and video identifiers empty. */
+    static final class FollowedChannel implements VideoListItem {
+        final String mid,name,face,bio;
+        FollowedChannel(String mid,String name,String face,String bio){this.mid=mid;this.name=name;this.face=face;this.bio=bio;}
+        public String key(){return mid;}
+        public String titleId(){return "bili-channel:"+mid;}
+        public String originalTitle(){return name;}
+        public String title(){return name;}
+        public String detail(){return bio.isEmpty()?"UID "+mid:bio;}
+        public String url(){return "";}
+        public String cover(){return face;}
+        public String authorKey(){return mid;}
+        public String authorName(){return name;}
+        public String authorAvatar(){return face;}
+    }
+    static CatalogPort.Page followingPage(JSONObject root,String ownMid,int page)throws Exception{
+        mid(ownMid);if(page<1||page>FOLLOWING_MAX_PAGES)throw new IllegalArgumentException("Trang theo dõi không hợp lệ");
+        JSONObject d=data(root,"Bilibili · danh sách kênh");
+        if(d.has("mid")&&!ownMid.equals(d.optString("mid")))throw new IOException("Bilibili · tài khoản không khớp");
+        JSONArray list=d.optJSONArray("list");long total=d.optLong("total",-1);
+        if(list==null&&total==0)list=new JSONArray();
+        if(list==null||list.length()>FOLLOWING_PAGE_SIZE)throw new IOException("Bilibili · phản hồi danh sách kênh không hợp lệ");
+        List<VideoListItem> channels=new ArrayList<>();Set<String> seen=new HashSet<>();
+        for(int i=0;i<list.length();i++){
+            JSONObject row=list.optJSONObject(i);if(row==null)continue;
+            String id=row.optString("mid");if(!id.matches("[1-9][0-9]{0,19}")||ownMid.equals(id)||!seen.add(id))continue;
+            String name=BiliFeed.clean(row.optString("uname"));
+            channels.add(new FollowedChannel(id,name.isEmpty()?"UID "+id:name,BiliFeed.cover(row.optString("face")),BiliFeed.clean(row.optString("sign"))));
+        }
+        boolean more=page<FOLLOWING_MAX_PAGES&&list.length()>0&&(total<0?list.length()==FOLLOWING_PAGE_SIZE:(long)page*FOLLOWING_PAGE_SIZE<total);
+        return new CatalogPort.Page(channels,more?String.valueOf(page+1):"","",Collections.emptyList());
+    }
     static long followers(JSONObject root,String mid)throws Exception{
         JSONObject d=data(root,"Người theo dõi");
         return mid(mid).equals(d.optString("mid"))?d.optLong("follower",-1):-1;

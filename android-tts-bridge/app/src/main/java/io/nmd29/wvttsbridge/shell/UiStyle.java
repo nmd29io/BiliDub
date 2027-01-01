@@ -63,15 +63,32 @@ public final class UiStyle {
         }
         return null;
     }
+    /** Resolve Material roles from the selected mode, even if an Activity theme
+     * was populated by a stale system DynamicColors overlay. */
+    private static boolean materialMatches(Context c,boolean dark){
+        int fallback=dark?0xff141318:0xfffffbff;
+        int surface=com.google.android.material.color.MaterialColors.getColor(c,com.google.android.material.R.attr.colorSurface,fallback);
+        int container=com.google.android.material.color.MaterialColors.getColor(c,com.google.android.material.R.attr.colorSurfaceContainer,dark?0xff28262f:0xffefedf5);
+        int foreground=com.google.android.material.color.MaterialColors.getColor(c,com.google.android.material.R.attr.colorOnSurface,dark?0xffe7e3e9:0xff24232a);
+        return (android.graphics.Color.luminance(surface)<.45f)==dark
+            &&(android.graphics.Color.luminance(container)<.45f)==dark
+            &&androidx.core.graphics.ColorUtils.calculateContrast(foreground,container)>=4.5;
+    }
+    static Context materialForMode(Context c,boolean dark,boolean amoled){
+        Context base=new androidx.appcompat.view.ContextThemeWrapper(c,dark?R.style.BiliMaterialDark:R.style.BiliMaterialLight);
+        return amoled?new androidx.appcompat.view.ContextThemeWrapper(base,R.style.BiliAmoled):base;
+    }
     public static Context material(Context c){
-        // Activity already owns Material3, configuration and DynamicColors. Never rewrap its
-        // theme with an independent light/dark palette. Non-window contexts use a fallback.
+        // A detached preview carries an immutable local profile; never unwrap it
+        // into the live Activity when Material widgets ask for their context.
+        if(UiAppearance.isPreview(c))return c;
         android.app.Activity owner=activity(c);
-        Context base=owner!=null?owner:new androidx.appcompat.view.ContextThemeWrapper(c,dark(c)?R.style.BiliMaterialDark:R.style.BiliMaterialLight);
+        boolean dark=dark(c);
+        Context base=owner!=null&&materialMatches(owner,dark)?owner:materialForMode(c,dark,false);
         return theme(c)==3?new androidx.appcompat.view.ContextThemeWrapper(base,R.style.BiliAmoled):base;
     }
     public static final String[] THEMES={"Theo hệ thống","Sáng","Tối","AMOLED"};
-    public static int theme(Context c){return Math.max(0,Math.min(3,TtsChoices.prefs(c).getInt("uiTheme",0)));}
+    public static int theme(Context c){Integer preview=UiAppearance.previewTheme(c);return preview!=null?preview:Math.max(0,Math.min(3,TtsChoices.prefs(c).getInt("uiTheme",0)));}
     public static Context themed(Context base){
         int mode=theme(base);if(mode==0)return base;
         int target=mode==1?Configuration.UI_MODE_NIGHT_NO:Configuration.UI_MODE_NIGHT_YES;
@@ -82,10 +99,12 @@ public final class UiStyle {
         return base.createConfigurationContext(cfg);
     }
     public static void window(android.app.Activity a){
+        // Keep matching system DynamicColors; repair only a mismatched Activity theme.
+        if(!materialMatches(a,dark(a)))a.setTheme(dark(a)?R.style.BiliMaterialDark:R.style.BiliMaterialLight);
         int color=bg(a);
         a.getWindow().setStatusBarColor(color);a.getWindow().setNavigationBarColor(color);
         View decor=a.getWindow().getDecorView();
-        androidx.core.view.WindowInsetsControllerCompat controller=androidx.core.view.WindowCompat.getInsetsController(a.getWindow(),decor);controller.setAppearanceLightStatusBars(!dark(a));controller.setAppearanceLightNavigationBars(!dark(a));
+        androidx.core.view.WindowInsetsControllerCompat controller=androidx.core.view.WindowCompat.getInsetsController(a.getWindow(),decor);controller.setAppearanceLightStatusBars(android.graphics.Color.luminance(color)>.5f);controller.setAppearanceLightNavigationBars(android.graphics.Color.luminance(color)>.5f);
         a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
     }
     /** All native editable text is created here; callers own only content and input semantics. */
@@ -203,10 +222,20 @@ public final class UiStyle {
             else{field.setText("");field.clearFocus();ime.hideSoftInputFromWindow(field.getWindowToken(),0);}
         });
     }
-    public static boolean dark(Context c){int mode=theme(c);if(mode!=0)return mode!=1;return (c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
+    public static boolean dark(Context c){Boolean preview=UiAppearance.previewDark(c);if(preview!=null)return preview;int mode=theme(c);if(mode!=0)return mode!=1;return (c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
     private static int color(Context c,int attr,int fallback){return com.google.android.material.color.MaterialColors.getColor(material(c),attr,fallback);}
     public static int bg(Context c){return UiAppearance.color(c,"background",theme(c)==3?0xff000000:color(c,com.google.android.material.R.attr.colorSurface,dark(c)?0xff141318:0xfffffbff));}
-    public static int surface(Context c){return UiAppearance.color(c,"surface",theme(c)==3?0xff161616:color(c,com.google.android.material.R.attr.colorSurfaceContainer,dark(c)?0xff28262f:0xffefedf5));}
+    public static int surface(Context c){
+        int fallback=theme(c)==3?0xff161616:color(c,com.google.android.material.R.attr.colorSurfaceContainer,dark(c)?0xff28262f:0xffefedf5);
+        if((android.graphics.Color.luminance(fallback)<.45f)!=dark(c))fallback=dark(c)?0xff28262f:0xffefedf5;
+        int selected=UiAppearance.color(c,"surface",fallback);
+        // Old preset generation could write a dark surface into a light palette.
+        // Repair the presentation, not the saved palette or user data; intentional
+        // contrasting custom surface/text pairs with readable text are retained.
+        if((android.graphics.Color.luminance(selected)<.45f)!=dark(c)
+            &&androidx.core.graphics.ColorUtils.calculateContrast(text(c),selected)<4.5)return fallback;
+        return selected;
+    }
     public static int accent(Context c){return UiAppearance.color(c,"primary",color(c,androidx.appcompat.R.attr.colorPrimary,dark(c)?0xffd0bcff:0xff6245a3));}
     public static androidx.swiperefreshlayout.widget.SwipeRefreshLayout refreshLayout(Context c){return new ThresholdRefreshLayout(material(c));}
     public static androidx.swiperefreshlayout.widget.SwipeRefreshLayout pullRefresh(Context c,View list,java.util.function.BooleanSupplier enabled,Runnable refresh){
@@ -225,7 +254,12 @@ public final class UiStyle {
         return new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{inactive(c),normal});
     }
     public static ColorStateList actionRipple(Context c){return ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent(c),dark(c)?51:38));}
+    public static android.graphics.drawable.Drawable iconDrawable(Context c,String id,int fallback){
+        android.graphics.drawable.Drawable icon=UiAppearance.drawable(c,id);
+        return icon!=null?icon:c.getDrawable(fallback);
+    }
     public static void retainPalette(View root){UiAppearance.retainPalette(root);}
+    public static void refreshPalette(View root){UiAppearance.refreshRetainedPalette(root);}
     public static TextView textView(Context c){TextView t=new TextView(c);t.setTextColor(text(c));return t;}
     public static MaterialSwitch switchControl(Context c){MaterialSwitch sw=new MaterialSwitch(material(c));tintWidget(sw);return sw;}
     public static MaterialCheckBox checkControl(Context c){MaterialCheckBox box=new MaterialCheckBox(material(c));tintWidget(box);return box;}

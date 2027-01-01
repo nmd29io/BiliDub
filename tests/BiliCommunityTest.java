@@ -52,6 +52,18 @@ final class BiliCommunityTest {
         ok(BiliCommunity.followError(new java.io.IOException("Theo dõi · API -101")).equals("API -101"),"safe status");
         ok(BiliCommunity.followError(new java.io.IOException("secret cookie")).equals("IOException"),"never leak arbitrary error");
         ok("token".equals(BiliCookie.value("SESSDATA=abc; bili_jct=token","bili_jct")),"CSRF extraction");
+        HttpUrl followedUrl=BiliCommunity.following("123",4);
+        ok(BiliCookie.api(followedUrl)&&followedUrl.encodedPath().equals("/x/relation/followings")&&"123".equals(followedUrl.queryParameter("vmid"))&&"4".equals(followedUrl.queryParameter("pn"))&&"50".equals(followedUrl.queryParameter("ps")),"own HTTPS roster and page size");
+        JSONObject silent=new JSONObject().put("mid","345").put("uname","<b>Kênh ít đăng</b>").put("face","https://i0.hdslb.com/bfs/face/avatar.jpg").put("sign","Bio");
+        JSONArray roster=new JSONArray().put(silent).put(silent).put(new JSONObject().put("mid","678").put("uname","Kênh chưa đăng")).put(new JSONObject().put("mid","bad").put("uname","Invalid")).put(new JSONObject().put("mid","123").put("uname","Self"));
+        CatalogPort.Page first=BiliCommunity.followingPage(body(new JSONObject().put("list",roster).put("total",70)),"123",1);
+        ok(first.rows.size()==2&&"2".equals(first.cursor),"channels with no videos, dedupe and pagination");
+        VideoListItem channel=first.rows.get(0);
+        ok(channel.authorKey().equals("345")&&channel.authorName().equals("Kênh ít đăng")&&channel.url().isEmpty()&&channel.authorAvatar().startsWith("https://"),"safe metadata without playable ID");
+        ok(BiliCommunity.followingPage(body(new JSONObject().put("list",roster).put("total",70)),"123",2).cursor.isEmpty(),"final page");
+        ok(BiliCommunity.followingPage(body(new JSONObject().put("list",JSONObject.NULL).put("total",0)),"123",1).rows.isEmpty(),"empty follow list");
+        try{BiliCommunity.followingPage(body(new JSONObject().put("mid","999").put("list",roster)),"123",1);throw new AssertionError("wrong account roster");}catch(java.io.IOException expected){}
+        try{BiliCommunity.followingPage(new JSONObject().put("code",-101),"123",1);throw new AssertionError("unavailable roster not empty");}catch(java.io.IOException expected){}
         System.out.println("PASS community URL, channel identity, signed pagination, comments and relation fixtures");
     }
 }

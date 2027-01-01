@@ -54,7 +54,7 @@ final class BiliLibrary {
             if(!id.matches("BV[0-9A-Za-z]{10}")||title.isEmpty()||"已失效视频".equals(title)||!seen.add(id))continue;
             JSONObject owner=o.optJSONObject("upper");if(owner==null)owner=o.optJSONObject("owner");
             String author=BiliFeed.clean(owner==null?"":owner.optString("name"));
-            out.add(new BiliFeed.Item(id,title,author,BiliFeed.cover(o.optString("cover",o.optString("pic"))),BiliFeed.duration(o)));
+            out.add(new BiliFeed.Item(id,title,author,BiliFeed.cover(o.optString("cover",o.optString("pic"))),BiliFeed.duration(o),"","",BiliFeed.views(o)));
         }
         boolean more=mode==Mode.SAVED&&!LATER.equals(folder)&&page<100&&data!=null&&data.optBoolean("has_more");
         return new BiliFeed.Page(out,more);

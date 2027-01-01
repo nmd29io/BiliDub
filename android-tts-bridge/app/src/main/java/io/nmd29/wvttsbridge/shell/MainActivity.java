@@ -69,7 +69,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         setIntent(new Intent(this,MainActivity.class));
         if(text!=null)openLink(intent.hasExtra("resumeAt")?VideoOpenRequest.resume(text.toString(),intent.getDoubleExtra("resumeAt",0)):VideoOpenRequest.open(text.toString()));
     }
-    public void openLink(VideoOpenRequest request){
+    public void openLink(VideoOpenRequest request){openLink(request,null);}
+    public void retryPlayer(PlayerOverlay expected,VideoOpenRequest request){
+        if(player==expected)openLink(request,expected.captureMiniPresentation());
+    }
+    private void openLink(VideoOpenRequest request,PlayerOverlay.MiniPresentation presentation){
         final VideoOpenPolicy.Destination destination;
         try{destination=VideoOpenPolicy.decide(request.raw,()->player!=null&&player.matches(request),mediaOpen);}
         catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
@@ -80,14 +84,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         if(destination==VideoOpenPolicy.Destination.RUNTIME_SETUP){
             startActivity(target.setClass(this,RuntimeManagerActivity.class));return;
         }
-        openPlayer(target);
+        openPlayer(target,presentation);
     }
-    private void openPlayer(Intent intent){
+    private void openPlayer(Intent intent){openPlayer(intent,null);}
+    private void openPlayer(Intent intent,PlayerOverlay.MiniPresentation presentation){
         stopVoicePreview();
         if(player!=null)closePlayer(player);
         browse.active(false);browse.view.setVisibility(android.view.View.INVISIBLE);
         player=new PlayerOverlay(this,home,browse,playerSessions,mediaOpen);
-        player.open(intent,started,resumed);
+        player.restoreMiniPresentation(presentation);player.open(intent,started,resumed);
     }
     public void mountPlayer(android.view.View view){
         if(view.getParent()!=root)root.addView(view,new android.widget.FrameLayout.LayoutParams(-1,-1));

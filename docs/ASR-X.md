@@ -2,7 +2,8 @@
 
 ## X
 - XSource uses direct guest/session GraphQL; validate public native/unified card/VMAP media and HTTPS MP4 from video.twimg.com. No private media, DRM or third-party proxy.
-- XTimeline handles feed/search/profile; official X WebView login only. Session encrypted separately with Keystore; clear WebView storage on exit. Never send cookies to CDN/ASR or log credentials.
+- XTimeline handles feed/search/profile and related-video ImmersiveMedia. Related videos require a signed-in session, use the post ID and author handle, exclude the playing post and promoted or unavailable video entries, and use bounded cursor paging. Operation discovery reads first-party public viewer metadata only; historical ID fallback is not a guarantee of compatibility. No feed/search substitution.
+- Official X WebView login only. Session encrypted separately with Keystore; clear WebView storage on exit. Never send cookies to CDN/ASR or log credentials.
 - Public transaction metadata may be cached in RAM; bounded fallback, stop on denial/rate limit. Explicit signed-in interactions require state readback, no automatic mutation retry. Unofficial endpoints can change.
 
 ## ASR

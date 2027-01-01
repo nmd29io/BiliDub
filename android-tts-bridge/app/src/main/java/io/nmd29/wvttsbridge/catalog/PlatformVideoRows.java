@@ -18,7 +18,7 @@ import java.util.function.*;
 final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     private final List<VideoListItem> rows;
     private ListView list;private StreamList stream;
-    private final String preference,titleScope;
+    private final String preference,titleScope;private final boolean followedChannelPicker;
     private final Supplier<String> accountScope;
     private final AutoCloseable events;
     private final Map<String,String> translated=new HashMap<>();
@@ -57,7 +57,8 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     }
     PlatformVideoRows(Activity host,List<VideoListItem> rows,String preference,String titleScope,Supplier<String> accountScope,IntConsumer click,IntConsumer longClick){
         super(host,VideoRows.preference(host,preference),144,81,3,15,false,click,longClick);
-        watchHistory=titleScope.startsWith("BILIBILI.")||titleScope.startsWith("X.")?new io.nmd29.wvttsbridge.history_storage.StoreHistoryAccess(host,titleScope.startsWith("X.")):null;
+        followedChannelPicker=titleScope.equals("BILIBILI.FOLLOWED_USERS");
+        watchHistory=!followedChannelPicker&&(titleScope.startsWith("BILIBILI.")||titleScope.startsWith("X."))?new io.nmd29.wvttsbridge.history_storage.StoreHistoryAccess(host,titleScope.startsWith("X.")):null;
         this.rows=rows;this.preference=preference;this.titleScope=titleScope;this.accountScope=accountScope;lastAuto=TitleRepository.enabled(host,titleScope);
         events=AppEvents.observe(change->{if(change==AppEvents.Change.TITLE_LIST){boolean enabled=TitleRepository.enabled(host,titleScope);if(enabled==lastAuto)return;lastAuto=enabled;if(!closed){cancel();attempted.clear();notifyDataSetChanged();translate();}return;}if(change==AppEvents.Change.SUBTITLE_CACHE){if(active&&!closed){if(stream!=null)refreshSubtitleBadges(stream);else notifyDataSetChanged();}return;}if(change!=AppEvents.Change.TITLES&&change!=AppEvents.Change.FEED_CACHE)return;if(closed)return;cancel();attempted.clear();if(validScope())sync();notifyDataSetChanged();translate();});
     }
@@ -69,10 +70,11 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     public long stableId(int i){return rows.get(i).key().hashCode();}
     public String title(int i){VideoListItem r=rows.get(i);return shownTitle(r,translation(i));}
     private String translation(int i){String key=rows.get(i).titleId();return TitleRepository.enabled(host,titleScope)||manualShown.contains(key)?translated.get(key):null;}
-    protected void bindToggle(int i,TextView link){VideoListItem row=rows.get(i);String key=row.titleId();titleAction(link,row,translation(i),TitleRepository.needsTranslation(row),requested.contains(key),()->{manualShown.add(key);if(!translated.containsKey(key)){requested.add(key);attempted.remove(key);}notifyDataSetChanged();translate();});}
-    int subtitleState(int i){return SubtitleStatus.state(accountScope.get(),rows.get(i));}
+    protected void bindToggle(int i,TextView link){if(followedChannelPicker){link.setVisibility(android.view.View.GONE);link.setOnClickListener(null);return;}VideoListItem row=rows.get(i);String key=row.titleId();titleAction(link,row,translation(i),TitleRepository.needsTranslation(row),requested.contains(key),()->{manualShown.add(key);if(!translated.containsKey(key)){requested.add(key);attempted.remove(key);}notifyDataSetChanged();translate();});}
+    int subtitleState(int i){if(followedChannelPicker)return 0;return SubtitleStatus.state(accountScope.get(),rows.get(i));}
     public String detail(int i){return rows.get(i).detail();}
-    boolean hasCoverSlot(int i){return !rows.get(i).url().isEmpty();}
+    boolean accountAvatar(){return followedChannelPicker;}
+    boolean hasCoverSlot(int i){return followedChannelPicker||!rows.get(i).url().isEmpty();}
     public void cover(int i,ImageView target){String url=rows.get(i).cover();if(active&&validScope()){if(rows.get(i).webCover())CoverLoader.bindWeb(target,url,FeedCache.epoch());else CoverLoader.bind(target,url,FeedCache.epoch());}else{target.setTag(null);target.setImageBitmap(FeedCovers.get(url));}}
     boolean validScope(){return scope.equals(accountScope.get());}
     PlayerIconButton chooser(String text){return VideoRows.chooser(host,text,()->layout,next->{if(!accounts&&!closed){VideoRows.save(host,preference,next);changeLayout(next);}});}
@@ -92,7 +94,7 @@ final class PlatformVideoRows extends VideoRows implements AutoCloseable {
     void rowsChanged(){Set<String> keys=new HashSet<>();for(VideoListItem row:rows)keys.add(row.titleId());requested.retainAll(keys);manualShown.retainAll(keys);notifyDataSetChanged();translate();}
     private void cancel(){if(job!=null){job.cancel();job=null;}}
     private void translate(){
-        if(closed||!active||!validScope()||job!=null||(!TitleRepository.enabled(host,titleScope)&&requested.isEmpty()))return;
+        if(followedChannelPicker||closed||!active||!validScope()||job!=null||(!TitleRepository.enabled(host,titleScope)&&requested.isEmpty()))return;
         List<VideoListItem> pending=new ArrayList<>();
         boolean manual=!requested.isEmpty();
         for(VideoListItem row:rows)if(TitleRepository.needsTranslation(row)&&!translated.containsKey(row.titleId())&&(manual?requested.contains(row.titleId()):!attempted.contains(row.titleId())))pending.add(row);

@@ -8,8 +8,15 @@ final class FloatingMiniPolicy {
     }
     static float clamp(float x,float min,float max){return Math.max(min,Math.min(Math.max(min,max),x));}
     static boolean right(float left,float width,float screen){return left+width/2>=screen/2;}
+    private static float projected(float position,float velocity,float travel){
+        return position+(Float.isFinite(velocity)?clamp(velocity*.18f,-Math.max(0,travel),Math.max(0,travel)):0);
+    }
     static boolean flingRight(float left,float width,float screen,float vx){
-        return right(left+clamp(vx*.18f,-screen,screen),width,screen);
+        return right(projected(left,vx,screen),width,screen);
+    }
+    // Projection selects the next on-screen dock only; it never authorizes hiding or closing.
+    static float flingFraction(float top,float travel,float vy){
+        return fraction(projected(top,vy,travel),travel);
     }
     // Moving within the usable screen (including the bottom dock) never closes playback.
     // Only a downward release with the video's actual bottom at/beyond the window edge does.

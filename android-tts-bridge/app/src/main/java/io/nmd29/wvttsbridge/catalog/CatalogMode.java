@@ -6,8 +6,8 @@ public enum CatalogMode {
         BILIBILI,X,WEB;
         boolean supports(CatalogMode m){
             if(m==null)return false;
-            if(this==BILIBILI)return m.biliFeed()||m==CHANNEL||m==LIKES||m==SAVED;
-            if(this==X)return m==FOR_YOU||m==FOLLOWING||m==VIDEO_SEARCH||m==PEOPLE_SEARCH||m==PROFILE||m==LIKES||m==BOOKMARKS||m.peopleList();
+            if(this==BILIBILI)return m.biliFeed()||m==CHANNEL||m==LIKES||m==SAVED||m==FOLLOWED_USERS;
+            if(this==X)return m==RELATED||m==FOR_YOU||m==FOLLOWING||m==VIDEO_SEARCH||m==PEOPLE_SEARCH||m==PROFILE||m==LIKES||m==BOOKMARKS||m.peopleList();
             return false;
         }
     }

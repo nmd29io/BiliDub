@@ -30,7 +30,7 @@ final class PlayerUiRenderer {
             default:throw new IllegalArgumentException(name);
         }
         TextView b=UiStyle.textView(host);b.setGravity(Gravity.CENTER);b.setText(label);b.setContentDescription(label);b.setTextSize(12);
-        b.setTextColor(registry==miniUi?UiStyle.accent(host):Color.WHITE);b.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,12));
+        b.setTextColor(UiStyle.accent(host));b.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,12));
         b.setPadding(dp(3),0,dp(3),0);registry.put(name,b);return b;
     }
     private void detachUi(View v){if(v.getParent() instanceof ViewGroup)((ViewGroup)v.getParent()).removeView(v);}

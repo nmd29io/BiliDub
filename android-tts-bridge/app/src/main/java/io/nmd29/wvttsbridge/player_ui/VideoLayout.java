@@ -8,5 +8,12 @@ public enum VideoLayout {
     public int rows(int count){return (Math.max(0,count)+columns-1)/columns;}
     public int item(int row){return Math.max(0,row)*columns;}
     public int row(int item){return Math.max(0,item)/columns;}
+    /** Width stays fixed by the chosen layout; only image height follows its intrinsic aspect. */
+    public static int thumbnailHeight(int width,int imageWidth,int imageHeight){
+        int w=Math.max(1,width);
+        long h=imageWidth>0&&imageHeight>0?Math.round(w*(double)imageHeight/imageWidth):w*9L/16;
+        return (int)Math.max(1,Math.min(0x00ffffffL,h));
+    }
+    public static boolean portraitThumbnail(int width,int height){return width>0&&height>width;}
     public static VideoLayout parse(String value){try{return valueOf(value);}catch(Exception e){return LIST;}}
 }

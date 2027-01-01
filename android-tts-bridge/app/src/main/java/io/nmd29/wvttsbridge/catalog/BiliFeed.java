@@ -67,7 +67,37 @@ public final class BiliFeed {
     }
     public static long views(JSONObject row){
         JSONObject stat=row.optJSONObject("stat");
-        return stat==null?row.optLong("play",-1):stat.optLong("view",stat.optLong("play",-1));
+        long value=stat==null?-1:parseViewCount(stat.opt("view"));
+        if(value<0&&stat!=null)value=parseViewCount(stat.opt("play"));
+        if(value<0)value=parseViewCount(row.opt("play"));
+        JSONObject counts=row.optJSONObject("cnt_info");
+        if(value<0&&counts!=null)value=parseViewCount(counts.opt("play"));
+        return value;
+    }
+    /** Dynamic feed archive.stat.play is often a display string, e.g. "1.2万".
+        Normalize known units without treating absent/invalid values as zero. */
+    static long parseViewCount(Object raw){
+        if(raw instanceof Integer||raw instanceof Long||raw instanceof Short||raw instanceof Byte)
+            return Math.max(-1,((Number)raw).longValue());
+        try{
+            if(raw instanceof Number){
+                long value=new java.math.BigDecimal(raw.toString()).longValueExact();
+                return Math.max(-1,value);
+            }
+            if(!(raw instanceof String))return -1;
+            String text=((String)raw).trim();
+            if(text.matches("[0-9]{1,19}"))return Long.parseLong(text);
+            if(text.length()<2||text.length()>30)return -1;
+            char suffix=text.charAt(text.length()-1);
+            long unit=suffix=='万'||suffix=='萬'?10_000:suffix=='亿'||suffix=='億'?100_000_000:0;
+            String number=text.substring(0,text.length()-1);
+            if(unit==0||!number.matches("[0-9]{1,19}(?:\\.[0-9]{1,8})?"))return -1;
+            return new java.math.BigDecimal(number).multiply(java.math.BigDecimal.valueOf(unit)).longValueExact();
+        }catch(ArithmeticException|NumberFormatException ignored){return -1;}
+    }
+    private static long publication(JSONObject row){
+        long published=row.optLong("pubdate",0);
+        return published>0?published:Math.max(0,row.optLong("pub_time",0));
     }
     public static String relativeDate(long published,long now){
         if(published<=0||published>now)return "";
@@ -79,12 +109,23 @@ public final class BiliFeed {
         if(age<365*86400L)return age/(30*86400L)+" tháng trước";
         return age/(365*86400L)+" năm trước";
     }
+    /** Compact list counts; numeric API counts are preserved, upstream abbreviations are approximate. */
+    public static String compactViews(long views){
+        if(views<0)return "";
+        if(views<1000)return Long.toString(views);
+        long unit=views<1_000_000?1000:views<1_000_000_000?1_000_000:1_000_000_000;
+        long tenths=Math.round(views/(unit/10.0));
+        if(tenths>=10000&&unit<1_000_000_000){unit*=1000;tenths=Math.round(views/(unit/10.0));}
+        return (tenths/10)+(tenths%10==0?"":","+(tenths%10))+(unit==1000?"K":unit==1_000_000?"M":"B");
+    }
     public static String metadata(String author,long views,long published,String duration){
         java.util.List<String> parts=new ArrayList<>();
-        if(!author.isEmpty())parts.add(author);
-        if(views>=0)parts.add(String.format(Locale.getDefault(),"%,d lượt xem",views));
+        // Stats and date stay ahead of a potentially long creator name so narrow
+        // cards cannot truncate every publication timestamp.
+        if(views>=0)parts.add(compactViews(views)+" lượt xem");
         String date=relativeDate(published,System.currentTimeMillis()/1000);
         if(!date.isEmpty())parts.add(date);
+        if(!author.isEmpty())parts.add(author);
         if(!duration.isEmpty())parts.add(duration);
         return String.join(" · ",parts);
     }
@@ -130,7 +171,7 @@ public final class BiliFeed {
             if(!id.matches("BV[0-9A-Za-z]{10}"))continue;
             String title=clean(o.optString("title"));if(title.isEmpty()||!ids.add(id))continue;
             JSONObject owner=o.optJSONObject("owner");String author=clean(owner==null?o.optString("author"):owner.optString("name"));
-            result.add(new Item(id,title,author,cover(o.optString("pic")),duration(o),o.optString("aid",o.optString("id")),o.optString("cid"),views(o),owner==null?o.optString("mid"):owner.optString("mid"),owner==null?"":owner.optString("face"),o.optLong("pubdate",o.optLong("pub_time"))));
+            result.add(new Item(id,title,author,cover(o.optString("pic")),duration(o),o.optString("aid",o.optString("id")),o.optString("cid"),views(o),owner==null?o.optString("mid"):owner.optString("mid"),owner==null?"":owner.optString("face"),publication(o)));
         }
         boolean more=mode!=Mode.RELATED&&page<100&&arr.length()>0;
         if(mode==Mode.POPULAR&&body.optBoolean("no_more"))more=false;

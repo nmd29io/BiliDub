@@ -9,7 +9,18 @@ final class VideoLayoutTest {
         for(VideoLayout m:VideoLayout.values())for(int count=1;count<50;count++)for(int i=0;i<count;i++){
             int row=m.row(i);check(row<m.rows(count)&&m.item(row)<=i&&i<m.item(row)+m.columns);
         }
-        System.out.println("PASS independent layout defaults, odd grids and stable logical scroll mapping");
+        check(VideoLayout.thumbnailHeight(144,1920,1080)==81);
+        check(VideoLayout.thumbnailHeight(144,1080,1920)==256);
+        check(VideoLayout.thumbnailHeight(360,1080,1920)==640);
+        check(VideoLayout.thumbnailHeight(180,1080,1920)==320);
+        check(VideoLayout.thumbnailHeight(180,1920,1080)==101);
+        check(VideoLayout.thumbnailHeight(180,1000,1000)==180);
+        check(VideoLayout.thumbnailHeight(180,1920,800)==75);
+        check(VideoLayout.thumbnailHeight(144,0,0)==81);
+        check(VideoLayout.thumbnailHeight(144,-1,-1)==81);
+        check(VideoLayout.thumbnailHeight(0,0,0)==1);
+        check(VideoLayout.portraitThumbnail(1080,1920)&&!VideoLayout.portraitThumbnail(1920,1080)&&!VideoLayout.portraitThumbnail(1000,1000)&&!VideoLayout.portraitThumbnail(0,1920));
+        System.out.println("PASS independent layout defaults, stable logical scroll mapping and intrinsic thumbnail heights");
     }
     static void check(boolean ok){if(!ok)throw new AssertionError();}
 }

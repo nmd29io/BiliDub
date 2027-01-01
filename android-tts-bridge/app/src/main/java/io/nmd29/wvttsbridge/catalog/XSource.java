@@ -24,6 +24,8 @@ public final class XSource implements AutoCloseable {
     private static volatile XTransactionId transaction;
     private static volatile long transactionAt,signingFailedAt;
     private static final long SIGN_TTL=6*60*60*1000L;
+    private static volatile String relatedOperation="";
+    private static volatile long relatedOperationAt;
 
     public XSource(){this((XSession)null);}
     public XSource(XSession session){this(NetworkCleanup.scopedClient(TRANSPORT),session,true);}
@@ -98,6 +100,48 @@ public final class XSource implements AutoCloseable {
         if(mode==XTimeline.Mode.PROFILE)uid=XTimeline.userId(get(auth(XTimeline.profile(query)),"X · tài khoản"));
         BridgeLog.add("X · "+mode.name()+" · "+(session==null?"guest":"session"));
         return XTimeline.parse(get(auth(XTimeline.timeline(mode,query,uid,cursor)),"X · "+mode.name()),mode);
+    }
+    public XTimeline.Page related(String id,String author,String cursor)throws Exception{
+        if(session==null)throw new IOException("X · cần đăng nhập để xem video liên quan");
+        // Validate before contacting X; the handle is optional for legacy metadata.
+        XTimeline.related(XTimeline.RELATED_FALLBACK,id,author,cursor);
+        String operation=productionClient?relatedOperation():XTimeline.RELATED_FALLBACK;
+        XTimeline.Page page;
+        try{page=XTimeline.parse(get(auth(XTimeline.related(operation,id,author,cursor)),"X · video liên quan"),XTimeline.Mode.RELATED);}
+        catch(IOException e){
+            String message=e.getMessage();
+            if(productionClient&&message!=null&&(message.contains("HTTP 404")||message.contains("HTTP 400")))relatedOperationAt=0;
+            throw e; // only explicit refresh retries; no automatic retry on denial
+        }
+        java.util.List<XTimeline.Row> rows=new java.util.ArrayList<>();
+        for(XTimeline.Row row:page.rows){
+            String[] key=identity(row.url());
+            if(key!=null&&!id.equals(key[0]))rows.add(row);
+        }
+        return new XTimeline.Page(rows,page.cursor);
+    }
+    private String relatedOperation()throws Exception{
+        long now=System.currentTimeMillis();
+        String cached=relatedOperation;
+        if(!cached.isEmpty()&&now-relatedOperationAt<(cached.equals(XTimeline.RELATED_FALLBACK)?10*60*1000L:SIGN_TTL))return cached;
+        String operation="";
+        try{
+            Request home=new Request.Builder().url("https://x.com/home").header("User-Agent",XGraphql.USER_AGENT).header("Accept","text/html").build();
+            String html=body(home,"X · video liên quan · metadata"),chunk=XTimeline.relatedChunk(html);
+            operation=XTimeline.relatedOperation(html);
+            if(operation.isEmpty()&&!chunk.isEmpty()){
+                Request asset=new Request.Builder().url(chunk).header("User-Agent",XGraphql.USER_AGENT).header("Accept","*/*").build();
+                operation=XTimeline.relatedOperation(body(asset,"X · video liên quan · metadata"));
+            }
+        }catch(Exception e){
+            if(closed||Thread.currentThread().isInterrupted())throw new IOException("X · đã hủy");
+            if(e.getMessage()!=null&&e.getMessage().contains("HTTP 429"))throw e;
+            // Static discovery can fail on a new web deployment; only one documented fallback.
+        }
+        if(closed||Thread.currentThread().isInterrupted())throw new IOException("X · đã hủy");
+        if(operation.isEmpty())operation=XTimeline.RELATED_FALLBACK;
+        relatedOperationAt=now;relatedOperation=operation;
+        return operation;
     }
     public XActions.Profile profile(String handle)throws Exception{return new XActions.Profile(get(auth(XTimeline.profile(handle)),"X · hồ sơ"),handle);}
     XActions.TweetState tweetState(String id)throws Exception{

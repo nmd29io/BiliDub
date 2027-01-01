@@ -63,6 +63,32 @@ final class XSessionTimelineTest{
         JSONObject profile=new JSONObject().put("data",new JSONObject().put("user",new JSONObject().put("result",new JSONObject(user.toString()).put("timeline_v2",new JSONObject().put("timeline",home.getJSONObject("data").getJSONObject("home").getJSONObject("home_timeline_urt"))))));
         check(XTimeline.userId(profile).equals("123456")&&XTimeline.parse(profile,XTimeline.Mode.PROFILE).rows.size()==1,"profile");
         try{XTimeline.parse(new JSONObject(),XTimeline.Mode.FOR_YOU);throw new AssertionError("missing timeline accepted");}catch(IOException expected){}
+        Request relatedRequest=XTimeline.related(XTimeline.RELATED_FALLBACK,id,"example","next");
+        JSONObject rv=new JSONObject(relatedRequest.url().queryParameter("variables"));
+        check(relatedRequest.method().equals("GET")&&relatedRequest.url().encodedPath().endsWith("/ImmersiveMedia")&&rv.getString("pinned_tweet_id").equals(id)&&rv.getString("page_name").equals("example")&&!rv.getBoolean("includePromotedContent")&&rv.getString("cursor").equals("next"),"related request accepts exact seed and cursor only");
+        check(XTimeline.relatedOperation("queryId:\"abcdefghijklmno123456\",operationName:\"ImmersiveMedia\"").equals("abcdefghijklmno123456"),"dynamic related operation");
+        check(XTimeline.relatedOperation("queryId:\"abcdefghijklmno123456\",operationName:\"TweetDetail\"").isEmpty(),"not another operation");
+        check(XTimeline.relatedChunk("{42:\"bundle.ImmersiveMediaViewer\"},{42:\"0123456789abcdef\"}").equals("https://abs.twimg.com/responsive-web/client-web/bundle.ImmersiveMediaViewer.0123456789abcdefa.js"),"first-party lazy viewer chunk");
+        check(XTimeline.relatedChunk("https://evil.test/bundle.ImmersiveMediaViewer.bad.js").isEmpty(),"no third-party code");
+        try{XTimeline.related(XTimeline.RELATED_FALLBACK,"bad","example","");throw new AssertionError("invalid related seed");}catch(IOException expected){}
+        JSONObject candidate=result("1800000000000000099",user);
+        JSONObject promoted=result("1800000000000000088",user);
+        JSONObject privateCandidate=result("1800000000000000077",hidden);
+        JSONArray relatedEntries=new JSONArray().put(entry(new JSONObject().put("itemContent",nativeItem)))
+            .put(entry(new JSONObject().put("itemContent",item("tweet_results",candidate))))
+            .put(entry(new JSONObject().put("itemContent",item("tweet_results",candidate))))
+            .put(entry(new JSONObject().put("itemContent",item("tweet_results",promoted).put("promotedMetadata",new JSONObject()))))
+            .put(entry(new JSONObject().put("itemContent",item("tweet_results",privateCandidate))))
+            .put(entry(new JSONObject().put("itemContent",obj("cursorType","Bottom","value","next"))));
+        JSONObject related=wrap("immersive_media","timeline","",relatedEntries);
+        XTimeline.Page rp=XTimeline.parse(related,XTimeline.Mode.RELATED);
+        check(rp.rows.size()==2&&rp.cursor.equals("next"),"related timeline dedup, ads/private excluded, bottom cursor");
+        JSONObject relay=new JSONObject().put("data",new JSONObject().put("immersiveMedia",new JSONObject()
+            .put("edges",new JSONArray().put(new JSONObject().put("node",candidate)).put(new JSONObject().put("node",promoted).put("promotedMetadata",new JSONObject())))
+            .put("pageInfo",new JSONObject().put("hasNextPage",true).put("endCursor","relay"))));
+        check(XTimeline.parse(relay,XTimeline.Mode.RELATED).rows.size()==1&&XTimeline.parse(relay,XTimeline.Mode.RELATED).cursor.equals("relay"),"related relay fixture");
+        try{XTimeline.parse(home,XTimeline.Mode.RELATED);throw new AssertionError("home cannot substitute related");}catch(IOException expected){}
+        try(XSource guest=new XSource(new OkHttpClient())){try{guest.related(id,"example","");throw new AssertionError("guest related accepted");}catch(IOException expected){}}
         JSONObject reply=result("1800000000000000001",user);
         reply.getJSONObject("legacy").put("in_reply_to_status_id_str",id);
         JSONObject nested=result("1800000000000000002",user);
@@ -86,7 +112,7 @@ final class XSessionTimelineTest{
                 check(new JSONObject(payload.readUtf8()).getJSONObject("variables").optString("cursor").equals("next"),"following cursor body");
             }
             if(r.url().encodedPath().endsWith("/Likes"))check(new JSONObject(r.url().queryParameter("variables")).getString("userId").equals(session.userId),"own session uid");
-            String body=r.url().encodedPath().endsWith("/Likes")?likes.toString():r.url().encodedPath().endsWith("/Bookmarks")?bookmarks.toString():r.url().encodedPath().endsWith("UserByScreenName")?profile.toString():r.url().encodedPath().endsWith("UserVideoTimeline")?profile.toString():r.url().encodedPath().endsWith("TweetDetail")?comments.toString():home.toString();
+            String body=r.url().encodedPath().endsWith("/ImmersiveMedia")?related.toString():r.url().encodedPath().endsWith("/Likes")?likes.toString():r.url().encodedPath().endsWith("/Bookmarks")?bookmarks.toString():r.url().encodedPath().endsWith("UserByScreenName")?profile.toString():r.url().encodedPath().endsWith("UserVideoTimeline")?profile.toString():r.url().encodedPath().endsWith("TweetDetail")?comments.toString():home.toString();
             return new Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(ResponseBody.create(MediaType.parse("application/json"),body)).build();
         }).build();
         try(XSource source=new XSource(fake,session)){
@@ -94,10 +120,12 @@ final class XSessionTimelineTest{
             check(source.browse(XTimeline.Mode.FOR_YOU,"","").rows.size()==1,"direct session home");
             check(source.browse(XTimeline.Mode.FOLLOWING,"","next").rows.size()==1,"direct following POST");
             check(source.comments(id,"").rows.size()==1,"direct X session comment");
+            XTimeline.Page recommendations=source.related(id,"example","next");
+            check(recommendations.rows.size()==1&&recommendations.rows.get(0).url.contains("1800000000000000099")&&recommendations.cursor.equals("next"),"related excludes all current post parts");
             check(source.browse(XTimeline.Mode.LIKES,"another-account","").rows.size()==1,"likes always own session");
             check(source.browse(XTimeline.Mode.BOOKMARKS,"","next").rows.size()==1,"direct bookmarks");
         }
-        check(operations.size()==7,"no intermediary or guest activation during session");
+        check(operations.size()==8,"no intermediary or guest activation during session");
         // A disposable client must shut down on the existing network-cleanup worker, never the caller.
         java.util.concurrent.CountDownLatch cleaned=new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.atomic.AtomicReference<Thread> cleanupThread=new java.util.concurrent.atomic.AtomicReference<>();

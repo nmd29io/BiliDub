@@ -29,6 +29,11 @@ public final class PlayerIconButton extends MaterialButton {
     private android.graphics.drawable.Drawable glyph;private int glyphResource,glyphRevision=-1,glyphTint;private boolean hasGlyphTint;private String glyphKey="",appearanceId;private boolean glyphOff;
     public void appearanceId(String id){appearanceId=id;glyphRevision=-1;invalidate();}
     private static final String[] KEYS={"","play","pause","translate","captions","volume","fullscreen","collapse","transcript","down","close","settings","search","link","share","text_edit","series","sync","asr","refresh","audio_only","favorite","bookmark","user_add","user_check","up","comments","thumb_up","back",""};
+    static int semanticGlyph(String id){
+        String base=id.endsWith("_off")?id.substring(0,id.length()-4):id;
+        for(int i=1;i<KEYS.length;i++)if(KEYS[i].equals(base))return i;
+        return SETTINGS;
+    }
     private String key(){return appearanceId!=null?appearanceId:icon>=0&&icon<KEYS.length?KEYS[icon]:"";}
     private int resource(){switch(icon){
         case MORE: return io.nmd29.wvttsbridge.R.drawable.glyph_more_vertical;

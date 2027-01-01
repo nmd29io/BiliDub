@@ -15,7 +15,9 @@ final class PlatformCatalog implements CatalogPort {
     private PlatformCatalog(Context app,CatalogMode.Platform platform)throws Exception{this.platform=platform;boolean isX=platform==CatalogMode.Platform.X;x=isX?new XSource(XSessionStore.read(app)):null;bili=isX?null:new BiliSource(app);}
     public Page videos(Query q)throws Exception{
         if(!platform.supports(q.mode))throw new IllegalArgumentException("Unsupported catalog query");
+        if(x!=null&&q.mode==CatalogMode.RELATED){XTimeline.Page page=x.related(q.subject,q.author,q.cursor);return new Page(page.rows,page.cursor,q.folder,q.folders);}
         if(x!=null){XTimeline.Page page=x.browse(XTimeline.Mode.valueOf(q.mode.name()),q.subject,q.cursor);return new Page(page.rows,page.cursor,q.folder,q.folders);}
+        if(q.mode==CatalogMode.FOLLOWED_USERS)return bili.followedChannels(q.cursor.isEmpty()?1:Integer.parseInt(q.cursor));
         List<Folder> available=q.folders;String chosen=q.folder;
         if(q.mode==CatalogMode.SAVED&&(available.isEmpty()||q.reset)){
             available=new ArrayList<>();for(BiliLibrary.Folder item:bili.libraryFolders())available.add(new Folder(item.id,item.title));

@@ -7,7 +7,7 @@ import java.util.*;
 
 /** Read-only X web operations. Request shape and timeline paths adapted from QuaX (MIT). */
 final class XTimeline {
-    enum Mode { FOR_YOU, FOLLOWING, VIDEO_SEARCH, PEOPLE_SEARCH, PROFILE, LIKES, BOOKMARKS, FOLLOWED_USERS, FOLLOWERS }
+    enum Mode { FOR_YOU, FOLLOWING, VIDEO_SEARCH, PEOPLE_SEARCH, PROFILE, LIKES, BOOKMARKS, FOLLOWED_USERS, FOLLOWERS, RELATED }
     static boolean peopleList(Mode mode){return mode==Mode.FOLLOWED_USERS||mode==Mode.FOLLOWERS;}
     static boolean accounts(Mode mode){return mode==Mode.PEOPLE_SEARCH||peopleList(mode);}
     private static final String PROFILE_ID="AMIBMjtxEEATh4z8V9GtRg",PROFILE_VIDEO_ID="_p8I37DFdQ7nwUfwmjpu2Q";
@@ -55,6 +55,29 @@ final class XTimeline {
                 return build(HOME_ID,"HomeTimeline",v,TIMELINE_FEATURES,toggles,false);
             default:throw new IOException("X · yêu cầu không hợp lệ");
         }
+    }
+    // ImmersiveMedia: X viewer query observed by x-related-video-feed and reels-for-x (MIT).
+    static final String RELATED_FALLBACK="knKMRvWHvFkNPnuaEfjEvw";
+    static Request related(String operation,String id,String author,String cursor)throws Exception{
+        if(!operation.matches("[A-Za-z0-9_-]{15,64}")||!id.matches("[1-9][0-9]{0,19}")||
+            !author.matches("[A-Za-z0-9_]{0,15}")||cursor.length()>2048)throw new IOException("X · ID video liên quan không hợp lệ");
+        JSONObject v=new JSONObject().put("pinned_tweet_id",id).put("page_name",author).put("includePromotedContent",false);
+        if(!cursor.isEmpty())v.put("cursor",cursor);
+        return build(operation,"ImmersiveMedia",v,TIMELINE_FEATURES,null,false);
+    }
+    // Only inspect known first-party viewer chunks, never execute script or attach cookies.
+    private static final java.util.regex.Pattern RELATED_OPERATION=java.util.regex.Pattern.compile(
+        "queryId\\s*:\\s*[\"']([A-Za-z0-9_-]{15,64})[\"']\\s*,\\s*operationName\\s*:\\s*[\"']ImmersiveMedia[\"']");
+    static String relatedOperation(String js){
+        java.util.regex.Matcher m=RELATED_OPERATION.matcher(js);return m.find()?m.group(1):"";
+    }
+    static String relatedChunk(String html){
+        java.util.regex.Matcher direct=java.util.regex.Pattern.compile("https://abs\\.twimg\\.com/responsive-web/client-web/bundle\\.ImmersiveMediaViewer\\.[A-Za-z0-9_-]+\\.js").matcher(html);
+        if(direct.find())return direct.group();
+        java.util.regex.Matcher named=java.util.regex.Pattern.compile("(\\d+)\\s*:\\s*[\"']bundle\\.ImmersiveMediaViewer[\"']").matcher(html);
+        if(!named.find())return "";
+        java.util.regex.Matcher hash=java.util.regex.Pattern.compile("[{,]\\s*"+named.group(1)+"\\s*:\\s*[\"']([0-9a-f]{16})[\"']").matcher(html);
+        return hash.find()?"https://abs.twimg.com/responsive-web/client-web/bundle.ImmersiveMediaViewer."+hash.group(1)+"a.js":"";
     }
     // TweetDetail request shape and operation ID from QuaX recorded conversation fixture.
     static Request comments(String id,String cursor)throws Exception{
@@ -169,6 +192,12 @@ final class XTimeline {
         errors(response);
         JSONObject data=response.optJSONObject("data"),timeline=null;
         switch(mode){
+            case RELATED:
+                JSONObject root=at(data,"immersive_media");if(root==null)root=at(data,"immersiveMedia");
+                if(root==null)root=at(data,"immersive_timeline");if(root==null)root=at(data,"immersiveTimeline");
+                timeline=root==null?null:root.optJSONObject("timeline");if(timeline==null)timeline=root;
+                if(timeline!=null&&timeline.optJSONArray("edges")!=null)return relatedEdges(timeline);
+                break;
             case BOOKMARKS:
                 timeline=at(data,"bookmark_timeline_v2","timeline");
                 if(timeline==null)timeline=at(data,"bookmark_timeline","timeline");
@@ -203,6 +232,18 @@ final class XTimeline {
         }
         return new Page(new ArrayList<>(parser.rows.values()),parser.end?"":parser.cursor);
     }
+    private static Page relatedEdges(JSONObject timeline)throws Exception{
+        Parser parser=new Parser(false);JSONArray edges=timeline.optJSONArray("edges");
+        for(int i=0;i<Math.min(edges.length(),256);i++){
+            JSONObject edge=edges.optJSONObject(i),node=edge==null?null:edge.optJSONObject("node");
+            if(node==null||edge.has("promotedMetadata")||edge.has("promoted_metadata")||node.has("promotedMetadata")||node.has("promoted_metadata"))continue;
+            JSONObject tweet=at(node,"tweet_results","result");if(tweet==null)tweet=at(node,"tweetResult","result");if(tweet==null)tweet=node.optJSONObject("tweet");if(tweet==null)tweet=node;
+            if(tweet.has("promotedMetadata")||tweet.has("promoted_metadata"))continue;
+            for(XMetadata.Entry video:XGraphql.preview(tweet))parser.add(Row.video(video));
+        }
+        JSONObject info=timeline.optJSONObject("pageInfo");String cursor=info!=null&&info.optBoolean("hasNextPage",true)?info.optString("endCursor"):"";
+        return new Page(new ArrayList<>(parser.rows.values()),cursor.length()>2048||"null".equals(cursor)?"":cursor);
+    }
     private static final class Parser{
         final boolean people;final LinkedHashMap<String,Row> rows=new LinkedHashMap<>();String cursor="";boolean end;
         Parser(boolean people){this.people=people;}
@@ -211,6 +252,7 @@ final class XTimeline {
         void entry(JSONObject e,int depth){
             if(e==null||rows.size()>=100||depth>1)return;
             JSONObject content=e.optJSONObject("content");if(content==null)content=e.optJSONObject("item");if(content==null)content=e;
+            if(content.has("promotedMetadata")||content.has("promoted_metadata")||e.optString("entryId").startsWith("promoted"))return;
             if("Bottom".equals(content.optString("cursorType"))){String value=content.optString("value");if(value.length()<=2048&&!value.equals("null"))cursor=value;return;}
             if(depth==0)items(content.optJSONArray("items"));
             JSONObject item=content.optJSONObject("itemContent");if(item==null)item=content.optJSONObject("item");if(item==null)item=content;JSONObject inner=item.optJSONObject("content");if(inner!=null)item=inner;
@@ -220,6 +262,7 @@ final class XTimeline {
                 JSONObject user=at(u,"core");if(user==null)user=at(u,"legacy");if(user==null)return;
                 String h=user.optString("screen_name");if(h.matches("[A-Za-z0-9_]{1,15}"))add(Row.account(user.optString("name",h),h));
             }else{
+                if("Bottom".equals(item.optString("cursorType"))){String value=item.optString("value");if(value.length()<=2048&&!value.equals("null"))cursor=value;return;}
                 JSONObject tweet=at(item,"tweet_results","result");if(tweet==null)tweet=at(item,"tweetResult","result");if(tweet==null)return;
                 for(XMetadata.Entry video:XGraphql.preview(tweet))add(Row.video(video));
             }

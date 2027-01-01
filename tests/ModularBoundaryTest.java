@@ -10,12 +10,14 @@ final class ModularBoundaryTest {
     public static void main(String[] args){
         PlayerUiState state=new PlayerUiState(true,false,true,true,false,true,false,true,false);
         check(state.supported("comments")&&!state.supported("series")&&state.supported("author")&&!state.supported("subtitleApi"),"UI capabilities");
-        check(CatalogMode.Platform.BILIBILI.supports(CatalogMode.RELATED)&&!CatalogMode.Platform.X.supports(CatalogMode.RELATED),"no fake related");
+        check(CatalogMode.Platform.BILIBILI.supports(CatalogMode.RELATED)&&CatalogMode.Platform.X.supports(CatalogMode.RELATED)&&!CatalogMode.Platform.WEB.supports(CatalogMode.RELATED),"dedicated related catalogue capabilities");
         check(CatalogMode.Platform.X.supports(CatalogMode.BOOKMARKS)&&CatalogMode.Platform.BILIBILI.supports(CatalogMode.SAVED),"legacy identifiers");
         check(CatalogMode.accounts(CatalogMode.FOLLOWERS)&&!CatalogMode.accounts(null),"account rows");
         List<CatalogPort.Folder> folders=new ArrayList<>();folders.add(new CatalogPort.Folder("123","Saved"));
         CatalogPort.Query q=new CatalogPort.Query(CatalogMode.SAVED,"","opaque++/=",4,false,"123",folders);folders.clear();
-        check(q.folders.size()==1&&q.cursor.equals("opaque++/="),"snapshot/opaque cursor");
+        check(q.folders.size()==1&&q.cursor.equals("opaque++/=")&&q.author.isEmpty(),"snapshot/opaque cursor");
+        CatalogPort.Query related=new CatalogPort.Query(CatalogMode.RELATED,"123456","next",1,true,"",Collections.emptyList(),"example");
+        check(related.subject.equals("123456")&&related.author.equals("example")&&related.cursor.equals("next"),"related seed metadata");
         try{q.folders.clear();throw new AssertionError("mutable request");}catch(UnsupportedOperationException expected){}
         PlayerSessionPort.Quality quality=new PlayerSessionPort.Quality(80,"avc","1080p");
         check(quality.qn==80&&quality.label().equals("1080p"),"display quality");

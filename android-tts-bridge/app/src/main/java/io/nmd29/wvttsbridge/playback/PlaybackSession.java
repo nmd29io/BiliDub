@@ -782,8 +782,9 @@ final class PlaybackSession implements AutoCloseable,PlayerSessionPort<Surface> 
     private void fail(String reason){
         if(failed||closed)return;if(!media.isX&&!media.isWeb&&(lastMpvHttp>0||mpvEndError||mpvAudioError||!everReady))StreamCache.invalidate(BiliAccountStore.feedScope(app),media.videoId);saveHistory();failed=true;ready=false;pauseSampling();BridgeLog.add(reason);if(selected!=null)BridgeLog.add("MPV · chẩn đoán cuối · host "+NativeMedia.cdnHost(selected.video)+" · HTTP "+lastMpvHttp+" · TLS "+lastMpvTls+" · file "+mpvFileLoaded+" · timeline "+verified+" · audio "+audioAdded+" · "+lastMpvIssue);trace.failed();BridgeLog.flushNow();
         try{if(mpv!=null)mpv.setPropertyBoolean("pause",true);}catch(Throwable ignored){}
-        HistoryRecorder.afterPending(()->PlaybackService.closeMedia(id));
+        // Deliver the terminal error before teardown can clear the UI listener.
         emit(l->l.failed(reason));
+        HistoryRecorder.afterPending(()->PlaybackService.closeMedia(id));
     }
     public void saveHistory(){if(everReady&&historyRecorder!=null)historyRecorder.enqueue(app,position,SystemClock.elapsedRealtime(),true);}
 

@@ -272,7 +272,7 @@ assert 'adapter.firstItem(list)' in feed and 'adapter.firstItem(list)' in histor
 assert 'adapter.updateDetail(list,offset' in history and 'list.getHeaderViewsCount()+layout.row' in videoRows
 assert 'layout==VideoLayout.GRID&&click!=null' in videoRows and 'index>=size()' in videoRows
 assert 'if(active&&validScope())' in (java/'PlatformVideoRows.java').read_text() and 'CoverLoader.bind(image,url,FeedCache.epoch())' in history
-assert 'android.content.Context c){super(c);}' in videoRows and 'width*9/16' in videoRows
+assert 'new AspectCover(host,avatar)' in videoRows and 'VideoLayout.thumbnailHeight(width,iw,ih)' in videoRows
 print('PASS review 106 independent layout preferences, shared previews, logical scroll and per-card actions')
 # Titles must wrap at the final card width, not inherit the translation button height.
 assert 'setOrientation(HORIZONTAL);setBaselineAligned(false)' in videoRows
@@ -384,7 +384,12 @@ assert 'SpringAnimation(new FloatValueHolder(from))' in motion and 'setStartVelo
 assert 'motion=null;' in motion and 'if(old!=null)old.cancel()' in motion and 'if(motion!=next)return' in motion
 assert 'if(!canceled){update.apply(target);complete.run();}' in motion
 assert 'tracker.computeCurrentVelocity(1000,' in motion and 'raw.offsetLocation(e.getRawX()-e.getX(),e.getRawY()-e.getY())' in motion
-assert 'pauseMiniMotionForTouch()' in overlay and 'minimizeSettle.cancel();miniTransition.cancel();fullscreenSpring.cancel()' in overlay
+assert 'pauseMiniMotionForTouch()' in overlay and 'minimizeSettle.cancel();miniTransition.cancel();floatingDockX.cancel();floatingDockY.cancel();fullscreenSpring.cancel()' in overlay
+assert 'floatingDockX.running()||floatingDockY.running()' in overlay
+assert 'FloatingMiniPolicy.flingFraction(top+dy,' in overlay
+assert 'floatingDockX.start(tx,0,vx,.5f' in overlay and 'floatingDockY.start(ty,0,vy,.5f' in overlay
+assert 'FloatingMiniPolicy.dismissDown(dx,dy,videoRoot.getY()' in overlay and 'FloatingMiniPolicy.hide(nextX,' in overlay
+assert 'if(--pending[0]==0&&token==miniMotionGeneration)' in overlay
 assert 'GesturePolicy.elastic(' in overlay and 'GesturePolicy.springVelocity(' in overlay
 assert 'sideSettle.start(sideVisualOffset,open?0:width,vx' in overlay and 'GesturePolicy.sidePaneCommit(wasOpen,sideDragOffset,width)' in overlay
 assert 'android.animation.ValueAnimator' not in overlay
@@ -470,7 +475,8 @@ assert 'SCROLL_STATE_TOUCH_SCROLL&&follow' in overlay and 'smoothScrollToPositio
 assert 'Intent.ACTION_PROCESS_TEXT' in (java/'TextActions.java').read_text() and 'TextActions.lookup' in popup
 assert 'int vh=inlineVideoHeight(w,h)' in overlay
 assert 'relatedPanel.active(visible&&contentPage==0)' in overlay and 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay
-assert 'animateMini(previous,tabTop,0,vy)' in overlay and 'transcript.setTranslationY(GesturePolicy.lerp(tabOffset,0,t))' in overlay
+assert 'miniTransition.start(from,target,velocity,.5f,height->' in overlay and 'layoutPortraitViewport(portraitSpringHeight)' in overlay
+assert 'transcript.setTranslationY(GesturePolicy.lerp(tabOffset,0,t))' in overlay
 assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view}' in xp
 assert 'BottomNavigationView' in browse and 'new SwipePager(' not in browse and 'setOnItemSelectedListener' in browse
 assert 'UiStyle.pullRefresh(host,list' in x_panel
@@ -722,7 +728,7 @@ print('PASS P8 final account fence and live voice state')
 titles=(java/'TitleRepository.java').read_text();rows=(java/'PlatformVideoRows.java').read_text()
 assert 'PREF+"."+list' in titles and 'enabled(c,list)' in titles and 'Change.TITLE_LIST' in titles
 assert 'TitleRepository.enabled(host,titleScope)' in rows and 'new TitleRepository.Job(manual,titleScope)' in rows
-assert 'if(!xSource())subtitleChecks=new SubtitleFeedChecks' in feed and 'if(feedMode==null||subtitleChecks==null' not in feed
+assert 'if(!xSource()&&!biliFollowAccounts())subtitleChecks=new SubtitleFeedChecks' in feed and 'if(feedMode==null||subtitleChecks==null' not in feed
 assert 'media.asrWindow()' in overlay and 'latestFrame.translatingRange' in overlay and 'actual=rows;linesAdapter.project()' in overlay
 assert 'onTabReselected' in (java/'PlayerContentTabs.java').read_text() and 'UiStyle.scrollTop(pages[active])' in (java/'PlayerContentTabs.java').read_text()
 assert 'setOnItemReselectedListener' in (java/'BrowsePanel.java').read_text()
@@ -819,6 +825,11 @@ assert 'off?UiStyle.inactive(getContext()):UiStyle.accent(getContext())' in text
 assert 'setIconGravity(ICON_GRAVITY_TEXT_START)' in text_button and 'setIcon(custom)' in text_button
 assert 'MeasureSpec.makeMeasureSpec(resolveSize(width,w),MeasureSpec.EXACTLY)' in text_button
 assert 'getPaint().measureText(rate)' in text_button and '"1.75×"' in text_button
+assert 'CharSequence value()' in text_button and 'void setValue(CharSequence next)' in text_button
+assert '"icon".equals(mode)?"":value' in text_button and 'setContentDescription(' in text_button
+for name in ('pinyin','playback_speed','video_quality'):
+    path=root/'android-tts-bridge/app/src/main/res/drawable'/('glyph_'+name+'.xml')
+    assert path.is_file() and ('R.drawable.glyph_'+name) in text_button
 assert 'super.onDraw(c)' not in icons
 print('PASS neutral inactive titles/Pinyin, single glyph and stable rate slot wiring')
 
@@ -860,8 +871,8 @@ assert 'translated?SubtitleStatus.progress(flags):-1' in badges and 'asr?coverag
 assert 'percentText' not in badges and 'translatedNumber' not in badges and 'asrNumber' not in badges
 assert 'public void refreshAppearance(){apply(lastFlags);source.invalidate();translation.invalidate();microphone.invalidate();}' in badges and 'super.onAttachedToWindow();refreshAppearance();' in badges
 assert 'if(v instanceof SubtitleBadge)((SubtitleBadge)v).refreshAppearance()' in appearance
-assert 'root.put("badgeProgress",AppearanceProfile.BADGE_PROGRESS[i])' in appearance and 'UiDialogs.menu(a).setTitle("Tiến độ badge phụ đề")' in appearance
-assert 'root.put("badgeShape",AppearanceProfile.BADGE_SHAPES[i])' in appearance and 'UiDialogs.menu(a).setTitle("Hình dạng badge phụ đề")' in appearance
+assert 'j.put("badgeProgress",AppearanceProfile.BADGE_PROGRESS[i])' in appearance and 'previewChoices(a,"Tiến độ badge phụ đề"' in appearance
+assert 'j.put("badgeShape",AppearanceProfile.BADGE_SHAPES[i])' in appearance and 'previewChoices(a,"Hình dạng badge phụ đề"' in appearance
 
 assert 'media.preview()||epoch!=generation' in vad_cache and 'AsrCoverage.percent(bounds,duration)' in vad_cache
 print('PASS consistent thumbnail overlay and independent ASR duration progress')
@@ -933,8 +944,8 @@ settings_ui=(java/'SettingsUi.java').read_text();appearance=(java/'UiAppearance.
 assert 'UiAppearance.populate(a,target)' in home and 'row("Theme & Icon"' not in home
 assert 'appearanceId(symbol)' in settings_ui and 'appearanceId("chevron")' in settings_ui
 assert 'BiliMaterialDark:R.style.BiliMaterialLight' in style
-assert 'owner!=null?owner:' in style and 'setItemActiveIndicatorColor' in style
-assert 'UiStyle.navigation(navFrame,a)' in browse and 'UiStyle.navigation(navigation,owner)' in (java/'AppearancePreview.java').read_text()
+assert 'materialMatches(owner,dark)' in style and 'setItemActiveIndicatorColor' in style
+assert 'UiStyle.navigation(navFrame,a)' in browse
 assert 'UiStyle.tintWidget(openingSpinner)' in overlay
 assert 'paletteFor(UiStyle.dark(c)' in appearance
 assert 'restoreSettingsRoute(state.getString("settingsRoute"))' in main
@@ -958,15 +969,18 @@ for pack in ('material-rounded','material-outlined','material-sharp','lucide'):
             assert not any(k in part.attrib for k in ('transform','style','href')),(pack,id)
 print('PASS 64 offline semantic SVG assets and pack manifests')
 
-# Build 175 full local appearance preview uses the production presentation components.
+# Focused appearance previews: local candidate profiles and actual native controls.
 preview=(java/'AppearancePreview.java').read_text()
-assert 'new AppearancePreview(a)' in appearance and 'else sample.refresh()' in appearance
-assert 'PAGES={"Player","Trang chủ","Cài đặt","Menu"}' in preview
-assert all(marker in preview for marker in ('new PlayerIconButton(', 'new AppearanceTextButton(', 'new PlayerContentTabs(', 'VideoRows.appearanceSample(owner,i==1,state)', 'button.crossed(state==1)', 'button.busy(state==2)', 'button.progress(state==3?63:-1)', 'UiAppearance.navigationIcon(owner,i)', 'SettingsUi.symbolRow', 'UiDialogs.menu(owner)', 'UiDialogs.alert(owner)'))
+assert 'previewChoices' in appearance and 'card.preview(sample.apply(i))' in appearance
+assert 'AppearancePreview.sample(previewContext' in appearance and 'draftSample(a,sampleBox,draft,key)' in appearance
+assert 'class PreviewContext extends ContextWrapper' in appearance and 'p==null?active:p.profile' in appearance
+assert 'Xem trước giao diện' not in appearance and 'new AppearancePreview(' not in appearance
+assert all(marker in preview for marker in ('new PlayerIconButton(', 'new AppearanceTextButton(', 'new SubtitleBadge(', 'new MaterialCardView(', 'UiAppearance.previewFade(', 'SettingsUi.label'))
+assert all(marker in appearance for marker in ('"theme"','"pack"','"button:"','"icon:"','"color:"','"badgeShape"','"badgeProgress"','"loadingStyle"'))
 assert 'UiAppearance.navigationIcon(a,index)' in browse and 'setItemIconSize(dp(UiAppearance.iconDp(a)))' in browse
 assert 'public void preview(boolean noOriginal,int asrPercent,int translatedPercent)' in badges
 assert not any(marker in preview for marker in ('PlaybackService.', 'PlaybackSession', 'MediaOpenCoordinator', 'SubtitleStatus.badges', '.bind(', 'CoverLoader', 'PreferenceStore', 'startActivity(', 'http://', 'https://'))
-print('PASS isolated multi-surface native appearance preview and real icon/state wiring')
+print('PASS isolated per-setting native previews and real icon/state wiring')
 # Build 176: choice cards, compact sheets, grouped quick controls and right-side landscape sheet.
 settings_ui=(java/'SettingsUi.java').read_text()
 assert 'class MenuCard extends MaterialCardView' in settings_ui
@@ -979,7 +993,7 @@ assert 'new FrameLayout.LayoutParams(sidePaneWidth(w),-1,Gravity.RIGHT)' in over
 assert 'sheet.setSidePane(side)' in overlay and 'sheet.isExpanded()&&!sheet.isSidePane()' in overlay
 assert 'behavior.side(value)' in sheet_host and 'if(!side&&!selection&&nestedTouch' in sheet_host
 assert 'setTickVisible(false)' in (java/'UiStyle.java').read_text()
-assert 'SettingsUi.menuCard' in preview
+assert 'SettingsUi.menuCard' in appearance and 'void preview(View sample)' in settings_ui
 print('PASS Build 176 shared cards, compact menus, grid selectors and landscape side-pane wiring')
 
 # Build 177: shared card renderer, native refresh threshold, stable MPV viewport and retained side panel.
@@ -987,7 +1001,7 @@ assert 'bindCard(card,index)' in videoRows and 'new Card(VideoLayout.GRID)' in v
 assert 'HistoryViewModel.cardSummary' in history and 'layout,144,81,3,15,false' in history
 assert 'cards.refreshCompactBadge' in shelf and 'new ThumbnailStatus' not in shelf
 assert 'watchHistory.read(target,' in rows and 'token!=watchGeneration' in rows
-assert 'card.subtitleBadge.preview(x,63,74)' in videoRows and 'VideoRows.appearanceSample' in preview
+assert 'badge.preview(false,63,74)' in preview and 'VideoRows.appearanceSample' not in preview
 refresh=(java/'ThresholdRefreshLayout.java').read_text()
 assert 'extends SwipeRefreshLayout' in refresh and 'super.dispatchTouchEvent(e)' in refresh and 'getProgressViewEndOffset()-getProgressCircleDiameter()' in refresh
 assert 'UiStyle.accent(getContext()):UiStyle.inactive(getContext())' in refresh and 'UiStyle.refreshLayout(a)' in history
@@ -998,6 +1012,8 @@ assert 'transcript.setTranslationX(offset);sheet.setTranslationX(offset)' in ove
 print('PASS Build 177 shared cards, native pull threshold, stable buffer and retained landscape swipe')
 hub=(java/'RuntimeManagerActivity.java').read_text()
 manager=(java/'ModelManager.java').read_text()
+assert 'refreshTheme()' in hub and 'UiStyle.refreshPalette' in hub and 'UiAppearance.refreshRetainedPalette' in style
+assert 'colorSurfaceContainer' in style and 'calculateContrast(foreground,container)' in style
 assert 'TabLayout' in hub and 'new String[]{"TTS","Dịch","ASR","Runtime"}' in hub
 assert 'ModelManager.entries(this,page)' in hub and 'item.matches(search,installedOnly)' in hub
 assert 'ModelMemory.show(this)' not in hub and 'ModelMemory.show(a)' not in home and 'RuntimeAccess.beginMutation' in hub
@@ -1072,7 +1088,7 @@ assert 'UiStyle.clearableSearch(settingsSearch)' in general and 'UiStyle.searchT
 assert 'UiStyle.searchToggle(host,transcriptHeader,search)' in overlay
 assert 'UiStyle.clearableSearch(query)' in (java/'RuntimeManagerActivity.java').read_text() and 'UiStyle.clearableSearch(query)' in (java/'PiperModelOptions.java').read_text()
 assert 'UiStyle.clearableSearch(search)' in (java/'TranslationOptions.java').read_text()
-assert 'UiStyle.retainPalette(this);boolean horizontal=mode==VideoLayout.LIST' in videoRows
+assert 'UiStyle.retainPalette(this);horizontal=mode==VideoLayout.LIST' in videoRows
 print('PASS shared live palette, detached page rebind and clearable native search')
 
 
@@ -1152,3 +1168,116 @@ assert 'guard.exists()' in piper and 'guard.delete()' in piper
 assert 'VietTinyModels.ID.equals(current.loaded)' in piper
 assert 'VietTinyText.VERSION' in viet and 'alphabet::contains' in viet_text
 print('PASS VietTiny optional model, pinned integrity, isolated cache, shared Sherpa worker and guarded multilingual inference')
+
+
+# Build following 183: player actions use the same palette, and list metadata survives cached browse state.
+player_renderer=(java/'PlayerUiRenderer.java').read_text()
+player_preview=(java/'AppearancePreview.java').read_text()
+for button in ('minimize','play','settingsIcon','subIcon','rotate','floatPlay','floatingClose','rateLabel','qualityLabel'):
+    assert button+'.setTextColor(Color.WHITE)' not in overlay,button
+assert 'b.setTextColor(UiStyle.accent(host))' in player_renderer
+assert 'share.setTextColor(UiStyle.text(host));share.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,12))' in overlay
+assert 'UiStyle.tintText(rateLabel,UiStyle.accent(host))' in overlay and 'UiStyle.tintText(qualityLabel,UiStyle.accent(host))' in overlay
+assert '"Chia sẻ",UiStyle.text(owner),true' not in player_preview
+snapshot=(java/'PlatformSnapshot.java').read_text()
+feed=(java/'BiliFeed.java').read_text()
+assert '.put(b.avatar).put(b.published)' in snapshot and 'r.optLong(10,0)' in snapshot
+assert 'r.length()!=5&&r.length()!=8&&r.length()!=10&&r.length()!=11' in snapshot
+assert 'compactViews(views)+" lượt xem"' in feed and 'publication(o)' in feed
+assert feed.index('if(!date.isEmpty())parts.add(date);')<feed.index('if(!author.isEmpty())parts.add(author);')
+assert 'detail.setMaxLines(2)' in videoRows
+print('PASS unified player/share palette, independent floating inertia, compact views and backward-compatible publication snapshots')
+
+# Bilibili channel roster is independent of the dynamic video feed and is loaded on demand.
+feed=(java/'PlatformVideoPanel.java').read_text()
+community=(java/'BiliCommunity.java').read_text();catalog=(java/'PlatformCatalog.java').read_text();adapter=(java/'PlatformVideoRows.java').read_text()
+assert '"/x/relation/followings"' in community and 'ownMid' in community and 'FOLLOWING_PAGE_SIZE=50' in community
+assert 'BiliCookie.value(auth,"DedeUserID")' in bili and 'BiliCommunity.following(uid,page)' in bili
+assert 'if(q.mode==CatalogMode.FOLLOWED_USERS)return bili.followedChannels' in catalog
+assert 'showFollowedChannels()' in feed and 'CatalogMode.Platform.BILIBILI,CatalogMode.FOLLOWED_USERS,row->' in feed
+assert 'items.isEmpty()&&!allChannels' in feed and 'setOnDismissListener(d->picker.close())' in feed
+assert 'if(biliFollowAccounts())return false' in feed and 'authorEntries.put(key,row)' in feed and 'selectAuthor(key)' in feed
+assert 'followedChannelPicker' in adapter and 'if(followedChannelPicker)return 0' in adapter
+assert 'accountAvatar(){return followedChannelPicker;}' in adapter and 'if(avatar)UiStyle.avatar(image)' in videoRows
+print('PASS Bilibili actual account-scoped following roster, on-demand native picker and video filter')
+
+# Opening, expired/failed streams and explicit same-video retries share the mini presentation.
+early=overlay.split('public void open(Intent intent, boolean started, boolean resumed)')[1].split('public boolean isMini()')[0]
+assert early.index('preferences=new AndroidPreferenceStore(host)') < early.index('showOpening()')
+opening_layout=overlay.split('private void layoutOpening(){')[1].split('private void completeOpening(){')[0]
+ready_layout=overlay.split('private void layoutMode(){')[1].split('private static void setFrameBounds')[0]
+assert 'mini?miniVideoParams(w,h)' in opening_layout and 'setFrameBounds(videoRoot,miniVideoParams(w,h))' in ready_layout
+assert 'ViewGroup parent=floating?videoRoot:shell' in opening_layout
+assert 'layoutEdgeHandle(w,h,floatingBounds(w,h))' in opening_layout and 'layoutEdgeHandle(w,h,floatingBounds(w,h))' in ready_layout
+failure=overlay.split('public void failed(String reason)')[1].split('public void closeRequested()')[0]
+assert 'setMini(' not in failure and 'cancelMiniMotion(' not in failure and 'updateMiniTransport()' in failure
+assert 'if(floatingMini()){finger.cancel();return floating.onTouch(v,e);}' in overlay
+assert 'floatHidden=false;layoutPresentation();animateMini(previous)' in overlay
+assert 'cancelMiniMotion();layoutPresentation();animateMini(previous,Float.NaN,vx,vy)' in overlay
+assert 'if(session.failed()||!session.ready()){updateMiniTransport();return;}' in overlay
+assert 'if(mini&&session.failed()){retryWithQuality(session.qualityPreference());return;}' in overlay
+assert 'if(!session.ready()&&!(mini&&session.failed()))return false' in overlay
+assert 'host.retryPlayer(this,VideoOpenRequest.resume(media.videoId().url(),at>0?at:resumeAt))' in overlay
+assert 'openLink(request,expected.captureMiniPresentation())' in main
+assert 'player.restoreMiniPresentation(presentation);player.open(intent,started,resumed)' in main
+assert 'floatY=state.y;miniScale=state.scale;openingPortrait=state.portrait' in overlay
+assert 'mini=state.mini;transcriptShown=!mini;floatRight=state.right;floatHidden=state.hidden' in overlay
+assert 'animateMini(previous);updateMiniTransport()' in overlay
+loading_frame=(java/'LoadingVideoFrame.java').read_text()
+assert 'drag.finish(event,true)' in loading_frame and 'finger.finish(event,videoRoot,true)' in overlay and 'if(commit)setMini(true,finger.x,finger.y)' in overlay
+terminal=session.split('private void fail(String reason)')[1].split('public void saveHistory()')[0]
+assert terminal.index('emit(l->l.failed(reason))') < terminal.index('HistoryRecorder.afterPending(()->PlaybackService.closeMedia(id))')
+action=overlay.split('private boolean runUiAction(String action)')[1].split('case "back10"')[0]
+assert 'if(!session.observes(observer))' in action and 'if(!session.failed())return false' in action
+assert 'case "play":case "close":case "expand":case "minimize":case "settings":case "quality":case "recovery":break;' in action
+assert 'if(!isAttachedToWindow()){drag.cancel();tracking=false;}' in loading_frame
+print('PASS shared opening/failed/ready mini geometry, preserved retry pose and spring release velocity')
+
+# Follow feed archive counts may be abbreviated upstream; all Bilibili cards share the formatter.
+feed=(java/'BiliFeed.java').read_text()
+assert 'parseViewCount(stat.opt("play"))' in feed and 'views(archive)' in feed
+assert "suffix=='万'||suffix=='萬'?10_000" in feed and "suffix=='亿'||suffix=='億'?100_000_000" in feed
+assert 'parseViewCount(counts.opt("play"))' in feed
+assert 'BiliFeed.duration(o),"","",BiliFeed.views(o)' in (java/'BiliLibrary.java').read_text()
+assert 'if(views>=0)parts.add(compactViews(views)+" lượt xem")' in feed
+print('PASS following and saved video count extraction, shared compact labels and missing-count handling')
+
+# A video card keeps its layout and width; only the shared thumbnail height follows the loaded image.
+assert 'image=horizontal&&avatar?new ImageView(host):new AspectCover(host,avatar)' in videoRows
+assert 'avatar?ImageView.ScaleType.CENTER_CROP:ImageView.ScaleType.FIT_CENTER' in videoRows
+assert 'lp.width=width;lp.height=avatar?width:((AspectCover)image).heightForWidth(width)' in videoRows
+assert 'drawable.getIntrinsicWidth()' in videoRows and 'drawable.getIntrinsicHeight()' in videoRows
+assert 'VideoLayout.thumbnailHeight(width,iw,ih)' in videoRows
+assert 'coverFrame.addView(status,new FrameLayout.LayoutParams(-1,-1))' in videoRows
+print('PASS intrinsic video thumbnail aspect in all existing layouts, unchanged avatar and overlay geometry')
+
+# Only portrait thumbnails in stacked cards move existing metadata on top of the image.
+assert '!horizontal&&!avatar&&coverFrame.getVisibility()==VISIBLE&&((AspectCover)image).portrait()' in videoRows
+assert 'coverFrame.addView(meta,bounds)' in videoRows and 'bounds.bottomMargin=dp(36)' in videoRows
+assert '((ViewGroup)meta.getParent()).removeView(meta)' in videoRows and 'cover(index,card.image);card.syncPortraitInfo()' in videoRows
+assert 'super.setImageDrawable(drawable);if(aspectChanged!=null)aspectChanged.run()' in videoRows
+assert 'super.setImageBitmap(bitmap);if(aspectChanged!=null)aspectChanged.run()' in videoRows
+assert 'lp.height=((AspectCover)image).heightForWidth(width)' in videoRows
+print('PASS portrait-only in-image metadata for Large/Grid, restored external rows, image callback and fixed overlay bounds')
+
+# Inline view count icon keeps the count/date metadata and accessibility, and is reset on recycled rows.
+assert 'card.bindMetadata(data,metadata)' in videoRows and 'viewCountIcon=null;' in videoRows
+assert 'UiStyle.iconDrawable(host,"play",R.drawable.glyph_play)' in videoRows
+assert 'new android.text.style.ImageSpan(viewCountIcon,android.text.style.ImageSpan.ALIGN_BASELINE)' in videoRows
+assert 'detail.setText(label);detail.setContentDescription(metadata)' in videoRows
+assert 'viewCountIcon.setTint(viewCountTint)' in videoRows
+assert 'portraitSpringHeight=-1;miniMotionGeneration++' in overlay
+assert 'if(portraitSpringHeight>=0){setPortraitCompact(portraitCompact,0);return;}' in overlay
+assert 'if(portraitSpringHeight>=0)return portraitSpringHeight' in overlay
+assert 'miniTransition.start(from,target,velocity,.5f,height->' in overlay and 'layoutPortraitViewport(portraitSpringHeight)' in overlay
+assert 'layoutPortraitViewport(resizeHeight)' in overlay and 'portraitTargetHeight(w,h,value)' in overlay
+print('PASS inline accessible view-count icon and interruptible actual-height portrait viewport spring')
+
+# X related feed is a dedicated read-only seed-based operation, not a profile or general timeline.
+assert 'm==RELATED||m==FOR_YOU' in (Path(__file__).resolve().parents[1]/'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/catalog/CatalogMode.java').read_text()
+assert 'x.related(q.subject,q.author,q.cursor)' in catalog
+assert 'related?relatedMedia.relatedId()' in x_panel and 'related&&xSource()?relatedMedia.authorId()' in x_panel
+assert 'Đăng nhập X trong Cài đặt để xem video liên quan.' in x_panel
+assert 'if(key!=null&&!id.equals(key[0]))rows.add(row)' in x_source
+assert 'XTimeline.RELATED_FALLBACK' in x_source and 'XTimeline.relatedChunk(html)' in x_source
+print('PASS signed-in seed-based X related catalogue and current-post exclusion')

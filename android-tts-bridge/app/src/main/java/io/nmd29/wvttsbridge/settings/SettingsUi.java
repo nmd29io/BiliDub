@@ -87,6 +87,11 @@ public final class SettingsUi {
             if(!tile)content.addView(trailing,new LinearLayout.LayoutParams(dp(c,28),dp(c,32)));
             addView(content,new FrameLayout.LayoutParams(-1,-2));
         }
+        /** An optional compact, non-interactive sample beside this choice only. */
+        public void preview(View sample){
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.setMarginStart(dp(getContext(),6));
+            content.addView(sample,content.indexOfChild(info)+1,lp);
+        }
         public void bind(CharSequence name,CharSequence subtitle,String symbol,boolean choice,boolean selected,Runnable action){
             Context c=getContext();title.setText(name);detail.setText(subtitle==null?"":subtitle);detail.setVisibility(detail.length()==0?View.GONE:View.VISIBLE);
             leading.setVisibility(symbol==null||symbol.isEmpty()?View.GONE:View.VISIBLE);if(symbol!=null&&!symbol.isEmpty())leading.appearanceId(symbol);
