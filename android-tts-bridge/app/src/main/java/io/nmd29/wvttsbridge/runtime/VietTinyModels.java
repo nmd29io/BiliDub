@@ -77,7 +77,7 @@ public final class VietTinyModels {
     public static void select(Context c,String voice){
         if(!ready(c)||sid(voice)<0)return;
         TtsChoices.prefs(c).edit().putString("ttsEngine",ENGINE).putString("ttsVoice",voice).apply();
-        PiperRuntime.warmSelected(c);
+        DongLaoRuntime.releaseMemory();PiperRuntime.warmSelected(c);
     }
     public static void remove(Context c)throws Exception{
         if(ENGINE.equals(TtsChoices.prefs(c).getString("ttsEngine","")))throw new IOException("Chọn bộ máy TTS khác trước khi xóa VietTiny");

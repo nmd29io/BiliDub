@@ -44,6 +44,8 @@ fi
 if [[ "${COMPILE_ONLY:-0}" != 1 ]]; then
   : "${VIETTINY_RUNTIME_MANIFEST:?Verified optional VietTiny QuickJS manifest required for APK build}"
   cp "$VIETTINY_RUNTIME_MANIFEST" "$runtime/assets/viettiny-quickjs-sha256.txt"
+  : "${SPEECH_RUNTIME_DIR:?Verified optional speech runtime manifests required}"
+  for id in tinyasr donglao; do cp "$SPEECH_RUNTIME_DIR/$id-runtime-sha256.txt" "$runtime/assets/"; done
 fi
 cp "$BUILD"/{jsoup-android,mpv-slim,sherpa}.jar "$DEPS"/{okhttp,okio}.jar "$runtime/libs/"
 python3 - "$runtime/libs/mpv-slim.jar" "$runtime/libs/sherpa.jar" <<'PYKOTLIN'
@@ -55,13 +57,13 @@ for jar in sys.argv[1:]:
             print(jar.rsplit('/',1)[-1],prefix.decode(),sum(prefix in c for c in classes),'class references')
 PYKOTLIN
 if [[ "${COMPILE_ONLY:-0}" == 1 ]]; then
-  gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:compileReleaseJavaWithJavac :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest' --tests '*.AppearanceControlsTest'
+  gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:compileReleaseJavaWithJavac :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest' --tests '*.AppearanceControlsTest' --tests '*.HuggingFaceModelsTest'
   exit
 fi
 cp "$BUILD/libbilidub_g2p.so" "$runtime/jni/arm64-v8a/"
 cp "$BUILD/espeak/COPYING" "$runtime/assets/espeak-ng-COPYING.txt"
 unzip -p "$DEPS/mpv.aar" assets/cacert.pem > "$runtime/assets/cacert.pem"
-gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest' --tests '*.AppearanceControlsTest' :app:assembleRelease :app:releaseTestClasspath
+gradle -p "$ROOT/android-tts-bridge" --build-cache :app:verifyReleaseDependencyGraph :app:testDebugUnitTest --tests '*.PlatformMediaSessionTest' --tests '*.AppearanceControlsTest' --tests '*.HuggingFaceModelsTest' :app:assembleRelease :app:releaseTestClasspath
 # R8 can inline ServiceLoader lookups. Keep the original provider declarations
 # for runtime discovery and verify the registered classes before signing.
 cp "$APP/build/outputs/apk/release/app-release-unsigned.apk" "$BUILD/unsigned.apk"

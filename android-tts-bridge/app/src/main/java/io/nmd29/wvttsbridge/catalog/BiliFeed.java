@@ -48,6 +48,8 @@ public final class BiliFeed {
         public String title(){return title;}
         public String detail(){return metadata(author,views,published,duration); }
         public String durationLabel(){return duration;}
+        public long viewCount(){return views;}
+        public long publishedAt(){return published;}
         public String timelineCid(){return cid;}
         public String url(){return "https://www.bilibili.com/video/"+id+"/";}
         public String cover(){return cover;}
@@ -95,9 +97,9 @@ public final class BiliFeed {
             return new java.math.BigDecimal(number).multiply(java.math.BigDecimal.valueOf(unit)).longValueExact();
         }catch(ArithmeticException|NumberFormatException ignored){return -1;}
     }
-    private static long publication(JSONObject row){
-        long published=row.optLong("pubdate",0);
-        return published>0?published:Math.max(0,row.optLong("pub_time",0));
+    public static long publication(JSONObject row){
+        for(String key:new String[]{"pubdate","pub_time","pubtime","pub_ts"}){long value=row.optLong(key,0);if(value>0)return value;}
+        return 0;
     }
     public static String relativeDate(long published,long now){
         if(published<=0||published>now)return "";
@@ -120,12 +122,10 @@ public final class BiliFeed {
     }
     public static String metadata(String author,long views,long published,String duration){
         java.util.List<String> parts=new ArrayList<>();
-        // Stats and date stay ahead of a potentially long creator name so narrow
-        // cards cannot truncate every publication timestamp.
+        if(!author.isEmpty())parts.add(author);
         if(views>=0)parts.add(compactViews(views)+" lượt xem");
         String date=relativeDate(published,System.currentTimeMillis()/1000);
         if(!date.isEmpty())parts.add(date);
-        if(!author.isEmpty())parts.add(author);
         if(!duration.isEmpty())parts.add(duration);
         return String.join(" · ",parts);
     }

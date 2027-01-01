@@ -36,7 +36,7 @@ final class BiliHistoryApi implements AutoCloseable {
             long at=j.optLong("view_at",0)*1000L;double duration=j.optDouble("duration",0),pos=j.optDouble("progress",0);
             if(pos<0)pos=duration;
             if(at<=0||duration<=0)return null;
-            return new WatchEntry(url,j.optString("title"),duration,pos,at,j.optString("cover"),"archive".equals(kind)?h.optString("oid"):"",h.optString("cid"));
+            return WatchEntry.fromBiliHistory(j,url,duration,pos,at,"archive".equals(kind)?h.optString("oid"):"",h.optString("cid"));
         }catch(Exception e){return null;}
     }
     List<WatchEntry> recent()throws Exception{

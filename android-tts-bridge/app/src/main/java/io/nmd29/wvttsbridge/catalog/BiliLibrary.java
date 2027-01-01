@@ -3,9 +3,11 @@ package io.nmd29.wvttsbridge.catalog;
 import java.io.IOException;
 import java.util.*;
 import okhttp3.HttpUrl;
+import okhttp3.FormBody;
+import okhttp3.Request;
 import org.json.*;
 
-/** Account-only, read-only web endpoints. Likes returns recent items (no documented web cursor). */
+/** Account-scoped library endpoints. Likes returns recent items (no documented web cursor). */
 final class BiliLibrary {
     enum Mode {LIKES,SAVED}
     static final String LATER="later";
@@ -15,6 +17,11 @@ final class BiliLibrary {
     }
     static boolean isEndpoint(HttpUrl url){
         return BiliCookie.api(url)&&Arrays.asList("/x/v3/fav/folder/created/list-all","/x/v3/fav/resource/list","/x/space/like/video","/x/v2/history/toview/web").contains(url.encodedPath());
+    }
+    static Request watchLaterAdd(String bvid,String csrf)throws IOException{
+        if(bvid==null||!bvid.matches("BV[0-9A-Za-z]{10}")||csrf==null||csrf.isEmpty())throw new IOException("Thiếu video hoặc CSRF");
+        return new Request.Builder().url(endpoint("/x/v2/history/toview/add").build())
+            .post(new FormBody.Builder().add("bvid",bvid).add("csrf",csrf).build()).build();
     }
     static HttpUrl folders(String uid)throws IOException{
         return endpoint("/x/v3/fav/folder/created/list-all").addQueryParameter("up_mid",id(uid)).addQueryParameter("type","2").build();
@@ -53,8 +60,8 @@ final class BiliLibrary {
             String id=o.optString("bvid"),title=BiliFeed.clean(o.optString("title"));
             if(!id.matches("BV[0-9A-Za-z]{10}")||title.isEmpty()||"已失效视频".equals(title)||!seen.add(id))continue;
             JSONObject owner=o.optJSONObject("upper");if(owner==null)owner=o.optJSONObject("owner");
-            String author=BiliFeed.clean(owner==null?"":owner.optString("name"));
-            out.add(new BiliFeed.Item(id,title,author,BiliFeed.cover(o.optString("cover",o.optString("pic"))),BiliFeed.duration(o),"","",BiliFeed.views(o)));
+            String author=BiliFeed.clean(owner==null?o.optString("author"):owner.optString("name",o.optString("author")));
+            out.add(new BiliFeed.Item(id,title,author,BiliFeed.cover(o.optString("cover",o.optString("pic"))),BiliFeed.duration(o),"","",BiliFeed.views(o),owner==null?o.optString("mid"):owner.optString("mid"),owner==null?"":owner.optString("face"),BiliFeed.publication(o)));
         }
         boolean more=mode==Mode.SAVED&&!LATER.equals(folder)&&page<100&&data!=null&&data.optBoolean("has_more");
         return new BiliFeed.Page(out,more);

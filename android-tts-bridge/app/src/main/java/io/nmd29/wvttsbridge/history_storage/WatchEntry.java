@@ -17,15 +17,24 @@ public final class WatchEntry implements TitleRef {
         this(url,title,duration,position,at,cover,aid,cid,0,-1,"");
     }
     public WatchEntry(String url,String title,double duration,double position,long at,String cover,String aid,String cid,long published,long views,String author){
-        this.published=published;this.views=views;this.author=author;
-        this.videoId=VideoId.parse(url);this.cover=videoId!=null&&videoId.isX()?XMetadata.cover(cover):BiliFeed.cover(cover);this.aid=aid.matches("[1-9][0-9]{0,19}")?aid:"";this.cid=cid.matches("[1-9][0-9]{0,19}")?cid:"";
+        this.views=views;this.author=author;
+        this.videoId=VideoId.parse(url);this.published=published>0?published:videoId!=null&&videoId.isX()?XMetadata.publishedUrl(videoId.url()):0;this.cover=videoId!=null&&videoId.isX()?XMetadata.cover(cover):BiliFeed.cover(cover);this.aid=aid.matches("[1-9][0-9]{0,19}")?aid:"";this.cid=cid.matches("[1-9][0-9]{0,19}")?cid:"";
         this.url=videoId==null?url:videoId.url();this.title=TitleRef.normalize(title);
         this.duration=Double.isFinite(duration)?Math.max(0,duration):0;
         this.position=Double.isFinite(position)?Math.max(0,Math.min(this.duration,position)):0;this.at=at;
     }
+    static WatchEntry fromBiliHistory(JSONObject row,String url,double duration,double position,long at,String aid,String cid){
+        return new WatchEntry(url,row.optString("title"),duration,position,at,row.optString("cover"),aid,cid,BiliFeed.publication(row),BiliFeed.views(row),BiliFeed.clean(row.optString("author_name")));
+    }
     public String publication(){return BiliFeed.metadata(author,views,published,"");}
+    public String cardMetadata(){
+        String value=publication();if(!value.isEmpty()||at<=0)return value;
+        String date=BiliFeed.relativeDate(at/1000,System.currentTimeMillis()/1000);
+        return date.isEmpty()?"":date.equals("Vừa đăng")?"Vừa xem":"Đã xem "+date;
+    }
     public String titleId(){return url;}
     public String originalTitle(){return title;}
+    public String originalAuthor(){return author;}
     public boolean multilingual(){return videoId!=null&&videoId.isX();}
     public boolean matches(String query,String display){
         return (title+" "+display+" "+url).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));

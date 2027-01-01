@@ -34,7 +34,7 @@ final class XSessionTimelineTest{
         check(XTimeline.timeline(XTimeline.Mode.FOLLOWING,"","","").method().equals("POST"),"following read shape");
         JSONObject user=obj("__typename","User","rest_id","123456").put("legacy",obj("name","Example","screen_name","example").put("protected",false));
         String id="1800000000000000000";
-        JSONObject tweet=result(id,user);
+        JSONObject tweet=result(id,user).put("views",new JSONObject().put("count","24500"));
         JSONObject nativeItem=item("tweet_results",tweet);
         JSONArray entries=new JSONArray().put(entry(new JSONObject().put("itemContent",nativeItem)))
             .put(entry(new JSONObject().put("items",new JSONArray().put(new JSONObject().put("item",new JSONObject().put("itemContent",nativeItem))))))
@@ -44,6 +44,8 @@ final class XSessionTimelineTest{
         check(p.rows.size()==1&&p.rows.get(0).url.endsWith(id+"/video/1")&&p.cursor.equals("next"),"home dedup and cursor");
         check(p.rows.get(0).cover.equals("https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/test.jpg"),"timeline cover");
         check(p.rows.get(0).multilingual()&&p.rows.get(0).originalTitle().equals("Example")&&p.rows.get(0).detail().contains("0:03")&&p.rows.get(0).durationLabel().equals("0:03"),"video text distinct from author/duration");
+        check(p.rows.get(0).viewCount()==24500&&p.rows.get(0).detail().startsWith("Example · 24,5K lượt xem · ")&&p.rows.get(0).detail().endsWith(" · 0:03"),"X shares author/count/date/duration order");
+        check(new XTimeline.Row("Video\nAuthor · 0:03",p.rows.get(0).url,"","").detail().equals(BiliFeed.metadata("Author",-1,XMetadata.published(id),"0:03")),"publication independent of thumbnail and legacy metadata");
         check(XTimeline.parse(home,XTimeline.Mode.FOLLOWING).rows.size()==1,"following");
         JSONObject likes=new JSONObject().put("data",new JSONObject().put("user",new JSONObject().put("result",new JSONObject().put("timeline_v2",new JSONObject().put("timeline",home.getJSONObject("data").getJSONObject("home").getJSONObject("home_timeline_urt"))))));
         JSONObject bookmarks=wrap("bookmark_timeline_v2","timeline","",entries);
@@ -62,6 +64,7 @@ final class XSessionTimelineTest{
         check(XTimeline.parse(search,XTimeline.Mode.VIDEO_SEARCH).rows.size()==1,"video search modules");
         JSONObject profile=new JSONObject().put("data",new JSONObject().put("user",new JSONObject().put("result",new JSONObject(user.toString()).put("timeline_v2",new JSONObject().put("timeline",home.getJSONObject("data").getJSONObject("home").getJSONObject("home_timeline_urt"))))));
         check(XTimeline.userId(profile).equals("123456")&&XTimeline.parse(profile,XTimeline.Mode.PROFILE).rows.size()==1,"profile");
+        check(XTimeline.parse(profile,XTimeline.Mode.PROFILE).rows.get(0).detail().startsWith("Example · 24,5K lượt xem · "),"profile cards share author-first metadata");
         try{XTimeline.parse(new JSONObject(),XTimeline.Mode.FOR_YOU);throw new AssertionError("missing timeline accepted");}catch(IOException expected){}
         Request relatedRequest=XTimeline.related(XTimeline.RELATED_FALLBACK,id,"example","next");
         JSONObject rv=new JSONObject(relatedRequest.url().queryParameter("variables"));

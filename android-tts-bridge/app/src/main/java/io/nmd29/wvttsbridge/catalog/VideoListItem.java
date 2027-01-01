@@ -10,9 +10,12 @@ public interface VideoListItem extends TitleRef {
     String cover();
     default String timelineCid(){return "";}
     default String durationLabel(){return "";}
+    default long viewCount(){return -1;}
+    default long publishedAt(){return 0;}
     default boolean webCover(){return false;}
     default String authorKey(){return "";}
     default String authorName(){return "";}
+    default String originalAuthor(){return authorName();}
     default String authorAvatar(){return "";}
     default String handle(){return "";}
 }

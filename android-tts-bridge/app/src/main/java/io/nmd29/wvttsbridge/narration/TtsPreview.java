@@ -4,6 +4,7 @@ import io.nmd29.wvttsbridge.history_storage.DiskCache;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
 import io.nmd29.wvttsbridge.runtime.PiperRuntime;
 import io.nmd29.wvttsbridge.runtime.VietTinyModels;
+import io.nmd29.wvttsbridge.runtime.DongLaoRuntime;
 import android.content.Context;
 import android.os.*;
 import android.speech.tts.TextToSpeech;
@@ -34,12 +35,12 @@ public final class TtsPreview implements AutoCloseable {
         if(text==null||text.trim().isEmpty()||text.length()>500){message.accept("Nhập văn bản thử TTS (tối đa 500 ký tự)",true);return;}
         cancel();int ticket=generation;String pkg=TtsChoices.prefs(app).getString("ttsEngine",""),voice=TtsChoices.prefs(app).getString("ttsVoice","");
         int speaker=TtsChoices.prefs(app).getInt("piperSpeaker",0);
-        boolean piper=PiperModels.ENGINE.equals(pkg),vietTiny=VietTinyModels.ENGINE.equals(pkg);String label=vietTiny?"VietTiny":piper?"Piper":"Android TTS";
+        boolean piper=PiperModels.ENGINE.equals(pkg),vietTiny=VietTinyModels.ENGINE.equals(pkg),dong=DongLaoRuntime.ENGINE.equals(pkg);String label=dong?"DongLaoTTS":vietTiny?"VietTiny":piper?"Piper":"Android TTS";
         state(State.SYNTHESIZING);message.accept("Đang thử "+label+"…",false);
         job=worker.submit(()->{
             long began=SystemClock.elapsedRealtime();
             try{
-                byte[] wav=vietTiny?previewVietTiny(voice,text):piper?previewPiper(voice,speaker,text):previewAndroid(pkg,voice,text);
+                byte[] wav=dong?previewDongLao(text):vietTiny?previewVietTiny(voice,text):piper?previewPiper(voice,speaker,text):previewAndroid(pkg,voice,text);
                 long elapsed=SystemClock.elapsedRealtime()-began;
                 ui.post(()->{if(closed||ticket!=generation)return;try{
                     output=new AudioOutput(app);output.setVolume(TtsChoices.prefs(app).getInt("voiceVolume",100)/100f);
@@ -58,6 +59,11 @@ public final class TtsPreview implements AutoCloseable {
             if(output.hasCue(-1)){watch(ticket,label,message);return;}
             boolean failed=state==State.SYNTHESIZING;cancel();if(failed)message.accept("Lỗi phát thử "+label,true);
         },180);
+    }
+    private byte[] previewDongLao(String text)throws Exception{
+        if(!DongLaoRuntime.ready(app))throw new IOException("Cài model và runtime DongLaoTTS");
+        String key=DongLaoRuntime.key(app,text);DiskCache disk=DiskCache.get(app);byte[] hit=disk.audio(key);if(hit!=null)return hit;
+        byte[] wav=DongLaoRuntime.synthesize(app,text);if(!Thread.currentThread().isInterrupted())disk.audio(key,wav);return wav;
     }
     private byte[] previewVietTiny(String voice,String text)throws Exception{
         if(!VietTinyModels.ready(app))throw new IOException("Cài model VietTiny, QuickJS và runtime chung");

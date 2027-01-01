@@ -26,7 +26,7 @@ final class PlatformSnapshot {
         JSONArray a=new JSONArray(),f=new JSONArray();
         for(VideoListItem row:rows){
             if(row instanceof BiliFeed.Item){BiliFeed.Item b=(BiliFeed.Item)row;a.put(new JSONArray().put(b.id).put(b.title).put(b.author).put(b.cover).put(b.duration).put(b.aid).put(b.cid).put(b.views).put(b.authorMid).put(b.avatar).put(b.published));}
-            else if(row instanceof XTimeline.Row){XTimeline.Row x=(XTimeline.Row)row;a.put(new JSONArray().put(x.label).put(x.url).put(x.handle).put(x.cover).put(x.authorKey).put(x.authorName).put(x.authorAvatar));}
+            else if(row instanceof XTimeline.Row){XTimeline.Row x=(XTimeline.Row)row;a.put(new JSONArray().put(x.label).put(x.url).put(x.handle).put(x.cover).put(x.authorKey).put(x.authorName).put(x.authorAvatar).put(x.views));}
             else throw new IOException("Unknown list type");
         }
         for(CatalogPort.Folder item:folders)f.put(new JSONArray().put(item.id).put(item.title));
@@ -45,10 +45,10 @@ final class PlatformSnapshot {
         for(int i=0;i<a.length();i++){
             JSONArray r=a.getJSONArray(i);VideoListItem item;
             if(x){
-                if(r.length()!=4&&r.length()!=7)throw new IOException("Invalid X row");
+                if(r.length()!=4&&r.length()!=7&&r.length()!=8)throw new IOException("Invalid X row");
                 String label=r.getString(0),url=r.getString(1),handle=r.getString(2),cover=r.getString(3);
                 if(label.isEmpty()||label.length()>512||(!url.isEmpty()&&!url.matches("https://x\\.com/i/status/[1-9][0-9]{0,19}/video/[1-9][0-9]?"))||(!url.isEmpty()&&!handle.isEmpty())||url.isEmpty()&&!handle.matches("[A-Za-z0-9_]{1,15}"))throw new IOException("Invalid X identity");
-                item=new XTimeline.Row(label,url,handle,XMetadata.cover(cover),r.optString(4),r.optString(5),r.optString(6));
+                item=new XTimeline.Row(label,url,handle,XMetadata.cover(cover),r.optString(4),r.optString(5),r.optString(6),r.optLong(7,-1));
             }else{
                 if(r.length()!=5&&r.length()!=8&&r.length()!=10&&r.length()!=11)throw new IOException("Invalid Bilibili row");
                 String id=r.getString(0),title=r.getString(1),author=r.getString(2),cover=r.getString(3),duration=r.getString(4);

@@ -107,6 +107,7 @@ final class XGraphql {
         JSONObject views=tweet.optJSONObject("views");
         if(views!=null)metadata.put("views",Math.max(-1,views.optLong("count",-1)));
         try{java.text.SimpleDateFormat date=new java.text.SimpleDateFormat("EEE MMM dd HH:mm:ss Z yyyy",Locale.US);date.setLenient(false);metadata.put("published",date.parse(legacy.optString("created_at")).getTime()/1000);}catch(Exception ignored){}
+        if(metadata.optLong("published",0)<=0)metadata.put("published",XMetadata.published(id));
         metadata.put("xLikes",legacy.optLong("favorite_count",-1)).put("xReplies",legacy.optLong("reply_count",-1)).put("xReposts",legacy.optLong("retweet_count",-1));
         return resolved;
     }
@@ -118,6 +119,11 @@ final class XGraphql {
             String id=tweet.optString("rest_id");if(!id.matches("[1-9][0-9]{0,19}")||!id.equals(legacy.optString("id_str")))return out;
             JSONObject author=at(tweet,"core","user_results","result","core");if(author==null)author=at(tweet,"core","user_results","result","legacy");
             String name=author==null?"X":author.optString("name","X");
+            JSONObject user=at(tweet,"core","user_results","result"),avatar=at(user,"avatar"),oldUser=at(user,"legacy"),views=at(tweet,"views");
+            JSONObject preview=new JSONObject().put("title",XMetadata.bounded(legacy.optString("full_text","Video X"),250))
+                .put("author",XMetadata.bounded(name,100)).put("xHandle",author==null?"":author.optString("screen_name"))
+                .put("xAvatar",XMetadata.cover(avatar==null?(oldUser==null?"":oldUser.optString("profile_image_url_https")):avatar.optString("image_url")))
+                .put("views",views==null?-1:Math.max(-1,views.optLong("count",-1)));
             List<JSONObject> videos=new ArrayList<>();collect(tweet,videos);
             if(videos.isEmpty()){
                 JSONObject nested=at(tweet,"quoted_status_result","result");if(nested==null)nested=at(legacy,"retweeted_status_result","result");
@@ -131,7 +137,7 @@ final class XGraphql {
                     if(item!=null&&"video/mp4".equals(item.optString("content_type")))try{XMetadata.mp4(item.getString("url"));valid=true;break;}catch(Exception ignored){}
                 }
                 double duration=info.optLong("duration_millis")/1000d;
-                if(valid&&duration>0&&duration<=86400)out.add(new XMetadata.Entry(id,i+1,new JSONObject().put("title",XMetadata.bounded(legacy.optString("full_text","Video X"),250)).put("author",XMetadata.bounded(name,100)).put("duration",duration).put("cover",XMetadata.cover(v.optString("media_url_https")))));
+                if(valid&&duration>0&&duration<=86400)out.add(new XMetadata.Entry(id,i+1,preview.put("duration",duration).put("cover",XMetadata.cover(v.optString("media_url_https")))));
             }catch(Exception ignored){}
             if(out.isEmpty()&&videos.isEmpty()){
                 JSONObject card=at(tweet,"card","legacy");
@@ -141,7 +147,7 @@ final class XGraphql {
                         String url=XMetadata.cdn(binding(card,cardName.endsWith("amplify")?"amplify_url_vmap":"player_stream_url"));
                         int seconds=number(binding(card,"content_duration_seconds"));
                         if(new java.net.URI(url).getPath().endsWith(".vmap")&&seconds>0&&seconds<=86400)
-                            out.add(new XMetadata.Entry(id,1,new JSONObject().put("title",XMetadata.bounded(legacy.optString("full_text","Video X"),250)).put("author",XMetadata.bounded(name,100)).put("duration",seconds).put("cover",cardCover(card))));
+                            out.add(new XMetadata.Entry(id,1,preview.put("duration",seconds).put("cover",cardCover(card))));
                     }
                 }
             }

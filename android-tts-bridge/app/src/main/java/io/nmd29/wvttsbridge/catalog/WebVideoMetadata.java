@@ -34,11 +34,12 @@ public final class WebVideoMetadata {
     public static final class Item implements VideoListItem{
         public final String page,title,cover,description,duration,kind,media;
         public Item(String page,String title,String cover,String desc,String duration,String kind,String media){
-            this.page=page;this.title=text(title,250);this.cover=cover;description=text(desc,1800);this.duration=text(duration,40);this.kind=text(kind,40);this.media=media;
+            this.page=page;this.title=text(title,250);this.cover=cover;description=text(desc,1800);this.duration=BiliFeed.normalizeDuration(text(duration,40));this.kind=text(kind,40);this.media=media;
         }
         public String key(){return page;}
         public String title(){return title;}
-        public String detail(){String host="";try{host=new URI(page).getHost();}catch(Exception ignored){}return host+(duration.isEmpty()?"":" · "+duration)+(kind.isEmpty()?"":" · "+kind);}
+        public String detail(){String host="";try{host=new URI(page).getHost();}catch(Exception ignored){}return host+(kind.isEmpty()?"":" · "+kind)+(duration.isEmpty()?"":" · "+duration);}
+        public String durationLabel(){return duration.matches("[0-9]{1,5}:[0-5][0-9](:[0-5][0-9])?")?duration:"";}
         public String url(){return page;}
         public String cover(){return cover;}
         public String titleId(){return CueContext.hash("web-title-v1",page);}

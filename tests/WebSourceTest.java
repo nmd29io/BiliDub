@@ -39,6 +39,8 @@ public final class WebSourceTest{
         WebSnapshot decoded=WebSnapshot.decode(new WebSnapshot(Arrays.asList(ld),0,-31,now).encode(),now);
         check(decoded.rows.size()==1&&decoded.rows.get(0).media.isEmpty()&&decoded.top==-31,"snapshot roundtrip");
         check(WebSnapshot.decode(encoded,now+8L*86400000)==null,"TTL");
+        WebVideoMetadata.Item timed=new WebVideoMetadata.Item(BASE,"Example","","","358:15","Video","");
+        check(timed.durationLabel().equals("5:58:15")&&timed.detail().endsWith(" · 5:58:15")&&timed.viewCount()==-1,"shared duration badge and unknown views");
         WebVideoMetadata.Item direct=new WebVideoMetadata.Item("https://cdn.example.com/only.mp4","Direct","","","","Video","https://cdn.example.com/only.mp4");
         check(WebSnapshot.decode(new WebSnapshot(Arrays.asList(direct),0,0,now).encode(),now)==null,"re-fetch a direct-only feed rather than restore an empty incomplete cache");
         check(WebVideoMetadata.detail("<meta property='og:video' content='/embed/player.html'><meta property='og:video:type' content='text/html'>",BASE).media.isEmpty(),"do not mislabel HTML embed as direct media");

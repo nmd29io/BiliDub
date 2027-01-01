@@ -32,6 +32,25 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     private BrowsePanel browse;
     private android.widget.FrameLayout root;
     private PlayerOverlay player;
+    private final java.util.ArrayDeque<VideoOpenRequest> previousVideos=new java.util.ArrayDeque<>();
+    private final java.util.ArrayDeque<VideoOpenRequest> forwardVideos=new java.util.ArrayDeque<>();
+    private int navigationDirection;
+    public boolean hasPreviousVideo(){return !previousVideos.isEmpty();}
+    public boolean hasForwardVideo(){return !forwardVideos.isEmpty();}
+    public void openAdjacentVideo(PlayerOverlay expected,VideoOpenRequest request){
+        if(player==expected)openLink(request,expected.captureMiniPresentation(),true);
+    }
+    public void openPreviousVideo(PlayerOverlay expected){
+        if(player!=expected||previousVideos.isEmpty())return;
+        VideoOpenRequest request=previousVideos.peekLast();
+        navigationDirection=-1;
+        try{openLink(request,expected.captureMiniPresentation(),true);}finally{navigationDirection=0;}
+    }
+    public void openForwardVideo(PlayerOverlay expected){
+        if(player!=expected||forwardVideos.isEmpty())return;
+        navigationDirection=1;
+        try{openLink(forwardVideos.peekLast(),expected.captureMiniPresentation(),true);}finally{navigationDirection=0;}
+    }
     private boolean started;
     private final PlayerSessionAccess<android.view.Surface> playerSessions=new ServicePlayerSessionAccess();
     private MediaOpenAccess mediaOpen;
@@ -73,7 +92,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     public void retryPlayer(PlayerOverlay expected,VideoOpenRequest request){
         if(player==expected)openLink(request,expected.captureMiniPresentation());
     }
-    private void openLink(VideoOpenRequest request,PlayerOverlay.MiniPresentation presentation){
+    private void openLink(VideoOpenRequest request,PlayerOverlay.MiniPresentation presentation){openLink(request,presentation,false);}
+    private void openLink(VideoOpenRequest request,PlayerOverlay.MiniPresentation presentation,boolean transport){
         final VideoOpenPolicy.Destination destination;
         try{destination=VideoOpenPolicy.decide(request.raw,()->player!=null&&player.matches(request),mediaOpen);}
         catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
@@ -83,6 +103,16 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         if(request.action!=VideoOpenRequest.Action.OPEN)target.putExtra("resumeAt",request.at);
         if(destination==VideoOpenPolicy.Destination.RUNTIME_SETUP){
             startActivity(target.setClass(this,RuntimeManagerActivity.class));return;
+        }
+        if(player!=null&&(presentation==null||transport)){
+            VideoOpenRequest previous=player.navigationRequest();
+            if(navigationDirection<0){
+                previousVideos.pollLast();
+                if(previous!=null){forwardVideos.addLast(previous);while(forwardVideos.size()>64)forwardVideos.removeFirst();}
+            }else{
+                if(navigationDirection>0)forwardVideos.pollLast();else forwardVideos.clear();
+                if(previous!=null){previousVideos.addLast(previous);while(previousVideos.size()>64)previousVideos.removeFirst();}
+            }
         }
         openPlayer(target,presentation);
     }

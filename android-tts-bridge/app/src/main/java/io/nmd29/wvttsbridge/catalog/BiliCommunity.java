@@ -113,7 +113,8 @@ final class BiliCommunity {
             if(!id.matches("BV[0-9A-Za-z]{10}")||title.isEmpty()||!seen.add(id))continue;
             String mid=o.optString("mid");if(!mid.isEmpty()&&!owner.equals(mid))continue;
             String duration=o.optString("length");if(!duration.matches("[0-9]{1,4}:[0-9]{2}(:[0-9]{2})?"))duration="";
-            result.add(new BiliFeed.Item(id,title,BiliFeed.clean(o.optString("author")),BiliFeed.cover(o.optString("pic")),duration,o.optString("aid"),o.optString("cid"),BiliFeed.views(o)));
+            long published=BiliFeed.publication(o);if(published<=0)published=Math.max(0,o.optLong("created",0));
+            result.add(new BiliFeed.Item(id,title,BiliFeed.clean(o.optString("author")),BiliFeed.cover(o.optString("pic")),duration,o.optString("aid"),o.optString("cid"),BiliFeed.views(o),mid.isEmpty()?owner:mid,"",published));
         }
         JSONObject p=d.optJSONObject("page");long count=p==null?-1:p.optLong("count",-1);
         return new BiliFeed.Page(Collections.unmodifiableList(result),page<100&&a.length()>0&&(count<0?a.length()>=20:page*20L<count));

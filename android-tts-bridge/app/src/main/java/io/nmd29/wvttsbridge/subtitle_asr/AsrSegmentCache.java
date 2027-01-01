@@ -37,7 +37,8 @@ public final class AsrSegmentCache {
         String profile;
         if("offline".equals(cfg.mode)){
             profile=cfg.model;
-            for(AsrModels.Pack pack:AsrModels.list(c))if(pack.id.equals(cfg.model)){profile+=":"+pack.revision;break;}
+            if(io.nmd29.wvttsbridge.runtime.HuggingFaceModels.isTiny(cfg.model))profile+=":tinyasr-v10:"+io.nmd29.wvttsbridge.runtime.HuggingFaceModels.revision(c,cfg.model);
+            else for(AsrModels.Pack pack:AsrModels.list(c))if(pack.id.equals(cfg.model)){profile+=":"+pack.revision;break;}
         }else profile=AsrConfig.endpoint(cfg.url)+":"+cfg.apiModel;
         String base=CueContext.hash("asr-segment-v1",media.route,media.cid,Double.toString(media.duration),
             media.isWeb?"web-public":media.isX?XSessionStore.scope(c):BiliAccountStore.feedScope(c),cfg.mode,profile,cfg.language);

@@ -26,6 +26,8 @@ with zipfile.ZipFile(apk) as z:
         'Lio/nmd29/wvttsbridge/SherpaLoader;',
         'Lio/nmd29/wvttsbridge/runtime/TranslationRuntime;',
         'Lio/nmd29/wvttsbridge/runtime/VietTinyText;',
+        'Lio/nmd29/wvttsbridge/runtime/DongLaoRuntime;',
+        'Lio/nmd29/wvttsbridge/subtitle_asr/TinyAsrRuntime;',
         'Lis/xyz/mpv/MPV;',
         *('Lcom/k2fsa/sherpa/onnx/'+x+';' for x in (
             'OfflineRecognizer','OfflineStream','OfflineRecognizerResult',
@@ -33,6 +35,7 @@ with zipfile.ZipFile(apk) as z:
     }
     assert required<=names, 'Missing JNI-bound class: '+str(sorted(required-names))
     assert not any(n.startswith('Landroidx/media3/') for n in names), 'Media3 still packaged'
+    assert not any(n.endswith(('/libbilidub-tinyasr.so','/libbilidub-donglao.so')) for n in z.namelist()), 'Optional speech runtime bundled in base APK'
     assert 'assets/ced-audioset-labels.csv' not in z.namelist()
     retired=[n for n in names if n.startswith(('Lcom/k2fsa/sherpa/onnx/Online','Lcom/k2fsa/sherpa/onnx/AudioTagging'))]
     print('PASS active native Java ABI entry points, no named Media3 classes or CED assets')

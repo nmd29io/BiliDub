@@ -83,7 +83,7 @@ public final class PlayerContentTabs extends LinearLayout {
     private static final class PageHolder extends RecyclerView.ViewHolder {PageHolder(View view){super(view);}}
     private void commitPage(){int dest=pager.getCurrentItem();if(dest!=active){active=dest;if(!syncing)beforeSelect.run();if(active==dest)selected.accept(active);}}
     private int dp(int n){return UiStyle.dp(getContext(),n);}
-    void fullscreenHandle(Runnable dismiss,View.OnTouchListener touch){TextView grip=UiStyle.textView(getContext());grip.setText("Nội dung");grip.setTextSize(15);grip.setGravity(Gravity.CENTER);grip.setContentDescription("Vuốt để ẩn panel");grip.setOnClickListener(v->dismiss.run());grip.setOnTouchListener(touch);handle=grip;addView(grip,0,new LayoutParams(-1,dp(28)));grip.setVisibility(GONE);}
+    void fullscreenHandle(Runnable dismiss,View.OnTouchListener touch){PlayerIconButton grip=new PlayerIconButton(getContext(),PlayerIconButton.DOWN,"Ẩn nội dung");grip.setContentDescription("Vuốt để ẩn panel");grip.setOnClickListener(v->dismiss.run());grip.setOnTouchListener(touch);handle=grip;addView(grip,0,new LayoutParams(-1,dp(28)));grip.setVisibility(GONE);}
     void fullscreenHandleVisible(boolean visible){if(handle!=null)handle.setVisibility(visible?VISIBLE:GONE);}
     void sheetOpen(boolean open){pager.setUserInputEnabled(!open&&pages.length>1);pager.setImportantForAccessibility(open?IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS:IMPORTANT_FOR_ACCESSIBILITY_AUTO);}
     void barVisible(boolean show){int visibility=show?VISIBLE:GONE;if(bar.getVisibility()!=visibility){cancel();bar.setVisibility(visibility);}}

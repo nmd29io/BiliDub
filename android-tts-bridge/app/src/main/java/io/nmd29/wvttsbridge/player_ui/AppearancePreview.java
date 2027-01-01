@@ -29,6 +29,7 @@ public final class AppearancePreview {
     private static AppearanceTextButton textButton(Context c,String id,boolean off){
         AppearanceTextButton button=new AppearanceTextButton(c,id);
         button.setPadding(dp(c,2),0,dp(c,2),0);
+        if(!"pinyin".equals(id)){button.videoChrome(true);button.setBackground(UiStyle.rounded(c,0xff202020,8));}
         button.setPaintFlags(off?button.getPaintFlags()|Paint.STRIKE_THRU_TEXT_FLAG:button.getPaintFlags()&~Paint.STRIKE_THRU_TEXT_FLAG);
         button.setValue("pinyin".equals(id)?"Py":"playback_speed".equals(id)?"1.5×":"1080p");
         button.setClickable(false);button.setFocusable(false);

@@ -13,10 +13,15 @@ final class GesturePolicyTest {
         check(GesturePolicy.playerSwipe(0,60,8,false)==6);
         check(GesturePolicy.playerSwipe(0,-60,8,false)==8);
         check(GesturePolicy.playerSwipe(0,60,8,true)==9);
-        check(GesturePolicy.playerSwipe(0,60,8,true,true)==6);
-        check(GesturePolicy.playerSwipe(0,-60,8,true,true)==0);
-        check(GesturePolicy.playerSwipe(60,10,8,true,true)==0);
+        check(GesturePolicy.playerSwipe(0,-60,8,true)==0);
+        check(GesturePolicy.playerSwipe(60,10,8,true)==0);
         check(GesturePolicy.playerSwipe(60,10,8,false)==0);
+        check(!GesturePolicy.portraitFullscreenCommit(true,900,800,0,55));
+        check(GesturePolicy.portraitFullscreenCommit(true,900,875,0,55));
+        check(GesturePolicy.portraitFullscreenCommit(false,480,510,400,55));
+        check(!GesturePolicy.portraitFullscreenCommit(false,480,510,-400,55));
+        check(GesturePolicy.portraitFullscreenCommit(false,480,580,0,55));
+        check(!GesturePolicy.portraitFullscreenCommit(false,480,400,0,55));
         check(GesturePolicy.portraitContentResize(0,-40,36,true)==1);
         check(GesturePolicy.portraitContentResize(0,40,36,true)==-1);
         check(GesturePolicy.portraitContentResize(0,40,36,false)==0);

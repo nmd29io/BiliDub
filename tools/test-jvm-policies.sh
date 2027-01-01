@@ -56,3 +56,7 @@ java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.subtitle_asr.VadWindo
 javac -d "$RUNNER_TEMP/bilidub-tests" "$src/narration/NghiLexicon.java" "$src/narration/NghiTransliterator.java" "$src/narration/ViSpeech.java" "$src/runtime/VietTinyText.java" tests/ViSpeechTest.java tests/VietTinyTextTest.java
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.narration.ViSpeechTest
 java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.VietTinyTextTest
+
+# Public Hub input/path/hash rules, no Android or network dependency.
+javac -d "$RUNNER_TEMP/bilidub-tests" "$src/runtime/HuggingFacePolicy.java" tests/HuggingFacePolicyTest.java
+java -cp "$RUNNER_TEMP/bilidub-tests" io.nmd29.wvttsbridge.runtime.HuggingFacePolicyTest

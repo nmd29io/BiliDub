@@ -189,6 +189,22 @@ public final class BiliSource implements AutoCloseable {
     public BiliFeed.Page library(BiliLibrary.Mode mode,String folder,int page)throws Exception{
         return BiliLibrary.parse(mode,folder,rawJson(BiliLibrary.videos(mode,libraryUid(),folder,page),2*1024*1024),page);
     }
+    String resolveSocialAid(String bvid)throws Exception{
+        if(!bvid.matches("BV[0-9A-Za-z]{10}"))throw new IOException("Video không hợp lệ");
+        JSONObject info=data(json(api("web-interface/view?bvid="+bvid),2*1024*1024),"Thông tin video");
+        if(!bvid.equals(info.getString("bvid")))throw new IOException("Video ID không khớp");
+        return id(info.get("aid"));
+    }
+    void addWatchLater(String bvid,String expected)throws Exception{
+        if(accountContext==null||!expected.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên thay đổi");
+        String auth=credential(),csrf=BiliCookie.value(auth,"bili_jct");
+        if(auth.isEmpty()||csrf.isEmpty())throw new IOException("Cần đăng nhập lại");
+        Request req=BiliLibrary.watchLaterAdd(bvid,csrf).newBuilder().header("Cookie",deviceCookie(auth)).header("User-Agent",WEB_UA)
+            .header("Origin","https://www.bilibili.com").header("Referer","https://www.bilibili.com/video/"+bvid+"/").build();
+        if(!expected.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên thay đổi");
+        socialResponse(req);
+        if(!expected.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên thay đổi");
+    }
     SocialProvider.Post socialPost(String aid)throws Exception{
         aid=id(aid);String uid=libraryUid();
         Boolean liked=null,saved=null;
@@ -230,16 +246,19 @@ public final class BiliSource implements AutoCloseable {
         HttpUrl url=BiliCommunity.api(path).build();if(!BiliCookie.api(url)||!expected.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên thay đổi");
         Request req=new Request.Builder().url(url).post(form.build()).header("Cookie",deviceCookie(auth)).header("User-Agent",WEB_UA)
             .header("Origin","https://www.bilibili.com").header("Referer","https://www.bilibili.com/video/av"+aid+"/").build();
-        try(Response r=execute(req)){
-            if(!r.isSuccessful())throw new IOException("Tương tác · HTTP "+r.code());
-            ResponseBody b=r.body();if(b==null||b.contentLength()>1024*1024||b.source().request(1024*1024+1L))throw new IOException("Phản hồi không hợp lệ");
-            JSONObject result=new JSONObject(b.string());if(result.optInt("code",-1)!=0)throw new IOException("Tương tác · API "+result.optInt("code",-1));
-        }
+        socialResponse(req);
         if(!expected.equals(BiliAccountStore.feedScope(accountContext)))throw new IOException("Phiên thay đổi");
         SocialProvider.Post after=socialPost(aid);
         if(kind==SocialProvider.Kind.LIKE&&Boolean.valueOf(on).equals(after.liked))return after;
         if(kind==SocialProvider.Kind.SAVE)for(SocialProvider.Folder item:after.folders)if(item.id.equals(folder)&&item.selected==on)return after;
         throw new IOException("Chưa xác nhận tương tác");
+    }
+    private void socialResponse(Request req)throws Exception{
+        try(Response r=execute(req)){
+            if(!r.isSuccessful())throw new IOException("Tương tác · HTTP "+r.code());
+            ResponseBody b=r.body();if(b==null||b.contentLength()>1024*1024||b.source().request(1024*1024+1L))throw new IOException("Phản hồi không hợp lệ");
+            JSONObject result=new JSONObject(b.string());if(result.optInt("code",-1)!=0)throw new IOException("Tương tác · API "+result.optInt("code",-1));
+        }
     }
     long followers(String mid)throws Exception{
         HttpUrl url=BiliCommunity.api("/x/relation/stat").addQueryParameter("vmid",BiliCommunity.mid(mid)).build();

@@ -96,6 +96,7 @@ public final class RuntimeManagerActivity extends Activity {
             }
             SettingsUi.symbolRow(SettingsUi.card(pageBody),"ONNX Runtime chung",SharedOrtPack.installed(this)?(io.nmd29.wvttsbridge.SherpaLoader.isLoaded()?"Đang dùng · TTS / ASR / VAD / Dịch":TranslationRuntime.ready(this)?"Đã cài · TTS / ASR / VAD / Dịch":"Đã cài · Chưa sẵn sàng"):SharedOrtPack.supported(this)?"Nhập ZIP runtime riêng":"Chưa có gói runtime được xác minh","runtime",this::sharedOptions);
             SettingsUi.symbolRow(SettingsUi.card(pageBody),"QuickJS VietTiny",VietTinyRuntimePack.ready(this)?"Đã cài · G2P chính thức":VietTinyRuntimePack.supported(this)?"Nhập ZIP QuickJS riêng":"Chưa có runtime được xác minh","runtime",this::quickJsOptions);
+            for(SpeechRuntimePack pack:SpeechRuntimePack.values())SettingsUi.symbolRow(SettingsUi.card(pageBody),pack.title,pack.ready(this)?String.format(Locale.ROOT,"Đã cài · %.1f MiB",pack.bytes(this)/1048576d):pack.supported(this)?"Nhập ZIP ARM64 riêng":"APK chưa có manifest runtime","runtime",()->whenIdle(()->speechRuntimeOptions(pack)));
             return;
         }
         if(page==ModelManager.Page.TRANSLATION){
@@ -114,16 +115,18 @@ public final class RuntimeManagerActivity extends Activity {
         if(page==ModelManager.Page.TTS){
             SettingsUi.symbolRow(SettingsUi.card(pageBody),"Bộ máy TTS",TtsChoices.engineLabel(this)+" · "+TtsChoices.voiceLabel(this),"tts",()->TtsChoices.engines(this,this::renderPage,()->{},()->tabs.selectTab(tabs.getTabAt(ModelManager.Page.RUNTIME.ordinal()))));
             LinearLayout sources=SettingsUi.card(pageBody);
+            SettingsUi.symbolRow(sources,"Hugging Face","Kho model · Dán link","tts",()->whenIdle(this::hfSource));
             SettingsUi.symbolRow(sources,"PiperHub","Kho giọng","tts",()->whenIdle(()->piperOptions.catalog(PiperCatalog.HUB)));
             SettingsUi.symbolRow(sources,"NghiTTS","Kho giọng","tts",()->whenIdle(()->piperOptions.catalog(PiperCatalog.NGHI)));
             SettingsUi.symbolRow(sources,"Nhập model","ONNX + JSON","runtime",()->whenIdle(piperOptions::showImport));
             SettingsUi.symbolRow(sources,"Mẫu nghe thử đã tải","","tts",()->whenIdle(piperOptions::showSamples));
         }else{
             LinearLayout source=SettingsUi.card(pageBody);
+            SettingsUi.symbolRow(source,"Hugging Face","Kho TinyASR · Dán link","asr",()->whenIdle(this::hfSource));
             SettingsUi.symbolRow(source,"Nguồn ASR",AsrConfig.read(this).summary(this),"asr",()->whenIdle(asrOptions::configure));
             SettingsUi.symbolRow(source,"Ngôn ngữ",AsrConfig.read(this).languageLabel(),"asr",()->whenIdle(asrOptions::chooseLanguage));
             com.google.android.material.materialswitch.MaterialSwitch vad=UiStyle.switchControl(this);
-            SettingsUi.decorateSwitch(vad);vad.setText("Silero VAD · phát hiện tiếng nói");vad.setChecked(AsrConfig.read(this).vad);source.addView(vad);
+            SettingsUi.decorateSwitch(vad);vad.setText("Silero VAD · phát hiện tiếng nói");AsrConfig cfg=AsrConfig.read(this);boolean internalVad="offline".equals(cfg.mode)&&HuggingFaceModels.isTiny(cfg.model);vad.setChecked(internalVad||cfg.vad);vad.setEnabled(!internalVad);if(internalVad)vad.setText("VAD · tích hợp TinyASR");source.addView(vad);
             vad.setOnCheckedChangeListener((v,on)->{if(task!=null||modelBusy()){v.setOnCheckedChangeListener(null);v.setChecked(AsrConfig.read(this).vad);renderPage();return;}asrOptions.setVad(on);});
         }
         filterBody=SettingsUi.column(this);pageBody.addView(filterBody);
@@ -223,6 +226,97 @@ public final class RuntimeManagerActivity extends Activity {
             }else UiDialogs.alert(this).setTitle("Xóa model?").setMessage("Giữ nguyên cache bản dịch. Chọn bộ dịch online khác trước khi xóa model đang chọn.").setPositiveButton("Xóa",(x,y)->modelWork("Xóa Hachimi2",j->TranslationModels.remove(this,model.id))).setNegativeButton("Hủy",null).show();
         }).show();
     }
+    private void hfSource(){
+        String repo=page==ModelManager.Page.ASR?HuggingFacePolicy.TINY:HuggingFacePolicy.DONG;
+        UiDialogs.menu(this).setTitle("Hugging Face").setItems(new String[]{repo,"Dán link hoặc tên kho model"},(d,i)->{
+            if(i==0){hfCatalogue(repo);return;}
+            EditText input=UiStyle.input(this);input.setSingleLine(true);input.setHint("owner/model hoặc link Hugging Face");
+            UiDialogs.alert(this).setTitle("Mở kho model").setView(input).setPositiveButton("Mở",(x,y)->{
+                String verified=HuggingFacePolicy.repo(input.getText().toString());
+                if(verified.isEmpty()){UiDialogs.alert(this).setTitle("Chưa tương thích").setMessage("Kho này chưa có adapter được hỗ trợ. Không thể tự chọn một model chỉ dựa vào đuôi file.").setPositiveButton("Đóng",null).show();return;}
+                ModelManager.Page target=verified.equals(HuggingFacePolicy.TINY)?ModelManager.Page.ASR:ModelManager.Page.TTS;
+                if(page!=target)tabs.selectTab(tabs.getTabAt(target.ordinal()));
+                hfCatalogue(verified);
+            }).setNegativeButton("Hủy",null).show();
+        }).show();
+    }
+    private interface HfLookup {List<HuggingFaceModels.Pack> load(PiperCatalog.Job job)throws Exception;}
+    /** Read-only catalogue requests share cancellation/status, never acquire the runtime mutation lock. */
+    private void hfLookup(HfLookup lookup,java.util.function.Consumer<List<HuggingFaceModels.Pack>> success){
+        if(task!=null||modelBusy())return;
+        PiperCatalog.Job j=new PiperCatalog.Job();task=j;modelNote("Hugging Face · Đang đọc danh mục…");refresh();progress.setIndeterminate(true);
+        new Thread(()->{
+            List<HuggingFaceModels.Pack> found=Collections.emptyList();String error="";
+            try{found=lookup.load(j);j.check();}catch(Exception e){error=j.canceled?"Đã hủy":"Lỗi: "+String.valueOf(e.getMessage()).replaceAll("https?://\\S+","[URL]");}
+            final List<HuggingFaceModels.Pack> results=found;final String note=error;
+            runOnUiThread(()->{
+                if(isDestroyed()||isFinishing()||task!=j)return;
+                task=null;modelNote(note.isEmpty()?"":note);refresh();
+                if(note.isEmpty()&&!j.canceled)success.accept(results);
+            });
+        },"hf-catalogue").start();
+    }
+    private void hfCatalogue(String repo){
+        hfLookup(j->HuggingFaceModels.catalog(j,repo),packs->{
+            String[] names=new String[packs.size()];
+            for(int i=0;i<packs.size();i++){HuggingFaceModels.Pack p=packs.get(i);names[i]=p.spec.title+" · "+String.format(Locale.ROOT,"%.1f MiB",p.bytes/1048576d);}
+            UiDialogs.menu(this).setTitle(repo).setItems(names,(d,i)->{
+                HuggingFaceModels.Pack p=packs.get(i);
+                if(HuggingFaceModels.directory(this,p.spec).exists())hfOptions(p.spec);else hfConfirm(p);
+            }).show();
+        });
+    }
+    private void importSpeechRuntime(SpeechRuntimePack pack){
+        if(!pack.supported(this)){Toast.makeText(this,"APK chưa có manifest runtime ARM64",Toast.LENGTH_LONG).show();return;}
+        if(!safeMutation())return;
+        UiDialogs.alert(this).setTitle("Cài "+pack.title).setMessage("Chọn "+pack.zipName+" từ cùng bản build. Không thay đổi MPV, Sherpa, ONNX Runtime hoặc model đã cài.")
+            .setPositiveButton("Chọn ZIP",(d,i)->{try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE),95+pack.ordinal());}catch(android.content.ActivityNotFoundException|SecurityException e){Toast.makeText(this,"Không mở được trình chọn tệp",Toast.LENGTH_SHORT).show();}}).setNegativeButton("Hủy",null).show();
+    }
+    private void speechRuntimeOptions(SpeechRuntimePack pack){
+        if(!pack.directory(this).exists()){importSpeechRuntime(pack);return;}
+        UiDialogs.menu(this).setTitle(pack.title).setItems(new String[]{"Kiểm tra SHA-256","Xóa runtime"},(d,i)->{
+            if(i==0)modelWork("Kiểm tra runtime",j->pack.verify(this,j));
+            else UiDialogs.alert(this).setTitle("Xóa runtime?").setMessage("Giữ nguyên dữ liệu model. Chọn engine khác và khởi động lại app nếu runtime đang dùng.").setPositiveButton("Xóa",(x,y)->modelWork("Xóa runtime",j->pack.remove(this))).setNegativeButton("Hủy",null).show();
+        }).show();
+    }
+    private void hfOptions(HuggingFacePolicy.Spec spec){
+        ModelEntry entry=HuggingFaceModels.entry(this,spec);File dir=HuggingFaceModels.directory(this,spec);
+        if(!dir.exists()){hfLookup(j->Collections.singletonList(HuggingFaceModels.resolve(j,spec)),packs->hfConfirm(packs.get(0)));return;}
+        List<String> actions=new ArrayList<>();
+        if(entry.installed)actions.add("Kiểm tra toàn vẹn");
+        if(HuggingFaceModels.ready(this,spec.id))actions.add("Chọn model");
+        actions.add("Runtime");actions.add("Thông tin và runtime cần có");actions.add("Xóa model");
+        UiDialogs.menu(this).setTitle(spec.title).setItems(actions.toArray(new String[0]),(d,i)->{
+            switch(actions.get(i)){
+                case "Kiểm tra toàn vẹn":modelWork("Kiểm tra "+spec.title,j->HuggingFaceModels.verify(this,spec,j));break;
+                case "Chọn model":
+                    if(spec.asr()){
+                        String lang=HuggingFaceModels.tinyLanguage(spec.id);
+                        TtsChoices.prefs(this).edit().putString("asrModel",spec.id).putString("asrMode","offline").putString("asrLanguage",lang).apply();
+                        io.nmd29.wvttsbridge.playback.PlaybackService.refreshAsr();
+                    }else{DongLaoRuntime.select(this);io.nmd29.wvttsbridge.playback.PlaybackService.refreshSettings(this);}
+                    renderPage();break;
+                case "Runtime":speechRuntimeOptions(SpeechRuntimePack.forModel(spec));break;
+                case "Thông tin và runtime cần có":hfRuntimeInfo(spec);break;
+                case "Xóa model":UiDialogs.alert(this).setTitle("Xóa "+spec.title+"?").setMessage("Chỉ xóa gói model này. Không xóa Sherpa, MPV, runtime, từ điển hoặc dữ liệu khác.").setPositiveButton("Xóa",(x,y)->modelWork("Xóa model",j->HuggingFaceModels.remove(this,spec))).setNegativeButton("Hủy",null).show();break;
+            }
+        }).show();
+    }
+    private String hfRuntimeMessage(HuggingFacePolicy.Spec spec){
+        return spec.asr()?"TinyASR cần runtime Rust/C API và VAD tương thích; không phải model Sherpa ONNX.":"DongLao Q8_0 cần runtime C++ GGML, bộ chuẩn hóa/âm vị và giọng mẫu tương thích; không chạy bằng Piper hoặc VietTiny.";
+    }
+    private void hfRuntimeInfo(HuggingFacePolicy.Spec spec){
+        UiDialogs.alert(this).setTitle(spec.title).setMessage(spec.repo+"\n"+hfRuntimeMessage(spec)+"\nRuntime độc lập, nhập ZIP đã xác minh từ cùng bản build.").setPositiveButton("Đóng",null).show();
+    }
+    private void hfConfirm(HuggingFaceModels.Pack pack){
+        String size=String.format(Locale.ROOT,"%.1f MiB",pack.bytes/1048576d);
+        UiDialogs.alert(this).setTitle("Tải "+pack.spec.title+"?")
+            .setMessage(pack.spec.repo+"\n"+size+" · "+pack.parts.size()+" file · "+pack.revision.substring(0,12)+"\n"+hfRuntimeMessage(pack.spec)+"\nTải model riêng; runtime có thể cài ở tab Runtime.")
+            .setPositiveButton("Tải",(d,i)->modelWork("Tải "+pack.spec.title,j->HuggingFaceModels.install(this,pack,j,(n,t)->runOnUiThread(()->{
+                if(task!=j||isDestroyed()||isFinishing())return;
+                progress.setIndeterminate(false);progress.setProgress((int)(100*n/Math.max(1,t)));status.setText(String.format(Locale.ROOT,"%s · %.1f / %.1f MiB",pack.spec.title,n/1048576d,t/1048576d));
+            })))).setNegativeButton("Hủy",null).show();
+    }
     private void modelWork(String title,Work work){
         if(!safeMutation()||!RuntimeAccess.beginMutation(sessions.currentMedia()!=null))return;
         PiperCatalog.Job j=new PiperCatalog.Job();task=j;status.setVisibility(View.VISIBLE);status.setText(title+"…");refresh();progress.setIndeterminate(true);
@@ -237,7 +331,7 @@ public final class RuntimeManagerActivity extends Activity {
         if(listBody==null)return;listBody.removeAllViews();
         int count=0;for(ModelEntry item:entries)if(item.matches(search,installedOnly)){
             count++;boolean tts=page==ModelManager.Page.TTS;
-            ModelCard.add(listBody,item,tts?"tts":"asr",()->{if(task!=null||modelBusy())return;if(tts){if(VietTinyModels.ID.equals(item.id))vietTinyOptions(item);else piperOptions.open(item.id);}else asrOptions.open(item.id);});
+            ModelCard.add(listBody,item,tts?"tts":"asr",()->{if(task!=null||modelBusy())return;if(HuggingFaceModels.owns(item.id)){hfOptions(HuggingFacePolicy.spec(item.id));return;}if(tts){if(VietTinyModels.ID.equals(item.id))vietTinyOptions(item);else piperOptions.open(item.id);}else asrOptions.open(item.id);});
         }
         if(count==0)label(listBody,"Không có model phù hợp.",14);
     }
@@ -314,6 +408,7 @@ public final class RuntimeManagerActivity extends Activity {
         if(piperOptions!=null&&piperOptions.result(code,result,data))return;
         if(code==93){if(result==RESULT_OK&&data!=null&&data.getData()!=null)modelWork("Nhập runtime chung",j->{try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException("Không đọc được ZIP");SharedOrtPack.install(this,in,j);}});return;}
         if(code==94){if(result==RESULT_OK&&data!=null&&data.getData()!=null)modelWork("Nhập QuickJS",j->{try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException("Không đọc được ZIP");VietTinyRuntimePack.install(this,in,j);}});return;}
+        if(code>=95&&code<95+SpeechRuntimePack.values().length){SpeechRuntimePack pack=SpeechRuntimePack.values()[code-95];if(result==RESULT_OK&&data!=null&&data.getData()!=null)modelWork("Nhập "+pack.title,j->{try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException("Không đọc được ZIP");pack.install(this,in,j);}});return;}
         int index=code-20;
         if(index<0||index>=RuntimeModule.values().length||result!=RESULT_OK||data==null||data.getData()==null||!safeMutation())return;
         Card c=cards.get(RuntimeModule.values()[index]);Uri uri=data.getData();

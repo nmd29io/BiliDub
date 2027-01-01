@@ -150,24 +150,91 @@ public final class SocialControls implements AutoCloseable {
     }
     private void request(boolean isAuthor,boolean force,java.util.concurrent.Callable<Object> mutation){
         if(!current())return;
-        final String expected=scope,key=key(isAuthor);
-        if(!SocialRepository.begin(key,force))return;
+        final String expected=scope;
+        submit(host,provider,expected,key(isAuthor),force,mutation!=null?mutation:()->isAuthor?provider.author(author):provider.post(post),(confirmed,error)->{
+            if(current()&&scope.equals(expected)&&error&&mutation!=null)
+                Toast.makeText(host,"Chưa xác nhận thao tác · chạm để kiểm tra lại",Toast.LENGTH_LONG).show();
+        });
+    }
+    private static boolean submit(Activity host,SocialProvider provider,String expected,String key,boolean force,
+            java.util.concurrent.Callable<Object> work,java.util.function.BiConsumer<Object,Boolean> done){
+        if(!expected.equals(provider.scope())||!SocialRepository.begin(key,force))return false;
         AppEvents.publish(AppEvents.Change.SOCIAL_STATE);
         new Thread(()->{
             Object result=null;boolean failed=false;
             try{
                 if(!expected.equals(provider.scope()))throw new java.io.IOException("Phiên thay đổi");
-                result=mutation!=null?mutation.call():isAuthor?provider.author(author):provider.post(post);
-                if(!expected.equals(provider.scope()))result=null;
+                result=work.call();if(!expected.equals(provider.scope()))result=null;
             }catch(Exception e){failed=true;BridgeLog.add("Tương tác · "+provider.platform()+" · "+e.getClass().getSimpleName());}
             final Object confirmed=result;final boolean error=failed;
             host.runOnUiThread(()->{
-                SocialRepository.finish(key,expected.equals(provider.scope())?mergeConfirmed(SocialRepository.get(key),confirmed):null);
+                Object valid=expected.equals(provider.scope())?confirmed:null;
+                SocialRepository.finish(key,valid==null?null:mergeConfirmed(SocialRepository.get(key),valid));
                 AppEvents.publish(AppEvents.Change.SOCIAL_STATE);
-                if(current()&&scope.equals(expected)&&error&&mutation!=null)
-                    Toast.makeText(host,"Chưa xác nhận thao tác · chạm để kiểm tra lại",Toast.LENGTH_LONG).show();
+                done.accept(valid,error||valid==null);
             });
-        },"social-state").start();
+        },"social-state").start();return true;
+    }
+    private static boolean ready(Activity host,SocialProvider provider,java.util.function.BooleanSupplier allowed){
+        if(!allowed.getAsBoolean()||host.isFinishing()||host.isDestroyed())return false;
+        if(!provider.signed()){notice(host,"Đăng nhập trong Cài đặt để tương tác");return false;}
+        return true;
+    }
+    private static void notice(Activity host,String text){if(!host.isFinishing()&&!host.isDestroyed())Toast.makeText(host,text,Toast.LENGTH_SHORT).show();}
+    /** Explicit add-only actions. Read account state only after the user taps. */
+    static void quickAdd(Activity host,SocialProvider provider,String post,String bvid,SocialProvider.Kind kind,java.util.function.BooleanSupplier allowed){
+        if(!ready(host,provider,allowed))return;
+        final String expected=provider.scope();
+        if(post.isEmpty()&&provider instanceof SocialProvider.Bili&&!bvid.isEmpty()){
+            String key=SocialRepository.key(provider.platform(),expected,"aid",bvid);
+            if(!submit(host,provider,expected,key,false,()->((SocialProvider.Bili)provider).resolveAid(bvid,expected),(result,error)->{
+                if(!allowed.getAsBoolean()||!expected.equals(provider.scope()))return;
+                if(error||!(result instanceof String))notice(host,"Không xác định được video");
+                else quickAddResolved(host,provider,(String)result,expected,kind,allowed);
+            })){
+                Object cached=SocialRepository.get(key);
+                if(cached instanceof String&&!SocialRepository.pending(key))quickAddResolved(host,provider,(String)cached,expected,kind,allowed);
+                else notice(host,"Đang xác định video");
+            }
+        }else if(!post.isEmpty())quickAddResolved(host,provider,post,expected,kind,allowed);
+    }
+    private static void quickAddResolved(Activity host,SocialProvider provider,String post,String expected,SocialProvider.Kind kind,java.util.function.BooleanSupplier allowed){
+        if(!ready(host,provider,allowed)||!expected.equals(provider.scope()))return;
+        String key=SocialRepository.key(provider.platform(),expected,"video",post);
+        java.util.function.BiConsumer<Object,Boolean> loaded=(result,error)->{
+            if(!allowed.getAsBoolean()||!expected.equals(provider.scope())||host.isFinishing()||host.isDestroyed())return;
+            if(error||!(result instanceof SocialProvider.Post)){notice(host,"Chưa xác minh được trạng thái video");return;}
+            SocialProvider.Post p=(SocialProvider.Post)result;
+            if(kind==SocialProvider.Kind.SAVE&&provider.folderSave()){
+                if(p.folders.isEmpty()){notice(host,"Không có thư mục lưu khả dụng");return;}
+                String[] labels=new String[p.folders.size()];for(int n=0;n<labels.length;n++){SocialProvider.Folder item=p.folders.get(n);labels[n]=(item.selected?"✓ ":"")+item.title;}
+                UiDialogs.menu(host).setTitle("Thêm vào danh sách đã lưu").setItems(labels,(d,i)->{
+                    if(!allowed.getAsBoolean()||!expected.equals(provider.scope()))return;
+                    SocialProvider.Folder item=p.folders.get(i);
+                    if(item.selected){notice(host,"Video đã có trong danh sách");return;}
+                    quickChange(host,provider,post,expected,key,kind,item.id,allowed);
+                }).show();
+            }else{
+                Boolean state=kind==SocialProvider.Kind.LIKE?p.liked:p.saved;
+                if(state==null){notice(host,"Chưa xác minh được trạng thái video");return;}
+                if(state){notice(host,kind==SocialProvider.Kind.LIKE?"Đã thích video":"Video đã được lưu");return;}
+                quickChange(host,provider,post,expected,key,kind,"",allowed);
+            }
+        };
+        if(!submit(host,provider,expected,key,true,()->provider.post(post),loaded))notice(host,"Đang cập nhật video · thử lại sau");
+    }
+    private static void quickChange(Activity host,SocialProvider provider,String post,String expected,String key,SocialProvider.Kind kind,String folder,java.util.function.BooleanSupplier allowed){
+        if(!ready(host,provider,allowed)||!expected.equals(provider.scope()))return;
+        if(!submit(host,provider,expected,key,true,()->provider.changePost(kind,post,true,folder,expected),(result,error)->{
+            if(expected.equals(provider.scope()))notice(host,error?"Chưa xác nhận thao tác":kind==SocialProvider.Kind.LIKE?"Đã thích video":"Đã thêm vào danh sách");
+        }))notice(host,"Đang cập nhật video · thử lại sau");
+    }
+    static void quickWatchLater(Activity host,SocialProvider.Bili provider,String bvid,java.util.function.BooleanSupplier allowed){
+        if(!ready(host,provider,allowed))return;
+        String expected=provider.scope(),key=SocialRepository.key(provider.platform(),expected,"watch-later",bvid);
+        if(!submit(host,provider,expected,key,true,()->{provider.watchLater(bvid,expected);return Boolean.TRUE;},(result,error)->{
+            if(expected.equals(provider.scope()))notice(host,error?"Chưa xác nhận thêm vào Xem sau":"Đã thêm vào Xem sau");
+        }))notice(host,"Đang thêm vào Xem sau");
     }
     /** Missing fields from a partial read are not negative confirmations. */
     private static Object mergeConfirmed(Object before,Object next){

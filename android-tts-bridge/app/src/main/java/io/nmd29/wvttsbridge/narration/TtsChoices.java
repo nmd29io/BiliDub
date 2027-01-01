@@ -10,6 +10,7 @@ import io.nmd29.wvttsbridge.runtime.PiperModels;
 import io.nmd29.wvttsbridge.runtime.ModelManager;
 import io.nmd29.wvttsbridge.runtime.PiperRuntime;
 import io.nmd29.wvttsbridge.runtime.VietTinyModels;
+import io.nmd29.wvttsbridge.runtime.DongLaoRuntime;
 import io.nmd29.wvttsbridge.playback.PlaybackService;
 
 import io.nmd29.wvttsbridge.settings.PreferenceStore;
@@ -29,14 +30,16 @@ public final class TtsChoices {
     public static String engineLabel(Context c){
         String pkg=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE);
         if(pkg.isEmpty())return "Hệ thống";
+        if(DongLaoRuntime.ENGINE.equals(pkg))return DongLaoRuntime.ready(c)?"DongLaoTTS · offline":"DongLaoTTS · chưa sẵn sàng";
         if(VietTinyModels.ENGINE.equals(pkg))return VietTinyModels.ready(c)?"VietTiny · offline":"VietTiny · chưa sẵn sàng";
         if(PiperModels.ENGINE.equals(pkg))return PiperRuntime.available(c)?"Sherpa · Piper · offline":"Piper · chưa cài runtime";
         try{return c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg,0)).toString();}
         catch(Exception e){return pkg;}
     }
-    public static String voiceLabel(Context c){if(VietTinyModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))return VietTinyModels.voiceLabel(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE));if(PiperModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE);return v.isEmpty()?"Mặc định":v;}
+    public static String voiceLabel(Context c){if(DongLaoRuntime.selected(c))return "Bích Tinh";if(VietTinyModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))return VietTinyModels.voiceLabel(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE));if(PiperModels.ENGINE.equals(new AndroidPreferenceStore(c).get(PreferenceStore.TTS_ENGINE)))try{return PiperModels.selected(c).label;}catch(Exception e){return "Nhập model";}String v=new AndroidPreferenceStore(c).get(PreferenceStore.TTS_VOICE);return v.isEmpty()?"Mặc định":v;}
     private static void engineChoices(Activity a,List<String> keys,List<String> labels){
         keys.add("");labels.add("Mặc định hệ thống");if(PiperRuntime.available(a)){keys.add(PiperModels.ENGINE);labels.add("Sherpa · Piper (runtime)");}
+        if(DongLaoRuntime.ready(a)){keys.add(DongLaoRuntime.ENGINE);labels.add("DongLaoTTS · Q8_0 offline");}
         if(VietTinyModels.ready(a)){keys.add(VietTinyModels.ENGINE);labels.add("VietTiny · Offline (24 giọng)");}
         PackageManager pm=a.getPackageManager();
         List<ResolveInfo> services=pm.queryIntentServices(new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE),0);
@@ -48,6 +51,8 @@ public final class TtsChoices {
     private static void selectEngine(Context c,String key){
         AndroidPreferenceStore p=new AndroidPreferenceStore(c);
         if(key.equals(p.get(PreferenceStore.TTS_ENGINE)))return;
+        if(DongLaoRuntime.ENGINE.equals(key)){DongLaoRuntime.select(c);return;}
+        DongLaoRuntime.releaseMemory();
         if(VietTinyModels.ENGINE.equals(key)){VietTinyModels.select(c,VietTinyModels.DEFAULT_VOICE);return;}
         p.edit().put(PreferenceStore.TTS_ENGINE,key).remove(PreferenceStore.TTS_VOICE).apply();
         PiperRuntime.releaseMemory();
@@ -98,6 +103,7 @@ public final class TtsChoices {
     public static void voices(Activity a,Runnable changed){voices(a,changed,null);}
     public static void voices(Activity a,Runnable changed,Runnable preview){
         String pkg=new AndroidPreferenceStore(a).get(PreferenceStore.TTS_ENGINE);
+        if(DongLaoRuntime.ENGINE.equals(pkg)){if(preview!=null)preview.run();else UiDialogs.alert(a).setTitle("Giọng DongLaoTTS").setMessage("Bích Tinh · giọng tích hợp chính thức").setPositiveButton("Đóng",null).show();return;}
         if(VietTinyModels.ENGINE.equals(pkg)){vietTinyVoices(a,changed,preview);return;}
         if(PiperModels.ENGINE.equals(pkg)){
             List<PiperModels.Model> models=PiperModels.list(a);if(models.isEmpty()){piperModels(a);return;}

@@ -340,7 +340,7 @@ public final class HomePanel {
     public void message(String text){message(ttsFeedback,text);}
     public void refresh(){HistoryOptions.refresh(saveHistory);deepDiagnostics.setChecked(prefs.get(PreferenceStore.DEEP_DIAGNOSTICS));autoPip.setChecked(prefs.get(PreferenceStore.AUTO_PIP));backgroundAudio.setChecked(prefs.get(PreferenceStore.BACKGROUND_AUDIO));account.setText(BiliAccountStore.label(a));xAccount.setText(XAccountOptions.label(a));personal.refresh();xQuality.setText(prefs.get(PreferenceStore.X_LOW_QUALITY)?"Tiết kiệm dữ liệu":"Tốt nhất");try{Settings cfg=Settings.load(a.getFilesDir());translator.setText(cfg.translationLabel()+(cfg.translate&&!cfg.isOffline()&&(cfg.isApi()?cfg.apiDoh:cfg.stvDoh)?" · DNS Cloudflare":""));}catch(Exception e){translator.setText("Lỗi cài đặt");}
         engine.setText(TtsChoices.engineLabel(a));voice.setText(TtsChoices.voiceLabel(a));
-        systemTts.setVisibility(PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))||VietTinyModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE);
+        systemTts.setVisibility(PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))||VietTinyModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))||io.nmd29.wvttsbridge.runtime.DongLaoRuntime.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE);
         translationSummary.setText(translator.getText());voiceSummary.setText(engine.getText()+" · "+voice.getText());
         asrSummary.setText(AsrConfig.read(a).summary(a));
         int qn=prefs.get(PreferenceStore.VIDEO_QUALITY);defaultQuality.setText(qn==StreamQuality.AUTO?"Tự động":StreamQuality.label(qn,0));

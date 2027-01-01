@@ -71,6 +71,14 @@ public interface SocialProvider {
         public boolean folderSave(){return true;}
         public boolean explicitUnknownFollow(){return true;}
         public Post post(String id)throws Exception{try(BiliSource s=new BiliSource(app)){return s.socialPost(id);}}
+        String resolveAid(String bvid,String expected)throws Exception{
+            if(!expected.equals(scope()))throw new java.io.IOException("Phiên thay đổi");
+            try(BiliSource s=new BiliSource(app)){String aid=s.resolveSocialAid(bvid);if(!expected.equals(scope()))throw new java.io.IOException("Phiên thay đổi");return aid;}
+        }
+        void watchLater(String bvid,String expected)throws Exception{
+            try(BiliSource s=new BiliSource(app)){s.addWatchLater(bvid,expected);}
+            finally{if(expected.equals(scope())){FeedCache.removePlatform(app,PlatformSnapshot.key("bili",expected,BiliLibrary.Mode.SAVED.name(),"",BiliLibrary.LATER));AppEvents.publish(AppEvents.Change.BILI_SAVE);}}
+        }
         public Author author(String id)throws Exception{
             try(BiliSource s=new BiliSource(app)){return author(s,id);}
         }

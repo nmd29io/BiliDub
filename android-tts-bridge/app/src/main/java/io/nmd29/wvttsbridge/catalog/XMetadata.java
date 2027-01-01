@@ -51,10 +51,22 @@ public final class XMetadata {
         return new JSONObject().put("route","/x/status/"+id+"/video/"+part).put("source","none").put("metadata",meta)
             .put("cues",new JSONArray()).put("media",new JSONObject().put("video",mp4(url)).put("qn",0)).put("subtitlePending",false);
     }
+    /** X snowflake timestamp in epoch seconds, independent of thumbnail availability. */
+    public static long published(String id){
+        if(id==null||!id.matches("[1-9][0-9]{0,19}"))return 0;
+        try{long value=Long.parseUnsignedLong(id);return ((value>>>22)+1288834974657L)/1000;}catch(NumberFormatException e){return 0;}
+    }
+    private static final java.util.regex.Pattern VIDEO_URL=java.util.regex.Pattern.compile("https://x\\.com/i/status/([1-9][0-9]{0,19})/video/[1-9][0-9]?");
+    static boolean videoUrl(String url){return url!=null&&VIDEO_URL.matcher(url).matches();}
+    public static long publishedUrl(String url){
+        if(url==null)return 0;
+        java.util.regex.Matcher m=VIDEO_URL.matcher(url);
+        return m.matches()?published(m.group(1)):0;
+    }
     public static final class Entry {
-        public final String url,title,author,cover,authorHandle,avatar;public final double duration;
+        public final String url,title,author,cover,authorHandle,avatar;public final double duration;public final long views;
         public Entry(String id,int part,JSONObject metadata)throws Exception{
-            url="https://x.com/i/status/"+id+"/video/"+part;title=metadata.getString("title");author=metadata.getString("author");duration=metadata.getDouble("duration");cover=XMetadata.cover(metadata.optString("cover"));authorHandle=metadata.optString("xHandle");avatar=XMetadata.cover(metadata.optString("xAvatar"));
+            url="https://x.com/i/status/"+id+"/video/"+part;title=metadata.getString("title");author=metadata.getString("author");duration=metadata.getDouble("duration");cover=XMetadata.cover(metadata.optString("cover"));authorHandle=metadata.optString("xHandle");avatar=XMetadata.cover(metadata.optString("xAvatar"));views=Math.max(-1,metadata.optLong("views",-1));
         }
         public String label(){long seconds=(long)duration;return title+"\n"+author+" · "+(seconds<3600?String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60):String.format(Locale.ROOT,"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60));}
     }

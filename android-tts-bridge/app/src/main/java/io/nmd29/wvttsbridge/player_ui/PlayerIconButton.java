@@ -8,11 +8,12 @@ import io.nmd29.wvttsbridge.shell.UiStyle;
 
 /** MaterialButton with native vector assets and app-only cache/progress overlays. */
 public final class PlayerIconButton extends MaterialButton {
-    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19, HEADPHONES=20, HEART=21, BOOKMARK=22, USER_ADD=23, USER_CHECK=24, UP=25, COMMENTS=26, THUMB_UP=27, BACK=28, MORE=29;
+    public static final int PLAY=1, PAUSE=2, TRANSLATE=3, CAPTIONS=4, VOLUME=5, EXPAND=6, COLLAPSE=7, TRANSCRIPT=8, DOWN=9, CLOSE=10, SETTINGS=11, SEARCH=12, LINK=13, SHARE=14, TEXT_EDIT=15, LAYOUT=16, FOLLOW=17, MIC=18, REFRESH=19, HEADPHONES=20, HEART=21, BOOKMARK=22, USER_ADD=23, USER_CHECK=24, UP=25, COMMENTS=26, THUMB_UP=27, BACK=28, MORE=29, PREVIOUS=30, NEXT=31;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     static final int BADGE_BACKGROUND=0xc924292e;
     private int icon;private boolean crossed,busy,filled,badgeStyle;private int progress=-1;
-    private BadgeOutline badgeOutline;private boolean defaultAccent;
+    private BadgeOutline badgeOutline;private boolean defaultAccent,videoChrome;
+    private static final int VIDEO_INACTIVE=0xff9e9e9e;
     public void badgeStyle(){badgeStyle=true;invalidate();}
     public void progress(int value){if(progress!=value){progress=value;invalidate();}}
     public void filled(boolean value){if(filled!=value){filled=value;invalidate();}}
@@ -21,10 +22,23 @@ public final class PlayerIconButton extends MaterialButton {
     // The default is a palette role, not a fixed RGB. Explicit player/disabled/media colors still win.
     @Override public void setTextColor(int color){super.setTextColor(color);defaultAccent=false;}
     @Override public void setTextColor(android.content.res.ColorStateList colors){super.setTextColor(colors);defaultAccent=false;}
-    public boolean rebindDefaultAccent(){if(badgeStyle)return true;if(!defaultAccent)return false;super.setTextColor(UiStyle.accent(getContext()));defaultAccent=true;return true;}
+    public boolean rebindDefaultAccent(){
+        if(badgeStyle)return true;
+        if(videoChrome){super.setTextColor(videoColor());return true;}
+        if(!defaultAccent)return false;super.setTextColor(UiStyle.accent(getContext()));defaultAccent=true;return true;
+    }
+    private int videoColor(){return crossed?VIDEO_INACTIVE:Color.WHITE;}
+    /** Controls on the dark video chrome are contrast roles, independent of app theme. */
+    void videoChrome(boolean value){
+        if(videoChrome==value)return;
+        videoChrome=value;
+        if(value){super.setTextColor(videoColor());defaultAccent=false;}
+        else{super.setTextColor(UiStyle.accent(getContext()));defaultAccent=true;}
+        invalidate();
+    }
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();rebindDefaultAccent();}
     public void icon(int value){if(icon!=value){icon=value;invalidate();}}
-    public void crossed(boolean value){if(crossed!=value){crossed=value;invalidate();}}
+    public void crossed(boolean value){if(crossed!=value){crossed=value;if(videoChrome)super.setTextColor(videoColor());invalidate();}}
     private int UiStyleColor(){return io.nmd29.wvttsbridge.shell.UiStyle.accent(getContext());}
     private android.graphics.drawable.Drawable glyph;private int glyphResource,glyphRevision=-1,glyphTint;private boolean hasGlyphTint;private String glyphKey="",appearanceId;private boolean glyphOff;
     public void appearanceId(String id){appearanceId=id;glyphRevision=-1;invalidate();}
@@ -36,6 +50,8 @@ public final class PlayerIconButton extends MaterialButton {
     }
     private String key(){return appearanceId!=null?appearanceId:icon>=0&&icon<KEYS.length?KEYS[icon]:"";}
     private int resource(){switch(icon){
+        case PREVIOUS: return android.R.drawable.ic_media_previous;
+        case NEXT: return android.R.drawable.ic_media_next;
         case MORE: return io.nmd29.wvttsbridge.R.drawable.glyph_more_vertical;
         case BACK: return io.nmd29.wvttsbridge.R.drawable.glyph_back;
         case PLAY: return io.nmd29.wvttsbridge.R.drawable.glyph_play;
@@ -142,9 +158,9 @@ public final class PlayerIconButton extends MaterialButton {
         String loadingStyle=UiAppearance.loadingStyle(getContext());
         boolean animate=busy&&!crossed&&isShown()&&getWindowVisibility()==VISIBLE&&getAlpha()>0f&&android.animation.ValueAnimator.areAnimatorsEnabled();
         float phase=animate?(android.os.SystemClock.uptimeMillis()%UiAppearance.loadingMs(getContext()))/(float)UiAppearance.loadingMs(getContext()):0;
-        int stateColor=crossed&&!badgeStyle?UiStyle.inactive(getContext()):getCurrentTextColor();
+        int stateColor=videoChrome&&!badgeStyle?videoColor():crossed&&!badgeStyle?UiStyle.inactive(getContext()):getCurrentTextColor();
         if(busy&&!crossed&&loadingStyle.equals("ring")){
-            float ring=Math.min(size*.78f,Math.min(getWidth(),getHeight())/2f-2*getResources().getDisplayMetrics().density),cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(UiAppearance.color(getContext(),"loading",UiAppearance.color(getContext(),"tertiary",stateColor)));paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(UiAppearance.loadingDp(getContext())*getResources().getDisplayMetrics().density);
+            float ring=Math.min(size*.78f,Math.min(getWidth(),getHeight())/2f-2*getResources().getDisplayMetrics().density),cx=getWidth()/2f,cy=getHeight()/2f;paint.setColor(videoChrome&&!badgeStyle?stateColor:UiAppearance.color(getContext(),"loading",UiAppearance.color(getContext(),"tertiary",stateColor)));paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(UiAppearance.loadingDp(getContext())*getResources().getDisplayMetrics().density);
             paint.setAlpha(54);c.drawCircle(cx,cy,ring,paint);paint.setAlpha(255);float angle=phase*360;c.drawArc(cx-ring,cy-ring,cx+ring,cy+ring,angle,105,false,paint);
         }
         if(animate&&!loadingStyle.equals("none"))postInvalidateOnAnimation();

@@ -8,7 +8,7 @@ final class PlatformSnapshotTest {
     private static void check(boolean ok,String label){if(!ok)throw new AssertionError(label);}
     public static void main(String[] args)throws Exception{
         long now=System.currentTimeMillis();
-        List<VideoListItem> x=Arrays.asList(new XTimeline.Row("Video\nAuthor · 1:02:03","https://x.com/i/status/123456/video/1","","https://pbs.twimg.com/media/abc.jpg","alice","Alice","https://pbs.twimg.com/profile_images/123/a.jpg"),XTimeline.Row.account("Alice","alice"));
+        List<VideoListItem> x=Arrays.asList(new XTimeline.Row("Video\nAuthor · 1:02:03","https://x.com/i/status/123456/video/1","","https://pbs.twimg.com/media/abc.jpg","alice","Alice","https://pbs.twimg.com/profile_images/123/a.jpg",12345),XTimeline.Row.account("Alice","alice"));
         PlatformSnapshot s=new PlatformSnapshot(x,"cursor++/=",1,-42,now,Collections.emptyList(),"");
         byte[] data=s.encode();
         PlatformSnapshot restored=PlatformSnapshot.decode(data,true,now);
@@ -17,6 +17,14 @@ final class PlatformSnapshotTest {
         check(restored.rows.get(0).durationLabel().equals("1:02:03")&&restored.rows.get(1).durationLabel().isEmpty(),"cached X video duration, no account badge");
         check(new XTimeline.Row("No length\nAuthor","https://x.com/i/status/123456/video/1","","").durationLabel().isEmpty(),"unknown X duration stays hidden");
         check(restored.rows.get(0).authorKey().equals("alice"),"X video author identity retained");
+        check(restored.rows.get(0).viewCount()==12345&&restored.rows.get(1).viewCount()==-1&&restored.rows.get(0).detail().startsWith("Alice · 12,3K lượt xem"),"X exact views survive cached feed");
+        for(int length:new int[]{4,7}){
+            JSONObject legacy=new JSONObject(new String(data,StandardCharsets.UTF_8));
+            JSONArray rows=legacy.getJSONArray("rows");
+            for(int i=0;i<rows.length();i++){JSONArray row=rows.getJSONArray(i);while(row.length()>length)row.remove(row.length()-1);}
+            PlatformSnapshot previousX=PlatformSnapshot.decode(legacy.toString().getBytes(StandardCharsets.UTF_8),true,now);
+            check(previousX.rows.get(0).viewCount()==-1&&previousX.rows.get(0).durationLabel().equals("1:02:03")&&previousX.rows.get(1).handle().equals("alice"),"legacy X snapshots stay readable");
+        }
         check(PlatformSnapshot.decode(data,true,now+8L*24*60*60*1000)==null,"expiry");
         String key=PlatformSnapshot.key("x","account-A","FOR_YOU","","");
         check(!key.equals(PlatformSnapshot.key("x","account-B","FOR_YOU","","")),"account isolation");
@@ -35,7 +43,7 @@ final class PlatformSnapshotTest {
         check(copy.rows.get(0).authorKey().equals("99"),"Bili author filter identity retained");
         check(((BiliFeed.Item)copy.rows.get(0)).published==published&&((BiliFeed.Item)copy.rows.get(0)).views==8081,
             "Bili publication and exact views survive cached feed");
-        check(copy.rows.get(0).detail().startsWith("8,1K lượt xem · 4 ngày trước"),"compact counts and date ahead of author");
+        check(copy.rows.get(0).detail().startsWith("Author · 8,1K lượt xem · 4 ngày trước"),"author ahead of compact views and date");
         // Pre-183 snapshots have ten columns. Missing publication remains unknown.
         JSONObject old=new JSONObject(new String(library.encode(),StandardCharsets.UTF_8));
         old.getJSONArray("rows").getJSONArray(0).remove(10);
@@ -58,9 +66,9 @@ final class PlatformSnapshotTest {
         JSONObject dynamic=new JSONObject().put("type","DYNAMIC_TYPE_AV").put("modules",modules);
         JSONObject following=new JSONObject().put("code",0).put("data",new JSONObject().put("items",new JSONArray().put(dynamic)));
         BiliFeed.Item followed=BiliFeed.parse(BiliFeed.Mode.FOLLOWING,following,1).items.get(0);
-        check(followed.views==12000&&followed.detail().startsWith("12K lượt xem · 4 ngày trước"),"following compact Chinese views");
+        check(followed.views==12000&&followed.detail().startsWith("Creator · 12K lượt xem · 4 ngày trước"),"following compact Chinese views");
         PlatformSnapshot followedCache=new PlatformSnapshot(Collections.singletonList(followed),"",0,0,now,Collections.emptyList(),"");
-        check(PlatformSnapshot.decode(followedCache.encode(),false,now).rows.get(0).detail().startsWith("12K lượt xem"),"following count survives account cache");
+        check(PlatformSnapshot.decode(followedCache.encode(),false,now).rows.get(0).detail().startsWith("Creator · 12K lượt xem"),"following count survives account cache");
         check(BiliFeed.views(new JSONObject().put("stat",new JSONObject().put("play","135.2万")))==1352000,"million views");
         check(BiliFeed.views(new JSONObject().put("stat",new JSONObject().put("play","1.3亿")))==130000000,"hundred million views");
         check(BiliFeed.parseViewCount("1.2萬")==12000&&BiliFeed.parseViewCount("1.2億")==120000000,"traditional units");

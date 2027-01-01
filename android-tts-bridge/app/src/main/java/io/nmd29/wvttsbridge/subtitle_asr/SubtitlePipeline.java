@@ -173,10 +173,11 @@ public final class SubtitlePipeline {
         AsrConfig cfg=AsrConfig.read(app);
         if("off".equals(cfg.mode)||!AsrConfig.language(cfg.language)||expected.hasSubtitles||expected.originalSubtitleState!=2&&!expected.selectedAsr&&!expected.canFallbackToAsr()){if(expected.asrRetryable){expected.asrRetryable=false;expected.subtitleError="ASR · đang tắt hoặc ngôn ngữ không hợp lệ";}if(expected.isX)BridgeLog.add("ASR · "+("off".equals(cfg.mode)?"đang tắt":"không đủ điều kiện"));return;}
         expected.selectedAsr=true;expected.activeSubtitleTrack="";expected.asrRetryable=true;
-        if("offline".equals(cfg.mode)&&!AsrRuntime.installed(app)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";BridgeLog.add("ASR · chưa cài runtime");return;}
+        boolean tiny=io.nmd29.wvttsbridge.runtime.HuggingFaceModels.isTiny(cfg.model);
+        if("offline".equals(cfg.mode)&&!tiny&&!AsrRuntime.installed(app)){expected.subtitleError="Chưa cài runtime ASR · video vẫn phát";BridgeLog.add("ASR · chưa cài runtime");return;}
         try{
             if("offline".equals(cfg.mode)){
-                boolean installed=false;for(AsrModels.Pack p:AsrModels.list(app))if(p.id.equals(cfg.model)&&AsrConfig.compatible(p,cfg.language)&&AsrModels.installed(AsrModels.root(app),p))installed=true;
+                boolean installed=tiny&&io.nmd29.wvttsbridge.runtime.HuggingFaceModels.ready(app,cfg.model)&&io.nmd29.wvttsbridge.runtime.HuggingFaceModels.tinyCompatible(cfg.model,cfg.language);if(!tiny)for(AsrModels.Pack p:AsrModels.list(app))if(p.id.equals(cfg.model)&&AsrConfig.compatible(p,cfg.language)&&AsrModels.installed(AsrModels.root(app),p))installed=true;
                 if(!installed){expected.subtitleError="Chưa chọn model ASR phù hợp · video vẫn phát";BridgeLog.add("ASR · chưa cài/chọn model phù hợp");return;}
             }else if(!"api".equals(cfg.mode)||cfg.url.isEmpty()){expected.subtitleError="ASR · thiếu URL API";return;}
             Settings config=Settings.load(app.getFilesDir());config.language(cfg.language);

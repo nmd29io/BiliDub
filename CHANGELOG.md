@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.45 · Build 185 (review)
+- Unify metadata on search, channel, related, library and history video cards, with creator-first ordering, creator translation, portrait thumbnail badges and a shared action menu for supported watch-later and saved-list actions.
+- Use one inline/portrait-fullscreen content presentation, interruptible spring transitions and previous/next navigation. Remove passive CC absence notices over video; keep status in source/transcript controls. Video chrome uses white active and gray inactive icons independent of the app palette.
+- Add verified Hugging Face model catalogue with optional TinyASR ARM64 (Rust and its official Silero VAD) and DongLaoTTS v1 Q8 (ggml and SEA G2P) adapters and separately verified runtime archives. Existing MPV, Sherpa, Piper, VietTiny, shared ORT and storage remain unchanged.
+- Signed feature-branch APK and separate source/runtime artifacts requested. See [Build 185 review gates](docs/releases/v0.13.45.md); no main merge or publication. Native and device verification pending.
+
 ## 0.13.44 · Build 184 (review)
 - Add X related-video recommendations via the read-only ImmersiveMedia operation, with authenticated requests, seed exclusion, bounded cursor paging and first-party operation discovery.
 - Consolidate shared palette/runtime and player controls, focused appearance previews, floating mini inertia and recovery, Bilibili followed channels, compact metadata and intrinsic portrait thumbnails. Use existing playback and UI components; animate actual portrait viewport height with the existing spring.

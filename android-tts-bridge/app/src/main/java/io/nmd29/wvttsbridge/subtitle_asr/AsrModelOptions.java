@@ -44,17 +44,23 @@ public final class AsrModelOptions {
         LinearLayout body=SettingsUi.column(a);SettingsUi.contentPadding(body,0);ScrollView scroll=new ScrollView(a);scroll.addView(body);
         com.google.android.material.bottomsheet.BottomSheetDialog sheet=UiDialogs.sheet(a,"Nhận dạng âm thanh",scroll,null);
         SettingsUi.menuCard(body,"Ngôn ngữ nhận dạng",config.languageLabel(),"asr",false,false,()->{sheet.dismiss();
-            UiDialogs.menu(a).setTitle("Ngôn ngữ ASR").setSingleChoiceItems(AsrConfig.LANGUAGE_LABELS,Arrays.asList(AsrConfig.LANGUAGES).indexOf(config.language),(dialog,k)->{TtsChoices.prefs(a).edit().putString("asrLanguage",AsrConfig.LANGUAGES[k]).apply();changed(a);dialog.dismiss();done.run();}).show();
+            UiDialogs.menu(a).setTitle("Ngôn ngữ ASR").setSingleChoiceItems(AsrConfig.LANGUAGE_LABELS,Arrays.asList(AsrConfig.LANGUAGES).indexOf(config.language),(dialog,k)->{if("offline".equals(config.mode)&&io.nmd29.wvttsbridge.runtime.HuggingFaceModels.isTiny(config.model)&&!io.nmd29.wvttsbridge.runtime.HuggingFaceModels.tinyCompatible(config.model,AsrConfig.LANGUAGES[k])){Toast.makeText(a,"Chọn model TinyASR phù hợp",Toast.LENGTH_SHORT).show();return;}TtsChoices.prefs(a).edit().putString("asrLanguage",AsrConfig.LANGUAGES[k]).apply();changed(a);dialog.dismiss();done.run();}).show();
         });
         SettingsUi.menuCard(body,"Model offline đã cài",config.model,"runtime",false,false,()->{sheet.dismiss();
-            try{List<AsrModels.Pack> packs=new ArrayList<>();for(AsrModels.Pack p:AsrModels.list(a))if(AsrConfig.compatible(p,config.language)&&AsrModels.installed(AsrModels.root(a),p))packs.add(p);
-                if(packs.isEmpty()){a.startActivity(ModelManager.intent(a,ModelManager.Page.ASR));return;}
-                String[] names=new String[packs.size()];int selected=-1;for(int k=0;k<names.length;k++){names[k]=packs.get(k).name;if(packs.get(k).id.equals(config.model))selected=k;}
-                UiDialogs.menu(a).setTitle("Model ASR đã cài").setSingleChoiceItems(names,selected,(dialog,k)->{TtsChoices.prefs(a).edit().putString("asrModel",packs.get(k).id).putString("asrMode","offline").apply();changed(a);dialog.dismiss();done.run();}).show();
+            try{
+                List<String> ids=new ArrayList<>(),names=new ArrayList<>(),langs=new ArrayList<>();
+                for(AsrModels.Pack p:AsrModels.list(a))if(AsrModels.installed(AsrModels.root(a),p)){ids.add(p.id);names.add(p.name);langs.add(AsrConfig.compatible(p,config.language)?config.language:"auto");}
+                for(io.nmd29.wvttsbridge.runtime.ModelEntry entry:ModelManager.entries(a,ModelManager.Page.ASR))
+                    if(io.nmd29.wvttsbridge.runtime.HuggingFaceModels.isTiny(entry.id)&&io.nmd29.wvttsbridge.runtime.HuggingFaceModels.ready(a,entry.id)){
+                        ids.add(entry.id);names.add(entry.title);
+                        langs.add(io.nmd29.wvttsbridge.runtime.HuggingFaceModels.tinyCompatible(entry.id,config.language)?config.language:io.nmd29.wvttsbridge.runtime.HuggingFaceModels.tinyLanguage(entry.id));
+                    }
+                if(ids.isEmpty()){a.startActivity(ModelManager.intent(a,ModelManager.Page.ASR));return;}
+                UiDialogs.menu(a).setTitle("Model ASR đã cài").setSingleChoiceItems(names.toArray(new String[0]),ids.indexOf(config.model),(dialog,k)->{TtsChoices.prefs(a).edit().putString("asrModel",ids.get(k)).putString("asrMode","offline").putString("asrLanguage",langs.get(k)).apply();changed(a);dialog.dismiss();done.run();}).show();
             }catch(Exception e){Toast.makeText(a,"Không đọc được model",Toast.LENGTH_SHORT).show();}
         });
         SettingsUi.section(body,"Phát hiện tiếng nói");LinearLayout filters=SettingsUi.card(body);
-        com.google.android.material.materialswitch.MaterialSwitch vad=UiStyle.switchControl(a);SettingsUi.decorateSwitch(vad);vad.setText("VAD · phát hiện tiếng nói");vad.setChecked(config.vad);filters.addView(vad);
+        com.google.android.material.materialswitch.MaterialSwitch vad=UiStyle.switchControl(a);SettingsUi.decorateSwitch(vad);vad.setText("VAD · phát hiện tiếng nói");boolean internalVad="offline".equals(config.mode)&&io.nmd29.wvttsbridge.runtime.HuggingFaceModels.isTiny(config.model);vad.setChecked(internalVad||config.vad);vad.setEnabled(!internalVad);if(internalVad)vad.setText("VAD · tích hợp TinyASR");filters.addView(vad);
         vad.setOnCheckedChangeListener((v,on)->{TtsChoices.prefs(a).edit().putBoolean("asrVad",on).apply();changed(a);done.run();});
         SettingsUi.menuCard(body,"Quản lý model / API","","settings",false,false,()->{sheet.dismiss();a.startActivity(ModelManager.intent(a,ModelManager.Page.ASR));});
         UiDialogs.show(a,sheet);
@@ -89,12 +95,12 @@ public final class AsrModelOptions {
         if(!AsrModels.installed(root,p)){confirm(p);return;}
         AsrConfig config=AsrConfig.read(host);
         List<String> labels=new ArrayList<>();
-        boolean compatible=AsrConfig.compatible(p,config.language);
+        boolean compatible=AsrConfig.compatible(p,config.language)||io.nmd29.wvttsbridge.runtime.HuggingFaceModels.isTiny(config.model);
         if(compatible)labels.add("Chọn model");
         labels.add("Xóa model");
         UiDialogs.menu(host).setTitle(p.name).setItems(labels.toArray(new String[0]),(d,i)->{
             if("Chọn model".equals(labels.get(i))){
-                TtsChoices.prefs(host).edit().putString("asrModel",p.id).apply();changed(host);render("Đã chọn "+p.name);
+                android.content.SharedPreferences.Editor edit=TtsChoices.prefs(host).edit().putString("asrModel",p.id);if(!AsrConfig.compatible(p,config.language))edit.putString("asrLanguage","auto");edit.apply();changed(host);render("Đã chọn "+p.name);
             }else UiDialogs.alert(host).setTitle("Xóa "+p.name+"?").setMessage("Chỉ xóa file ASR đã tải, không ảnh hưởng TTS.").setPositiveButton("Xóa",(x,y)->{
                 if(PlaybackService.playbackInUse()){render("Dừng video trước khi xóa model");return;}
                 changeFiles(()->AsrModels.delete(root,p),"Đã xóa "+p.name);
@@ -107,7 +113,7 @@ public final class AsrModelOptions {
     }
     public void configure(){
         AsrConfig c=AsrConfig.read(host);
-        String[] labels={"Sherpa-ONNX offline (ưu tiên)","API tương thích OpenAI","Tắt ASR"},values={"offline","api","off"};
+        String[] labels={"Model offline đã chọn","API tương thích OpenAI","Tắt ASR"},values={"offline","api","off"};
         UiDialogs.menu(host).setTitle("Nguồn ASR").setSingleChoiceItems(labels,java.util.Arrays.asList(values).indexOf(c.mode),(d,i)->{
             d.dismiss();if(i==1){editApi();return;}TtsChoices.prefs(host).edit().putString("asrMode",values[i]).apply();changed(host);render("");
         }).setNegativeButton("Đóng",null).show();
@@ -115,6 +121,7 @@ public final class AsrModelOptions {
     public void chooseLanguage(){
         String[] langs=AsrConfig.LANGUAGES;
         UiDialogs.menu(host).setTitle("Ngôn ngữ âm thanh").setSingleChoiceItems(AsrConfig.LANGUAGE_LABELS,java.util.Arrays.asList(langs).indexOf(AsrConfig.read(host).language),(d,i)->{
+            AsrConfig previous=AsrConfig.read(host);if("offline".equals(previous.mode)&&io.nmd29.wvttsbridge.runtime.HuggingFaceModels.isTiny(previous.model)&&!io.nmd29.wvttsbridge.runtime.HuggingFaceModels.tinyCompatible(previous.model,langs[i])){Toast.makeText(host,"Chọn model TinyASR tương ứng với ngôn ngữ",Toast.LENGTH_SHORT).show();return;}
             TtsChoices.prefs(host).edit().putString("asrLanguage",langs[i]).apply();changed(host);d.dismiss();render("");
         }).setNegativeButton("Đóng",null).show();
     }

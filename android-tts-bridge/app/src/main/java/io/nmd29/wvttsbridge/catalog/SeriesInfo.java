@@ -13,6 +13,7 @@ public final class SeriesInfo {
         public final String route,title,cover,cid,page; public final long seconds,published,views;public final String author;
         public String titleId(){return route;}
         public String originalTitle(){return title;}
+        public String originalAuthor(){return author;}
         public String detail(){return BiliFeed.metadata(author,views,published,seconds>0?BiliFeed.clock(seconds):"");}
         public Episode(JSONObject x){route=x.optString("route");page=x.optString("page");title=x.optString("title");cover=x.optString("cover");cid=x.optString("cid");seconds=x.optLong("seconds");published=x.optLong("published");views=x.optLong("views",-1);author=x.optString("author");}
     }

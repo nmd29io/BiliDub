@@ -5,6 +5,7 @@ import io.nmd29.wvttsbridge.history_storage.DiskCache;
 import io.nmd29.wvttsbridge.runtime.PiperModels;
 import io.nmd29.wvttsbridge.runtime.PiperRuntime;
 import io.nmd29.wvttsbridge.runtime.VietTinyModels;
+import io.nmd29.wvttsbridge.runtime.DongLaoRuntime;
 import io.nmd29.wvttsbridge.settings.PreferenceStore;
 import io.nmd29.wvttsbridge.infrastructure.SessionTrace;
 
@@ -47,6 +48,7 @@ public final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCl
     public void close(){
         Pending p=pending;if(p!=null)p.done.countDown();
         TextToSpeech t=engine;engine=null;if(t!=null){t.stop();t.shutdown();}
+        DongLaoRuntime.releaseMemory();
         // Piper remains process-owned.
     }
     public byte[] synthesize(String language,String text,CueContext ctx,Settings config)throws Exception{
@@ -55,11 +57,17 @@ public final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCl
         long start;
         String engineId=preferences.get(PreferenceStore.TTS_ENGINE);
         boolean nativePiper=PiperModels.ENGINE.equals(engineId),vietTiny=VietTinyModels.ENGINE.equals(engineId);
-        String provider=vietTiny?"VietTiny":nativePiper?"Sherpa · Piper":"Android TTS";
+        boolean dong=DongLaoRuntime.ENGINE.equals(engineId);
+        String provider=dong?"DongLaoTTS":vietTiny?"VietTiny":nativePiper?"Sherpa · Piper":"Android TTS";
         start=SystemClock.elapsedRealtime();
         try{
             byte[] audio;
-            if(vietTiny){
+            if(dong){
+                if(!DongLaoRuntime.ready(app))throw new IOException("Cài model và runtime DongLaoTTS");
+                String key=DongLaoRuntime.key(app,text);audio=ctx!=null&&ctx.force?null:disk.audio(key);
+                if(audio==null){trace.inc(SessionTrace.Count.TTS_SYNTH);audio=DongLaoRuntime.synthesize(app,text);if(!Thread.currentThread().isInterrupted()&&disk.audio(key,audio))trace.inc(SessionTrace.Count.TTS_WRITE);}
+                else{trace.inc(SessionTrace.Count.TTS_HIT);BridgeLog.add("Cache TTS · DongLaoTTS");}
+            }else if(vietTiny){
                 String voice=VietTinyModels.voice(preferences.get(PreferenceStore.TTS_VOICE));
                 if(!VietTinyModels.ready(app))throw new IOException("Cài model VietTiny, QuickJS và runtime chung");
                 String key=VietTinyModels.key(voice,text);
@@ -99,6 +107,11 @@ public final class SpeechSynthesis implements NarrationRenderer.Synthesis,AutoCl
         Pending p=pending;if(p!=null)p.done.countDown();
         if(old!=null){old.stop();old.shutdown();}
         enginePackage=preferences.get(PreferenceStore.TTS_ENGINE);
+        if(DongLaoRuntime.ENGINE.equals(enginePackage)){
+            ready=DongLaoRuntime.ready(app);engineInit.countDown();
+            String note=ready?"DongLaoTTS · offline":"Thiếu model/runtime DongLaoTTS";status.accept(note);BridgeLog.add(note);return;
+        }
+        DongLaoRuntime.releaseMemory();
         if(VietTinyModels.ENGINE.equals(enginePackage)){
             ready=VietTinyModels.ready(app);engineInit.countDown();
             String note=ready?"VietTiny · offline":"Thiếu VietTiny, QuickJS hoặc ONNX Runtime chung · mở Quản lý model";

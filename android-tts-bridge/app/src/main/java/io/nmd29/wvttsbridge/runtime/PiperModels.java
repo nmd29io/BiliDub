@@ -135,7 +135,7 @@ public final class PiperModels {
         }finally{erase(tmp);}
     }
     static void rename(Model model,String name)throws IOException{String n=name.trim();if(n.isEmpty()||n.length()>128)throw new IOException("Tên không hợp lệ");write(new File(model.model.getParentFile(),"name.txt"),n);}
-    public static void select(Context c,Model m){TtsChoices.prefs(c).edit().putString("ttsEngine",ENGINE).putString("ttsVoice",m.id).putInt("piperSpeaker",0).apply();PiperRuntime.warmSelected(c);}
+    public static void select(Context c,Model m){TtsChoices.prefs(c).edit().putString("ttsEngine",ENGINE).putString("ttsVoice",m.id).putInt("piperSpeaker",0).apply();DongLaoRuntime.releaseMemory();PiperRuntime.warmSelected(c);}
     public static void erase(File f){if(f.isDirectory()){File[] all=f.listFiles();if(all!=null)for(File a:all)erase(a);}f.delete();}
     public static void delete(Context c,Model m){if(validId(m.id))erase(new File(root(c),m.id));}
 }

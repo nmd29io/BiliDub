@@ -30,30 +30,40 @@ public final class RecentShelf {
     private final Rows rows=new Rows();
     private final VideoRows cards;
     private final Map<String,String> translated=new HashMap<>();
-    private final Set<String> pending=new HashSet<>();
+    private final Set<String> pending=new HashSet<>(),manualShown=new HashSet<>();
     private final Map<String,TitleRepository.Job> jobs=new HashMap<>();
     private String titleScope(){return x?"X.HISTORY":"BILIBILI.HISTORY";}
     private void requestTitle(WatchEntry e){
         if(history==null||!shownScope.equals(history.scope(false))||!pending.add(e.url))return;
         int token=revision;String profile=TitleRepository.profile(host);
+        manualShown.add(e.url);
+        final var work=TitleRepository.cardWork(Collections.singletonList(e),translated);
+        if(work.isEmpty()){pending.remove(e.url);rows.notifyDataSetChanged();return;}
         TitleRepository.Job job=new TitleRepository.Job(true,titleScope());jobs.put(e.url,job);rows.notifyDataSetChanged();
-        new Thread(()->job.run(host.getApplicationContext(),Collections.singletonList(e),new TitleRepository.Result(){
+        new Thread(()->job.run(host.getApplicationContext(),work,new TitleRepository.Result(){
             public void batch(Map<String,String> result){host.runOnUiThread(()->{if(token==revision&&profile.equals(TitleRepository.profile(host))&&shownScope.equals(history.scope(false))){translated.putAll(result);rows.notifyDataSetChanged();}});}
             public void done(String error){host.runOnUiThread(()->{if(token==revision){pending.remove(e.url);jobs.remove(e.url);rows.notifyDataSetChanged();}});}
         }),"recent-title").start();
     }
+    private String authorTranslation(WatchEntry e){return manualShown.contains(e.url)?TitleRepository.authorTranslation(e,translated):null;}
     private int revision;private AutoCloseable badgeEvents;
     private String shownScope="";private boolean x;private HistoryAccess history;
     private int dp(int n){return UiStyle.dp(host,n);}
     public RecentShelf(Activity a,Consumer<VideoOpenRequest> open,IntConsumer library){
         host=a;this.open=open;
         cards=new VideoRows(a,io.nmd29.wvttsbridge.player_ui.VideoLayout.GRID,144,81,3,15,false,this::resume,null){
+            @Override protected boolean optionsAllowed(int i){return history!=null&&shownScope.equals(history.scope(false))&&super.optionsAllowed(i);}
+            @Override protected void extraOptions(int i,CardActions menu){
+                WatchEntry e=rows.getCurrentList().get(i);String scope=shownScope;
+                menu.add("Phát lại từ đầu",()->open.accept(VideoOpenRequest.restart(e.url)));
+                menu.add("Xóa khỏi lịch sử",()->{if(history!=null&&scope.equals(shownScope)&&scope.equals(history.scope(false))){history.delete(scope,e);show(x);}});
+            }
             public int size(){return rows.getItemCount();}
             public Object entry(int i){return rows.getCurrentList().get(i);}
             public long stableId(int i){return rows.getCurrentList().get(i).url.hashCode();}
             public String title(int i){WatchEntry e=rows.getCurrentList().get(i);return shownTitle(e.url,e.title,translated.get(e.url));}
-            protected void bindToggle(int i,TextView link){WatchEntry e=rows.getCurrentList().get(i);titleAction(link,e.url,e.title,translated.get(e.url),TitleRepository.needsTranslation(e),pending.contains(e.url),()->requestTitle(e));}
-            public String detail(int i){return rows.getCurrentList().get(i).publication();}
+            protected void bindToggle(int i,TextView link){WatchEntry e=rows.getCurrentList().get(i);titleAction(link,e.url,e.title,translated.get(e.url),e.author,authorTranslation(e),TitleRepository.cardNeeds(e),pending.contains(e.url),()->requestTitle(e));}
+            public String detail(int i){WatchEntry e=rows.getCurrentList().get(i);return shownMetadata(e.url,e.cardMetadata(),e.author,authorTranslation(e));}
             public void cover(int i,ImageView image){CoverLoader.bind(image,rows.getCurrentList().get(i).cover,FeedCache.epoch());}
         };
         cards.registerDataSetObserver(new android.database.DataSetObserver(){@Override public void onChanged(){rows.notifyDataSetChanged();}});
@@ -77,7 +87,7 @@ public final class RecentShelf {
         strip.setAdapter(rows);strip.setItemAnimator(null);strip.setNestedScrollingEnabled(false);
         strip.setVisibility(View.GONE);view.addView(strip,new LinearLayout.LayoutParams(-1,-2));
     }
-    public void hide(){for(TitleRepository.Job job:jobs.values())job.cancel();jobs.clear();pending.clear();translated.clear();io.nmd29.wvttsbridge.shell.AppEvents.forget(badgeEvents);badgeEvents=null;revision++;shownScope="";heading.setVisibility(View.GONE);strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
+    public void hide(){for(TitleRepository.Job job:jobs.values())job.cancel();jobs.clear();pending.clear();manualShown.clear();translated.clear();io.nmd29.wvttsbridge.shell.AppEvents.forget(badgeEvents);badgeEvents=null;revision++;shownScope="";heading.setVisibility(View.GONE);strip.setVisibility(View.GONE);rows.submitList(Collections.emptyList());}
     public void show(boolean x){
         hide();this.x=x;int token=revision;HistoryAccess access=new StoreHistoryAccess(host,x);history=access;
         access.read(null,(scope,list)->{

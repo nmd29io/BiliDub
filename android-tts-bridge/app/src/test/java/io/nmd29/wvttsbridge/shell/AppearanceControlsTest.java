@@ -95,8 +95,9 @@ public class AppearanceControlsTest {
         }
         return null;
     }
-    private static void measureCard(View row){
-        row.measure(View.MeasureSpec.makeMeasureSpec(720,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+    private static void measureCard(View row){measureCard(row,720);}
+    private static void measureCard(View row,int width){
+        row.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
         row.layout(0,0,row.getMeasuredWidth(),row.getMeasuredHeight());
     }
     @Test public void portraitCardsResizeWithoutChangingLayoutAndRestoreRecycledMetadata(){
@@ -105,7 +106,7 @@ public class AppearanceControlsTest {
         Bitmap landscape=Bitmap.createBitmap(192,108,Bitmap.Config.ARGB_8888);
         for(VideoLayout mode:VideoLayout.values()){
             VideoRows rows=new VideoRows(a,mode,144,81,3,15,false,null,null){
-                public int size(){return 1;}public Object entry(int i){return null;}
+                public int size(){return 1;}public Object entry(int i){return new BiliFeed.Item("INVALID","Test title","","","1:00");}
                 public long stableId(int i){return i;}public String title(int i){return "Test title";}
                 public String detail(int i){return "24,5K lượt xem · 2 ngày trước";}
                 public void cover(int i,ImageView image){image.setImageBitmap(portrait);}
@@ -121,15 +122,83 @@ public class AppearanceControlsTest {
             TextView title=findTitle(card,"Test title");assertNotNull(title);
             ViewGroup metadata=(ViewGroup)title.getParent().getParent();
             assertSame(mode==VideoLayout.LIST?card:cover,metadata.getParent());
-            if(mode!=VideoLayout.LIST){assertTrue(metadata.getTop()>=0);assertTrue(metadata.getBottom()<cover.getHeight());}
+            ViewGroup status=(ViewGroup)(mode==VideoLayout.LIST?cover.getChildAt(1):metadata.getChildAt(0));
+            TextView duration=findTitle(status,"1:00");assertNotNull(duration);
+            if(mode!=VideoLayout.LIST){
+                assertTrue(metadata.getTop()>=0);assertTrue(metadata.getBottom()<cover.getHeight());
+                assertTrue(status.getBottom()<=metadata.getChildAt(1).getTop());
+                assertSame(metadata,status.getParent());
+                View badge=status.getChildAt(0);
+                ((io.nmd29.wvttsbridge.player_ui.SubtitleBadge)badge).preview(true,63,74);
+                measureCard(row,320);
+                assertTrue(status.getBottom()<=metadata.getChildAt(1).getTop());
+                assertFalse(android.graphics.Rect.intersects(new android.graphics.Rect(badge.getLeft(),badge.getTop(),badge.getRight(),badge.getBottom()),
+                    new android.graphics.Rect(duration.getLeft(),duration.getTop(),duration.getRight(),duration.getBottom())));
+                measureCard(row);
+            }else assertSame(cover,status.getParent());
             image.setImageBitmap(landscape);measureCard(row);
             assertEquals(width,cover.getMeasuredWidth());
             assertEquals(VideoLayout.thumbnailHeight(width,192,108),cover.getMeasuredHeight());
-            assertSame(card,metadata.getParent());
+            assertSame(card,metadata.getParent());assertSame(cover,status.getParent());
             image.setImageDrawable(null);measureCard(row);
             assertEquals(VideoLayout.thumbnailHeight(width,0,0),cover.getMeasuredHeight());assertSame(card,metadata.getParent());
             assertSame(row,rows.getView(0,row,new LinearLayout(a)));measureCard(row);
             assertSame(mode==VideoLayout.LIST?card:cover,metadata.getParent());
+            assertSame(mode==VideoLayout.LIST?cover:metadata,status.getParent());
+        }
+    }
+
+    private static View described(View view,String description){
+        if(description.contentEquals(view.getContentDescription()==null?"":view.getContentDescription()))return view;
+        if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++){View found=described(group.getChildAt(i),description);if(found!=null)return found;}}
+        return null;
+    }
+    @Test public void videoOverflowAtMetadataEndAndDoesNotOpenPlayback(){
+        Activity a=activity();
+        for(VideoLayout mode:VideoLayout.values()){
+            final int[] count={2},opened={0};
+            VideoRows rows=new VideoRows(a,mode,144,81,3,15,false,i->opened[0]++,null){
+                public int size(){return count[0];}
+                public Object entry(int i){return new BiliFeed.Item(i==0?"BV1AbCdEfGhJ":"BV1AbCdEfGhK","Test video","Author","","1:00","123","",24500);}
+                public long stableId(int i){return i;}
+                public String title(int i){return "Test video";}
+                public String detail(int i){return "Author · 24,5K lượt xem · 2 ngày trước";}
+                public void cover(int i,ImageView image){}
+            };
+            LinearLayout parent=new LinearLayout(a);
+            ViewGroup row=(ViewGroup)rows.getView(0,null,parent);measureCard(row);
+            View more=described(row.getChildAt(0),"Tùy chọn video");assertNotNull(more);assertEquals(View.VISIBLE,more.getVisibility());
+            ViewGroup line=(ViewGroup)more.getParent();assertSame(more,line.getChildAt(line.getChildCount()-1));
+            more.performClick();assertEquals(0,opened[0]);
+            android.app.Dialog menu=org.robolectric.shadows.ShadowDialog.getLatestDialog();assertNotNull(menu);assertTrue(menu.isShowing());menu.dismiss();
+            if(mode==VideoLayout.GRID){
+                View second=described(row.getChildAt(1),"Tùy chọn video");assertNotNull(second);
+                count[0]=1;assertSame(row,rows.getView(0,row,parent));assertEquals(View.GONE,second.getVisibility());assertFalse(second.hasOnClickListeners());
+            }
+        }
+    }
+
+    @Test public void authorOnlyTranslationSharesOriginalToggleAndPreservesViews(){
+        Activity a=activity();
+        for(VideoLayout mode:VideoLayout.values()){
+            VideoRows rows=new VideoRows(a,mode,144,81,3,15,false,null,null){
+                public int size(){return 1;}
+                public Object entry(int i){return new BiliFeed.Item("INVALID","English title","中文作者","","1:00","","",24500);}
+                public long stableId(int i){return i;}
+                public String title(int i){return shownTitle("key","English title",null);}
+                public String detail(int i){return shownMetadata("key","中文作者 · 24,5K lượt xem · 2 ngày trước","中文作者","Tác giả");}
+                protected void bindToggle(int i,TextView link){titleAction(link,"key","English title",null,"中文作者","Tác giả",true,false,null);}
+                public void cover(int i,ImageView image){}
+            };
+            LinearLayout parent=new LinearLayout(a);
+            View row=rows.getView(0,null,parent);
+            assertNotNull(findTitle(row,"Tác giả · \ufffc 24,5K · 2 ngày trước"));
+            View toggle=described(row,"Xem bản gốc");assertNotNull(toggle);toggle.performClick();
+            assertSame(row,rows.getView(0,row,parent));
+            assertNotNull(findTitle(row,"中文作者 · \ufffc 24,5K · 2 ngày trước"));
+            toggle=described(row,"Xem bản dịch");assertNotNull(toggle);toggle.performClick();
+            assertSame(row,rows.getView(0,row,parent));assertNotNull(findTitle(row,"Tác giả · \ufffc 24,5K · 2 ngày trước"));
+            assertNotNull(findTitle(row,"English title"));
         }
     }
 
@@ -137,24 +206,32 @@ public class AppearanceControlsTest {
         Activity a=activity();
         for(VideoLayout mode:VideoLayout.values()){
             final long[] views={24500};
+            final String[] author={"Creator"};
             VideoRows rows=new VideoRows(a,mode,144,81,3,15,false,null,null){
                 public int size(){return 1;}
-                public Object entry(int i){return new BiliFeed.Item("INVALID","Test title","","","1:00","","",views[0]);}
+                public Object entry(int i){return new BiliFeed.Item("INVALID","Test title",author[0],"","1:00","","",views[0]);}
                 public long stableId(int i){return i;}
                 public String title(int i){return "Test title";}
-                public String detail(int i){return views[0]>=0?"24,5K lượt xem · 2 ngày trước":"2 ngày trước";}
+                public String detail(int i){return (author[0].isEmpty()?"":author[0]+" · ")+(views[0]>=0?"24,5K lượt xem · 2 ngày trước":"2 ngày trước");}
                 public void cover(int i,ImageView image){}
             };
             LinearLayout parent=new LinearLayout(a);
             View row=rows.getView(0,null,parent);
-            TextView meta=findTitle(row,"\ufffc 24,5K · 2 ngày trước");
+            TextView meta=findTitle(row,"Creator · \ufffc 24,5K · 2 ngày trước");
             assertNotNull(meta);
-            assertEquals("24,5K lượt xem · 2 ngày trước",meta.getContentDescription().toString());
+            assertEquals("Creator · 24,5K lượt xem · 2 ngày trước",meta.getContentDescription().toString());
             assertTrue(meta.getText() instanceof android.text.Spanned);
             assertEquals(1,((android.text.Spanned)meta.getText()).getSpans(0,meta.length(),android.text.style.ImageSpan.class).length);
+            android.text.Spanned rendered=(android.text.Spanned)meta.getText();
+            assertEquals("Creator · ".length(),rendered.getSpanStart(rendered.getSpans(0,meta.length(),android.text.style.ImageSpan.class)[0]));
+            author[0]="";
+            assertSame(row,rows.getView(0,row,parent));
+            assertSame(meta,findTitle(row,"\ufffc 24,5K · 2 ngày trước"));
+            assertEquals("24,5K lượt xem · 2 ngày trước",meta.getContentDescription().toString());
+            author[0]="Creator";
             views[0]=-1;
             assertSame(row,rows.getView(0,row,parent));
-            assertSame(meta,findTitle(row,"2 ngày trước"));
+            assertSame(meta,findTitle(row,"Creator · 2 ngày trước"));
             assertNull(meta.getContentDescription());
         }
     }

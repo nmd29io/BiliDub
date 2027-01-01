@@ -26,13 +26,14 @@ public final class ModelManager {
         return new ModelEntry(m.id,m.label,detail,bytes,true,selected(c,m));
     }
     public static List<ModelEntry> entries(Context c,Page page)throws Exception{
-        if(page==Page.ASR)return AsrModels.entries(c);
+        if(page==Page.ASR){List<ModelEntry> entries=AsrModels.entries(c);entries.addAll(HuggingFaceModels.entries(c,true));return entries;}
         if(page==Page.TRANSLATION)return TranslationModels.entries(c);
         return page==Page.TTS?voices(c):Collections.emptyList();
     }
     private static List<ModelEntry> voices(Context c){
         List<ModelEntry> entries=new ArrayList<>();
         entries.add(VietTinyModels.entry(c));
+        entries.addAll(HuggingFaceModels.entries(c,false));
         for(PiperModels.Model m:PiperModels.list(c))entries.add(entry(c,m));
         return entries;
     }

@@ -84,11 +84,12 @@ public final class AsrJob implements Runnable,AutoCloseable {
         try{
             if(!"offline".equals(config.mode))LOCAL.clear();
             else if(!LOCAL.matches(key(config)))LOCAL.clear();
-            if(!config.vad)VAD.clear();
-            if(config.vad&&AsrRuntime.installed(app)&&AsrVad.installed(app))try{
+            boolean tiny=io.nmd29.wvttsbridge.runtime.HuggingFaceModels.isTiny(config.model)&&"offline".equals(config.mode);
+            if(!config.vad||tiny)VAD.clear();
+            if(!tiny&&config.vad&&AsrRuntime.installed(app)&&AsrVad.installed(app))try{
                 vad=vad(app);BridgeLog.add("VAD · Silero offline · sẵn sàng");
             }catch(Exception|LinkageError e){BridgeLog.add("VAD · không nạp được model · dùng ASR thường");}
-            else if(config.vad)BridgeLog.add("VAD · chưa cài model/runtime · dùng ASR thường");
+            else if(!tiny&&config.vad)BridgeLog.add("VAD · chưa cài model/runtime · dùng ASR thường");
             double chunk=vad!=null?AsrWindow.ADAPTIVE:AsrWindow.CHUNK;
             String badgeAccount=AsrSegmentCache.account(app,media);String cacheScope=AsrSegmentCache.scope(app,media,config,vad!=null);long cacheEpoch=AsrSegmentCache.epoch();
             if(!valid())return;

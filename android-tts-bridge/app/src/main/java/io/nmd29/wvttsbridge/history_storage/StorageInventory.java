@@ -33,17 +33,19 @@ public final class StorageInventory {
     private static boolean runtimeTemp(String name,String base){return name.matches(java.util.regex.Pattern.quote(base)+"\\.(?:stage|old|deleted)-"+UUID);}
     private static boolean temp(File f,File files,File cache){
         String n=f.getName();File parent=f.getParentFile();
-        if(files.equals(parent))return n.matches("shared-ort-[0-9]+")||runtimeTemp(n,MpvRuntimePack.ID)||runtimeTemp(n,PiperNativePack.ID)||"piper-espeak-stage".equals(n)||"settings.tmp".equals(n)||"piperhub-vi.json.tmp".equals(n)||"nghitts-vi.json.tmp".equals(n);
+        if(files.equals(parent))return n.matches("(?:tinyasr|donglao)-runtime-stage-[0-9]+")||n.matches("shared-ort-[0-9]+")||runtimeTemp(n,MpvRuntimePack.ID)||runtimeTemp(n,PiperNativePack.ID)||"piper-espeak-stage".equals(n)||"settings.tmp".equals(n)||"piperhub-vi.json.tmp".equals(n)||"nghitts-vi.json.tmp".equals(n);
         if(new File(files,"translation-models").equals(parent))return n.matches("hachimi-[0-9]+")||runtimeTemp(n,MpvRuntimePack.ID);
-        if(new File(files,"piper-models").equals(parent)||new File(files,"asr-models").equals(parent))return n.matches("tmp-"+UUID);
+        if(new File(files,"asr-models").equals(parent))return n.matches("(?:tmp-|hf-stage-)"+UUID);
+        if(new File(files,"tts-models").equals(parent))return n.matches("hf-stage-"+UUID);
+        if(new File(files,"piper-models").equals(parent))return n.matches("tmp-"+UUID);
         if(new File(files,"asr-runtime-2.0.4").equals(parent))return n.matches("sherpa-[0-9]+\\.(?:aar|so)");
         if(new File(files,AudioCacheMigration.DIRECTORY).equals(parent)||new File(cache,AudioCacheMigration.DIRECTORY).equals(parent))return n.endsWith(".tmp")||n.endsWith(".new");
-        if(cache.equals(parent))return n.matches("(?:mpv-arm64-|piper-range-)[0-9]+\\.part")||n.matches("(?:tts-|tts-preview-|piper-sample-)[0-9]+\\.wav");
+        if(cache.equals(parent))return n.matches("tinyasr-[0-9]+\\.tzf")||n.matches("(?:mpv-arm64-|piper-range-)[0-9]+\\.part")||n.matches("(?:tts-|tts-preview-|piper-sample-)[0-9]+\\.wav");
         return false;
     }
     private static List<File> candidates(Context c){
         File files=c.getFilesDir(),cache=c.getCacheDir();List<File> out=new ArrayList<>();
-        for(File dir:new File[]{files,cache,new File(files,"asr-models"),new File(files,"piper-models"),TranslationModels.directory(c),new File(files,"asr-runtime-2.0.4"),new File(files,AudioCacheMigration.DIRECTORY),new File(cache,AudioCacheMigration.DIRECTORY)}){
+        for(File dir:new File[]{files,cache,new File(files,"asr-models"),new File(files,"piper-models"),new File(files,"tts-models"),TranslationModels.directory(c),new File(files,"asr-runtime-2.0.4"),new File(files,AudioCacheMigration.DIRECTORY),new File(cache,AudioCacheMigration.DIRECTORY)}){
             if(Files.isSymbolicLink(dir.toPath()))continue;
             for(File f:children(dir))if(!Files.isSymbolicLink(f.toPath())&&temp(f,files,cache))out.add(f);
         }
@@ -82,7 +84,7 @@ public final class StorageInventory {
         public long sum(String... keys){long n=0;for(String key:keys)n+=get(key);return n;}
         public void put(String name,long size){amounts.put(name,Math.max(0,size));}
         public long models(){return sum("asrModels","piperModels","translationModels","ttsModels");}
-        public long runtime(){return sum("mpv","piper","sherpa","espeak","sharedOrt","viettinyQuickJs");}
+        public long runtime(){return sum("mpv","piper","sherpa","espeak","sharedOrt","viettinyQuickJs","tinyasrRuntime","donglaoRuntime");}
     }
     public static Snapshot snapshot(Context c){
         File files=c.getFilesDir(),cache=c.getCacheDir(),root=c.getDataDir();
@@ -91,6 +93,7 @@ public final class StorageInventory {
         s.put("mpv",bytes(MpvRuntime.directory(c)));s.put("piper",bytes(PiperNativePack.directory(c)));
         s.put("sherpa",bytes(new File(files,"asr-runtime-2.0.4")));s.put("espeak",bytes(new File(files,"piper-espeak-0295dce")));
         s.put("sharedOrt",bytes(SharedOrtPack.directory(c)));s.put("viettinyQuickJs",bytes(io.nmd29.wvttsbridge.runtime.VietTinyRuntimePack.directory(c)));s.put("translationModels",bytes(TranslationModels.directory(c)));
+        s.put("tinyasrRuntime",bytes(io.nmd29.wvttsbridge.runtime.SpeechRuntimePack.TINYASR.directory(c)));s.put("donglaoRuntime",bytes(io.nmd29.wvttsbridge.runtime.SpeechRuntimePack.DONG.directory(c)));
         s.put("asrModels",bytes(new File(files,"asr-models")));s.put("piperModels",bytes(new File(files,"piper-models")));s.put("ttsModels",bytes(new File(files,"tts-models")));
         Map<String,String> seen=new HashMap<>();
         for(PiperModels.Model model:PiperModels.list(c))try{

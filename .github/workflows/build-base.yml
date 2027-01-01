@@ -54,6 +54,7 @@ jobs:
           python3 tests/shared-ort-cache-test.py
           node --test tests/native-handoff-test.mjs tests/viettiny-official-test.mjs
           python3 tests/viettiny-runtime-pack-test.py
+          python3 tests/speech-runtime-pack-test.py
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:
@@ -77,6 +78,7 @@ jobs:
         run: |
           echo "PHONE_CACHE=$RUNNER_TEMP/phones" >> "$GITHUB_ENV"
           echo "PHONE_NDK=$(basename "$ANDROID_NDK_HOME")" >> "$GITHUB_ENV"
+          echo "SPEECH_RUST=$(rustc +stable --version | cut -d' ' -f2)" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         if: steps.mode.outputs.mode == 'build'
         with:
@@ -136,6 +138,23 @@ jobs:
           VIETTINY_DEPS="$RUNNER_TEMP/viettiny-deps" bash tools/build-viettiny-runtime.sh "$RUNNER_TEMP/viettiny-runtime"
           VIETTINY_DEPS="$RUNNER_TEMP/viettiny-deps" bash tools/test-viettiny-native.sh "$RUNNER_TEMP/viettiny-runtime"
           echo "VIETTINY_RUNTIME_MANIFEST=$RUNNER_TEMP/viettiny-runtime/viettiny-quickjs-sha256.txt" >> "$GITHUB_ENV"
+      - name: Restore verified optional speech runtimes
+        id: speech-runtime
+        if: steps.mode.outputs.mode == 'build'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/speech-runtimes
+          key: speech-runtime-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.PHONE_NDK }}-${{ env.SPEECH_RUST }}-${{ hashFiles('tools/build-speech-runtimes.sh', 'tools/verify-speech-runtimes.py', 'tools/speech-runtimes/**') }}
+      - name: Reuse verified speech runtimes or build them once
+        if: steps.mode.outputs.mode == 'build'
+        run: |
+          pack="$RUNNER_TEMP/speech-runtimes"
+          readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          if ! python3 tools/verify-speech-runtimes.py "$pack" "$readelf"; then
+            rm -rf "$pack"
+            SPEECH_RUNTIME_DEPS="$RUNNER_TEMP/speech-runtime-deps" bash tools/build-speech-runtimes.sh "$pack"
+          fi
+          echo "SPEECH_RUNTIME_DIR=$pack" >> "$GITHUB_ENV"
       - name: Fetch JVM JSON implementation for Bilibili tests
         if: steps.mode.outputs.mode == 'build'
         run: |
@@ -246,6 +265,9 @@ jobs:
           python3 tests/single-activity-test.py "dist/BiliDub-$VERSION-Base.apk"
           cmp <(unzip -p "dist/BiliDub-$VERSION-Base.apk" assets/shared-ort-manifest.json) "$SHARED_ORT_MANIFEST"
           cmp <(unzip -p "dist/BiliDub-$VERSION-Base.apk" assets/viettiny-quickjs-sha256.txt) "$VIETTINY_RUNTIME_MANIFEST"
+          for id in tinyasr donglao; do
+            cmp <(unzip -p "dist/BiliDub-$VERSION-Base.apk" "assets/$id-runtime-sha256.txt") "$SPEECH_RUNTIME_DIR/$id-runtime-sha256.txt"
+          done
           python3 tests/apk-shrink-test.py "dist/BiliDub-$VERSION-Base.apk"
           "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "dist/BiliDub-$VERSION-Base.apk" | sed -n '/^package:/p'
           rm "dist/BiliDub-$VERSION-Base-unsigned.apk"
@@ -308,6 +330,30 @@ jobs:
             ${{ runner.temp }}/viettiny-runtime/QuickJS-LICENSE.txt
           if-no-files-found: error
           retention-days: 30
+      - name: Upload optional TinyASR runtime separately
+        if: steps.mode.outputs.mode == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BiliDub-${{ steps.version.outputs.name }}-tinyasr-arm64
+          path: |
+            ${{ runner.temp }}/speech-runtimes/BiliDub-tinyasr-arm64.zip
+            ${{ runner.temp }}/speech-runtimes/tinyasr-runtime-sha256.txt
+            ${{ runner.temp }}/speech-runtimes/TinyASR-LICENSE.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload optional DongLao runtime separately
+        if: steps.mode.outputs.mode == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BiliDub-${{ steps.version.outputs.name }}-donglao-arm64
+          path: |
+            ${{ runner.temp }}/speech-runtimes/BiliDub-donglao-arm64.zip
+            ${{ runner.temp }}/speech-runtimes/donglao-runtime-sha256.txt
+            ${{ runner.temp }}/speech-runtimes/DongLao-LICENSE.txt
+            ${{ runner.temp }}/speech-runtimes/SEA-G2P-LICENSE.txt
+            ${{ runner.temp }}/speech-runtimes/GGML-LICENSE.txt
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload matching source only
         if: steps.mode.outputs.mode == 'build'
         uses: actions/upload-artifact@v4
@@ -316,6 +362,12 @@ jobs:
           path: dist/BiliDub-${{ steps.version.outputs.name }}-source.zip
           if-no-files-found: error
           retention-days: 30
+      - name: Cache optional speech runtimes after signed APK checks
+        if: steps.mode.outputs.mode == 'build' && steps.speech-runtime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/speech-runtimes
+          key: speech-runtime-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.PHONE_NDK }}-${{ env.SPEECH_RUST }}-${{ hashFiles('tools/build-speech-runtimes.sh', 'tools/verify-speech-runtimes.py', 'tools/speech-runtimes/**') }}
       - name: Cache native runtime only after all signed build checks
         if: steps.mode.outputs.mode == 'build' && steps.native-runtime.outputs.cacheable == 'true' && steps.shared-runtime.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

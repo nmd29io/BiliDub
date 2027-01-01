@@ -12,17 +12,20 @@ public final class GesturePolicy {
     }
     // 6: portrait minimize, 8: enter fullscreen, 9: leave fullscreen.
     static int playerSwipe(float dx,float dy,float slop,boolean fullscreen){
-        return playerSwipe(dx,dy,slop,fullscreen,false);
-    }
-    static int playerSwipe(float dx,float dy,float slop,boolean fullscreen,boolean minimizePortraitFullscreen){
         if(Math.abs(dy)<=slop||Math.abs(dy)<=Math.abs(dx)*1.35f)return 0;
-        if(fullscreen)return dy>0?(minimizePortraitFullscreen?6:9):0;
+        if(fullscreen)return dy>0?9:0;
         return dy>0?6:8;
     }
     /** Up collapses the portrait video; down expands only from the top of the content. */
     static int portraitContentResize(float dx,float dy,float threshold,boolean atTop){
         if(Math.abs(dy)<=threshold||Math.abs(dy)<=Math.abs(dx)*1.35f)return 0;
         return dy<0?1:atTop?-1:0;
+    }
+    /** Project a short release trajectory, without letting a quick flick cross multiple presentation states. */
+    static boolean portraitFullscreenCommit(boolean fromFull,int start,int current,float velocity,int threshold){
+        float delta=current-start;
+        float projected=delta+Math.max(-threshold*2f,Math.min(threshold*2f,velocity*.12f));
+        return fromFull?projected>-threshold:projected>=threshold;
     }
     static int draggedHeight(int start,float dy,int compact,int expanded){
         return Math.max(compact,Math.min(expanded,Math.round(start+dy)));

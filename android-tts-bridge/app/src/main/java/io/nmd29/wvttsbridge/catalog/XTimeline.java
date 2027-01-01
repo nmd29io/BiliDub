@@ -150,27 +150,32 @@ final class XTimeline {
     }
     static final class Row implements VideoListItem{
         String commentId="";long commentLikes=-1,commentReplies=-1;
-        final String label,url,handle,cover,authorKey,authorName,authorAvatar;
+        final String label,url,handle,cover,authorKey,authorName,authorAvatar;final long views;
         Row(String label,String url,String handle,String cover){this(label,url,handle,cover,"","","");}
-        Row(String label,String url,String handle,String cover,String authorKey,String authorName,String authorAvatar){this.label=label;this.url=url;this.handle=handle;this.cover=cover;this.authorKey=authorKey.matches("[A-Za-z0-9_]{1,15}")?authorKey.toLowerCase(Locale.ROOT):"";this.authorName=XMetadata.bounded(authorName,100);this.authorAvatar=XMetadata.cover(authorAvatar);}
-        static Row video(XMetadata.Entry e){return new Row(e.label(),e.url,"",e.cover,e.authorHandle,e.author,e.avatar);}
+        Row(String label,String url,String handle,String cover,String authorKey,String authorName,String authorAvatar){this(label,url,handle,cover,authorKey,authorName,authorAvatar,-1);}
+        Row(String label,String url,String handle,String cover,String authorKey,String authorName,String authorAvatar,long views){this.views=Math.max(-1,views);this.label=label;this.url=url;this.handle=handle;this.cover=cover;this.authorKey=authorKey.matches("[A-Za-z0-9_]{1,15}")?authorKey.toLowerCase(Locale.ROOT):"";this.authorName=XMetadata.bounded(authorName,100);this.authorAvatar=XMetadata.cover(authorAvatar);}
+        static Row video(XMetadata.Entry e){return new Row(e.label(),e.url,"",e.cover,e.authorHandle,e.author,e.avatar,e.views);}
         static Row account(String name,String handle){return new Row(XMetadata.bounded(name,100)+"\n@"+handle,"",handle,"");}
         public String key(){return url.isEmpty()?"@"+handle.toLowerCase(Locale.ROOT):url;}
         public String title(){int n=label.indexOf('\n');return n<0?label:label.substring(0,n);}
+        public boolean video(){return handle.isEmpty()&&XMetadata.videoUrl(url);}
+        public long viewCount(){return video()?views:-1;}
+        public long publishedAt(){return video()?XMetadata.publishedUrl(url):0;}
         public String detail(){
             int n=label.indexOf('\n');String value=n<0?"":label.substring(n+1);
-            if(!cover.isEmpty()&&url.contains("/status/"))try{
-                String id=url.substring(url.indexOf("/status/")+8).split("/")[0];
-                long timestamp=((Long.parseLong(id)>>>22)+1288834974657L)/1000;
-                String date=BiliFeed.relativeDate(timestamp,System.currentTimeMillis()/1000);
-                if(!date.isEmpty())value+=(value.isEmpty()?"":" · ")+date;
-            }catch(NumberFormatException ignored){}
-            return value;
+            if(!video())return value; // preserve accounts and comments verbatim
+            return BiliFeed.metadata(originalAuthor(),views,XMetadata.publishedUrl(url),durationLabel());
+        }
+        public String originalAuthor(){
+            if(!video())return "";
+            if(!authorName.isEmpty())return authorName;
+            int n=label.indexOf('\n');String value=n<0?"":label.substring(n+1),duration=durationLabel();
+            return !duration.isEmpty()&&value.endsWith(" · "+duration)?value.substring(0,value.length()-duration.length()-3):value;
         }
         // Existing v1 snapshots preserve the Entry.label() suffix, so old cached
         // videos gain the badge without a cache migration or network request.
         public String durationLabel(){
-            if(url.isEmpty()||!handle.isEmpty())return "";
+            if(!video())return "";
             int separator=label.lastIndexOf(" · ");
             if(separator<=label.lastIndexOf('\n')||separator<0)return "";
             String value=label.substring(separator+3);

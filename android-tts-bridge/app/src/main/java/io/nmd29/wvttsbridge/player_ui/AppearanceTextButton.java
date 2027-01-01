@@ -14,7 +14,7 @@ import io.nmd29.wvttsbridge.shell.UiStyle;
 final class AppearanceTextButton extends MaterialButton {
     private final String id;
     private int revision=-1;
-    private String mode="text";private boolean off;
+    private String mode="text";private boolean off,videoChrome;
     private CharSequence value="";
     AppearanceTextButton(Context c,String id){
         super(UiStyle.material(c),null,com.google.android.material.R.attr.materialButtonOutlinedStyle);
@@ -22,6 +22,7 @@ final class AppearanceTextButton extends MaterialButton {
         setMinimumWidth(0);setMinWidth(0);setMinimumHeight(0);setMinHeight(0);setSingleLine(true);
         setGravity(Gravity.CENTER);setIconGravity(ICON_GRAVITY_TEXT_START);
     }
+    void videoChrome(boolean value){videoChrome=value;refreshAppearance();}
     CharSequence value(){return value;}
     void setValue(CharSequence next){
         value=next==null?"":next;
@@ -51,7 +52,7 @@ final class AppearanceTextButton extends MaterialButton {
             setTextSize(UiAppearance.textSp(getContext()));
             setIcon(custom);renderValue();
         }
-        int tint="pinyin".equals(id)&&off?UiStyle.inactive(getContext()):UiStyle.accent(getContext());
+        int tint=videoChrome?android.graphics.Color.WHITE:"pinyin".equals(id)&&off?UiStyle.inactive(getContext()):UiStyle.accent(getContext());
         if(getCurrentTextColor()!=tint)setTextColor(tint);
         if(getIcon()!=null&&(getIconTint()==null||getIconTint().getDefaultColor()!=tint))setIconTint(ColorStateList.valueOf(tint));
     }

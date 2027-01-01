@@ -92,7 +92,7 @@ public final class PlatformVideoPanel {
         LinearLayout buttons=new LinearLayout(host);
         refresh=new PlayerIconButton(host,PlayerIconButton.REFRESH,"Làm mới");refresh.setTextColor(UiStyle.accent(host));refresh.setBackgroundColor(android.graphics.Color.TRANSPARENT);refresh.setOnClickListener(v->load(true));more=button("Tải thêm",()->load(retry?retryReset:false));more.setVisibility(View.GONE);
         buttons.addView(more);footer.addView(buttons);
-        adapter=new PlatformVideoRows(host,visibleRows,related?VideoRows.RELATED:biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?VideoRows.HISTORY:VideoRows.EXPLORE,platform.name()+"."+initial.name(),this::accountScope,i->{if(active&&scope.equals(accountScope())&&i>=0&&i<visibleRows.size())select.accept(visibleRows.get(i));},this::rowOptions);
+        adapter=new PlatformVideoRows(host,visibleRows,related?VideoRows.RELATED:biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?VideoRows.HISTORY:VideoRows.EXPLORE,platform.name()+"."+initial.name(),this::accountScope,i->{if(active&&scope.equals(accountScope())&&i>=0&&i<visibleRows.size())select.accept(visibleRows.get(i));},null);
         list=new StreamList(host,adapter,header,footer,null);list.setNestedScrollingEnabled(true);list.setPadding(dp(UiStyle.COMPACT_GUTTER),0,dp(UiStyle.COMPACT_GUTTER),0);list.setClipToPadding(false);adapter.attach(list);
         layout=adapter.chooser(related?"Video liên quan":biliMode!=null||initial==CatalogMode.LIKES||initial==CatalogMode.BOOKMARKS?"Thư viện":"Khám phá");autoTranslate=adapter.autoTranslate();heading.addView(autoTranslate,new LinearLayout.LayoutParams(dp(44),dp(44)));heading.addView(layout,new LinearLayout.LayoutParams(dp(44),dp(44)));heading.addView(refresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
         folderButton=biliMode==CatalogMode.SAVED?button("Thư mục ▾",this::chooseFolder):null;
@@ -112,10 +112,13 @@ public final class PlatformVideoPanel {
             }
         });
     }
+    private Runnable navigationChanged=()->{};
+    public void onNavigationChanged(Runnable listener){navigationChanged=listener==null?()->{}:listener;}
+    public String nextRelatedUrl(){return related&&scope.equals(accountScope())&&!visibleRows.isEmpty()?visibleRows.get(0).url():"";}
     private void projectRows(){
         if(followingList&&selectedAuthor.isEmpty())for(VideoListItem row:rows)if(!row.authorKey().isEmpty()&&authorEntries.size()<50)authorEntries.putIfAbsent(row.authorKey(),row);
         visibleRows.clear();visibleRows.addAll(rows);
-        adapter.rowsChanged();updateAuthors();
+        adapter.rowsChanged();updateAuthors();navigationChanged.run();
     }
     private void updateAuthors(){
         if(authors==null)return;
@@ -159,15 +162,6 @@ public final class PlatformVideoPanel {
     private boolean xSource(){return platform==CatalogMode.Platform.X;}
     private String accountScope(){return catalog.scope();}
     private boolean signedIn(){return catalog.signedIn();}
-    private void rowOptions(int i){
-        if(!active||!scope.equals(accountScope())||i<0||i>=visibleRows.size()||visibleRows.get(i).url().isEmpty())return;
-        String url=visibleRows.get(i).url();
-        UiDialogs.menu(host).setItems(new String[]{"Sao chép link","Chia sẻ"},(d,n)->{
-            if(n==0){android.content.ClipboardManager clipboard=(android.content.ClipboardManager)host.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Video",url));Toast.makeText(host,"Đã sao chép link",Toast.LENGTH_SHORT).show();}
-            else host.startActivity(android.content.Intent.createChooser(new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,url),"Chia sẻ video"));
-        }).show();
-    }
     private void checkVisibleSubtitles(){
         if(subtitleChecks==null||!active||!scope.equals(accountScope())||!FeedCache.usable(cacheEpoch)||!list.isShown())return;
         List<VideoListItem> visible=new ArrayList<>();
@@ -303,7 +297,7 @@ public final class PlatformVideoPanel {
             load(true);
         }));
     }
-    private void clear(){stopRestore();cancel();ui.removeCallbacks(saveScroll);rows.clear();visibleRows.clear();selectedAuthor="";authorEntries.clear();channelStates.clear();seen.clear();updateAuthors();cursor="";loaded=false;feedPage=0;updated=0;retry=false;adapter.reset();buttons();}
+    private void clear(){stopRestore();cancel();ui.removeCallbacks(saveScroll);rows.clear();visibleRows.clear();selectedAuthor="";authorEntries.clear();channelStates.clear();seen.clear();updateAuthors();cursor="";loaded=false;feedPage=0;updated=0;retry=false;adapter.reset();buttons();navigationChanged.run();}
     private void cancel(){AutoCloseable previous=job;job=null;closeSource(previous);}
     private static void closeSource(AutoCloseable source){if(source!=null)try{source.close();}catch(Exception ignored){}}
     private void finish(){buttons();if(pull!=null)pull.setRefreshing(false);}

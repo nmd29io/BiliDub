@@ -25,7 +25,7 @@ final class HistoryViewModel {
         int n=(int)Math.max(0,seconds);
         return MediaClock.format(n);
     }
-    static String cardSummary(WatchEntry e){String publication=e.publication();return publication.isEmpty()?summary(e):publication;}
+    static String cardSummary(WatchEntry e){return e.cardMetadata();}
     static String summary(WatchEntry e){
         String date=e.at<=0?"":new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm",new Locale("vi","VN")).format(new Date(e.at));
         String publication=e.publication();return (publication.isEmpty()?"":publication+"\n")+date+" · "+duration(e.position)+" / "+duration(e.duration);

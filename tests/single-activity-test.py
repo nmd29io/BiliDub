@@ -309,7 +309,7 @@ assert 'dispatchUi(binding)' in doubleTap and 'doubleCenter' in doubleTap and 's
 assert 'relativeSeek(action.equals("back10")?-10:10)' in overlay and 'togglePlayback();break;' in overlay
 assert 'setCustomSelectionActionModeCallback' in popup and 'text.setTextIsSelectable(true)' in popup
 assert 'getSelectionStart()' in popup and 'getSelectionEnd()' in popup and 'onDestroyActionMode' in popup
-assert 'return e.detail();' in overlay and 'data instanceof SeriesInfo.Episode' in (java/'ThumbnailStatus.java').read_text()
+assert 'return seriesTitles==null?e.detail():seriesTitles.detail(e);' in overlay and 'data instanceof SeriesInfo.Episode' in (java/'ThumbnailStatus.java').read_text()
 assert 'TitleRepository.Job' in seriesTitles and '!active||!list.isShown()' in seriesTitles
 assert 'seriesTitles.active(seriesActive)' in overlay and 'seriesTitles.close()' in overlay
 assert 'pull(true)' in history and 'pull(false)' in history and 'scope=? AND at<?' in historyRepo
@@ -465,16 +465,16 @@ assert 'extends VideoRows' in x_rows and 'class VideoRow extends' not in xp
 assert 'CoverLoader.bind(target,url,FeedCache.epoch())' in x_rows and 'TitleRepository.Job' in x_rows
 assert 'if(!web&&XMetadata.cover(key).isEmpty())bld.header("Referer"' in covers
 assert 'return media.portraitVideo()&&portraitFullscreen' in overlay
-assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive(),portraitVideoFullscreen())' in overlay
+assert 'GesturePolicy.playerSwipe(dx,dy,slop,immersive())' in overlay
 assert '(immersive()&&!portraitVideoFullscreen())' in overlay
-print('PASS X cover recycling and portrait-only minimize wiring')
+print('PASS X cover recycling and portrait fullscreen exits before minimizing')
 assert 'xRelated' not in overlay and 'relatedPanel.contentList()' in overlay
 assert 'commentsPanel.contentList()' in overlay and 'GesturePolicy.draggedHeight(' in overlay
 assert 'player.portraitTouch(e)' in main and 'super.dispatchTouchEvent(cancel)' in main
 assert 'SCROLL_STATE_TOUCH_SCROLL&&follow' in overlay and 'smoothScrollToPositionFromTop' in overlay
 assert 'Intent.ACTION_PROCESS_TEXT' in (java/'TextActions.java').read_text() and 'TextActions.lookup' in popup
 assert 'int vh=inlineVideoHeight(w,h)' in overlay
-assert 'relatedPanel.active(visible&&contentPage==0)' in overlay and 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay
+assert 'relatedPanel.active(visible&&contentPage==0||browseResumed' in overlay and 'sheetMode==SheetMode.PAGE&&contentPage==1' in overlay
 assert 'miniTransition.start(from,target,velocity,.5f,height->' in overlay and 'layoutPortraitViewport(portraitSpringHeight)' in overlay
 assert 'transcript.setTranslationY(GesturePolicy.lerp(tabOffset,0,t))' in overlay
 assert 'new PlayerContentTabs(a,new View[]{videos[0].view,videos[1].view}' in xp
@@ -530,7 +530,7 @@ for name in ('Tài khoản và nền tảng','Trình phát','Dịch thuật','Gi
 assert len(re.findall(r'\bgroup\("',general))==8
 assert 'category("Nhận dạng âm thanh (ASR)"' in general
 assert 'row("Buffer thích ứng"' not in general and 'row("Model Piper"' not in general
-assert 'PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))||VietTinyModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE' in general
+assert 'PiperModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))||VietTinyModels.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))||io.nmd29.wvttsbridge.runtime.DongLaoRuntime.ENGINE.equals(prefs.get(PreferenceStore.TTS_ENGINE))?View.GONE:View.VISIBLE' in general
 assert 'if(page==SETTINGS&&settings.back())return true;' in (java/'BrowsePanel.java').read_text()
 assert 'menu.setVisibility(View.GONE)' in general and 'menu.setVisibility(View.VISIBLE)' in general
 assert 'asrSummary.setText(AsrConfig.read(a).summary(a))' in general
@@ -1099,7 +1099,7 @@ asr_engine=(java/'AsrRecognizer.java').read_text()
 asr_runtime=(java/'AsrRuntime.java').read_text()
 catalog=json.loads((root/'android-tts-bridge/app/src/main/assets/asr-models.json').read_text())
 assert [pack['id'] for pack in catalog]==['sensevoice-int8']
-assert 'model=MODEL' in asr_config and 'defaultLanguage(previous,mode)' in asr_config
+assert 'HuggingFaceModels.isTiny(p.getString' in asr_config and ':MODEL' in asr_config and 'defaultLanguage(previous,mode)' in asr_config
 assert '.remove("asrClassifier")' in asr_config and 'putString("asrLanguage",config.language)' in asr_config
 assert 'getSenseVoice()' in asr_engine and 'OnlineRecognizer' not in asr_engine
 assert not (root/'android-tts-bridge/app/src/main/java/io/nmd29/wvttsbridge/subtitle_asr/AsrClassifier.java').exists()
@@ -1170,23 +1170,30 @@ assert 'VietTinyText.VERSION' in viet and 'alphabet::contains' in viet_text
 print('PASS VietTiny optional model, pinned integrity, isolated cache, shared Sherpa worker and guarded multilingual inference')
 
 
-# Build following 183: player actions use the same palette, and list metadata survives cached browse state.
+# Build following 183: fixed contrast over dark video chrome; list metadata survives cached browse state.
 player_renderer=(java/'PlayerUiRenderer.java').read_text()
 player_preview=(java/'AppearancePreview.java').read_text()
 for button in ('minimize','play','settingsIcon','subIcon','rotate','floatPlay','floatingClose','rateLabel','qualityLabel'):
     assert button+'.setTextColor(Color.WHITE)' not in overlay,button
-assert 'b.setTextColor(UiStyle.accent(host))' in player_renderer
+assert 'if(registry==miniUi)b.setTextColor(UiStyle.accent(host));else b.setTextColor(Color.WHITE)' in player_renderer
 assert 'share.setTextColor(UiStyle.text(host));share.setBackground(UiStyle.ripple(host,Color.TRANSPARENT,12))' in overlay
-assert 'UiStyle.tintText(rateLabel,UiStyle.accent(host))' in overlay and 'UiStyle.tintText(qualityLabel,UiStyle.accent(host))' in overlay
+assert 'rateLabel.videoChrome(true)' in overlay and 'qualityLabel.videoChrome(true)' in overlay
+assert 'rateLabel.refreshAppearance()' in overlay and 'qualityLabel.refreshAppearance()' in overlay
+assert 'b.videoChrome(true)' in overlay and 'share.videoChrome(false)' in overlay
+assert 'return crossed?VIDEO_INACTIVE:Color.WHITE' in icons
+assert 'if(videoChrome){super.setTextColor(videoColor());return true;}' in icons
+assert 'videoChrome&&!badgeStyle?videoColor()' in icons
+assert 'videoChrome?android.graphics.Color.WHITE' in (java/'AppearanceTextButton.java').read_text()
+assert 'if(!"pinyin".equals(id)){button.videoChrome(true)' in player_preview
 assert '"Chia sẻ",UiStyle.text(owner),true' not in player_preview
 snapshot=(java/'PlatformSnapshot.java').read_text()
 feed=(java/'BiliFeed.java').read_text()
 assert '.put(b.avatar).put(b.published)' in snapshot and 'r.optLong(10,0)' in snapshot
 assert 'r.length()!=5&&r.length()!=8&&r.length()!=10&&r.length()!=11' in snapshot
 assert 'compactViews(views)+" lượt xem"' in feed and 'publication(o)' in feed
-assert feed.index('if(!date.isEmpty())parts.add(date);')<feed.index('if(!author.isEmpty())parts.add(author);')
+assert feed.index('if(!author.isEmpty())parts.add(author);')<feed.index('if(views>=0)parts.add(compactViews(views)+" lượt xem");')<feed.index('if(!date.isEmpty())parts.add(date);')
 assert 'detail.setMaxLines(2)' in videoRows
-print('PASS unified player/share palette, independent floating inertia, compact views and backward-compatible publication snapshots')
+print('PASS fixed white video controls, themed content actions, independent floating inertia and compact views')
 
 # Bilibili channel roster is independent of the dynamic video feed and is loaded on demand.
 feed=(java/'PlatformVideoPanel.java').read_text()
@@ -1253,21 +1260,27 @@ print('PASS intrinsic video thumbnail aspect in all existing layouts, unchanged 
 
 # Only portrait thumbnails in stacked cards move existing metadata on top of the image.
 assert '!horizontal&&!avatar&&coverFrame.getVisibility()==VISIBLE&&((AspectCover)image).portrait()' in videoRows
-assert 'coverFrame.addView(meta,bounds)' in videoRows and 'bounds.bottomMargin=dp(36)' in videoRows
+assert 'coverFrame.addView(meta,bounds)' in videoRows and 'bounds.bottomMargin=dp(3)' in videoRows
 assert '((ViewGroup)meta.getParent()).removeView(meta)' in videoRows and 'cover(index,card.image);card.syncPortraitInfo()' in videoRows
 assert 'super.setImageDrawable(drawable);if(aspectChanged!=null)aspectChanged.run()' in videoRows
 assert 'super.setImageBitmap(bitmap);if(aspectChanged!=null)aspectChanged.run()' in videoRows
 assert 'lp.height=((AspectCover)image).heightForWidth(width)' in videoRows
-print('PASS portrait-only in-image metadata for Large/Grid, restored external rows, image callback and fixed overlay bounds')
+assert 'status.inline(true)' in videoRows and 'meta.addView(status,0,new LinearLayout.LayoutParams(-1,-2))' in videoRows
+assert 'status.inline(false)' in videoRows and 'coverFrame.addView(status,1,new FrameLayout.LayoutParams(-1,-1))' in videoRows
+thumbStatus=(java/'ThumbnailStatus.java').read_text()
+assert 'if(!inline||duration.getVisibility()!=VISIBLE||badge.getVisibility()!=VISIBLE)return' in thumbStatus
+assert 'if(used>getMeasuredWidth())' in thumbStatus and 'resolveSize(Math.max(height,getMeasuredHeight()),heightSpec)' in thumbStatus
+print('PASS portrait-only overlay: badges above metadata, narrow wrap, restored landscape/list and fixed image bounds')
 
 # Inline view count icon keeps the count/date metadata and accessibility, and is reset on recycled rows.
 assert 'card.bindMetadata(data,metadata)' in videoRows and 'viewCountIcon=null;' in videoRows
 assert 'UiStyle.iconDrawable(host,"play",R.drawable.glyph_play)' in videoRows
 assert 'new android.text.style.ImageSpan(viewCountIcon,android.text.style.ImageSpan.ALIGN_BASELINE)' in videoRows
 assert 'detail.setText(label);detail.setContentDescription(metadata)' in videoRows
+assert 'metadata.substring(0,at)' in videoRows and 'ImageSpan.ALIGN_BASELINE),at,at+1' in videoRows
 assert 'viewCountIcon.setTint(viewCountTint)' in videoRows
 assert 'portraitSpringHeight=-1;miniMotionGeneration++' in overlay
-assert 'if(portraitSpringHeight>=0){setPortraitCompact(portraitCompact,0);return;}' in overlay
+assert 'if(portraitSpringHeight>=0){settlePortraitViewport(portraitSpringFull,portraitCompact,0);return;}' in overlay
 assert 'if(portraitSpringHeight>=0)return portraitSpringHeight' in overlay
 assert 'miniTransition.start(from,target,velocity,.5f,height->' in overlay and 'layoutPortraitViewport(portraitSpringHeight)' in overlay
 assert 'layoutPortraitViewport(resizeHeight)' in overlay and 'portraitTargetHeight(w,h,value)' in overlay
@@ -1281,3 +1294,95 @@ assert 'Đăng nhập X trong Cài đặt để xem video liên quan.' in x_pane
 assert 'if(key!=null&&!id.equals(key[0]))rows.add(row)' in x_source
 assert 'XTimeline.RELATED_FALLBACK' in x_source and 'XTimeline.relatedChunk(html)' in x_source
 print('PASS signed-in seed-based X related catalogue and current-post exclusion')
+
+# Creator names are translated as independent cached text, without translating account identity.
+title_ref=(java/'TitleRef.java').read_text()
+recent=(java/'RecentShelf.java').read_text()
+assert 'default String originalAuthor()' in title_ref and 'work.putIfAbsent(id,new TitleRef()' in title_ref
+assert '!name.startsWith("@")' in title_ref and 'metadata.startsWith(original+" · ")' in title_ref
+assert all('TitleRepository.cardWork(' in source for source in (rows,history,recent,seriesTitles))
+assert 'translatedAuthor!=null&&!originalAuthor.equals(translatedAuthor)' in videoRows
+assert 'shownTitle(key,author,translated)' in videoRows and 'adapter.updateDetail(list,offset,adapter.detail(offset))' in history
+assert 'titles.keySet().retainAll(translationKeys)' in history and 'seriesTitles.detail(e)' in overlay
+print('PASS creator-name translation uses shared cache, row toggles, scoped history and every card surface')
+
+# Card overflow: one shared actual menu, no eager social network, identity and account guards.
+social_controls=(java/'SocialControls.java').read_text();bili_library=(java/'BiliLibrary.java').read_text();bili_source=(java/'BiliSource.java').read_text()
+assert 'PlayerIconButton.MORE,"Tùy chọn video"' in videoRows and 'metaLine.addView(more' in videoRows
+assert 'card.more.setOnClickListener(options?' in videoRows and 'card.more.setOnClickListener(null)' in videoRows
+assert 'if(longPress&&hasVideoOptions(index))return showVideoOptions(index)' in videoRows
+assert 'sameOptionTarget(entry(index),data)&&optionsAllowed(index)' in videoRows and 'allowed.getAsBoolean())menu.actions.get(n).run()' in videoRows
+assert 'menu.add("Thêm vào Xem sau",()->SocialControls.quickWatchLater' in videoRows
+assert 'menu.add("Thêm vào danh sách đã lưu",()->SocialControls.quickAdd' in videoRows
+assert 'menu.add("Lưu vào Đã lưu (Xem sau)",()->SocialControls.quickAdd' in videoRows
+assert 'if(item.selected){notice(host,"Video đã có trong danh sách");return;}' in social_controls
+assert 'provider.changePost(kind,post,true,folder,expected)' in social_controls
+assert 'SocialRepository.begin(key,force)' in social_controls and 'if(!expected.equals(provider.scope()))' in social_controls
+assert 'endpoint("/x/v2/history/toview/add")' in bili_library and 'BiliLibrary.watchLaterAdd(bvid,csrf)' in bili_source
+assert 'BiliLibrary.LATER));AppEvents.publish(AppEvents.Change.BILI_SAVE)' in (java/'SocialProvider.java').read_text()
+assert 'extraOptions(int i,CardActions menu)' in history and 'extraOptions(int i,CardActions menu)' in recent
+print('PASS overflow menu, verified account-scoped add-only actions, watch-later request and history options')
+
+# Portrait fullscreen uses the actual retained viewport and one spring for both directions.
+assert 'if(fullscreen)return dy>0?9:0;' in (java/'GesturePolicy.java').read_text()
+assert 'dragPortraitViewport(portraitStart[0],-dy)' in overlay
+assert 'settlePortraitViewport(full,portraitCompact,-finger.y)' in overlay
+assert 'int ceiling=fullscreenPanel?Math.max(small,large):h' in overlay
+assert 'if(!split&&full!=wasFull){if(full)enterFullscreen(true);else exitFullscreen();}' in overlay
+assert 'portrait?dp(48):0' in overlay and 'portrait?2:1' in overlay
+assert 'portraitTransport.addView(play,1' in overlay and 'progressRow.addView(play,Math.max' in overlay
+assert 'adjacentEpisode(delta)' in overlay and 'host.openPreviousVideo(this)' in overlay
+assert 'nextRelatedUrl()' in x_panel and 'onNavigationChanged(this::syncAdjacentButtons)' in overlay
+assert 'previousVideos.size()>64' in main and 'expected.captureMiniPresentation(),true' in main
+assert 'forwardVideos.size()>64' in main and 'host.openForwardVideo(this)' in overlay
+print('PASS portrait fullscreen viewport gestures, native transport and ordered video navigation')
+
+# Portrait fullscreen content is the same inline layout; no redundant textual content handle.
+assert 'if(portraitVideoFullscreen()){settlePortraitViewport(false,portraitCompact,0,()->openDynamicPage(page));return;}' in overlay
+assert 'if(portraitVideoFullscreen()){settlePortraitViewport(false,portraitCompact,0);return;}' in overlay
+assert 'if(contentPage==PlayerContentTabs.INFO)return infoContentList;' in overlay
+assert 'resizeAtTop=true;resizeX=e.getRawX();resizeY=e.getRawY();resizeStart=renderedPortraitHeight()' in overlay
+assert 'setText("Nội dung")' not in (java/'PlayerContentTabs.java').read_text()
+print('PASS single portrait content presentation, list-top gesture handoff and label removal')
+
+# Hub data installation uses validated model formats and pinned revisions; no fake engine selection.
+hf=(java/'HuggingFaceModels.java').read_text()
+hfpolicy=(java/'HuggingFacePolicy.java').read_text()
+assert 'HuggingFaceModels.entries(c,true)' in (java/'ModelManager.java').read_text()
+assert 'HuggingFaceModels.entries(c,false)' in (java/'ModelManager.java').read_text()
+assert 'TelegramMessenger/TinyASR' in hfpolicy and 'DongLao/DongLao-TTS-v1-q8_0-gguf' in hfpolicy
+assert 'spec.repo+"/resolve/"+pack.revision+"/"+p.path' in hf
+assert 'verifyPart(file,p,job)' in hf and 'StandardCopyOption.ATOMIC_MOVE' in hf
+assert 'finally{if(stage.exists())PiperModels.erase(stage);}' in hf
+assert 'SpeechRuntimePack.forModel(spec).ready(c)' in hf and 'ready&&selected' in hf
+assert 'HuggingFaceModels.owns(item.id)' in hub and 'HuggingFaceModels.catalog(j,repo)' in hub
+assert 'hfLookup' in hub and 'hfConfirm' in hub and 'HuggingFaceModels.install(this,pack,j' in hub
+assert 'hf-stage-' in (java/'StorageInventory.java').read_text()
+print('PASS HF model catalogue, fixed adapter allowlist, pinned verified install, cancellation and honest runtime state')
+
+# Optional packages and native adapters use the signed APK's manifests and remain separate.
+speech=(java/'SpeechRuntimePack.java').read_text()
+assert 'c.getAssets().open(id+"-runtime-sha256.txt")' in speech
+assert 'seen.add(name)' in speech and 'verify(stage,parts,job)' in speech
+assert 'StandardCopyOption.ATOMIC_MOVE' in speech and 'System.load(file(c,names[0]).getCanonicalPath())' in speech
+assert 'new TinyAsrRuntime(c,cfg)' in asr_engine
+assert 'if(!config.vad||tiny)VAD.clear()' in (java/'AsrJob.java').read_text()
+assert 'DongLaoRuntime.synthesize(app,text)' in (java/'SpeechSynthesis.java').read_text()
+assert 'DongLaoRuntime.synthesize(app,text)' in (java/'TtsPreview.java').read_text()
+assert 'SpeechRuntimePack.forModel(spec)' in hub and 'pack.install(this,in,j)' in hub
+assert 'tools/build-speech-runtimes.sh' in ci and 'assets/$id-runtime-sha256.txt' in ci
+assert 'BiliDub-tinyasr-arm64.zip' in ci and 'BiliDub-donglao-arm64.zip' in ci
+print('PASS optional TinyASR and DongLao packages, guarded engine selection and independent pipelines')
+
+# Keep passive CC availability out of the video overlay without hiding errors or
+# losing the transcript/source-picker state.
+overlay=(java/'PlayerOverlay.java').read_text()
+status_update=overlay[overlay.index('private void updateStatus('):overlay.index('private String rateText(')]
+assert 'subStatus.equals("Không có phụ đề")' in status_update
+assert 'subStatus.equals("Chưa xác minh CC")' in status_update
+assert 'subStatus.equals("Chưa xác minh CC · ASR chưa bật")' in status_update
+assert 'BridgeLog.shortError(error)' in status_update
+assert 'text.isEmpty()?View.GONE:View.VISIBLE' in status_update
+assert 'String notice=media.subtitleLabel();' in overlay
+assert 'originalSubtitleState()==0?"Chưa xác minh CC":"Không có phụ đề"' in overlay
+print('PASS player overlay hides passive CC notices, preserves source controls, transcript and playback errors')

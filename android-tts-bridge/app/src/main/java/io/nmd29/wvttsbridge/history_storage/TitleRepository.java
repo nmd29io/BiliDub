@@ -25,6 +25,15 @@ public final class TitleRepository {
     public interface Result {void batch(Map<String,String> translated);void done(String error);}
     private static final LinkedHashMap<String,String> cache=new LinkedHashMap<>(128,.75f,true);
     private static final SingleFlight<String,String> flights=new SingleFlight<>();
+    public static boolean cardNeeds(TitleRef row){return TitleRef.cardNeeds(row);}
+    public static boolean cardMissing(TitleRef row,Map<String,String> known){return TitleRef.cardMissing(row,known);}
+    public static List<TitleRef> cardWork(List<? extends TitleRef> rows,Map<String,String> known){return TitleRef.cardWork(rows,known);}
+    public static String authorTranslation(TitleRef row,Map<String,String> known){return row.authorEligible()?known.get(row.authorTranslationId()):null;}
+    public static String authorMetadata(String metadata,String original,String translated){return TitleRef.withAuthor(metadata,original,translated);}
+    public static boolean cardTranslated(TitleRef row,Map<String,String> known){
+        String title=known.get(row.titleId()),author=authorTranslation(row,known);
+        return title!=null&&!title.equals(row.originalTitle())||author!=null&&!author.equals(row.originalAuthor());
+    }
     public static boolean needsTranslation(String title){return TitleRef.hasHan(title);}
     public static boolean needsTranslation(TitleRef row){return needsTranslation(row.originalTitle(),row.multilingual());}
     public static boolean needsTranslation(String text,boolean multilingual){return TitleRef.needsTranslation(text,multilingual);}

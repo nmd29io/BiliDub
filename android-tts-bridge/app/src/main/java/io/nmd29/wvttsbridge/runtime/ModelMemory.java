@@ -17,7 +17,7 @@ public final class ModelMemory {
     private static final AtomicBoolean trimPending=new AtomicBoolean();
     private static final Runnable IDLE=()->{
         if(!PlaybackService.playbackInUse()){
-            PiperRuntime.trimIdle();
+            PiperRuntime.trimIdle();DongLaoRuntime.releaseMemory();
             trimTranslation(false);
         }
     };
@@ -41,7 +41,7 @@ public final class ModelMemory {
         if(!trimPending.compareAndSet(false,true))return;
         MT.execute(()->{try{TranslationRuntime.trimMemory(pressure);}finally{trimPending.set(false);}});
     }
-    public static void trimOnPressure(){trimTranslation(true);}
+    public static void trimOnPressure(){trimTranslation(true);if(!PlaybackService.playbackInUse())DongLaoRuntime.releaseMemory();}
     public static synchronized void scheduleIdleTrim(){
         MAIN.removeCallbacks(IDLE);
         MAIN.postDelayed(IDLE,PiperRetention.IDLE_GRACE_MS+1000);

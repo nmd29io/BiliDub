@@ -3,6 +3,7 @@ package io.nmd29.wvttsbridge.subtitle_asr;
 import io.nmd29.wvttsbridge.narration.Settings;
 import io.nmd29.wvttsbridge.narration.TtsChoices;
 
+import io.nmd29.wvttsbridge.runtime.HuggingFaceModels;
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -12,15 +13,15 @@ public final class AsrConfig {
     public static final String MODEL="sensevoice-int8";
     public final String mode,model,language,url,apiModel;public final boolean vad;
     public AsrConfig(SharedPreferences p){
-        vad=p.getBoolean("asrVad",true);mode=p.getString("asrMode","offline");model=MODEL;
+        vad=p.getBoolean("asrVad",true);mode=p.getString("asrMode","offline");model=HuggingFaceModels.isTiny(p.getString("asrModel",""))?p.getString("asrModel",""):MODEL;
         // Preserve the implicit language of older preferences as well as explicit selections.
         String previous=p.getString("asrModel","zipformer-zh-int8");
         language=p.getString("asrLanguage",defaultLanguage(previous,mode));url=p.getString("asrUrl","");apiModel=p.getString("asrApiModel","whisper-1");
     }
     public static AsrConfig read(Context c){
         SharedPreferences p=TtsChoices.prefs(c);AsrConfig config=new AsrConfig(p);
-        if(!MODEL.equals(p.getString("asrModel",""))||p.contains("asrClassifier")){
-            SharedPreferences.Editor e=p.edit().putString("asrModel",MODEL).remove("asrClassifier");
+        if(!config.model.equals(p.getString("asrModel",""))||p.contains("asrClassifier")){
+            SharedPreferences.Editor e=p.edit().putString("asrModel",config.model).remove("asrClassifier");
             if(!p.contains("asrLanguage"))e.putString("asrLanguage",config.language);
             e.apply();
         }
@@ -34,6 +35,7 @@ public final class AsrConfig {
         if("off".equals(mode))return "Tắt";
         if("api".equals(mode))return "API · "+languageLabel()+" · "+(url.isEmpty()?"Chưa cấu hình":apiModel);
         String label="Offline · "+languageLabel()+" · ";
+        if(HuggingFaceModels.isTiny(model))return label+"TinyASR · "+(HuggingFaceModels.ready(c,model)&&HuggingFaceModels.tinyCompatible(model,language)?"Đã cài":"Cần model/runtime hoặc chọn ngôn ngữ phù hợp");
         if(!AsrRuntime.installed(c))return label+"Chưa cài runtime";
         try{for(AsrModels.Pack p:AsrModels.list(c))if(p.id.equals(model)){
             if(!compatible(p,language))return label+"Model không tương thích";

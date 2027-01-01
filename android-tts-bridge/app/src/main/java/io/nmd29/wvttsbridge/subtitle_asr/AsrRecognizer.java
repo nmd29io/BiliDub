@@ -20,6 +20,7 @@ interface AsrRecognizer extends AutoCloseable {
     static AsrRecognizer open(Context c,AsrConfig cfg)throws Exception{
         if("api".equals(cfg.mode))return new Remote(c,cfg);
         if(!"offline".equals(cfg.mode))throw new IOException("ASR tắt");
+        if(io.nmd29.wvttsbridge.runtime.HuggingFaceModels.isTiny(cfg.model))return new TinyAsrRuntime(c,cfg);
         AsrModels.Pack pack=null;for(AsrModels.Pack p:AsrModels.list(c))if(p.id.equals(cfg.model)){pack=p;break;}
         if(pack==null||!AsrModels.installed(AsrModels.root(c),pack))throw new IOException("Chưa cài model ASR");
         if(!AsrConfig.compatible(pack,cfg.language))throw new IOException("Model không hỗ trợ ngôn ngữ đã chọn");

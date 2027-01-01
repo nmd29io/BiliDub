@@ -16,6 +16,11 @@ class HistoryViewModelTest {
         WatchEntry restored=missing.withMissingIdentityFrom(dated);
         if(restored.published!=1000||restored.views!=42||!"Author".equals(restored.author))throw new AssertionError("retain publication metadata");
         if(changed.withMissingIdentityFrom(dated).published!=0)throw new AssertionError("no publication copied across changed CID");
+        long now=System.currentTimeMillis();
+        WatchEntry old=new WatchEntry(url,"Video",100,12,now-4*86400000L);
+        if(!old.cardMetadata().equals("Đã xem 4 ngày trước")||!HistoryViewModel.cardSummary(old).equals(old.cardMetadata()))throw new AssertionError("watch time is clearly distinguished from publication");
+        WatchEntry complete=new WatchEntry(url,"Video",100,12,now,"","","",now/1000-4*86400,24500,"Author");
+        if(!complete.cardMetadata().equals("Author · 24,5K lượt xem · 4 ngày trước"))throw new AssertionError("shared card metadata");
         List<WatchEntry> rows=Collections.singletonList(a);
         Map<String,String> titles=Collections.singletonMap(a.url,"Bản dịch");
         if(!HistoryViewModel.sameStructure(rows,Collections.singletonList(b))

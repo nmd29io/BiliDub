@@ -28,3 +28,6 @@
 -keep class is.xyz.mpv.** { *; }
 -keep interface kotlinx.coroutines.internal.MainDispatcherFactory { *; }
 -keep interface kotlinx.coroutines.CoroutineExceptionHandler { *; }
+
+-keep class io.nmd29.wvttsbridge.subtitle_asr.TinyAsrRuntime { *; }
+-keep class io.nmd29.wvttsbridge.runtime.DongLaoRuntime { *; }
