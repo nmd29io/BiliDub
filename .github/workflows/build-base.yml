@@ -150,7 +150,7 @@ jobs:
         run: |
           pack="$RUNNER_TEMP/speech-runtimes"
           readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          if ! python3 tools/verify-speech-runtimes.py "$pack" "$readelf"; then
+          if [[ ! -f "$pack/tinyasr-runtime-sha256.txt" || ! -f "$pack/donglao-runtime-sha256.txt" ]] || ! python3 tools/verify-speech-runtimes.py "$pack" "$readelf"; then
             rm -rf "$pack"
             SPEECH_RUNTIME_DEPS="$RUNNER_TEMP/speech-runtime-deps" bash tools/build-speech-runtimes.sh "$pack"
           fi

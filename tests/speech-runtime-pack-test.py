@@ -35,4 +35,16 @@ else:
     with zipfile.ZipFile(npz,'w') as z:z.writestr('bich-tinh.npy',b'\x93NUMPY\x01\x00'+struct.pack('<H',len(h))+h+payload)
     subprocess.run([sys.executable,str(root/'tools/speech-runtimes/extract-voice.py'),str(npz),str(result)],check=True)
     assert result.read_bytes()==payload
+    # Official upstream API clips long prompts. Test both NPY layouts and
+    # ensure row/column values, rather than contiguous bytes, are preserved.
+    for fortran in (False,True):
+        rows,cols=70,64
+        h=str({'descr':'<f4','fortran_order':fortran,'shape':(rows,cols)}).encode()+b'\n'
+        value=lambda row,col:float(row*cols+col)
+        ordered=[value(row,col) for col in range(cols) for row in range(rows)] if fortran else [value(row,col) for row in range(rows) for col in range(cols)]
+        payload=struct.pack('<'+str(rows*cols)+'f',*ordered)
+        with zipfile.ZipFile(npz,'w') as z:z.writestr('bich-tinh.npy',b'\x93NUMPY\x01\x00'+struct.pack('<H',len(h))+h+payload)
+        subprocess.run([sys.executable,str(root/'tools/speech-runtimes/extract-voice.py'),str(npz),str(result)],check=True)
+        expected=struct.pack('<'+str(62*cols)+'f',*[value(row,col) for row in range(62) for col in range(cols)])
+        assert result.read_bytes()==expected
 print('PASS speech runtime package digest/path tamper rejection and voice format extraction (mock ELF inspection)')
